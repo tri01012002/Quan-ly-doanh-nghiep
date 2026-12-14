@@ -1,0 +1,70 @@
+"""Services sold by the spa and the physical resources they occupy."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from spa import timeutil
+from spa.db import Base, UTCDateTime, new_id
+
+SERVICE_CATEGORIES = ("spa", "aesthetic", "dental", "other")
+
+
+class Service(Base):
+    __tablename__ = "services"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    code: Mapped[str] = mapped_column(String(32), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False, default="spa")
+    description: Mapped[str | None] = mapped_column(Text)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Cleanup/preparation time after the service during which staff and rooms stay blocked.
+    buffer_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    price_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    # VAT of this service on invoices ("KCT", "KKKNT", "0", "5", "8", "10"); None = the default of its category.
+    vat_rate: Mapped[str | None] = mapped_column(String(8))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+
+    __table_args__ = (
+        UniqueConstraint("organization_id", "code", name="uq_services_org_code"),
+        CheckConstraint("duration_minutes BETWEEN 5 AND 600", name="ck_services_duration"),
+        CheckConstraint("buffer_minutes BETWEEN 0 AND 120", name="ck_services_buffer"),
+        CheckConstraint("price_vnd >= 0", name="ck_services_price"),
+    )
+
+
+class Resource(Base):
+    """A room, bed, dental chair or machine that only one booking can use at a time."""
+
+    __tablename__ = "resources"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    branch_id: Mapped[str] = mapped_column(ForeignKey("branches.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Free-form type such as "room", "bed", "dental_chair", "laser_machine".
+    resource_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+
+    __table_args__ = (Index("ix_resources_branch_type", "branch_id", "resource_type"),)
+
+
+class ServiceResourceRequirement(Base):
+    """A service needs one free resource of each listed type."""
+
+    __tablename__ = "service_resource_requirements"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    service_id: Mapped[str] = mapped_column(ForeignKey("services.id", ondelete="CASCADE"), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("service_id", "resource_type", name="uq_service_resource_requirement"),
+    )

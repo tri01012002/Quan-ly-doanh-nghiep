@@ -1,0 +1,48 @@
+"""Shifts and attendance (check-in / check-out)."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from fastapi import APIRouter, status
+
+from spa.api.deps import ContextDep, SessionDep
+from spa.schemas.api import AttendanceIn, AttendanceOut, ShiftBatchIn, ShiftOut
+from spa.services import attendance, shifts
+
+router = APIRouter(tags=["shifts & attendance"])
+
+
+@router.get("/shifts", response_model=list[ShiftOut])
+def list_shifts(branch_id: str, start_day: date, end_day: date, session: SessionDep, ctx: ContextDep,
+                employee_id: str | None = None):
+    return shifts.list_shifts(session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day,
+                              employee_id=employee_id)
+
+
+@router.post("/shifts", response_model=list[ShiftOut], status_code=status.HTTP_201_CREATED)
+def create_shifts(body: ShiftBatchIn, session: SessionDep, ctx: ContextDep):
+    """Create one or many shifts (e.g. a whole week). All or nothing."""
+    return shifts.create_shifts(session, ctx, [s.model_dump() for s in body.shifts])
+
+
+@router.post("/shifts/{shift_id}/cancel", response_model=ShiftOut)
+def cancel_shift(shift_id: str, session: SessionDep, ctx: ContextDep):
+    return shifts.cancel_shift(session, ctx, shift_id)
+
+
+@router.post("/attendance/check-in", response_model=AttendanceOut, status_code=status.HTTP_201_CREATED)
+def check_in(body: AttendanceIn, session: SessionDep, ctx: ContextDep):
+    return attendance.check_in(session, ctx, employee_id=body.employee_id, method=body.method, at=body.at,
+                               note=body.note)
+
+
+@router.post("/attendance/check-out", response_model=AttendanceOut)
+def check_out(body: AttendanceIn, session: SessionDep, ctx: ContextDep):
+    return attendance.check_out(session, ctx, employee_id=body.employee_id, method=body.method, at=body.at)
+
+
+@router.get("/attendance/summary")
+def attendance_summary(branch_id: str, start_day: date, end_day: date, session: SessionDep, ctx: ContextDep) -> list[dict]:
+    """Late arrivals, early leaves, absences and missing check-outs per employee."""
+    return attendance.summary(session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day)

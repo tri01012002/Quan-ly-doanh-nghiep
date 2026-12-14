@@ -1,0 +1,966 @@
+"""Money coming in: treatment plans, payments and refunds with receipt numbers, customer balances,
+installments and overdue amounts, and closing the cash drawer.
+
+What a customer owes = completed bookings that are not part of a plan (their charged amount, or list
+price) + plan items marked done − payments + refunds. Negative means they paid in advance (deposit).
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import date
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from spa import timeutil
+from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
+from spa.models import (
+    Booking,
+    Branch,
+    CashClosing,
+    Customer,
+    DocumentCounter,
+    Employee,
+    Expense,
+    Organization,
+    Payment,
+    PlanInstallment,
+    Service,
+    TreatmentPlan,
+    TreatmentPlanItem,
+    User,
+)
+from spa.models.finance import PAYMENT_METHODS
+from spa.services import commissions
+from spa.services.bookings import _event
+from spa.tenancy import MANAGERS, TenantContext, load_branch
+
+CASHIERS = ("owner", "manager", "receptionist", "accountant")
+PLANNERS = ("owner", "manager", "receptionist", "doctor", "technician")
+VIEWERS = ("owner", "manager", "receptionist", "accountant", "doctor", "technician")
+PERFORMERS = ("doctor", "technician")
+# Staff may give up to this discount on a plan line; more needs the owner or a manager.
+FREE_DISCOUNT_PCT = 10
+MAX_AMOUNT = commissions.MAX_AMOUNT
+MAX_ITEMS = 50
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def _money(value: int | None, code: str = "invalid_amount", *, positive: bool = True) -> int:
+    if value is None or not (1 if positive else 0) <= value <= MAX_AMOUNT:
+        raise InvalidRequest("Amount out of range", code=code)
+    return value
+
+
+def _clean(text: str | None, limit: int) -> str | None:
+    text = (text or "").strip()
+    return text[:limit] or None
+
+
+def _plan(session: Session, ctx: TenantContext, plan_id: str) -> TreatmentPlan:
+    plan = session.get(TreatmentPlan, plan_id)
+    if plan is None or plan.organization_id != ctx.organization_id:
+        raise NotFound("Treatment plan not found", code="plan_not_found")
+    ctx.check_branch(plan.branch_id)
+    return plan
+
+
+def _item(session: Session, ctx: TenantContext, item_id: str) -> tuple[TreatmentPlanItem, TreatmentPlan]:
+    item = session.get(TreatmentPlanItem, item_id)
+    if item is None:
+        raise NotFound("Plan item not found", code="plan_item_not_found")
+    return item, _plan(session, ctx, item.plan_id)
+
+
+def _customer(session: Session, ctx: TenantContext, customer_id: str) -> Customer:
+    customer = session.get(Customer, customer_id)
+    if customer is None or customer.organization_id != ctx.organization_id:
+        raise NotFound("Customer not found")
+    return customer
+
+
+def _employee(session: Session, ctx: TenantContext, employee_id: str | None) -> Employee | None:
+    if employee_id is None:
+        return None
+    employee = session.get(Employee, employee_id)
+    if employee is None or employee.organization_id != ctx.organization_id:
+        raise NotFound("Employee not found")
+    return employee
+
+
+def _next_number(session: Session, organization_id: str, doc_type: str, year: int) -> str:
+    counter = session.execute(select(DocumentCounter).where(
+        DocumentCounter.organization_id == organization_id, DocumentCounter.doc_type == doc_type,
+        DocumentCounter.year == year).with_for_update()).scalar_one_or_none()
+    if counter is None:
+        counter = DocumentCounter(organization_id=organization_id, doc_type=doc_type, year=year, last_number=0)
+        session.add(counter)
+    counter.last_number += 1
+    return f"{doc_type}{year}-{counter.last_number:05d}"
+
+
+_DIGITS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"]
+_GROUPS = ["", " nghìn", " triệu", " tỷ", " nghìn tỷ", " triệu tỷ"]
+
+
+def _three(n: int, full: bool) -> str:
+    """0 < n < 1000; ``full``: not the leading group, so "không trăm" / "linh" are spelled out."""
+    hundreds, tens, units = n // 100, n // 10 % 10, n % 10
+    words = []
+    if hundreds or full:
+        words.append(f"{_DIGITS[hundreds]} trăm")
+    if tens == 0:
+        if units and words:
+            words.append("linh")
+    elif tens == 1:
+        words.append("mười")
+    else:
+        words.append(f"{_DIGITS[tens]} mươi")
+    if units:
+        if units == 1 and tens >= 2:
+            words.append("mốt")
+        elif units == 5 and tens >= 1:
+            words.append("lăm")
+        elif units == 4 and tens >= 2:
+            words.append("tư")
+        else:
+            words.append(_DIGITS[units])
+    return " ".join(words)
+
+
+def amount_in_words(amount: int) -> str:
+    """1_250_000 -> "Một triệu hai trăm năm mươi nghìn đồng" (as written on Vietnamese receipts)."""
+    if amount == 0:
+        return "Không đồng"
+    groups = []
+    while amount:
+        groups.append(amount % 1000)
+        amount //= 1000
+    parts = []
+    for index in range(len(groups) - 1, -1, -1):
+        if groups[index]:
+            parts.append(_three(groups[index], full=index != len(groups) - 1) + _GROUPS[index])
+    text = " ".join(parts) + " đồng"
+    return text[0].upper() + text[1:]
+
+
+# ------------------------------------------------------------------ balances
+
+
+def _linked_bookings():
+    return select(TreatmentPlanItem.booking_id).where(TreatmentPlanItem.booking_id.is_not(None))
+
+
+def balances(session: Session, organization_id: str, customer_ids: list[str] | None = None) -> dict[str, dict]:
+    """{customer_id: {"charged", "paid", "balance"}} over the whole spa (a customer owes the spa, not a branch)."""
+    out: dict[str, dict] = defaultdict(lambda: {"charged": 0, "paid": 0})
+    booking_q = (select(Booking.customer_id, func.sum(func.coalesce(Booking.charged_vnd, Booking.price_vnd)))
+                 .where(Booking.organization_id == organization_id, Booking.status == "completed",
+                        Booking.id.not_in(_linked_bookings())).group_by(Booking.customer_id))
+    item_q = (select(TreatmentPlan.customer_id,
+                     func.sum(TreatmentPlanItem.unit_price_vnd * TreatmentPlanItem.quantity
+                              - TreatmentPlanItem.discount_vnd))
+              .join(TreatmentPlan, TreatmentPlan.id == TreatmentPlanItem.plan_id)
+              .where(TreatmentPlan.organization_id == organization_id, TreatmentPlanItem.status == "done")
+              .group_by(TreatmentPlan.customer_id))
+    paid_q = (select(Payment.customer_id, Payment.kind, func.sum(Payment.amount_vnd))
+              .where(Payment.organization_id == organization_id, Payment.voided_at.is_(None))
+              .group_by(Payment.customer_id, Payment.kind))
+    if customer_ids is not None:
+        booking_q = booking_q.where(Booking.customer_id.in_(customer_ids))
+        item_q = item_q.where(TreatmentPlan.customer_id.in_(customer_ids))
+        paid_q = paid_q.where(Payment.customer_id.in_(customer_ids))
+    for cid, amount in session.execute(booking_q):
+        out[cid]["charged"] += int(amount or 0)
+    for cid, amount in session.execute(item_q):
+        out[cid]["charged"] += int(amount or 0)
+    for cid, kind, amount in session.execute(paid_q):
+        out[cid]["paid"] += int(amount or 0) * (1 if kind == "payment" else -1)
+    for row in out.values():
+        row["balance"] = row["charged"] - row["paid"]
+    return dict(out)
+
+
+def _plan_paid(session: Session, plan_ids: list[str]) -> dict[str, int]:
+    paid: dict[str, int] = defaultdict(int)
+    if plan_ids:
+        for pid, kind, amount in session.execute(
+                select(Payment.plan_id, Payment.kind, func.sum(Payment.amount_vnd))
+                .where(Payment.plan_id.in_(plan_ids), Payment.voided_at.is_(None))
+                .group_by(Payment.plan_id, Payment.kind)):
+            paid[pid] += int(amount or 0) * (1 if kind == "payment" else -1)
+    return paid
+
+
+def plan_figures(plan: TreatmentPlan, items: list[TreatmentPlanItem], installments: list[PlanInstallment],
+                 paid: int, today: date) -> dict:
+    """Value, done, paid, remaining and overdue of one plan. With a schedule, what is due by today is the
+    installments up to today; without one, the customer pays as the work is done."""
+    value = sum(i.amount_vnd for i in items if i.status != "cancelled")
+    done = sum(i.amount_vnd for i in items if i.status == "done")
+    if plan.status in ("draft", "cancelled"):
+        due = 0
+    elif installments:
+        due = sum(i.amount_vnd for i in installments if i.due_day <= today)
+    else:
+        due = done
+    upcoming = [i for i in sorted(installments, key=lambda i: i.due_day) if i.due_day > today]
+    scheduled = sum(i.amount_vnd for i in installments)
+    return {
+        "value_vnd": value, "done_vnd": done, "paid_vnd": paid, "remaining_vnd": value - paid,
+        "due_vnd": due, "overdue_vnd": max(0, due - paid),
+        "next_due": {"day": upcoming[0].due_day, "amount_vnd": upcoming[0].amount_vnd} if upcoming else None,
+        "schedule_mismatch": bool(installments) and scheduled != value and plan.status != "cancelled",
+    }
+
+
+def _plans_for(session: Session, plans: list[TreatmentPlan], today: date) -> dict[str, dict]:
+    ids = [p.id for p in plans]
+    items: dict[str, list] = defaultdict(list)
+    inst: dict[str, list] = defaultdict(list)
+    if ids:
+        for i in session.execute(select(TreatmentPlanItem).where(TreatmentPlanItem.plan_id.in_(ids))
+                                 .order_by(TreatmentPlanItem.sort_order)).scalars():
+            items[i.plan_id].append(i)
+        for i in session.execute(select(PlanInstallment).where(PlanInstallment.plan_id.in_(ids))
+                                 .order_by(PlanInstallment.due_day)).scalars():
+            inst[i.plan_id].append(i)
+    paid = _plan_paid(session, ids)
+    return {p.id: {"items": items[p.id], "installments": inst[p.id],
+                   "figures": plan_figures(p, items[p.id], inst[p.id], paid[p.id], today)} for p in plans}
+
+
+# ------------------------------------------------------------------ treatment plans
+
+
+def _new_item(session: Session, ctx: TenantContext, raw: dict, order: int) -> TreatmentPlanItem:
+    service = session.get(Service, raw.get("service_id"))
+    if service is None or service.organization_id != ctx.organization_id:
+        raise NotFound("Service not found")
+    item = TreatmentPlanItem(service_id=service.id, sort_order=order, added_by_user_id=ctx.user_id, status="planned",
+                             quantity=1, discount_vnd=0)
+    _set_item_fields(ctx, item, {"unit_price_vnd": service.price_vnd, **{k: v for k, v in raw.items() if v is not None}})
+    return item
+
+
+def _set_item_fields(ctx: TenantContext, item: TreatmentPlanItem, raw: dict) -> None:
+    if "quantity" in raw:
+        if not 1 <= raw["quantity"] <= 100:
+            raise InvalidRequest("Quantity must be 1 to 100", code="invalid_quantity")
+        item.quantity = raw["quantity"]
+    if "unit_price_vnd" in raw:
+        item.unit_price_vnd = _money(raw["unit_price_vnd"], positive=False)
+    if "discount_vnd" in raw:
+        item.discount_vnd = raw["discount_vnd"] or 0
+    if "tooth" in raw:
+        item.tooth = _clean(raw["tooth"], 64)
+    if "description" in raw:
+        item.description = _clean(raw["description"], 200)
+    item.discount_vnd = item.discount_vnd or 0
+    gross = item.unit_price_vnd * (item.quantity or 1)
+    if not 0 <= item.discount_vnd <= gross:
+        raise InvalidRequest("Discount must be between 0 and the line amount", code="invalid_discount")
+    if item.discount_vnd * 100 > gross * FREE_DISCOUNT_PCT and not ctx.is_manager:
+        raise Forbidden("A larger discount needs the owner or a manager", code="discount_needs_manager",
+                        details={"max_pct": FREE_DISCOUNT_PCT})
+
+
+def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, title: str,
+                items: list[dict], doctor_employee_id: str | None = None, note: str | None = None) -> TreatmentPlan:
+    ctx.require(*PLANNERS)
+    load_branch(session, ctx, branch_id)
+    _customer(session, ctx, customer_id)
+    _employee(session, ctx, doctor_employee_id)
+    if not 1 <= len(items) <= MAX_ITEMS:
+        raise InvalidRequest("A plan needs 1 to 50 lines", code="plan_items")
+    title = _clean(title, 200)
+    if not title:
+        raise InvalidRequest("The plan needs a title", code="plan_title")
+    plan = TreatmentPlan(organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer_id,
+                         title=title, doctor_employee_id=doctor_employee_id, note=_clean(note, 2000),
+                         created_by_user_id=ctx.user_id, status="draft")
+    session.add(plan)
+    session.flush()
+    for order, raw in enumerate(items):
+        item = _new_item(session, ctx, raw, order)
+        item.plan_id = plan.id
+        session.add(item)
+    session.commit()
+    return plan
+
+
+def update_plan(session: Session, ctx: TenantContext, plan_id: str, **fields) -> TreatmentPlan:
+    ctx.require(*PLANNERS)
+    plan = _plan(session, ctx, plan_id)
+    if plan.status in ("completed", "cancelled"):
+        raise Conflict("This plan is closed", code="plan_closed")
+    if "title" in fields and fields["title"] is not None:
+        title = _clean(fields["title"], 200)
+        if not title:
+            raise InvalidRequest("The plan needs a title", code="plan_title")
+        plan.title = title
+    if "doctor_employee_id" in fields:
+        _employee(session, ctx, fields["doctor_employee_id"])
+        plan.doctor_employee_id = fields["doctor_employee_id"]
+    if "note" in fields:
+        plan.note = _clean(fields["note"], 2000)
+    session.commit()
+    return plan
+
+
+def add_item(session: Session, ctx: TenantContext, plan_id: str, raw: dict) -> TreatmentPlanItem:
+    ctx.require(*PLANNERS)
+    plan = _plan(session, ctx, plan_id)
+    if plan.status in ("completed", "cancelled"):
+        raise Conflict("This plan is closed", code="plan_closed")
+    count = session.execute(select(func.count()).select_from(TreatmentPlanItem)
+                            .where(TreatmentPlanItem.plan_id == plan.id)).scalar_one()
+    if count >= MAX_ITEMS:
+        raise InvalidRequest("A plan has at most 50 lines", code="plan_items")
+    item = _new_item(session, ctx, raw, count)
+    item.plan_id = plan.id
+    session.add(item)
+    session.commit()
+    return item
+
+
+def update_item(session: Session, ctx: TenantContext, item_id: str, **fields) -> TreatmentPlanItem:
+    ctx.require(*PLANNERS)
+    item, plan = _item(session, ctx, item_id)
+    if item.status != "planned":
+        raise Conflict("Only a planned line can be changed", code="plan_item_locked")
+    _set_item_fields(ctx, item, {k: v for k, v in fields.items() if v is not None or k in ("tooth", "description")})
+    session.commit()
+    return item
+
+
+def cancel_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPlanItem:
+    ctx.require(*PLANNERS)
+    item, plan = _item(session, ctx, item_id)
+    if item.status != "planned":
+        raise Conflict("Only a planned line can be cancelled", code="plan_item_locked")
+    item.status = "cancelled"
+    _refresh_status(session, plan)
+    session.commit()
+    return item
+
+
+def accept_plan(session: Session, ctx: TenantContext, plan_id: str) -> TreatmentPlan:
+    """The customer agreed to the quote: payments can go against it and lines can be done."""
+    ctx.require(*PLANNERS)
+    plan = _plan(session, ctx, plan_id)
+    if plan.status != "draft":
+        raise Conflict("Only a quote can be accepted", code="plan_not_draft")
+    if not session.execute(select(TreatmentPlanItem.id).where(TreatmentPlanItem.plan_id == plan.id,
+                                                              TreatmentPlanItem.status == "planned")).first():
+        raise InvalidRequest("The plan has no line to do", code="plan_items")
+    plan.status = "accepted"
+    plan.accepted_at = timeutil.now()
+    session.commit()
+    return plan
+
+
+def cancel_plan(session: Session, ctx: TenantContext, plan_id: str, reason: str | None) -> TreatmentPlan:
+    """A quote the customer declined, or treatment stopped. Work already done stays owed; lines not
+    done are cancelled. Money paid stays on the customer's account (refund it separately if asked)."""
+    plan = _plan(session, ctx, plan_id)
+    ctx.require(*(PLANNERS if plan.status == "draft" else MANAGERS))
+    if plan.status in ("completed", "cancelled"):
+        raise Conflict("This plan is closed", code="plan_closed")
+    reason = _clean(reason, 500)
+    if plan.status != "draft" and not reason:
+        raise InvalidRequest("Say why the treatment stopped", code="cancel_reason_required")
+    items = session.execute(select(TreatmentPlanItem).where(TreatmentPlanItem.plan_id == plan.id)).scalars().all()
+    for item in items:
+        if item.status == "planned":
+            item.status = "cancelled"
+    plan.status = "completed" if any(i.status == "done" for i in items) else "cancelled"
+    plan.cancel_reason = reason
+    plan.closed_at = timeutil.now()
+    session.commit()
+    return plan
+
+
+def _refresh_status(session: Session, plan: TreatmentPlan) -> None:
+    if plan.status != "accepted":
+        return
+    statuses = {s for (s,) in session.execute(select(TreatmentPlanItem.status)
+                                              .where(TreatmentPlanItem.plan_id == plan.id))}
+    if "planned" not in statuses and "done" in statuses:
+        plan.status = "completed"
+        plan.closed_at = timeutil.now()
+
+
+def complete_item(session: Session, ctx: TenantContext, item_id: str, *, booking_id: str | None = None,
+                  employee_id: str | None = None, lots: dict[str, str] | None = None) -> TreatmentPlanItem:
+    """The work on this line was done (from now on it is owed). ``booking_id``: the appointment it was
+    done in; that booking then takes the line's price (so it is not charged twice and the commission
+    follows what the customer was quoted)."""
+    ctx.require(*PLANNERS)
+    item, plan = _item(session, ctx, item_id)
+    if plan.status != "accepted":
+        raise Conflict("Accept the plan before marking work done", code="plan_not_accepted")
+    if item.status != "planned":
+        raise Conflict("This line is not planned", code="plan_item_locked")
+    now = timeutil.now()
+    if booking_id is not None:
+        booking = session.get(Booking, booking_id)
+        if booking is None or booking.organization_id != ctx.organization_id or booking.customer_id != plan.customer_id:
+            raise NotFound("Booking not found")
+        if booking.status != "completed":
+            raise Conflict("Complete the booking first", code="not_completed")
+        if session.execute(select(TreatmentPlanItem.id).where(TreatmentPlanItem.booking_id == booking.id)).first():
+            raise Conflict("That booking is already linked to a plan line", code="booking_already_linked")
+        before = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
+        if before != item.amount_vnd:
+            commissions.ensure_month_open(session, booking)
+            booking.charged_vnd = item.amount_vnd
+            booking.version += 1
+            booking.updated_at = now
+            _event(session, booking, ctx, "charged", previous=before, charged_vnd=item.amount_vnd, plan_item=item.id)
+        item.booking_id = booking.id
+        item.booking_charge_before_vnd = before
+        employee_id = employee_id or booking.employee_id
+    if ctx.role in PERFORMERS:
+        employee_id = employee_id or ctx.employee_id
+    _employee(session, ctx, employee_id)
+    item.status = "done"
+    item.done_at = now
+    item.done_by_user_id = ctx.user_id
+    item.employee_id = employee_id
+    if item.service_id is not None:
+        # Materials: the line's service × quantity. A linked booking already took its own service's
+        # usage when it was completed: that is put back first so nothing is taken twice.
+        from spa.services import inventory
+
+        if item.booking_id is not None:
+            inventory.reverse_usage(session, user_id=ctx.user_id, booking_id=item.booking_id)
+        inventory.consume_for_service(session, organization_id=plan.organization_id, branch_id=plan.branch_id,
+                                      service_id=item.service_id, factor=item.quantity, user_id=ctx.user_id,
+                                      booking_id=item.booking_id, plan_item_id=item.id, customer_id=plan.customer_id,
+                                      lots=lots, ctx=ctx)
+    _refresh_status(session, plan)
+    session.commit()
+    return item
+
+
+def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPlanItem:
+    """Marked done by mistake: back to planned (owner or manager). A linked booking gets its amount back."""
+    ctx.require(*MANAGERS)
+    item, plan = _item(session, ctx, item_id)
+    if item.status != "done":
+        raise Conflict("This line is not done", code="plan_item_not_done")
+    if item.booking_id is not None:
+        booking = session.get(Booking, item.booking_id)
+        current = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
+        if item.booking_charge_before_vnd is not None and current != item.booking_charge_before_vnd:
+            commissions.ensure_month_open(session, booking)
+            booking.charged_vnd = item.booking_charge_before_vnd
+            booking.version += 1
+            booking.updated_at = timeutil.now()
+            _event(session, booking, ctx, "charged", previous=current, charged_vnd=item.booking_charge_before_vnd,
+                   plan_item_undone=item.id)
+    from spa.services import inventory
+
+    inventory.reverse_usage(session, user_id=ctx.user_id, plan_item_id=item.id)
+    if item.booking_id is not None:
+        booking = session.get(Booking, item.booking_id)
+        inventory.consume_for_service(session, organization_id=booking.organization_id, branch_id=booking.branch_id,
+                                      service_id=booking.service_id, factor=1, user_id=ctx.user_id,
+                                      booking_id=booking.id, customer_id=booking.customer_id)
+    item.status = "planned"
+    item.done_at = item.done_by_user_id = item.employee_id = item.booking_id = None
+    item.booking_charge_before_vnd = None
+    if plan.status == "completed" and plan.cancel_reason is None:
+        plan.status = "accepted"
+        plan.closed_at = None
+    session.commit()
+    return item
+
+
+def set_installments(session: Session, ctx: TenantContext, plan_id: str, rows: list[dict]) -> list[PlanInstallment]:
+    """Replace the plan's payment schedule. The amounts must add up to the plan value."""
+    ctx.require(*sorted(set(PLANNERS) | set(CASHIERS)))
+    plan = _plan(session, ctx, plan_id)
+    if plan.status in ("completed", "cancelled"):
+        raise Conflict("This plan is closed", code="plan_closed")
+    days = [r["due_day"] for r in rows]
+    if len(set(days)) != len(days):
+        raise InvalidRequest("Two installments on the same day", code="installment_days")
+    for r in rows:
+        _money(r.get("amount_vnd"))
+    items = session.execute(select(TreatmentPlanItem).where(TreatmentPlanItem.plan_id == plan.id)).scalars().all()
+    value = sum(i.amount_vnd for i in items if i.status != "cancelled")
+    total = sum(r["amount_vnd"] for r in rows)
+    if rows and total != value:
+        raise InvalidRequest("The installments must add up to the plan value", code="installments_total",
+                             details={"plan_vnd": value, "schedule_vnd": total})
+    for old in session.execute(select(PlanInstallment).where(PlanInstallment.plan_id == plan.id)).scalars():
+        session.delete(old)
+    session.flush()
+    created = [PlanInstallment(plan_id=plan.id, due_day=r["due_day"], amount_vnd=r["amount_vnd"],
+                               note=_clean(r.get("note"), 200)) for r in sorted(rows, key=lambda r: r["due_day"])]
+    session.add_all(created)
+    session.commit()
+    return created
+
+
+def plan_out(session: Session, plan: TreatmentPlan, data: dict) -> dict:
+    services = {s.id: s.name for s in session.execute(select(Service).where(
+        Service.id.in_({i.service_id for i in data["items"]}))).scalars()} if data["items"] else {}
+    names = _employee_names(session, {plan.doctor_employee_id, *(i.employee_id for i in data["items"])})
+    return {
+        "id": plan.id, "branch_id": plan.branch_id, "customer_id": plan.customer_id, "title": plan.title,
+        "status": plan.status, "note": plan.note, "doctor_employee_id": plan.doctor_employee_id,
+        "doctor_name": names.get(plan.doctor_employee_id), "created_at": plan.created_at,
+        "accepted_at": plan.accepted_at, "closed_at": plan.closed_at, "cancel_reason": plan.cancel_reason,
+        "items": [{
+            "id": i.id, "service_id": i.service_id, "service_name": services.get(i.service_id),
+            "description": i.description, "tooth": i.tooth, "quantity": i.quantity,
+            "unit_price_vnd": i.unit_price_vnd, "discount_vnd": i.discount_vnd, "amount_vnd": i.amount_vnd,
+            "status": i.status, "done_at": i.done_at, "employee_name": names.get(i.employee_id),
+            "booking_id": i.booking_id,
+        } for i in data["items"]],
+        "installments": [{"id": i.id, "due_day": i.due_day, "amount_vnd": i.amount_vnd, "note": i.note}
+                         for i in data["installments"]],
+        **data["figures"],
+    }
+
+
+def _employee_names(session: Session, ids: set) -> dict[str, str]:
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return dict(session.execute(select(Employee.id, Employee.full_name).where(Employee.id.in_(ids))).all())
+
+
+def get_plan(session: Session, ctx: TenantContext, plan_id: str) -> dict:
+    ctx.require(*VIEWERS)
+    plan = _plan(session, ctx, plan_id)
+    branch = session.get(Branch, plan.branch_id)
+    data = _plans_for(session, [plan], timeutil.local_today(branch.timezone))
+    return plan_out(session, plan, data[plan.id])
+
+
+# ------------------------------------------------------------------ payments
+
+
+def record_payment(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, amount_vnd: int,
+                   method: str, kind: str = "payment", plan_id: str | None = None, booking_id: str | None = None,
+                   reference: str | None = None, note: str | None = None) -> Payment:
+    """Money in (``payment``: front desk, accountant, managers) or back out (``refund``: owner or manager).
+    A refund cannot exceed what the customer (or the plan) has paid."""
+    ctx.require(*(CASHIERS if kind == "payment" else MANAGERS))
+    if kind not in ("payment", "refund"):
+        raise InvalidRequest("Unknown kind", code="invalid_kind")
+    if method not in PAYMENT_METHODS:
+        raise InvalidRequest("Unknown payment method", code="invalid_method")
+    _money(amount_vnd)
+    branch = load_branch(session, ctx, branch_id)
+    _customer(session, ctx, customer_id)
+    if plan_id is not None:
+        plan = _plan(session, ctx, plan_id)
+        if plan.customer_id != customer_id:
+            raise InvalidRequest("That plan belongs to another customer", code="plan_other_customer")
+        if kind == "payment" and plan.status not in ("accepted", "completed"):
+            raise Conflict("Accept the plan before taking payments for it", code="plan_not_accepted")
+    if booking_id is not None:
+        booking = session.get(Booking, booking_id)
+        if booking is None or booking.organization_id != ctx.organization_id or booking.customer_id != customer_id:
+            raise NotFound("Booking not found")
+    if kind == "refund":
+        paid = balances(session, ctx.organization_id, [customer_id]).get(customer_id, {"paid": 0})["paid"]
+        if plan_id is not None:
+            paid = min(paid, _plan_paid(session, [plan_id])[plan_id])
+        if amount_vnd > paid:
+            raise Conflict("Cannot refund more than was paid", code="refund_exceeds_paid", details={"paid_vnd": paid})
+    now = timeutil.now()
+    year = now.astimezone(timeutil.zone(branch.timezone)).year
+    payment = Payment(
+        organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer_id, plan_id=plan_id,
+        booking_id=booking_id, kind=kind, method=method, amount_vnd=amount_vnd,
+        receipt_no=_next_number(session, ctx.organization_id, "PT" if kind == "payment" else "PC", year),
+        reference=_clean(reference, 100), note=_clean(note, 500), received_at=now, received_by_user_id=ctx.user_id,
+    )
+    session.add(payment)
+    session.commit()
+    return payment
+
+
+def _payment(session: Session, ctx: TenantContext, payment_id: str) -> Payment:
+    payment = session.get(Payment, payment_id)
+    if payment is None or payment.organization_id != ctx.organization_id:
+        raise NotFound("Payment not found", code="payment_not_found")
+    ctx.check_branch(payment.branch_id)
+    return payment
+
+
+def void_payment(session: Session, ctx: TenantContext, payment_id: str, reason: str | None) -> Payment:
+    """Cancel a receipt entered by mistake (owner or manager), before the drawer is closed. The number
+    stays used and the receipt is kept, marked void, so the sequence has no gaps."""
+    ctx.require(*MANAGERS)
+    payment = _payment(session, ctx, payment_id)
+    reason = _clean(reason, 500)
+    if not reason:
+        raise InvalidRequest("Say why the receipt is cancelled", code="void_reason_required")
+    if payment.voided_at is not None:
+        raise Conflict("This receipt is already cancelled", code="payment_voided")
+    if payment.cash_closing_id is not None:
+        raise Conflict("The drawer with this receipt is closed: make a refund instead", code="payment_in_closed_drawer")
+    payment.voided_at = timeutil.now()
+    payment.voided_by_user_id = ctx.user_id
+    payment.void_reason = reason
+    session.commit()
+    return payment
+
+
+def confirm_payment(session: Session, ctx: TenantContext, payment_id: str) -> Payment:
+    """Seen on the bank / card / e-wallet statement."""
+    ctx.require(*CASHIERS)
+    payment = _payment(session, ctx, payment_id)
+    if payment.method == "cash":
+        raise InvalidRequest("Cash is checked when the drawer is closed", code="cash_not_confirmed")
+    if payment.voided_at is not None:
+        raise Conflict("This receipt is cancelled", code="payment_voided")
+    if payment.confirmed_at is None:
+        payment.confirmed_at = timeutil.now()
+        payment.confirmed_by_user_id = ctx.user_id
+        session.commit()
+    return payment
+
+
+def _user_names(session: Session, ids: set) -> dict[str, str]:
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return dict(session.execute(select(User.id, User.full_name).where(User.id.in_(ids))).all())
+
+
+def payments_out(session: Session, payments: list[Payment]) -> list[dict]:
+    customers = dict(session.execute(select(Customer.id, Customer.full_name).where(
+        Customer.id.in_({p.customer_id for p in payments}))).all()) if payments else {}
+    plans = dict(session.execute(select(TreatmentPlan.id, TreatmentPlan.title).where(
+        TreatmentPlan.id.in_({p.plan_id for p in payments if p.plan_id}))).all()) if payments else {}
+    users = _user_names(session, {u for p in payments for u in (p.received_by_user_id, p.voided_by_user_id)})
+    return [{
+        "id": p.id, "receipt_no": p.receipt_no, "kind": p.kind, "method": p.method, "amount_vnd": p.amount_vnd,
+        "customer_id": p.customer_id, "customer_name": customers.get(p.customer_id),
+        "plan_id": p.plan_id, "plan_title": plans.get(p.plan_id), "booking_id": p.booking_id,
+        "reference": p.reference, "note": p.note, "received_at": p.received_at,
+        "received_by": users.get(p.received_by_user_id), "confirmed_at": p.confirmed_at,
+        "closed": p.cash_closing_id is not None, "voided_at": p.voided_at,
+        "voided_by": users.get(p.voided_by_user_id), "void_reason": p.void_reason,
+    } for p in payments]
+
+
+def _signed(p: Payment) -> int:
+    return p.amount_vnd if p.kind == "payment" else -p.amount_vnd
+
+
+def day_summary(session: Session, ctx: TenantContext, branch_id: str, day: date) -> dict:
+    """One day at the front desk: money collected by method, and the work done that day (owed)."""
+    ctx.require(*CASHIERS)
+    branch = load_branch(session, ctx, branch_id)
+    start, end = timeutil.range_bounds(day, day, branch.timezone)
+    payments = session.execute(select(Payment).where(Payment.branch_id == branch_id, Payment.received_at >= start,
+                                                     Payment.received_at < end)
+                               .order_by(Payment.received_at.desc())).scalars().all()
+    live = [p for p in payments if p.voided_at is None]
+    by_method = {m: sum(_signed(p) for p in live if p.method == m) for m in PAYMENT_METHODS}
+    booked = session.execute(select(func.coalesce(func.sum(func.coalesce(Booking.charged_vnd, Booking.price_vnd)), 0))
+                             .where(Booking.branch_id == branch_id, Booking.status == "completed",
+                                    Booking.start_at >= start, Booking.start_at < end,
+                                    Booking.id.not_in(_linked_bookings()))).scalar_one()
+    plan_work = session.execute(
+        select(func.coalesce(func.sum(TreatmentPlanItem.unit_price_vnd * TreatmentPlanItem.quantity
+                                      - TreatmentPlanItem.discount_vnd), 0))
+        .join(TreatmentPlan, TreatmentPlan.id == TreatmentPlanItem.plan_id)
+        .where(TreatmentPlan.branch_id == branch_id, TreatmentPlanItem.status == "done",
+               TreatmentPlanItem.done_at >= start, TreatmentPlanItem.done_at < end)).scalar_one()
+    return {
+        "day": day, "collected_vnd": sum(by_method.values()), "by_method": by_method,
+        "refunds_vnd": sum(p.amount_vnd for p in live if p.kind == "refund"),
+        "receipts": len([p for p in live if p.kind == "payment"]), "voided": len(payments) - len(live),
+        "work_done_vnd": int(booked) + int(plan_work), "work_bookings_vnd": int(booked), "work_plans_vnd": int(plan_work),
+        "unconfirmed": len([p for p in live if p.method != "cash" and p.confirmed_at is None]),
+        "expenses_vnd": int(session.execute(select(func.coalesce(func.sum(Expense.amount_vnd), 0)).where(
+            Expense.branch_id == branch_id, Expense.voided_at.is_(None), Expense.paid_at >= start,
+            Expense.paid_at < end)).scalar_one()),
+        "payments": payments_out(session, payments),
+    }
+
+
+def receipt(session: Session, ctx: TenantContext, payment_id: str) -> dict:
+    """What goes on the printed receipt (biên nhận): not a VAT invoice."""
+    ctx.require(*CASHIERS)
+    payment = _payment(session, ctx, payment_id)
+    branch = session.get(Branch, payment.branch_id)
+    org = session.get(Organization, payment.organization_id)
+    customer = session.get(Customer, payment.customer_id)
+    out = payments_out(session, [payment])[0]
+    plan = None
+    if payment.plan_id:
+        p = session.get(TreatmentPlan, payment.plan_id)
+        figures = _plans_for(session, [p], timeutil.local_today(branch.timezone))[p.id]["figures"]
+        plan = {"title": p.title, "value_vnd": figures["value_vnd"], "paid_vnd": figures["paid_vnd"],
+                "remaining_vnd": figures["remaining_vnd"]}
+    balance = balances(session, ctx.organization_id, [customer.id]).get(customer.id, {"balance": 0})["balance"]
+    return {**out, "amount_in_words": amount_in_words(payment.amount_vnd), "spa_name": org.name,
+            "branch_name": branch.name, "branch_address": branch.address, "branch_phone": branch.phone,
+            "customer_phone": customer.phone, "plan": plan, "balance_after_vnd": balance}
+
+
+# ------------------------------------------------------------------ customer account and debts
+
+
+def customer_account(session: Session, ctx: TenantContext, customer_id: str) -> dict:
+    """Everything owed and paid by one customer: plans, work done, receipts, balance."""
+    ctx.require(*VIEWERS)
+    customer = _customer(session, ctx, customer_id)
+    branch_tz = "Asia/Ho_Chi_Minh"
+    plans = session.execute(select(TreatmentPlan).where(TreatmentPlan.customer_id == customer.id)
+                            .order_by(TreatmentPlan.created_at.desc())).scalars().all()
+    if plans:
+        branch_tz = session.get(Branch, plans[0].branch_id).timezone
+    today = timeutil.local_today(branch_tz)
+    data = _plans_for(session, plans, today)
+    figures = balances(session, ctx.organization_id, [customer.id]).get(customer.id, {"charged": 0, "paid": 0, "balance": 0})
+
+    services = dict(session.execute(select(Service.id, Service.name)
+                                    .where(Service.organization_id == ctx.organization_id)).all())
+    bookings = session.execute(select(Booking).where(Booking.customer_id == customer.id, Booking.status == "completed",
+                                                     Booking.id.not_in(_linked_bookings()))
+                               .order_by(Booking.start_at.desc()).limit(100)).scalars().all()
+    names = _employee_names(session, {b.employee_id for b in bookings})
+    history = [{"type": "visit", "at": b.start_at, "description": services.get(b.service_id),
+                "employee_name": names.get(b.employee_id),
+                "amount_vnd": b.charged_vnd if b.charged_vnd is not None else b.price_vnd, "booking_id": b.id}
+               for b in bookings]
+    plan_titles = {p.id: p.title for p in plans}
+    for p in plans:
+        for item in data[p.id]["items"]:
+            if item.status == "done":
+                history.append({"type": "plan_work", "at": item.done_at,
+                                "description": f"{services.get(item.service_id)}"
+                                               + (f" · răng {item.tooth}" if item.tooth else ""),
+                                "plan_title": plan_titles[p.id], "amount_vnd": item.amount_vnd})
+    payments = session.execute(select(Payment).where(Payment.customer_id == customer.id)
+                               .order_by(Payment.received_at.desc()).limit(200)).scalars().all()
+    for row in payments_out(session, payments):
+        history.append({"type": row["kind"], "at": row["received_at"], **row})
+    history.sort(key=lambda r: r["at"], reverse=True)
+    overdue = sum(d["figures"]["overdue_vnd"] for d in data.values())
+    hide_phone = ctx.role in PERFORMERS
+    return {
+        "customer": {"id": customer.id, "full_name": customer.full_name,
+                     "phone": None if hide_phone else customer.phone},
+        "charged_vnd": figures["charged"], "paid_vnd": figures["paid"], "balance_vnd": figures["balance"],
+        "overdue_vnd": overdue,
+        "plans": [plan_out(session, p, data[p.id]) for p in plans],
+        "history": history[:200],
+    }
+
+
+def debts(session: Session, ctx: TenantContext, branch_id: str) -> dict:
+    """Customers who owe money (or have paid in advance) and have dealt with this branch."""
+    ctx.require(*CASHIERS)
+    branch = load_branch(session, ctx, branch_id)
+    today = timeutil.local_today(branch.timezone)
+    ids = set(session.execute(select(Booking.customer_id).where(Booking.branch_id == branch_id,
+                                                                Booking.status == "completed")).scalars())
+    ids |= set(session.execute(select(TreatmentPlan.customer_id).where(TreatmentPlan.branch_id == branch_id)).scalars())
+    ids |= set(session.execute(select(Payment.customer_id).where(Payment.branch_id == branch_id)).scalars())
+    figures = balances(session, ctx.organization_id, list(ids))
+    plans = session.execute(select(TreatmentPlan).where(TreatmentPlan.customer_id.in_(ids),
+                                                        TreatmentPlan.status.in_(("accepted", "completed")))
+                            ).scalars().all() if ids else []
+    plan_data = _plans_for(session, plans, today)
+    per_customer: dict[str, dict] = defaultdict(lambda: {"overdue_vnd": 0, "next_due": None, "plans": 0})
+    for p in plans:
+        f = plan_data[p.id]["figures"]
+        row = per_customer[p.customer_id]
+        row["overdue_vnd"] += f["overdue_vnd"]
+        row["plans"] += 1
+        if f["next_due"] and (row["next_due"] is None or f["next_due"]["day"] < row["next_due"]["day"]):
+            row["next_due"] = f["next_due"]
+    last_paid = dict(session.execute(select(Payment.customer_id, func.max(Payment.received_at)).where(
+        Payment.customer_id.in_(ids), Payment.kind == "payment", Payment.voided_at.is_(None))
+        .group_by(Payment.customer_id)).all()) if ids else {}
+    customers = {c.id: c for c in session.execute(select(Customer).where(Customer.id.in_(ids))).scalars()} if ids else {}
+    owing, credit = [], []
+    for cid, f in figures.items():
+        extra = per_customer.get(cid, {"overdue_vnd": 0, "next_due": None, "plans": 0})
+        row = {"customer_id": cid, "full_name": customers[cid].full_name, "phone": customers[cid].phone,
+               "balance_vnd": f["balance"], "overdue_vnd": min(extra["overdue_vnd"], max(f["balance"], 0)),
+               "next_due": extra["next_due"], "open_plans": extra["plans"], "last_payment_at": last_paid.get(cid)}
+        if f["balance"] > 0:
+            owing.append(row)
+        elif f["balance"] < 0:
+            credit.append(row)
+    owing.sort(key=lambda r: (-r["overdue_vnd"], -r["balance_vnd"]))
+    credit.sort(key=lambda r: r["balance_vnd"])
+    return {
+        "owing": owing, "credit": credit,
+        "owed_vnd": sum(r["balance_vnd"] for r in owing),
+        "overdue_vnd": sum(r["overdue_vnd"] for r in owing),
+        "overdue_customers": len([r for r in owing if r["overdue_vnd"] > 0]),
+        "credit_vnd": -sum(r["balance_vnd"] for r in credit),
+    }
+
+
+# ------------------------------------------------------------------ cash drawer
+
+
+def _open_payments(session: Session, branch_id: str) -> list[Payment]:
+    return session.execute(select(Payment).where(Payment.branch_id == branch_id, Payment.cash_closing_id.is_(None),
+                                                 Payment.voided_at.is_(None))
+                           .order_by(Payment.received_at)).scalars().all()
+
+
+def _open_expenses(session: Session, branch_id: str) -> list[Expense]:
+    """Cash paid out of the drawer (phase 2 expenses) since the last closing."""
+    return session.execute(select(Expense).where(Expense.branch_id == branch_id, Expense.method == "cash",
+                                                 Expense.cash_closing_id.is_(None), Expense.voided_at.is_(None))
+                           .order_by(Expense.paid_at)).scalars().all()
+
+
+def _last_closing(session: Session, branch_id: str) -> CashClosing | None:
+    return session.execute(select(CashClosing).where(CashClosing.branch_id == branch_id)
+                           .order_by(CashClosing.closed_at.desc()).limit(1)).scalar_one_or_none()
+
+
+def _drawer_figures(payments: list[Payment], expenses: list[Expense], last: CashClosing | None) -> dict:
+    cash_in = sum(p.amount_vnd for p in payments if p.method == "cash" and p.kind == "payment")
+    cash_out = sum(p.amount_vnd for p in payments if p.method == "cash" and p.kind == "refund")
+    cash_expenses = sum(e.amount_vnd for e in expenses)
+    opening = last.kept_cash_vnd if last else 0
+    return {
+        "opening_cash_vnd": opening, "cash_in_vnd": cash_in, "cash_out_vnd": cash_out,
+        "cash_expenses_vnd": cash_expenses, "expense_count": len(expenses),
+        "expected_cash_vnd": opening + cash_in - cash_out - cash_expenses,
+        "transfer_vnd": sum(_signed(p) for p in payments if p.method == "bank_transfer"),
+        "card_vnd": sum(_signed(p) for p in payments if p.method == "card"),
+        "ewallet_vnd": sum(_signed(p) for p in payments if p.method == "ewallet"),
+        "payment_count": len(payments),
+        "unconfirmed_count": len([p for p in payments if p.method != "cash" and p.confirmed_at is None]),
+    }
+
+
+def drawer(session: Session, ctx: TenantContext, branch_id: str) -> dict:
+    """What should be in the drawer now: opening cash + cash taken − cash refunded − cash expenses since
+    the last closing."""
+    ctx.require(*CASHIERS)
+    load_branch(session, ctx, branch_id)
+    last = _last_closing(session, branch_id)
+    payments = _open_payments(session, branch_id)
+    expenses = _open_expenses(session, branch_id)
+    users = _user_names(session, {e.recorded_by_user_id for e in expenses})
+    return {**_drawer_figures(payments, expenses, last), "since": last.closed_at if last else None,
+            "payments": payments_out(session, payments),
+            "expenses": [{"id": e.id, "voucher_no": e.voucher_no, "description": e.description,
+                          "category": e.category, "amount_vnd": e.amount_vnd, "paid_at": e.paid_at,
+                          "recorded_by": users.get(e.recorded_by_user_id)} for e in expenses],
+            "last_closing": closing_out(session, last) if last else None}
+
+
+def close_drawer(session: Session, ctx: TenantContext, branch_id: str, *, counted_cash_vnd: int, kept_cash_vnd: int,
+                 payment_count: int, note: str | None = None, expense_count: int | None = None) -> CashClosing:
+    """Count the drawer. ``payment_count`` is what the person saw: if a receipt came in meanwhile, they
+    recount. A difference needs a note. Receipts in a closed drawer can no longer be cancelled."""
+    ctx.require(*CASHIERS)
+    load_branch(session, ctx, branch_id)
+    _money(counted_cash_vnd, positive=False)
+    _money(kept_cash_vnd, positive=False)
+    if kept_cash_vnd > counted_cash_vnd:
+        raise InvalidRequest("Cannot keep more than was counted", code="kept_more_than_counted")
+    last = _last_closing(session, branch_id)
+    payments = _open_payments(session, branch_id)
+    expenses = _open_expenses(session, branch_id)
+    if len(payments) != payment_count or (expense_count is not None and len(expenses) != expense_count):
+        raise Conflict("Receipts changed while counting; check again", code="drawer_changed",
+                       details={"payment_count": len(payments), "expense_count": len(expenses)})
+    figures = _drawer_figures(payments, expenses, last)
+    figures.pop("expense_count")
+    note = _clean(note, 500)
+    if counted_cash_vnd != figures["expected_cash_vnd"] and not note:
+        raise InvalidRequest("Explain the difference", code="closing_note_required",
+                             details={"difference_vnd": counted_cash_vnd - figures["expected_cash_vnd"]})
+    closing = CashClosing(organization_id=ctx.organization_id, branch_id=branch_id, closed_at=timeutil.now(),
+                          closed_by_user_id=ctx.user_id, period_start=last.closed_at if last else None,
+                          counted_cash_vnd=counted_cash_vnd, kept_cash_vnd=kept_cash_vnd, note=note,
+                          **{k: v for k, v in figures.items()})
+    session.add(closing)
+    session.flush()
+    for p in payments:
+        p.cash_closing_id = closing.id
+    for e in expenses:
+        e.cash_closing_id = closing.id
+    session.commit()
+    return closing
+
+
+def closing_out(session: Session, c: CashClosing) -> dict:
+    by = _user_names(session, {c.closed_by_user_id})
+    return {
+        "id": c.id, "closed_at": c.closed_at, "closed_by": by.get(c.closed_by_user_id), "period_start": c.period_start,
+        "opening_cash_vnd": c.opening_cash_vnd, "cash_in_vnd": c.cash_in_vnd, "cash_out_vnd": c.cash_out_vnd,
+        "cash_expenses_vnd": c.cash_expenses_vnd,
+        "expected_cash_vnd": c.expected_cash_vnd, "counted_cash_vnd": c.counted_cash_vnd,
+        "difference_vnd": c.difference_vnd, "kept_cash_vnd": c.kept_cash_vnd,
+        "handed_over_vnd": c.counted_cash_vnd - c.kept_cash_vnd, "transfer_vnd": c.transfer_vnd,
+        "card_vnd": c.card_vnd, "ewallet_vnd": c.ewallet_vnd, "payment_count": c.payment_count,
+        "unconfirmed_count": c.unconfirmed_count, "note": c.note,
+    }
+
+
+def closings(session: Session, ctx: TenantContext, branch_id: str, limit: int = 30) -> list[dict]:
+    ctx.require(*CASHIERS)
+    load_branch(session, ctx, branch_id)
+    rows = session.execute(select(CashClosing).where(CashClosing.branch_id == branch_id)
+                           .order_by(CashClosing.closed_at.desc()).limit(limit)).scalars().all()
+    return [closing_out(session, c) for c in rows]
+
+
+# ------------------------------------------------------------------ daily report facts
+
+
+def report_facts(session: Session, branch: Branch, day: date) -> dict:
+    """Money lines of the evening report: collected today, overdue debts, a drawer left open."""
+    start, end = timeutil.range_bounds(day, day, branch.timezone)
+    live = session.execute(select(Payment).where(Payment.branch_id == branch.id, Payment.voided_at.is_(None),
+                                                 Payment.received_at >= start, Payment.received_at < end)).scalars().all()
+    by_method = {m: sum(_signed(p) for p in live if p.method == m) for m in PAYMENT_METHODS}
+    oldest_open = session.execute(select(func.min(Payment.received_at)).where(
+        Payment.branch_id == branch.id, Payment.cash_closing_id.is_(None), Payment.voided_at.is_(None),
+        Payment.method == "cash")).scalar_one()
+    closings_today = session.execute(select(CashClosing).where(CashClosing.branch_id == branch.id,
+                                                               CashClosing.closed_at >= start,
+                                                               CashClosing.closed_at < end)).scalars().all()
+    ids = set(session.execute(select(TreatmentPlan.customer_id).where(
+        TreatmentPlan.branch_id == branch.id, TreatmentPlan.status.in_(("accepted", "completed")))).scalars())
+    overdue_customers, overdue_vnd = 0, 0
+    if ids:
+        plans = session.execute(select(TreatmentPlan).where(TreatmentPlan.customer_id.in_(ids),
+                                                            TreatmentPlan.status.in_(("accepted", "completed")))
+                                ).scalars().all()
+        data = _plans_for(session, plans, day)
+        per: dict[str, int] = defaultdict(int)
+        for p in plans:
+            per[p.customer_id] += data[p.id]["figures"]["overdue_vnd"]
+        owed = balances(session, branch.organization_id, list(per))
+        for cid, amount in per.items():
+            amount = min(amount, max(owed.get(cid, {"balance": 0})["balance"], 0))
+            if amount > 0:
+                overdue_customers += 1
+                overdue_vnd += amount
+    return {
+        "collected_vnd": sum(by_method.values()), "collected_by_method": by_method,
+        # ISO text: the facts are stored as JSON.
+        "drawer_open_since": oldest_open.astimezone(timeutil.zone(branch.timezone)).date().isoformat()
+        if oldest_open is not None and oldest_open < start else None,
+        "drawer_difference_vnd": sum(c.difference_vnd for c in closings_today),
+        "overdue_customers": overdue_customers, "overdue_vnd": overdue_vnd,
+    }

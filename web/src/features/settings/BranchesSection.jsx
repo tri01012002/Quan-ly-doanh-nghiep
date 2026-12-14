@@ -1,0 +1,186 @@
+import { useEffect, useState } from 'react'
+
+import { api } from '../../lib/api.js'
+import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, useAction, useLoad } from './common.jsx'
+
+const TIMEZONES = [
+  ['Asia/Ho_Chi_Minh', 'Việt Nam (GMT+7)'],
+  ['Asia/Bangkok', 'Thái Lan, Campuchia, Lào (GMT+7)'],
+  ['Asia/Singapore', 'Singapore, Malaysia (GMT+8)'],
+  ['Asia/Tokyo', 'Nhật Bản (GMT+9)'],
+  ['Asia/Seoul', 'Hàn Quốc (GMT+9)'],
+  ['Australia/Sydney', 'Úc – Sydney'],
+  ['America/Los_Angeles', 'Mỹ – Bờ Tây'],
+]
+const tzLabel = (tz) => TIMEZONES.find(([k]) => k === tz)?.[1] || tz
+
+function SpaNameCard({ isOwner }) {
+  const [org, error, reload] = useLoad(() => api('/organization'), [])
+  const [name, setName] = useState('')
+  const [saved, setSaved] = useState(false)
+  const { busy, error: actionError, setError, run } = useAction()
+  useEffect(() => { if (org) setName(org.name) }, [org])
+
+  const save = () => run(async () => {
+    await api('/organization', { method: 'PATCH', body: { name: name.trim() } })
+    await reload()
+    setSaved(true)
+    setTimeout(() => setSaved(false), 2500)
+  })
+
+  return (
+    <Card className="mb-6 p-4">
+      <ErrorBanner error={error || actionError} onClose={actionError ? () => setError(null) : undefined} />
+      <div className="flex items-end gap-3">
+        <div className="max-w-md flex-1">
+          <Field label="Tên spa" hint={`AI tự giới thiệu: “Dạ em là trợ lý ảo của ${name.trim() || '…'} ạ.” Tên này cũng hiện trên khung chat website.`}>
+            <input className={inputClass} value={name} disabled={!isOwner || !org} maxLength={200}
+                   onChange={(e) => setName(e.target.value)} />
+          </Field>
+        </div>
+        {isOwner && (
+          <Button variant="primary" disabled={busy || !org || !name.trim() || name.trim() === org.name} onClick={save}>
+            Lưu
+          </Button>
+        )}
+        {saved && <span className="pb-2 text-sm text-emerald-700">Đã lưu</span>}
+      </div>
+    </Card>
+  )
+}
+
+function BranchDialog({ branch, isOwner, onClose, onSaved }) {
+  const creating = !branch
+  const [form, setForm] = useState({
+    name: branch?.name || '', address: branch?.address || '', phone: branch?.phone || '',
+    google_review_url: branch?.google_review_url || '',
+    timezone: branch?.timezone || 'Asia/Ho_Chi_Minh',
+  })
+  const { busy, error, setError, run } = useAction()
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
+
+  const save = () => run(async () => {
+    const body = { name: form.name.trim(), address: form.address.trim() || null, phone: form.phone.trim() || null }
+    if (isOwner && (creating || form.timezone !== branch.timezone)) body.timezone = form.timezone
+    if (!creating) body.google_review_url = form.google_review_url.trim() || null
+    const saved = creating
+      ? await api('/branches', { method: 'POST', body })
+      : await api(`/branches/${branch.id}`, { method: 'PATCH', body })
+    onSaved(saved)
+  })
+
+  return (
+    <Modal
+      title={creating ? 'Thêm chi nhánh' : `Sửa chi nhánh · ${branch.name}`}
+      onClose={onClose}
+      footer={<>
+        <Button variant="ghost" onClick={onClose}>Thôi</Button>
+        <Button variant="primary" disabled={busy || !form.name.trim()} onClick={save}>{creating ? 'Thêm' : 'Lưu'}</Button>
+      </>}
+    >
+      <Field label="Tên chi nhánh">
+        <input className={inputClass} value={form.name} onChange={set('name')} maxLength={200} placeholder="VD: Quận 1" />
+      </Field>
+      <Field label="Địa chỉ" hint="AI dùng để chỉ đường cho khách đặt lịch tại chi nhánh này.">
+        <input className={inputClass} value={form.address} onChange={set('address')} maxLength={500}
+               placeholder="VD: 12 Lê Lợi, P. Bến Nghé, Quận 1, TP.HCM" />
+      </Field>
+      <Field label="Hotline" hint="Số cố định, di động hoặc 1900 đều được. AI đưa số này khi khách muốn gọi.">
+        <input className={inputClass} value={form.phone} onChange={set('phone')} maxLength={32} placeholder="VD: 028 3822 1234" />
+      </Field>
+      {!creating && (
+        <Field label="Link đánh giá Google" hint="Mời mọi khách đã chấm điểm sau lượt ghé (dù chấm cao hay thấp: Google cấm chỉ mời khách hài lòng). Lấy ở Google Business Profile → Xin đánh giá.">
+          <input className={inputClass} value={form.google_review_url} onChange={set('google_review_url')} maxLength={500}
+                 placeholder="https://g.page/r/.../review" />
+        </Field>
+      )}
+      <Field
+        label="Múi giờ"
+        hint={creating ? 'Giờ của ca làm và lịch hẹn tính theo múi giờ này.'
+          : 'Chỉ đổi được khi chi nhánh chưa có ca làm hay lịch hẹn nào.'}
+      >
+        <select className={inputClass} value={form.timezone} onChange={set('timezone')} disabled={!isOwner}>
+          {!TIMEZONES.some(([k]) => k === form.timezone) && <option value={form.timezone}>{form.timezone}</option>}
+          {TIMEZONES.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </Field>
+      <ErrorBanner error={error} onClose={() => setError(null)} />
+    </Modal>
+  )
+}
+
+export default function BranchesSection({ me, onBranchesChanged }) {
+  const isOwner = me.role === 'owner'
+  const [branches, error, reload] = useLoad(() => api('/branches', { params: { include_inactive: true } }), [])
+  const [editing, setEditing] = useState(null) // branch, or 'new'
+  const { busy, error: actionError, setError, run } = useAction()
+
+  const changed = async () => {
+    await reload()
+    onBranchesChanged?.()
+  }
+  const setActive = (branch, active) => run(async () => {
+    if (!active && !window.confirm(`Tắt chi nhánh “${branch.name}”? Sẽ không đặt được lịch mới ở đây; dữ liệu cũ vẫn giữ.`)) return
+    await api(`/branches/${branch.id}`, { method: 'PATCH', body: { is_active: active } })
+    await changed()
+  })
+
+  return (
+    <>
+      <SectionHeader
+        title="Spa & chi nhánh"
+        description="Tên spa, địa chỉ và hotline từng chi nhánh. AI dùng các thông tin này khi trả lời khách, nên hãy giữ cho đúng."
+      >
+        {isOwner && <Button variant="primary" onClick={() => setEditing('new')}>+ Thêm chi nhánh</Button>}
+      </SectionHeader>
+      <SpaNameCard isOwner={isOwner} />
+      <ErrorBanner error={error || actionError} onClose={actionError ? () => setError(null) : undefined} />
+      {!branches && <div className="text-sm text-slate-500">Đang tải…</div>}
+      {branches && (
+        <Card className="overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50">
+              <tr><Th>Chi nhánh</Th><Th>Địa chỉ & hotline</Th><Th>Trạng thái</Th><Th className="text-right">Thao tác</Th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {branches.map((b) => (
+                <tr key={b.id} className={b.is_active ? '' : 'text-slate-400'}>
+                  <Td>
+                    <div className="font-medium">{b.name}</div>
+                    <div className="text-xs text-slate-500">{tzLabel(b.timezone)}</div>
+                  </Td>
+                  <Td>
+                    <div>{b.address || <span className="text-amber-700">Chưa có địa chỉ</span>}</div>
+                    <div className="text-xs text-slate-500">{b.phone ? `Hotline ${b.phone}` : 'Chưa có hotline'}</div>
+                  </Td>
+                  <Td className="whitespace-nowrap"><StatusBadge active={b.is_active} on="Đang hoạt động" off="Đã tắt" /></Td>
+                  <Td className="whitespace-nowrap text-right">
+                    <div className="flex justify-end gap-2">
+                      {isOwner && b.is_active && <Button onClick={() => setEditing(b)}>Sửa</Button>}
+                      {isOwner && (b.is_active
+                        ? <Button variant="ghost" disabled={busy} onClick={() => setActive(b, false)}>Tắt</Button>
+                        : <Button disabled={busy} onClick={() => setActive(b, true)}>Bật lại</Button>)}
+                    </div>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+      <p className="mt-3 text-xs text-slate-500">
+        Tắt chi nhánh khi tạm đóng cửa hoặc chuyển đi. Cần hủy hoặc chuyển hết lịch hẹn sắp tới và tắt các kênh chat gắn với chi nhánh trước.
+        Lịch sử lịch hẹn, chấm công và báo cáo vẫn được giữ.
+      </p>
+      {editing && (
+        <BranchDialog
+          branch={editing === 'new' ? null : editing}
+          isOwner={isOwner}
+          onClose={() => setEditing(null)}
+          onSaved={async () => { setEditing(null); await changed() }}
+        />
+      )}
+    </>
+  )
+}

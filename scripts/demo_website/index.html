@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spa Hoa Mộc · website demo</title>
+<style>
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; color: #3f2d20; background: #fbf7f2; }
+  header { padding: 64px 24px 48px; text-align: center; background: #efe4d6; }
+  h1 { margin: 0 0 8px; font-size: 40px; font-weight: normal; letter-spacing: .02em; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 24px 120px; line-height: 1.6; }
+  .note { font: 13px/1.5 system-ui, sans-serif; background: #fff; border: 1px dashed #c9b49c; padding: 12px 14px; border-radius: 8px; }
+  button.cta { font: 15px system-ui, sans-serif; padding: 10px 18px; border: 0; border-radius: 999px; background: #7a4e2d; color: #fff; cursor: pointer; }
+  /* A careless site rule: the widget must not be affected by it. */
+  button, iframe { filter: none; }
+  * { box-sizing: content-box; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Spa Hoa Mộc</h1>
+  <p>Chăm sóc da · Massage · Triệt lông</p>
+  <button class="cta" type="button" id="chat-cta">Chat với chúng tôi</button>
+</header>
+<main>
+  <p class="note">
+    Trang demo giả làm website của spa, chạy ở tên miền khác (cổng 8090) để thử widget web chat nhúng từ hệ thống.
+    Mở với <code>?widget=&lt;mã widget&gt;&amp;api=&lt;địa chỉ hệ thống&gt;</code>; mặc định api là http://localhost:5173.
+  </p>
+  <h2>Dịch vụ nổi bật</h2>
+  <p>Chăm sóc da chuyên sâu, massage đá nóng, triệt lông công nghệ diode. Đặt lịch qua khung chat ở góc phải màn hình.</p>
+</main>
+<script>
+  // In a real website this is just the one <script> line from the Cấu hình screen.
+  (function () {
+    var q = new URLSearchParams(location.search)
+    var widget = q.get('widget')
+    var api = (q.get('api') || 'http://localhost:5173').replace(/\/$/, '')
+    if (!widget || !/^https?:\/\//.test(api)) return
+    var s = document.createElement('script')
+    s.src = api + '/api/v1/public/webchat/widget.js'
+    s.async = true
+    s.setAttribute('data-widget', widget)
+    document.body.appendChild(s)
+    document.getElementById('chat-cta').addEventListener('click', function () {
+      if (window.SpaWebchat) window.SpaWebchat.open()
+    })
+  })()
+</script>
+</body>
+</html>

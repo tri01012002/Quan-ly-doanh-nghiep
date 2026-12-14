@@ -1,0 +1,93 @@
+"""Availability search and bookings."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from fastapi import APIRouter, Response, status
+
+from spa.api.deps import ContextDep, SessionDep
+from spa.models import Booking
+from spa.schemas.api import BookingIn, BookingOut, CancelIn, ChargedIn, CompleteIn, RescheduleIn, SlotOut, VersionIn
+from spa.services import bookings
+
+router = APIRouter(tags=["bookings"])
+
+
+def _out(booking: Booking) -> BookingOut:
+    out = BookingOut.model_validate(booking)
+    out.status = bookings.effective_status(booking)
+    return out
+
+
+@router.get("/availability", response_model=list[SlotOut])
+def availability(branch_id: str, service_id: str, day: date, session: SessionDep, ctx: ContextDep,
+                 employee_id: str | None = None, customer_id: str | None = None,
+                 exclude_booking_id: str | None = None):
+    """Free start times for a service on a day, with the employees who can take each one.
+
+    ``exclude_booking_id``: ignore that booking's own time, to find where it could move.
+    """
+    return bookings.find_slots(session, ctx, branch_id=branch_id, service_id=service_id, day=day,
+                               employee_id=employee_id, customer_id=customer_id,
+                               exclude_booking_id=exclude_booking_id)
+
+
+@router.get("/bookings", response_model=list[BookingOut])
+def list_bookings(branch_id: str, start_day: date, end_day: date, session: SessionDep, ctx: ContextDep,
+                  employee_id: str | None = None, customer_id: str | None = None, status: str | None = None):
+    return [_out(b) for b in bookings.list_bookings(
+        session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day,
+        employee_id=employee_id, customer_id=customer_id, status=status)]
+
+
+@router.post("/bookings", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
+def create_booking(body: BookingIn, response: Response, session: SessionDep, ctx: ContextDep):
+    """Book (or hold) a slot. Retrying with the same idempotency_key returns the same booking (200)."""
+    booking, created = bookings.create_booking(session, ctx, **body.model_dump())
+    if not created:
+        response.status_code = status.HTTP_200_OK
+    return _out(booking)
+
+
+@router.get("/bookings/{booking_id}", response_model=BookingOut)
+def get_booking(booking_id: str, session: SessionDep, ctx: ContextDep):
+    return _out(bookings.get_booking(session, ctx, booking_id))
+
+
+@router.post("/bookings/{booking_id}/confirm", response_model=BookingOut)
+def confirm(booking_id: str, body: VersionIn, session: SessionDep, ctx: ContextDep):
+    return _out(bookings.confirm(session, ctx, booking_id, body.expected_version))
+
+
+@router.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
+def cancel(booking_id: str, body: CancelIn, session: SessionDep, ctx: ContextDep):
+    return _out(bookings.cancel(session, ctx, booking_id, body.reason, body.expected_version))
+
+
+@router.post("/bookings/{booking_id}/reschedule", response_model=BookingOut)
+def reschedule(booking_id: str, body: RescheduleIn, session: SessionDep, ctx: ContextDep):
+    return _out(bookings.reschedule(session, ctx, booking_id, expected_version=body.expected_version,
+                                    start_at=body.start_at, employee_id=body.employee_id))
+
+
+@router.post("/bookings/{booking_id}/check-in", response_model=BookingOut)
+def check_in(booking_id: str, session: SessionDep, ctx: ContextDep):
+    return _out(bookings.check_in(session, ctx, booking_id))
+
+
+@router.post("/bookings/{booking_id}/complete", response_model=BookingOut)
+def complete(booking_id: str, session: SessionDep, ctx: ContextDep, body: CompleteIn | None = None):
+    """Service done. Send ``charged_vnd`` when the customer paid something other than the list price."""
+    return _out(bookings.complete(session, ctx, booking_id, charged_vnd=body.charged_vnd if body else None))
+
+
+@router.post("/bookings/{booking_id}/charged", response_model=BookingOut)
+def set_charged(booking_id: str, body: ChargedIn, session: SessionDep, ctx: ContextDep):
+    """Correct what the customer paid for a completed booking (refused once its commission month is closed)."""
+    return _out(bookings.set_charged(session, ctx, booking_id, body.charged_vnd))
+
+
+@router.post("/bookings/{booking_id}/no-show", response_model=BookingOut)
+def no_show(booking_id: str, session: SessionDep, ctx: ContextDep):
+    return _out(bookings.mark_no_show(session, ctx, booking_id))

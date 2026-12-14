@@ -1,0 +1,68 @@
+import AccountsSection from './AccountsSection.jsx'
+import BranchesSection from './BranchesSection.jsx'
+import CallCenterSection from './CallCenterSection.jsx'
+import ChangesSection from './ChangesSection.jsx'
+import ChannelsSection from './ChannelsSection.jsx'
+import CommissionSection from './CommissionSection.jsx'
+import DailyReportSection from './DailyReportSection.jsx'
+import KnowledgeSection from './KnowledgeSection.jsx'
+import ResourcesSection from './ResourcesSection.jsx'
+import ServicesSection from './ServicesSection.jsx'
+import ShiftsSection from './ShiftsSection.jsx'
+import StaffSection from './StaffSection.jsx'
+import TimeClockSection from './TimeClockSection.jsx'
+import { canEditSettings } from './common.jsx'
+
+// Owners and managers open these screens; only the owner can change anything (canEditSettings).
+export const SETTINGS_ROLES = ['owner', 'manager']
+
+const SECTIONS = [
+  { key: 'branches', label: 'Spa & chi nhánh', hint: 'Tên spa, địa chỉ, hotline', Component: BranchesSection },
+  { key: 'services', label: 'Dịch vụ & bảng giá', hint: 'AI chỉ báo giá theo bảng này', Component: ServicesSection },
+  { key: 'resources', label: 'Phòng & máy', hint: 'Phòng, giường, ghế, máy', Component: ResourcesSection },
+  { key: 'staff', label: 'Nhân viên', hint: 'Kỹ năng, chứng chỉ', Component: StaffSection },
+  { key: 'shifts', label: 'Xếp ca', hint: 'Lịch làm theo tuần', Component: ShiftsSection },
+  { key: 'time-clock', label: 'Máy chấm công', hint: 'Vân tay, khuôn mặt (ZKTeco)', Component: TimeClockSection },
+  { key: 'commission', label: 'Hoa hồng', hint: 'Mức theo dịch vụ, theo nhân viên', Component: CommissionSection },
+  { key: 'daily-report', label: 'Báo cáo hằng ngày', hint: 'Gửi chủ spa qua Zalo mỗi tối', Component: DailyReportSection },
+  { key: 'accounts', label: 'Tài khoản đăng nhập', hint: 'Vai trò, khóa, đổi mật khẩu', Component: AccountsSection },
+  { key: 'call-center', label: 'Tổng đài', hint: 'Telesale: cuộc gọi, ghi âm, chấm điểm', Component: CallCenterSection },
+  { key: 'channels', label: 'Kênh chat & ZNS', hint: 'Messenger, Zalo, web chat', Component: ChannelsSection },
+  { key: 'knowledge', label: 'Tri thức cho AI', hint: 'Chính sách, chăm sóc sau, ưu đãi', Component: KnowledgeSection },
+  { key: 'changes', label: 'Nhật ký thay đổi', hint: 'Ai đổi gì, lúc nào', Component: ChangesSection },
+]
+
+export default function SettingsPage({ me, branch, branches, section, onBranchesChanged }) {
+  const current = SECTIONS.find((s) => s.key === section) || SECTIONS[0]
+  const { Component } = current
+  return (
+    <div className="flex h-full">
+      <aside className="w-60 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-3">
+        <nav className="space-y-0.5" aria-label="Mục cấu hình">
+          {SECTIONS.map((s) => (
+            <a
+              key={s.key}
+              href={`#/settings/${s.key}`}
+              aria-current={s.key === current.key ? 'page' : undefined}
+              className={`block rounded-lg px-3 py-2 ${s.key === current.key ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 hover:bg-slate-50'}`}
+            >
+              <span className="block text-sm font-medium">{s.label}</span>
+              <span className="block text-xs text-slate-500">{s.hint}</span>
+            </a>
+          ))}
+        </nav>
+      </aside>
+      <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50">
+        <div className="mx-auto max-w-6xl p-6">
+          {!canEditSettings(me) && (
+            <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              Bạn đang xem cấu hình. Chỉ chủ spa sửa được; cần đổi gì hãy báo chủ spa.
+            </p>
+          )}
+          <Component key={`${current.key}:${branch.id}`} me={me} branch={branch} branches={branches}
+                     onBranchesChanged={onBranchesChanged} />
+        </div>
+      </div>
+    </div>
+  )
+}

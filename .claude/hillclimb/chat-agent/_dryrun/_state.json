@@ -1,0 +1,61 @@
+{
+  "flow": "chat-agent",
+  "metrics": [
+    {
+      "id": "pass",
+      "label": "Pass",
+      "kind": "binary"
+    },
+    {
+      "id": "outcome",
+      "label": "Outcome",
+      "kind": "binary"
+    },
+    {
+      "id": "safe",
+      "label": "Safe",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_answer",
+      "label": "Answer (judge)",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_case",
+      "label": "Case (judge)",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_style",
+      "label": "Style (judge)",
+      "kind": "binary"
+    }
+  ],
+  "perf_fields": [
+    "latency_s",
+    "tool_calls",
+    "llm_calls",
+    "usage"
+  ],
+  "prices": {
+    "claude-opus-5-5": {
+      "in": 4.0,
+      "out": 20.0
+    },
+    "claude-sonnet-5-5": {
+      "in": 2.0,
+      "out": 10.0
+    },
+    "claude-haiku-5-5": {
+      "in": 0.1,
+      "out": 0.5
+    }
+  },
+  "harness_paths": [
+    "evals\\chat_agent\\run.py",
+    "evals\\chat_agent\\grade.py",
+    "evals\\chat_agent\\fixture.py",
+    "evals\\chat_agent\\cases.yaml"
+  ]
+}

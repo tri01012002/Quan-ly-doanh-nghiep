@@ -1,0 +1,84 @@
+"""FastAPI application entry point: uvicorn spa.main:app --reload"""
+
+from __future__ import annotations
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from spa import crypto, models  # noqa: F401  (models registers tables)
+from spa.api.routes import (
+    audit,
+    auth,
+    bookings,
+    calendar,
+    calls,
+    catalog,
+    channels,
+    commissions,
+    customers,
+    daily_report,
+    devices,
+    employees,
+    feedback,
+    finance,
+    stock,
+    profit,
+    invoices,
+    inbox,
+    knowledge,
+    leave,
+    reports,
+    schedule,
+    webchat,
+)
+from spa.config import DEV_SECRET_KEY, settings
+from spa.errors import DomainError
+
+
+def _check_production_settings() -> None:
+    crypto.check_keys()  # a malformed DATA_ENCRYPTION_KEYS fails here, not at the first webhook
+    if settings.ENVIRONMENT != "production":
+        return
+    if settings.SECRET_KEY == DEV_SECRET_KEY or len(settings.SECRET_KEY) < 32:
+        raise RuntimeError("Set a random SECRET_KEY of at least 32 characters in production")
+    if crypto.DEV_DATA_KEY in crypto.configured_keys():
+        raise RuntimeError("Set DATA_ENCRYPTION_KEYS in production (python scripts/rotate_secrets.py --new-key)")
+
+
+def create_app() -> FastAPI:
+    _check_production_settings()
+    app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.ALLOWED_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(DomainError)
+    async def _domain_error(_request: Request, exc: DomainError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
+        )
+
+    @app.get("/health", tags=["ops"])
+    def health() -> dict:
+        return {"status": "ok", "version": settings.APP_VERSION}
+
+    for module in (auth, calendar, catalog, employees, customers, schedule, bookings, reports, channels, inbox, knowledge,
+                   webchat, audit, commissions, daily_report, calls, devices, leave, feedback, finance,
+                   stock, profit, invoices):
+        app.include_router(module.router, prefix=settings.API_PREFIX)
+    # Time clocks call /iclock/* at the server root (their firmware fixes the path).
+    app.include_router(devices.iclock_router)
+    # Short links sent to customers: /f/<token> (feedback after a visit).
+    app.include_router(feedback.page_router)
+    # The invoice lookup printed on every e-invoice: /tra-cuu/<code>.
+    app.include_router(invoices.page_router)
+    return app
+
+
+app = create_app()

@@ -1,0 +1,269 @@
+"""Configuration change log.
+
+Every create/update/delete of a configuration record (prices, services, rooms and machines,
+staff, skills, shifts, logins, chat channels, AI knowledge, spa and branch details) is written
+to ``config_changes`` in the same transaction, by a ``before_flush`` hook: a new settings screen
+or script cannot forget to log. Who did it comes from the request's tenant context
+(``set_actor``); changes without one (setup, scripts, background jobs) are logged as the system.
+
+Collections replaced with bulk statements (an employee's skills, a service's room/machine
+needs) bypass the hook and are logged explicitly with ``note``.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import event, inspect, select
+from sqlalchemy.orm import Session
+
+from spa.db import new_id
+from spa.models import (
+    AttendanceDevice,
+    Branch,
+    CallAccount,
+    CallAgent,
+    CallScript,
+    Certification,
+    ChannelAccount,
+    CommissionPeriod,
+    CommissionRule,
+    ConfigChange,
+    DeviceUser,
+    ReportRecipient,
+    Employee,
+    KnowledgeArticle,
+    Membership,
+    Organization,
+    Resource,
+    InvoiceSetting,
+    Service,
+    Shift,
+    User,
+)
+from spa.tenancy import MANAGERS, TenantContext
+
+_ACTOR = "audit_actor"
+# Bookkeeping a device updates on every request: not a configuration change.
+DEVICE_STATUS = {"last_seen_at", "last_seen_ip", "rejected_count", "last_rejected_ip", "attlog_stamp"}
+SKIP = {"id", "organization_id", "created_at", "updated_at", "scope_key"} | DEVICE_STATUS
+SECRET = {"password_hash": "password", "access_token": "access_token", "signing_secret": "signing_secret",
+          "api_key_secret": "api_key_secret", "webhook_key": "webhook_key", "certificate_p12": "certificate",
+          "certificate_password": "certificate_password"}
+CHANGED = "(đã đổi)"
+
+# entity type shown in the log -> model
+TRACKED: dict[type, str] = {
+    Organization: "organization",
+    Branch: "branch",
+    Service: "service",
+    Resource: "resource",
+    Employee: "employee",
+    Certification: "certification",
+    Shift: "shift",
+    Membership: "account",
+    User: "account",
+    ChannelAccount: "channel",
+    KnowledgeArticle: "knowledge",
+    CommissionRule: "commission_rule",
+    CommissionPeriod: "commission_month",
+    ReportRecipient: "report_recipient",
+    CallAccount: "call_account",
+    CallAgent: "call_agent",
+    CallScript: "call_script",
+    AttendanceDevice: "attendance_device",
+    DeviceUser: "attendance_device_user",
+    InvoiceSetting: "invoice_settings",
+}
+# Changes a branch-limited manager may see besides their own branch's: shared by all branches.
+SHARED_TYPES = ("organization", "service", "knowledge", "invoice_settings")
+
+
+def set_actor(session: Session, ctx: TenantContext) -> None:
+    """Attribute this session's configuration changes to the signed-in user."""
+    session.info[_ACTOR] = (ctx.user_id, ctx.organization_id)
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    return value
+
+
+def _value(obj, key: str, value: Any) -> Any:
+    if key in SECRET:
+        return CHANGED if value else None
+    if key == "config_json" and isinstance(value, str):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return _plain(value)
+
+
+def _label(session: Session, obj) -> str:
+    if isinstance(obj, Service):
+        return f"{obj.name} ({obj.code})"
+    if isinstance(obj, Employee):
+        return obj.full_name
+    if isinstance(obj, Shift | Certification):
+        employee = session.get(Employee, obj.employee_id)
+        who = employee.full_name if employee else "?"
+        return f"{obj.name} · {who}" if isinstance(obj, Certification) else who
+    if isinstance(obj, Membership):
+        user = session.get(User, obj.user_id)
+        return f"{user.full_name} ({user.email})" if user else obj.user_id
+    if isinstance(obj, User):
+        return f"{obj.full_name} ({obj.email})"
+    if isinstance(obj, ChannelAccount):
+        return f"{obj.display_name} ({obj.channel})"
+    if isinstance(obj, KnowledgeArticle):
+        return obj.title
+    if isinstance(obj, CommissionRule):
+        role = "Người làm" if obj.role == "performer" else "Người bán"
+        service = session.get(Service, obj.service_id) if obj.service_id else None
+        employee = session.get(Employee, obj.employee_id) if obj.employee_id else None
+        return " · ".join([role, service.name if service else "mọi dịch vụ", employee.full_name if employee else "mọi nhân viên"])
+    if isinstance(obj, ReportRecipient):
+        user = session.get(User, obj.user_id)
+        return f"Nhận báo cáo Zalo · {user.full_name if user else obj.user_id}"
+    if isinstance(obj, CallAccount):
+        return f"Tổng đài {obj.display_name}"
+    if isinstance(obj, CallAgent):
+        employee = session.get(Employee, obj.employee_id)
+        return f"Mã tổng đài {obj.agent_ref} · {employee.full_name if employee else '?'}"
+    if isinstance(obj, CallScript):
+        return "Kịch bản chấm cuộc gọi"
+    if isinstance(obj, AttendanceDevice):
+        return f"Máy chấm công {obj.display_name} ({obj.serial_number})"
+    if isinstance(obj, DeviceUser):
+        employee = session.get(Employee, obj.employee_id)
+        return f"Mã máy chấm công {obj.pin} · {employee.full_name if employee else '?'}"
+    if isinstance(obj, InvoiceSetting):
+        return f"Hóa đơn & thuế · {obj.legal_name}"
+    if isinstance(obj, CommissionPeriod):
+        year, month = obj.month.split("-")
+        return f"Hoa hồng tháng {month}/{year}"
+    return getattr(obj, "name", None) or obj.id
+
+
+def _organization_id(session: Session, obj) -> str | None:
+    if isinstance(obj, Organization):
+        return obj.id
+    if isinstance(obj, User):
+        membership = session.execute(select(Membership.organization_id).where(Membership.user_id == obj.id)).first()
+        return membership[0] if membership else None
+    return getattr(obj, "organization_id", None)
+
+
+def _columns(obj) -> list[str]:
+    return [c.key for c in inspect(obj).mapper.column_attrs if c.key not in SKIP]
+
+
+def _entity_id(obj) -> str:
+    return obj.user_id if isinstance(obj, Membership) else obj.id
+
+
+def _add(session: Session, organization_id: str | None, *, branch_id, entity_type, entity_id, label, action, changes):
+    if not organization_id:
+        return
+    actor = session.info.get(_ACTOR)
+    user_id = actor[0] if actor and actor[1] == organization_id else None
+    actor_name = None
+    if user_id:
+        user = session.get(User, user_id)
+        actor_name = user.full_name if user else None
+    session.add(ConfigChange(
+        organization_id=organization_id, branch_id=branch_id, user_id=user_id, actor_name=actor_name,
+        entity_type=entity_type, entity_id=entity_id, entity_label=label[:300], action=action,
+        changes_json=json.dumps(changes, ensure_ascii=False, default=str),
+    ))
+
+
+def note(session: Session, organization_id: str, *, entity_type: str, entity_id: str, label: str,
+         changes: dict, branch_id: str | None = None) -> None:
+    """Log a change made with bulk statements (skills, a service's resource needs)."""
+    changes = {k: v for k, v in changes.items() if v[0] != v[1]}
+    if changes:
+        _add(session, organization_id, branch_id=branch_id, entity_type=entity_type, entity_id=entity_id,
+             label=label, action="update", changes=changes)
+
+
+def _branch_id(obj) -> str | None:
+    if isinstance(obj, Branch):
+        return obj.id
+    return getattr(obj, "branch_id", None)
+
+
+@event.listens_for(Session, "before_flush")
+def _record(session: Session, flush_context, instances) -> None:
+    with session.no_autoflush:
+        _record_changes(session)
+
+
+def _record_changes(session: Session) -> None:
+    for obj in list(session.new):
+        if type(obj) not in TRACKED:
+            continue
+        if getattr(obj, "id", None) is None:
+            obj.id = new_id()  # the log needs the id before the INSERT assigns it
+        for column in inspect(obj).mapper.columns:
+            # Plain defaults (status "planned", is_active True) would only be filled in by the
+            # INSERT: apply them now so the "create" entry shows them.
+            default = column.default
+            if default is not None and default.is_scalar and getattr(obj, column.key) is None:
+                setattr(obj, column.key, default.arg)
+        entity_type = TRACKED.get(type(obj))
+        if entity_type is None or isinstance(obj, User):
+            continue  # a new login is logged through its membership (role, branch)
+        changes = {k: [None, _value(obj, k, getattr(obj, k))] for k in _columns(obj) if getattr(obj, k) is not None}
+        _add(session, _organization_id(session, obj), branch_id=_branch_id(obj), entity_type=entity_type,
+             entity_id=_entity_id(obj) or "", label=_label(session, obj), action="create", changes=changes)
+    for obj in list(session.dirty):
+        entity_type = TRACKED.get(type(obj))
+        if entity_type is None or not session.is_modified(obj, include_collections=False):
+            continue
+        state = inspect(obj)
+        changes = {}
+        for key in _columns(obj):
+            history = state.attrs[key].load_history()
+            if not history.has_changes():
+                continue
+            before = history.deleted[0] if history.deleted else None
+            after = getattr(obj, key)
+            if before == after:
+                continue
+            name = SECRET.get(key, key)
+            changes[name] = [_value(obj, key, before), _value(obj, key, after)]
+            if key in SECRET:
+                changes[name] = [None, CHANGED]
+        if changes:
+            _add(session, _organization_id(session, obj), branch_id=_branch_id(obj), entity_type=entity_type,
+                 entity_id=_entity_id(obj), label=_label(session, obj), action="update", changes=changes)
+    for obj in list(session.deleted):
+        entity_type = TRACKED.get(type(obj))
+        if entity_type is None:
+            continue
+        changes = {k: [_value(obj, k, getattr(obj, k)), None] for k in _columns(obj) if getattr(obj, k) is not None}
+        _add(session, _organization_id(session, obj), branch_id=_branch_id(obj), entity_type=entity_type,
+             entity_id=_entity_id(obj), label=_label(session, obj), action="delete", changes=changes)
+
+
+def list_changes(session: Session, ctx: TenantContext, *, entity_type: str | None = None,
+                 entity_id: str | None = None, before_id: str | None = None, limit: int = 50) -> list[ConfigChange]:
+    """Newest first. Owners and managers only; a branch-limited manager sees their branch and
+    the settings shared by every branch (spa name, services and prices, AI knowledge)."""
+    ctx.require(*MANAGERS)
+    query = select(ConfigChange).where(ConfigChange.organization_id == ctx.organization_id)
+    if ctx.branch_id:
+        query = query.where((ConfigChange.branch_id == ctx.branch_id) | ConfigChange.entity_type.in_(SHARED_TYPES))
+    if entity_type:
+        query = query.where(ConfigChange.entity_type == entity_type)
+    if entity_id:
+        query = query.where(ConfigChange.entity_id == entity_id)
+    if before_id:
+        query = query.where(ConfigChange.id < before_id)
+    limit = max(1, min(limit, 200))
+    return list(session.execute(query.order_by(ConfigChange.id.desc()).limit(limit)).scalars())

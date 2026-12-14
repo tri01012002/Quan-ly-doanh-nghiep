@@ -1,0 +1,63 @@
+"""Background jobs. Run one worker next to the API:
+
+    python -m spa.jobs            # loop every 30 seconds
+    python -m spa.jobs --once     # one pass (cron / scheduled task)
+
+Each pass: expire stale holds, answer conversations left unanswered, queue
+booking reminders and feedback requests after visits, make the evening report once its time has come, fetch / transcribe / score
+call recordings, deliver the outbox. Every step is idempotent.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import time
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from spa import models  # noqa: F401  (registers tables)
+from spa.ai import runner
+from spa.db import SessionLocal
+from spa.models import Branch
+from spa.services import bookings, calls, daily_report, feedback, outbox, reminders
+
+logger = logging.getLogger("spa.jobs")
+
+
+def run_once(session: Session, senders: dict | None = None, llm=None) -> dict:
+    for branch_id in session.execute(select(Branch.id).where(Branch.is_active.is_(True))).scalars().all():
+        bookings.expire_stale_holds(session, branch_id)
+    session.commit()
+    answered = runner.process_pending(session, llm)
+    queued = reminders.enqueue_reminders(session)
+    asked = feedback.enqueue_requests(session)
+    reports_made = daily_report.run_due(session, llm)
+    call_work = calls.process_due(session, llm=llm if llm is not None else runner.get_llm())
+    delivered = outbox.dispatch_due(session, senders if senders is not None else outbox.default_senders())
+    return {"conversations_answered": answered, "reminders": queued, "feedback": asked, "daily_reports": reports_made,
+            "calls": call_work,
+            "outbox": delivered}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Spa background jobs")
+    parser.add_argument("--once", action="store_true", help="run one pass and exit")
+    parser.add_argument("--interval", type=int, default=30, help="seconds between passes")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO)
+    senders = outbox.default_senders()
+    while True:
+        try:
+            with SessionLocal() as session:
+                logger.info("jobs pass: %s", run_once(session, senders))
+        except Exception:
+            logger.exception("jobs pass failed")
+        if args.once:
+            break
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,818 @@
+"""Request and response models for the HTTP API."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+
+class _In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class _Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---- auth / setup
+class BootstrapIn(_In):
+    organization_name: str = Field(min_length=1, max_length=200)
+    branch_name: str = Field(min_length=1, max_length=200)
+    timezone: str = "Asia/Ho_Chi_Minh"
+    owner_email: str = Field(min_length=3, max_length=254)
+    owner_name: str = Field(min_length=1, max_length=200)
+    owner_password: str = Field(min_length=8, max_length=200)
+
+
+class LoginIn(_In):
+    email: str
+    password: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class MeOut(BaseModel):
+    user_id: str
+    organization_id: str
+    role: str
+    branch_id: str | None
+    employee_id: str | None
+
+
+class BranchIn(_In):
+    name: str = Field(min_length=1, max_length=200)
+    timezone: str = "Asia/Ho_Chi_Minh"
+    address: str | None = None
+    phone: str | None = None
+
+
+class BranchUpdate(_In):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    address: str | None = Field(default=None, max_length=500)
+    phone: str | None = Field(default=None, max_length=32)
+    google_review_url: str | None = Field(default=None, max_length=500)
+    timezone: str | None = None
+    is_active: bool | None = None
+
+
+class OrganizationIn(_In):
+    name: str = Field(min_length=1, max_length=200)
+
+
+class OrganizationOut(_Out):
+    id: str
+    name: str
+
+
+class ConfigChangeOut(BaseModel):
+    id: str
+    created_at: datetime
+    branch_id: str | None
+    user_id: str | None
+    actor_name: str | None
+    entity_type: str
+    entity_id: str
+    entity_label: str
+    action: str
+    changes: dict
+
+
+class BranchOut(_Out):
+    id: str
+    name: str
+    timezone: str
+    address: str | None
+    phone: str | None
+    google_review_url: str | None = None
+    is_active: bool
+
+
+class StaffAccountIn(_In):
+    email: str
+    full_name: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
+    role: str
+    branch_id: str | None = None
+    employee_id: str | None = None
+
+
+class StaffAccountUpdate(_In):
+    role: str | None = None
+    branch_id: str | None = None
+    active: bool | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=200)
+
+
+class StaffAccountOut(BaseModel):
+    user_id: str
+    email: str
+    full_name: str
+    role: str
+    branch_id: str | None
+    status: str
+    employee_id: str | None
+    employee_name: str | None
+
+
+class UserOut(_Out):
+    id: str
+    email: str
+    full_name: str
+    is_active: bool
+
+
+# ---- catalog
+class ServiceIn(_In):
+    code: str = Field(min_length=1, max_length=32)
+    name: str = Field(min_length=1, max_length=200)
+    category: str = "spa"
+    description: str | None = None
+    duration_minutes: int = Field(ge=5, le=600)
+    buffer_minutes: int = Field(default=0, ge=0, le=120)
+    price_vnd: int = Field(default=0, ge=0)
+    vat_rate: str | None = None
+    resource_types: list[str] = Field(default_factory=list, description="e.g. ['room'] or ['dental_chair']")
+
+
+class ServiceUpdate(_In):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    category: str | None = None
+    description: str | None = None
+    duration_minutes: int | None = Field(default=None, ge=5, le=600)
+    buffer_minutes: int | None = Field(default=None, ge=0, le=120)
+    price_vnd: int | None = Field(default=None, ge=0)
+    vat_rate: str | None = None
+    is_active: bool | None = None
+    resource_types: list[str] | None = None
+
+
+class ServiceOut(_Out):
+    id: str
+    code: str
+    name: str
+    category: str
+    description: str | None
+    duration_minutes: int
+    buffer_minutes: int
+    price_vnd: int
+    vat_rate: str | None = None
+    is_active: bool
+    resource_types: list[str] = []
+
+
+class ResourceIn(_In):
+    branch_id: str
+    name: str = Field(min_length=1, max_length=200)
+    resource_type: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9_]+$")
+
+
+class ResourceOut(_Out):
+    id: str
+    branch_id: str
+    name: str
+    resource_type: str
+    is_active: bool
+
+
+# ---- employees
+class EmployeeIn(_In):
+    branch_id: str
+    code: str = Field(min_length=1, max_length=32)
+    full_name: str = Field(min_length=1, max_length=200)
+    phone: str | None = None
+    department: str
+    job_title: str | None = None
+    hired_on: date | None = None
+    annual_leave_days: int = Field(default=12, ge=0, le=60)
+
+
+class EmployeeUpdate(_In):
+    branch_id: str | None = None
+    full_name: str | None = Field(default=None, min_length=1, max_length=200)
+    phone: str | None = None
+    department: str | None = None
+    job_title: str | None = None
+    hired_on: date | None = None
+    annual_leave_days: int | None = Field(default=None, ge=0, le=60)
+    is_active: bool | None = None
+
+
+class EmployeeOut(_Out):
+    id: str
+    branch_id: str
+    user_id: str | None
+    code: str
+    full_name: str
+    phone: str | None
+    department: str
+    job_title: str | None
+    hired_on: date | None
+    annual_leave_days: int
+    is_active: bool
+
+
+class SkillIn(_In):
+    service_id: str
+    level: int = Field(default=1, ge=1, le=3)
+
+
+class SkillOut(_Out):
+    service_id: str
+    level: int
+
+
+class CertificationIn(_In):
+    name: str = Field(min_length=1, max_length=200)
+    number: str | None = None
+    issued_on: date | None = None
+    expires_on: date | None = None
+
+
+class CertificationOut(_Out):
+    id: str
+    employee_id: str
+    name: str
+    number: str | None
+    issued_on: date | None
+    expires_on: date | None
+
+
+class ExpiringCertificationOut(CertificationOut):
+    employee_name: str
+
+
+# ---- customers
+class CustomerIn(_In):
+    full_name: str = Field(min_length=1, max_length=200)
+    phone: str
+    email: str | None = None
+    gender: str | None = None
+    date_of_birth: date | None = None
+    source: str = "other"
+    marketing_consent: bool = False
+    notes: str | None = None
+
+
+class CustomerUpdate(_In):
+    full_name: str | None = Field(default=None, min_length=1, max_length=200)
+    phone: str | None = None
+    email: str | None = None
+    gender: str | None = None
+    date_of_birth: date | None = None
+    source: str | None = None
+    marketing_consent: bool | None = None
+    do_not_contact: bool | None = None
+    notes: str | None = None
+
+
+class CustomerOut(_Out):
+    id: str
+    full_name: str
+    phone: str
+    email: str | None
+    gender: str | None
+    date_of_birth: date | None
+    source: str
+    marketing_consent: bool
+    do_not_contact: bool
+    consent_updated_at: datetime | None
+    notes: str | None
+    created_at: datetime
+
+
+# ---- shifts / attendance
+class ShiftIn(_In):
+    employee_id: str
+    start_at: AwareDatetime
+    end_at: AwareDatetime
+    note: str | None = None
+
+
+class ShiftBatchIn(_In):
+    shifts: list[ShiftIn] = Field(min_length=1, max_length=500)
+
+
+class ShiftOut(_Out):
+    id: str
+    branch_id: str
+    employee_id: str
+    start_at: datetime
+    end_at: datetime
+    status: str
+    note: str | None
+
+
+class AttendanceIn(_In):
+    employee_id: str | None = Field(default=None, description="Omit to check yourself in")
+    # "device" is only ever set by a time clock itself (/iclock), never claimed through this endpoint.
+    method: str = Field(default="app", pattern="^(app|manual)$")
+    at: AwareDatetime | None = Field(default=None, description="Managers only: record a past time")
+    note: str | None = None
+
+
+class AttendanceOut(_Out):
+    id: str
+    employee_id: str
+    shift_id: str | None
+    check_in_at: datetime
+    check_out_at: datetime | None
+    method: str
+    late_minutes: int
+    early_leave_minutes: int
+    note: str | None
+
+
+# ---- bookings
+class BookingIn(_In):
+    branch_id: str
+    customer_id: str
+    service_id: str
+    start_at: AwareDatetime
+    employee_id: str | None = Field(default=None, description="Omit to let the engine pick the least-booked qualified employee")
+    hold: bool = Field(default=False, description="Reserve for a few minutes until confirmed (AI agents, phone sales)")
+    channel: str = "other"
+    sales_employee_id: str | None = None
+    note: str | None = None
+    idempotency_key: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+
+
+class RescheduleIn(_In):
+    expected_version: int = Field(ge=1)
+    start_at: AwareDatetime
+    employee_id: str | None = None
+
+
+class VersionIn(_In):
+    expected_version: int | None = Field(default=None, ge=1)
+
+
+class CancelIn(VersionIn):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class BookingOut(_Out):
+    id: str
+    branch_id: str
+    customer_id: str
+    service_id: str
+    employee_id: str
+    start_at: datetime
+    end_at: datetime
+    status: str
+    hold_expires_at: datetime | None
+    channel: str
+    sales_employee_id: str | None
+    price_vnd: int
+    charged_vnd: int | None
+    version: int
+    note: str | None
+    cancel_reason: str | None
+    created_at: datetime
+
+
+class SlotEmployee(BaseModel):
+    id: str
+    full_name: str
+
+
+class SlotOut(BaseModel):
+    start_at: datetime
+    end_at: datetime
+    employees: list[SlotEmployee]
+
+
+# ---- commission
+
+class CompleteIn(_In):
+    # What the customer actually paid, if not the list price (discounts, add-ons).
+    charged_vnd: int | None = Field(default=None, ge=0)
+
+
+class ChargedIn(_In):
+    charged_vnd: int = Field(ge=0)
+
+
+class CommissionRuleIn(_In):
+    role: Literal["performer", "seller"]
+    kind: Literal["percent", "fixed"]
+    service_id: str | None = None
+    employee_id: str | None = None
+    percent: float | None = Field(default=None, ge=0, le=100)
+    amount_vnd: int | None = Field(default=None, ge=0)
+
+
+class CommissionRuleOut(BaseModel):
+    id: str
+    role: str
+    service_id: str | None
+    employee_id: str | None
+    kind: str
+    percent: float | None
+    amount_vnd: int | None
+    updated_at: datetime
+
+
+class CommissionMonthIn(_In):
+    branch_id: str
+    month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+# ---- daily report
+
+class DailyReportSettingsIn(_In):
+    enabled: bool | None = None
+    time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+# ---- call centre
+
+class CallAccountIn(_In):
+    branch_id: str
+    provider: Literal["stringee", "generic"]
+    display_name: str = Field(min_length=1, max_length=200)
+    signing_secret: str | None = Field(default=None, max_length=500)
+    api_key_sid: str | None = Field(default=None, max_length=128)
+    api_key_secret: str | None = Field(default=None, max_length=500)
+    recording_url_prefix: str | None = Field(default=None, max_length=300)
+    recording_retention_days: int = Field(default=90, ge=1, le=3650)
+    scoring_enabled: bool = True
+
+
+class CallAccountUpdate(_In):
+    display_name: str | None = Field(default=None, min_length=1, max_length=200)
+    signing_secret: str | None = Field(default=None, max_length=500)
+    api_key_sid: str | None = Field(default=None, max_length=128)
+    api_key_secret: str | None = Field(default=None, max_length=500)
+    recording_url_prefix: str | None = Field(default=None, max_length=300)
+    recording_retention_days: int | None = Field(default=None, ge=1, le=3650)
+    scoring_enabled: bool | None = None
+    is_active: bool | None = None
+
+
+class CallAgentIn(_In):
+    agent_ref: str = Field(min_length=1, max_length=128)
+    employee_id: str
+
+
+class CallScriptIn(_In):
+    criteria: list[dict] = Field(min_length=1, max_length=15)
+    min_talk_seconds: int = Field(ge=0, le=600)
+
+
+# ---- time clocks
+
+class AttendanceDeviceIn(_In):
+    branch_id: str
+    serial_number: str = Field(min_length=4, max_length=64)
+    display_name: str = Field(min_length=1, max_length=200)
+    allowed_ips: str | None = Field(default=None, max_length=500)
+
+
+class AttendanceDeviceUpdate(_In):
+    display_name: str | None = Field(default=None, min_length=1, max_length=200)
+    allowed_ips: str | None = Field(default=None, max_length=500)
+    is_active: bool | None = None
+
+
+class DeviceUserIn(_In):
+    pin: str = Field(min_length=1, max_length=32)
+    employee_id: str
+
+
+class LeaveIn(_In):
+    employee_id: str | None = None  # managers file for someone else; staff leave it empty
+    leave_type: str = Field(pattern="^(annual|sick|personal|unpaid)$")
+    start_day: date
+    end_day: date
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class LeaveDecision(_In):
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class FeedbackRatingIn(_In):
+    id: str
+    rating: int = Field(ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class FeedbackIn(_In):
+    ratings: list[FeedbackRatingIn] = Field(min_length=1, max_length=20)
+
+
+class FollowUpIn(_In):
+    note: str | None = Field(default=None, max_length=1000)
+
+
+# ---------------------------------------------------------------- finance (phase 1: money in)
+
+
+class PlanItemIn(_In):
+    service_id: str
+    quantity: int = Field(default=1, ge=1, le=100)
+    unit_price_vnd: int | None = Field(default=None, ge=0, le=10_000_000_000)
+    discount_vnd: int = Field(default=0, ge=0, le=10_000_000_000)
+    tooth: str | None = Field(default=None, max_length=64)
+    description: str | None = Field(default=None, max_length=200)
+
+
+class PlanItemUpdate(_In):
+    quantity: int | None = Field(default=None, ge=1, le=100)
+    unit_price_vnd: int | None = Field(default=None, ge=0, le=10_000_000_000)
+    discount_vnd: int | None = Field(default=None, ge=0, le=10_000_000_000)
+    tooth: str | None = Field(default=None, max_length=64)
+    description: str | None = Field(default=None, max_length=200)
+
+
+class PlanIn(_In):
+    branch_id: str
+    customer_id: str
+    title: str = Field(min_length=1, max_length=200)
+    doctor_employee_id: str | None = None
+    note: str | None = Field(default=None, max_length=2000)
+    items: list[PlanItemIn] = Field(min_length=1, max_length=50)
+
+
+class PlanUpdate(_In):
+    title: str | None = Field(default=None, max_length=200)
+    doctor_employee_id: str | None = None
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class PlanCancel(_In):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ItemDone(_In):
+    booking_id: str | None = None
+    employee_id: str | None = None
+    # {material_id: lot_id}: the implant / lot actually used.
+    lots: dict[str, str] | None = None
+
+
+class InstallmentIn(_In):
+    due_day: date
+    amount_vnd: int = Field(gt=0, le=10_000_000_000)
+    note: str | None = Field(default=None, max_length=200)
+
+
+class InstallmentsIn(_In):
+    installments: list[InstallmentIn] = Field(max_length=60)
+
+
+class PaymentIn(_In):
+    branch_id: str
+    customer_id: str
+    amount_vnd: int = Field(gt=0, le=10_000_000_000)
+    method: str = Field(pattern="^(cash|bank_transfer|card|ewallet)$")
+    kind: str = Field(default="payment", pattern="^(payment|refund)$")
+    plan_id: str | None = None
+    booking_id: str | None = None
+    reference: str | None = Field(default=None, max_length=100)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class VoidIn(_In):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ClosingIn(_In):
+    branch_id: str
+    counted_cash_vnd: int = Field(ge=0, le=10_000_000_000)
+    kept_cash_vnd: int = Field(default=0, ge=0, le=10_000_000_000)
+    payment_count: int = Field(ge=0)
+    expense_count: int | None = Field(default=None, ge=0)
+    note: str | None = Field(default=None, max_length=500)
+
+
+# ------------------------------------------------------------------ phase 2: money and goods out
+
+_METHOD = "^(cash|bank_transfer|card|ewallet)$"
+_CATEGORY = "^(rent|salary|utilities|marketing|supplies|equipment|maintenance|tax|bank_fee|supplier|other)$"
+_QTY = Field(gt=0, le=1_000_000_000)
+
+
+class SupplierIn(_In):
+    name: str = Field(min_length=1, max_length=200)
+    kind: str = Field(default="material", pattern="^(material|lab|other)$")
+    phone: str | None = Field(default=None, max_length=32)
+    tax_code: str | None = Field(default=None, max_length=20)
+    address: str | None = Field(default=None, max_length=500)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class SupplierUpdate(_In):
+    name: str | None = Field(default=None, max_length=200)
+    kind: str | None = Field(default=None, pattern="^(material|lab|other)$")
+    phone: str | None = Field(default=None, max_length=32)
+    tax_code: str | None = Field(default=None, max_length=20)
+    address: str | None = Field(default=None, max_length=500)
+    note: str | None = Field(default=None, max_length=500)
+    is_active: bool | None = None
+
+
+class ExpenseIn(_In):
+    branch_id: str
+    category: str = Field(pattern=_CATEGORY)
+    description: str = Field(min_length=1, max_length=500)
+    amount_vnd: int = Field(gt=0, le=10_000_000_000)
+    method: str = Field(pattern=_METHOD)
+    supplier_id: str | None = None
+    recurring_id: str | None = None
+    period: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    paid_on: date | None = None
+    reference: str | None = Field(default=None, max_length=100)
+    vat_vnd: int = Field(default=0, ge=0)
+
+
+class RecurringIn(_In):
+    branch_id: str
+    name: str = Field(min_length=1, max_length=200)
+    category: str = Field(pattern=_CATEGORY)
+    amount_vnd: int = Field(gt=0, le=10_000_000_000)
+    day_of_month: int = Field(ge=1, le=28)
+    method: str = Field(default="bank_transfer", pattern=_METHOD)
+    supplier_id: str | None = None
+
+
+class RecurringUpdate(_In):
+    name: str | None = Field(default=None, max_length=200)
+    amount_vnd: int | None = Field(default=None, gt=0, le=10_000_000_000)
+    day_of_month: int | None = Field(default=None, ge=1, le=28)
+    method: str | None = Field(default=None, pattern=_METHOD)
+    is_active: bool | None = None
+
+
+class MaterialIn(_In):
+    code: str = Field(min_length=1, max_length=32)
+    name: str = Field(min_length=1, max_length=200)
+    unit: str = Field(min_length=1, max_length=32)
+    category: str = Field(default="consumable", pattern="^(consumable|drug|implant|orthodontic|prosthetic|other)$")
+    track_lots: bool = False
+    min_stock: float = Field(default=0, ge=0, le=1_000_000_000)
+
+
+class MaterialUpdate(_In):
+    name: str | None = Field(default=None, max_length=200)
+    unit: str | None = Field(default=None, max_length=32)
+    category: str | None = Field(default=None, pattern="^(consumable|drug|implant|orthodontic|prosthetic|other)$")
+    track_lots: bool | None = None
+    min_stock: float | None = Field(default=None, ge=0, le=1_000_000_000)
+    is_active: bool | None = None
+
+
+class NormIn(_In):
+    material_id: str
+    quantity: float = _QTY
+
+
+class NormsIn(_In):
+    materials: list[NormIn] = Field(max_length=50)
+
+
+class ReceiptLineIn(_In):
+    material_id: str
+    quantity: float = _QTY
+    unit_cost_vnd: int = Field(ge=0, le=10_000_000_000)
+    lot_no: str | None = Field(default=None, max_length=64)
+    expiry_day: date | None = None
+
+
+class GoodsReceiptIn(_In):
+    branch_id: str
+    supplier_id: str
+    invoice_no: str | None = Field(default=None, max_length=64)
+    note: str | None = Field(default=None, max_length=500)
+    vat_vnd: int = Field(default=0, ge=0)
+    lines: list[ReceiptLineIn] = Field(min_length=1, max_length=100)
+
+
+class UseIn(_In):
+    branch_id: str
+    material_id: str
+    quantity: float = _QTY
+    lot_id: str | None = None
+    customer_id: str | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
+class CountIn(_In):
+    branch_id: str
+    material_id: str
+    counted: float = Field(ge=0, le=1_000_000_000)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class WriteOffIn(_In):
+    lot_id: str
+    quantity: float = _QTY
+    reason: str = Field(pattern="^(damaged|expired|lost|other)$")
+    note: str | None = Field(default=None, max_length=500)
+
+
+class LabOrderIn(_In):
+    branch_id: str
+    supplier_id: str
+    customer_id: str
+    description: str = Field(min_length=1, max_length=200)
+    due_day: date
+    cost_vnd: int = Field(default=0, ge=0, le=10_000_000_000)
+    tooth: str | None = Field(default=None, max_length=64)
+    shade: str | None = Field(default=None, max_length=32)
+    plan_item_id: str | None = None
+    doctor_employee_id: str | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
+class LabReceiveIn(_In):
+    cost_vnd: int | None = Field(default=None, ge=0, le=10_000_000_000)
+
+
+class LabRemakeIn(_In):
+    reason: str = Field(min_length=1, max_length=500)
+    due_day: date
+    cost_vnd: int = Field(default=0, ge=0, le=10_000_000_000)
+
+
+# ------------------------------------------------------------------ e-invoices and tax
+
+_RATE = r"^(KCT|KKKNT|0|5|8|10)$"
+
+
+class InvoiceSettingsIn(_In):
+    legal_name: str | None = Field(default=None, max_length=400)
+    tax_code: str | None = Field(default=None, max_length=14)
+    address: str | None = Field(default=None, max_length=400)
+    phone: str | None = Field(default=None, max_length=32)
+    email: str | None = Field(default=None, max_length=200)
+    bank_account: str | None = Field(default=None, max_length=64)
+    bank_name: str | None = Field(default=None, max_length=200)
+    series_letters: str | None = Field(default=None, max_length=2)
+    prices_include_vat: bool | None = None
+    vat_dental: str | None = Field(default=None, pattern=_RATE)
+    vat_spa: str | None = Field(default=None, pattern=_RATE)
+    vat_aesthetic: str | None = Field(default=None, pattern=_RATE)
+    vat_other: str | None = Field(default=None, pattern=_RATE)
+    cit_rate: int | None = Field(default=None, ge=0, le=50)
+    gateway: str | None = Field(default=None, pattern=r"^(manual|demo)$")
+    start_day: date | None = None
+
+
+class CertificateIn(_In):
+    p12_base64: str = Field(min_length=10, max_length=200_000)
+    password: str | None = Field(default=None, max_length=200)
+
+
+class _BuyerIn(_In):
+    buyer_name: str | None = Field(default=None, max_length=200)
+    buyer_company: str | None = Field(default=None, max_length=400)
+    buyer_tax_code: str | None = Field(default=None, max_length=14)
+    buyer_id_number: str | None = Field(default=None, max_length=12)
+    buyer_address: str | None = Field(default=None, max_length=400)
+    buyer_email: str | None = Field(default=None, max_length=200)
+    buyer_phone: str | None = Field(default=None, max_length=32)
+    payment_method: str | None = Field(default=None, max_length=32)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class InvoiceIn(_BuyerIn):
+    branch_id: str
+    customer_id: str
+    work_keys: list[str] = Field(min_length=1, max_length=200)
+
+
+class DaySummaryIn(_In):
+    branch_id: str
+    day: date
+
+
+class InvoiceUpdate(_BuyerIn):
+    remove_lines: list[str] | None = None
+    line_amounts: dict[str, int] | None = None
+
+
+class CorrectionIn(_In):
+    reason: str = Field(min_length=1, max_length=500)
+    agreement_note: str | None = Field(default=None, max_length=500)
+
+
+class AdjustLineIn(_In):
+    name: str = Field(min_length=1, max_length=400)
+    amount_vnd: int = Field(ge=-10_000_000_000, le=10_000_000_000)
+    vat_rate: str = Field(default="KCT", pattern=_RATE)
+
+
+class AdjustmentIn(CorrectionIn):
+    lines: list[AdjustLineIn] = Field(min_length=1, max_length=50)
+
+
+class AuthorityIn(_In):
+    code: str | None = Field(default=None, max_length=64)
+    rejected_reason: str | None = Field(default=None, max_length=500)

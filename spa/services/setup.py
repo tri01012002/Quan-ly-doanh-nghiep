@@ -1,0 +1,320 @@
+"""First-run setup, branches and staff accounts."""
+
+from __future__ import annotations
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from spa import timeutil
+from spa.errors import Conflict, InvalidRequest, NotFound, Unauthorized
+from spa.models import (
+    Booking,
+    Branch,
+    ChannelAccount,
+    Employee,
+    Membership,
+    Organization,
+    ScheduleLock,
+    Shift,
+    User,
+)
+from spa.models.org import ROLES
+from spa.security import hash_password, issue_token, verify_password
+from spa.tenancy import MANAGERS, TenantContext
+
+
+def _normalize_email(email: str) -> str:
+    value = email.strip().lower()
+    if "@" not in value or len(value) > 254:
+        raise InvalidRequest("Invalid email")
+    return value
+
+
+def _check_password(password: str) -> None:
+    if len(password) < 8:
+        raise InvalidRequest("Password must have at least 8 characters", code="weak_password")
+
+
+def _new_branch(session: Session, organization_id: str, name: str, timezone: str, **extra) -> Branch:
+    try:
+        timeutil.zone(timezone)
+    except ValueError as exc:
+        raise InvalidRequest(str(exc)) from exc
+    branch = Branch(organization_id=organization_id, name=name, timezone=timezone, **extra)
+    session.add(branch)
+    session.flush()
+    session.add(ScheduleLock(branch_id=branch.id, generation=0))
+    return branch
+
+
+def bootstrap(
+    session: Session,
+    *,
+    organization_name: str,
+    branch_name: str,
+    timezone: str,
+    owner_email: str,
+    owner_name: str,
+    owner_password: str,
+) -> dict:
+    """Create the first organization, branch and owner. Only allowed on an empty database."""
+    if session.execute(select(func.count()).select_from(Organization)).scalar_one() > 0:
+        raise Conflict("The system is already set up", code="already_bootstrapped")
+    _check_password(owner_password)
+    organization = Organization(name=organization_name)
+    session.add(organization)
+    session.flush()
+    branch = _new_branch(session, organization.id, branch_name, timezone)
+    user = User(email=_normalize_email(owner_email), full_name=owner_name, password_hash=hash_password(owner_password))
+    session.add(user)
+    session.flush()
+    session.add(Membership(organization_id=organization.id, user_id=user.id, role="owner"))
+    session.commit()
+    return {"organization_id": organization.id, "branch_id": branch.id, "user_id": user.id}
+
+
+def login(session: Session, email: str, password: str) -> str:
+    user = session.execute(select(User).where(User.email == email.strip().lower())).scalar_one_or_none()
+    if user is None or not user.is_active or not verify_password(password, user.password_hash):
+        raise Unauthorized("Invalid email or password")
+    return issue_token(user.id)
+
+
+def _clean(value: str | None, limit: int) -> str | None:
+    value = (value or "").strip()
+    if len(value) > limit:
+        raise InvalidRequest(f"Too long (max {limit} characters)")
+    return value or None
+
+
+def _clean_phone(value: str | None) -> str | None:
+    """A branch hotline: may be a landline (028 3822 1234) or 1900 number, so only light checks."""
+    value = _clean(value, 32)
+    if value is not None:
+        digits = sum(c.isdigit() for c in value)
+        if not all(c.isdigit() or c in " .-+()" for c in value) or not 6 <= digits <= 15:
+            raise InvalidRequest("Invalid phone number", code="invalid_phone")
+    return value
+
+
+def _clean_name(value: str) -> str:
+    value = _clean(value, 200)
+    if not value:
+        raise InvalidRequest("Name is required", code="name_required")
+    return value
+
+
+def get_organization(session: Session, ctx: TenantContext) -> Organization:
+    return session.get(Organization, ctx.organization_id)
+
+
+def update_organization(session: Session, ctx: TenantContext, *, name: str) -> Organization:
+    """The spa's name: shown to customers by the AI (\"trợ lý ảo của <name>\") and in the web chat."""
+    ctx.require("owner")
+    organization = session.get(Organization, ctx.organization_id)
+    organization.name = _clean_name(name)
+    session.commit()
+    return organization
+
+
+def create_branch(session: Session, ctx: TenantContext, *, name: str, timezone: str, address: str | None, phone: str | None) -> Branch:
+    ctx.require("owner")
+    branch = _new_branch(session, ctx.organization_id, _clean_name(name), timezone,
+                         address=_clean(address, 500), phone=_clean_phone(phone))
+    session.commit()
+    return branch
+
+
+def list_branches(session: Session, ctx: TenantContext, *, include_inactive: bool = False) -> list[Branch]:
+    """Active branches; owners and managers may also ask for turned-off ones (to turn them back on)."""
+    query = select(Branch).where(Branch.organization_id == ctx.organization_id).order_by(Branch.name)
+    if ctx.branch_id:
+        query = query.where(Branch.id == ctx.branch_id)
+    if not (include_inactive and ctx.role in MANAGERS):
+        query = query.where(Branch.is_active.is_(True))
+    return list(session.execute(query).scalars())
+
+
+def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields) -> Branch:
+    """Edit a branch. Name, address and phone: owner, or a manager of that branch.
+    Time zone and turning the branch off or on: owner only, with checks so nothing is left dangling.
+    """
+    ctx.require_settings_editor()
+    branch = session.get(Branch, branch_id)
+    if branch is None or branch.organization_id != ctx.organization_id:
+        raise NotFound("Branch not found")
+    ctx.check_branch(branch_id)
+    if "name" in fields:
+        branch.name = _clean_name(fields["name"])
+    if "address" in fields:
+        branch.address = _clean(fields["address"], 500)
+    if "phone" in fields:
+        branch.phone = _clean_phone(fields["phone"])
+    if "google_review_url" in fields:
+        url = _clean(fields["google_review_url"], 500)
+        if url and not url.startswith("https://"):
+            raise InvalidRequest("The Google review link must start with https://", code="invalid_review_url")
+        branch.google_review_url = url
+    if fields.get("timezone") is not None and fields["timezone"] != branch.timezone:
+        ctx.require("owner")
+        try:
+            timeutil.zone(fields["timezone"])
+        except ValueError as exc:
+            raise InvalidRequest(str(exc)) from exc
+        # Shifts and bookings are stored in UTC but were entered as local times: changing the
+        # zone afterwards would silently move them all.
+        used = session.execute(select(Shift.id).where(Shift.branch_id == branch.id).limit(1)).first() or             session.execute(select(Booking.id).where(Booking.branch_id == branch.id).limit(1)).first()
+        if used:
+            raise Conflict("Branch already has shifts or bookings", code="timezone_locked")
+        branch.timezone = fields["timezone"]
+    if fields.get("is_active") is not None and fields["is_active"] != branch.is_active:
+        ctx.require("owner")
+        if not fields["is_active"]:
+            _check_can_close(session, branch)
+        branch.is_active = fields["is_active"]
+    session.commit()
+    return branch
+
+
+def _check_can_close(session: Session, branch: Branch) -> None:
+    others = session.execute(select(func.count()).select_from(Branch).where(
+        Branch.organization_id == branch.organization_id, Branch.is_active.is_(True), Branch.id != branch.id,
+    )).scalar_one()
+    if others == 0:
+        raise Conflict("The last active branch cannot be turned off", code="last_branch")
+    upcoming = session.execute(select(func.count()).select_from(Booking).where(
+        Booking.branch_id == branch.id, Booking.status.in_(("held", "confirmed", "checked_in")),
+        Booking.end_at > timeutil.now(),
+    )).scalar_one()
+    if upcoming:
+        raise Conflict(f"{upcoming} upcoming bookings", code="branch_has_bookings", details={"count": upcoming})
+    channels = session.execute(select(func.count()).select_from(ChannelAccount).where(
+        ChannelAccount.branch_id == branch.id, ChannelAccount.is_active.is_(True),
+    )).scalar_one()
+    if channels:
+        # Messages to those pages would have nowhere to book.
+        raise Conflict(f"{channels} chat channels", code="branch_has_channels", details={"count": channels})
+
+
+def create_staff_account(
+    session: Session,
+    ctx: TenantContext,
+    *,
+    email: str,
+    full_name: str,
+    password: str,
+    role: str,
+    branch_id: str | None,
+    employee_id: str | None,
+) -> User:
+    """Create a login for a staff member and optionally link it to their employee record."""
+    ctx.require_settings_editor()
+    if role not in ROLES:
+        raise InvalidRequest(f"Unknown role: {role}")
+    if role == "owner":
+        raise InvalidRequest("The spa has one owner account: the one that set the system up", code="single_owner")
+    _check_password(password)
+    if branch_id is not None:
+        branch = session.get(Branch, branch_id)
+        if branch is None or branch.organization_id != ctx.organization_id:
+            raise NotFound("Branch not found")
+        ctx.check_branch(branch_id)
+    elif ctx.branch_id is not None:
+        branch_id = ctx.branch_id
+    employee = None
+    if employee_id is not None:
+        employee = session.get(Employee, employee_id)
+        if employee is None or employee.organization_id != ctx.organization_id:
+            raise NotFound("Employee not found")
+        if employee.user_id is not None:
+            raise Conflict("Employee already has an account", code="employee_has_account")
+    user = User(email=_normalize_email(email), full_name=full_name, password_hash=hash_password(password))
+    session.add(user)
+    try:
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        raise Conflict("Email is already registered", code="email_taken") from exc
+    session.add(Membership(organization_id=ctx.organization_id, user_id=user.id, role=role, branch_id=branch_id))
+    if employee is not None:
+        employee.user_id = user.id
+    session.commit()
+    return user
+
+
+def list_staff_accounts(session: Session, ctx: TenantContext) -> list[dict]:
+    """Logins in this organization with role, branch limit, status and linked employee."""
+    ctx.require(*MANAGERS)
+    query = (
+        select(Membership, User, Employee)
+        .join(User, User.id == Membership.user_id)
+        .outerjoin(Employee, (Employee.user_id == User.id) & (Employee.organization_id == Membership.organization_id))
+        .where(Membership.organization_id == ctx.organization_id)
+        .order_by(User.full_name)
+    )
+    if ctx.branch_id:
+        query = query.where(Membership.branch_id == ctx.branch_id)
+    return [
+        {"user_id": user.id, "email": user.email, "full_name": user.full_name, "role": membership.role,
+         "branch_id": membership.branch_id, "status": membership.status,
+         "employee_id": employee.id if employee else None, "employee_name": employee.full_name if employee else None}
+        for membership, user, employee in session.execute(query).all()
+    ]
+
+
+_UNSET = object()
+
+
+def update_staff_account(
+    session: Session,
+    ctx: TenantContext,
+    user_id: str,
+    *,
+    role: str | None = None,
+    branch_id=_UNSET,
+    active: bool | None = None,
+    password: str | None = None,
+) -> dict:
+    """Change role or branch limit, lock/unlock a login, or set a new password.
+
+    Only the owner changes accounts (settings are owner-only); nobody changes their own account
+    here (no accidental lock-out), and nobody else can be made an owner.
+    """
+    ctx.require_settings_editor()
+    if user_id == ctx.user_id:
+        raise InvalidRequest("You cannot change your own account here", code="cannot_change_self")
+    membership = session.execute(
+        select(Membership).where(Membership.organization_id == ctx.organization_id, Membership.user_id == user_id)
+    ).scalar_one_or_none()
+    if membership is None:
+        raise NotFound("Account not found")
+    if membership.branch_id is not None:
+        ctx.check_branch(membership.branch_id)
+    elif ctx.branch_id is not None:
+        raise NotFound("Account not found")
+    if membership.role == "owner":
+        raise InvalidRequest("Only an owner can change an owner account", code="owner_only")
+    if role == "owner":
+        raise InvalidRequest("The spa has one owner account: the one that set the system up", code="single_owner")
+    if role is not None:
+        if role not in ROLES:
+            raise InvalidRequest(f"Unknown role: {role}")
+        membership.role = role
+    if branch_id is not _UNSET:
+        if branch_id is None:
+            if ctx.branch_id is not None:
+                raise InvalidRequest("Your account is limited to one branch", code="branch_forbidden")
+        else:
+            branch = session.get(Branch, branch_id)
+            if branch is None or branch.organization_id != ctx.organization_id:
+                raise NotFound("Branch not found")
+            ctx.check_branch(branch_id)
+        membership.branch_id = branch_id
+    if active is not None:
+        membership.status = "active" if active else "disabled"
+    if password is not None:
+        _check_password(password)
+        session.get(User, user_id).password_hash = hash_password(password)
+    session.commit()
+    return next(row for row in list_staff_accounts(session, ctx) if row["user_id"] == user_id)

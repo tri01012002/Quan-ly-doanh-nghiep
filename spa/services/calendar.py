@@ -1,0 +1,99 @@
+"""One call for the day calendar screen: who works, their shifts, and every booking with names."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from spa import timeutil
+from spa.models import Booking, Customer, Employee, EmployeeSkill, Service, Shift
+from spa.services.bookings import PERFORMER_ROLES, effective_status
+from spa.tenancy import EVERYONE, TenantContext, load_branch
+
+CALENDAR_DEPARTMENTS = ("technician", "doctor")
+HIDDEN_STATUSES = ("expired",)
+
+
+def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date) -> dict:
+    """Columns are technicians/doctors of the branch plus anyone else with a booking that day.
+
+    Technicians and doctors see only their own column and no customer phone numbers.
+    """
+    ctx.require(*EVERYONE)
+    branch = load_branch(session, ctx, branch_id)
+    start, end = timeutil.day_bounds(day, branch.timezone)
+    performer = ctx.role in PERFORMER_ROLES
+    now = timeutil.now()
+
+    booking_query = select(Booking).where(
+        Booking.organization_id == ctx.organization_id, Booking.branch_id == branch_id,
+        Booking.start_at < end, Booking.block_end_at > start,
+    )
+    shift_query = select(Shift).where(
+        Shift.organization_id == ctx.organization_id, Shift.branch_id == branch_id, Shift.status == "planned",
+        Shift.start_at < end, Shift.end_at > start,
+    )
+    employee_query = select(Employee).where(
+        Employee.organization_id == ctx.organization_id, Employee.branch_id == branch_id,
+        Employee.is_active.is_(True),
+    )
+    if performer:
+        own = ctx.employee_id or "-"
+        booking_query = booking_query.where(Booking.employee_id == own)
+        shift_query = shift_query.where(Shift.employee_id == own)
+        employee_query = employee_query.where(Employee.id == own)
+
+    bookings = [b for b in session.execute(booking_query.order_by(Booking.start_at)).scalars()
+                if effective_status(b, now) not in HIDDEN_STATUSES]
+    shifts = session.execute(shift_query.order_by(Shift.start_at)).scalars().all()
+    booked_ids = {b.employee_id for b in bookings}
+    employees = [e for e in session.execute(employee_query.order_by(Employee.full_name)).scalars()
+                 if e.department in CALENDAR_DEPARTMENTS or e.id in booked_ids]
+    shown = {e.id for e in employees}
+    shifts = [s for s in shifts if s.employee_id in shown]
+
+    customers = {c.id: c for c in session.execute(
+        select(Customer).where(Customer.id.in_({b.customer_id for b in bookings}))).scalars()} if bookings else {}
+    qualified: dict[str, list[str]] = {}
+    if bookings and not performer:
+        for skill in session.execute(select(EmployeeSkill).where(
+                EmployeeSkill.service_id.in_({b.service_id for b in bookings}),
+                EmployeeSkill.employee_id.in_(shown))).scalars():
+            qualified.setdefault(skill.service_id, []).append(skill.employee_id)
+    services = {s.id: s for s in session.execute(
+        select(Service).where(Service.organization_id == ctx.organization_id)).scalars()}
+
+    return {
+        "branch": {"id": branch.id, "name": branch.name, "timezone": branch.timezone},
+        "day": day,
+        "employees": [{"id": e.id, "full_name": e.full_name, "department": e.department} for e in employees],
+        # Who may do each booked service, among the shown columns (to check a drag-and-drop move).
+        "qualified": qualified,
+        "shifts": [{"id": s.id, "employee_id": s.employee_id, "start_at": s.start_at, "end_at": s.end_at}
+                   for s in shifts],
+        "bookings": [
+            {
+                "id": b.id,
+                "employee_id": b.employee_id,
+                "customer_id": b.customer_id,
+                "customer_name": customers[b.customer_id].full_name,
+                "customer_phone": None if performer else customers[b.customer_id].phone,
+                "service_id": b.service_id,
+                "service_name": services[b.service_id].name,
+                "start_at": b.start_at,
+                "end_at": b.end_at,
+                "block_end_at": b.block_end_at,
+                "status": effective_status(b, now),
+                "hold_expires_at": b.hold_expires_at,
+                "channel": b.channel,
+                "price_vnd": b.price_vnd,
+                "charged_vnd": b.charged_vnd,
+                "version": b.version,
+                "note": b.note,
+                "conversation_id": b.conversation_id,
+            }
+            for b in bookings
+        ],
+    }

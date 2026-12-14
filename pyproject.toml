@@ -1,0 +1,9 @@
+[project]
+name = "spa-platform"
+version = "0.1.0"
+description = "Spa / dental clinic operations platform: HR, booking, KPI (P0); AI sales agents (P1+)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:fastapi.testclient", "ignore:Using `httpx`"]

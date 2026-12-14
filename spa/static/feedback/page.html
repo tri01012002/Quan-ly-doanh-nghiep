@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Đánh giá dịch vụ</title>
+<link rel="stylesheet" href="/f/assets/page.css">
+</head>
+<body>
+<main class="card">
+  <header>
+    <div class="spa" id="spa"></div>
+    <h1 id="title">Đánh giá dịch vụ</h1>
+    <p class="lead" id="lead"></p>
+  </header>
+  <p class="status" id="status" role="status">Đang tải…</p>
+  <form id="form" hidden novalidate>
+    <div id="items"></div>
+    <p class="error" id="error" role="alert" hidden></p>
+    <button type="submit" id="send">Gửi đánh giá</button>
+  </form>
+  <section id="thanks" hidden>
+    <p class="big">Cảm ơn bạn đã dành thời gian!</p>
+    <p id="sorry" hidden>Rất tiếc trải nghiệm chưa được như mong muốn. Quản lý spa sẽ gọi lại để lắng nghe thêm.</p>
+    <ul class="given" id="given"></ul>
+    <div id="google" hidden>
+      <p>Nếu muốn, bạn có thể chia sẻ cảm nhận trên Google để người khác tham khảo.</p>
+      <a id="google-link" class="secondary" target="_blank" rel="noopener noreferrer">Đánh giá trên Google</a>
+    </div>
+  </section>
+  <footer>Đánh giá chỉ spa xem, dùng để cải thiện dịch vụ và đào tạo nhân viên.</footer>
+</main>
+<script src="/f/assets/page.js"></script>
+</body>
+</html>
