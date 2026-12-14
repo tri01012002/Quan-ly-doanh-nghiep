@@ -1,10 +1,1 @@
 .venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.env
-
-
-# Frontend
-web/node_modules/
-web/dist/
