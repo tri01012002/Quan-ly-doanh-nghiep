@@ -19,5 +19,5 @@ __pycache__/
 # web/dist/
 
 # Fresh demo data made by scripts/demo.ps1 on each machine
-storage/demo_live.db*
-storage/try_demo.db*
+#storage/demo_live.db*
+#storage/try_demo.db*
