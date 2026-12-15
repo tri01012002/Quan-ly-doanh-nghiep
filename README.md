@@ -6,6 +6,10 @@ Backend FastAPI cho spa / nha khoa. Nền tảng (cấu trúc, kỹ thuật ch�
 
 ## Chạy thử
 
+**Trình diễn trên máy khác** (chủ spa, quản lý bộ phận, nhân viên, app khách, kế toán): xem
+[docs/HUONG_DAN_DEMO.md](docs/HUONG_DAN_DEMO.md); một lệnh `powershell -ExecutionPolicy Bypass -File .\scripts\demo.ps1`
+cài đặt, tạo dữ liệu demo theo ngày hôm nay và mở hệ thống.
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt

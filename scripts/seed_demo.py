@@ -7,6 +7,7 @@ Only runs on an empty database. Logins (password Demo-spa-2026):
     owner@spa.demo       chủ spa
     letan@spa.demo       lễ tân
     hoa@spa.demo         kỹ thuật viên (chỉ thấy lịch của mình)
+    quanly@spa.demo, ketoan@spa.demo, ngoc@spa.demo, mai@spa.demo: see scripts/seed_roles.py and docs/HUONG_DAN_DEMO.md
 """
 
 from __future__ import annotations
@@ -243,6 +244,9 @@ def main() -> None:
     from scripts.seed_commission import add_assistant_demo
 
     add_assistant_demo(session, owner, today)  # dental assistant and collaborator on recent dental visits
+    from scripts.seed_roles import add_roles_demo
+
+    add_roles_demo(session, owner, today)  # department heads, more staff logins, customer app on, payroll month
     print(f"Demo data created for {today}. Log in as owner@spa.demo / {PASSWORD}")
 
 
