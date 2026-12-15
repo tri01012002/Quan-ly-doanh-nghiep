@@ -170,7 +170,7 @@ def test_leave_over_http(world, clock):
     from tests.test_api import API, auth, login
 
     w = world
-    w.ctx_for("technician", w.employees["Hoa"])  # user{n}@spa.test, password123
+    w.ctx_for("technician", w.employees["Hoa"])  # user{n}@spa.test, Spa-test-pass-26
     email = f"user{w._seq}@spa.test"
     with TestClient(__import__("spa.main", fromlist=["create_app"]).create_app()) as client:
         staff = auth(login(client, email))

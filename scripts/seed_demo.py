@@ -3,7 +3,7 @@
     python -m alembic upgrade head
     python scripts/seed_demo.py
 
-Only runs on an empty database. Logins (password demo12345):
+Only runs on an empty database. Logins (password Demo-spa-2026):
     owner@spa.demo       chủ spa
     letan@spa.demo       lễ tân
     hoa@spa.demo         kỹ thuật viên (chỉ thấy lịch của mình)
@@ -29,7 +29,7 @@ from spa.services import (  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-PASSWORD = "demo12345"
+PASSWORD = "Demo-spa-2026"
 
 
 def main() -> None:
@@ -45,7 +45,7 @@ def main() -> None:
 
     # Write the day's earlier bookings as if it were 6:00, then replay check-ins and completions.
     timeutil.set_clock(lambda: at(6).astimezone(ZoneInfo("UTC")))
-    ids = setup.bootstrap(session, organization_name="Spa Hoa Mộc", branch_name="Chi nhánh Quận 1",
+    ids = setup.bootstrap(session, organization_name="Thẩm mỹ viện - Nha khoa Quốc tế Danama", branch_name="Chi nhánh Quận 1",
                           timezone="Asia/Ho_Chi_Minh", owner_email="owner@spa.demo", owner_name="Chủ spa",
                           owner_password=PASSWORD)
     owner = resolve_context(session, ids["user_id"], None)
@@ -53,18 +53,22 @@ def main() -> None:
 
     svc = {
         "facial": catalog.create_service(session, owner, code="FACIAL", name="Chăm sóc da chuyên sâu", category="spa",
+                                         description="Làm sạch sâu, tẩy tế bào chết, đắp mặt nạ và massage mặt, giúp da sáng mịn.",
                                          duration_minutes=60, buffer_minutes=15, price_vnd=500_000,
                                          resource_types=["room"]),
         "laser": catalog.create_service(session, owner, code="LASER", name="Triệt lông laser nách",
-                                        category="aesthetic", duration_minutes=30, price_vnd=1_200_000,
+                                        category="aesthetic", description="Công nghệ laser Diode, nhẹ nhàng, hạn chế lông mọc lại.",
+                                        duration_minutes=30, price_vnd=1_200_000,
                                         resource_types=["room", "laser_machine"]),
         "massage": catalog.create_service(session, owner, code="MASSAGE", name="Massage body thảo dược",
-                                          category="spa", duration_minutes=90, buffer_minutes=15, price_vnd=650_000,
+                                          category="massage", description="Massage toàn thân với túi thảo dược ấm, giảm mỏi cơ.", duration_minutes=90, buffer_minutes=15, price_vnd=650_000,
                                           resource_types=["room"]),
         "whitening": catalog.create_service(session, owner, code="WHITEN", name="Tẩy trắng răng", category="dental",
+                                            description="Tẩy trắng tại phòng khám bằng đèn chuyên dụng, răng trắng sáng sau một buổi.",
                                             duration_minutes=60, buffer_minutes=15, price_vnd=2_500_000,
                                             resource_types=["dental_chair"]),
         "scaling": catalog.create_service(session, owner, code="SCALE", name="Lấy cao răng", category="dental",
+                                          description="Lấy sạch cao răng, đánh bóng, giúp nướu khỏe và hơi thở thơm mát.",
                                           duration_minutes=30, buffer_minutes=10, price_vnd=300_000,
                                           resource_types=["dental_chair"]),
     }
@@ -89,6 +93,9 @@ def main() -> None:
                                role="receptionist", branch_id=branch, employee_id=staff["Thảo"].id)
     setup.create_staff_account(session, owner, email="hoa@spa.demo", full_name="Hoa", password=PASSWORD,
                                role="technician", branch_id=branch, employee_id=staff["Hoa"].id)
+    # A branch manager: arranges shifts, approves leave, sees reports (settings otherwise read-only).
+    setup.create_staff_account(session, owner, email="quanly@spa.demo", full_name="Quản lý Hà", password=PASSWORD,
+                               role="manager", branch_id=branch, employee_id=None)
 
     plan = []
     for days in (0, 1, 2):
@@ -157,9 +164,9 @@ def main() -> None:
                              body="Tránh nắng 3 ngày, không tẩy da chết 1 tuần, thoa kem dưỡng ẩm.",
                              tags="sau triệt lông chăm sóc")
 
-    page = channels.create_account(session, owner, branch_id=branch, channel="messenger", display_name="Fanpage Spa Hoa Mộc",
+    page = channels.create_account(session, owner, branch_id=branch, channel="messenger", display_name="Fanpage Danama",
                                    external_id="DEMO-PAGE", access_token="demo")
-    zalo = channels.create_account(session, owner, branch_id=branch, channel="zalo_oa", display_name="Zalo OA Spa Hoa Mộc",
+    zalo = channels.create_account(session, owner, branch_id=branch, channel="zalo_oa", display_name="Zalo OA Danama",
                                    external_id="DEMO-OA", access_token="demo")
     web = channels.create_account(session, owner, branch_id=branch, channel="webchat", display_name="Website")
 
@@ -178,7 +185,7 @@ def main() -> None:
 
     c1 = chat(page, "psid-1", "Trang Nguyễn", [
         ("customer", "Chị muốn hỏi chăm sóc da giá sao em"),
-        ("ai", "Dạ em là trợ lý ảo của Spa Hoa Mộc ạ. Chăm sóc da chuyên sâu bên em 500.000đ, 60 phút ạ. "
+        ("ai", "Dạ em là trợ lý ảo của Danama ạ. Chăm sóc da chuyên sâu bên em 500.000đ, 60 phút ạ. "
                "Khách mới đặt qua Fanpage được giảm 20% lần đầu. Chị muốn đặt hôm nào ạ?"),
         ("customer", "Chiều mai 2h được không em, chị tên Trang sđt 0901234561"),
         ("ai", "Dạ em giữ chỗ cho chị 14:00 ngày mai, chăm sóc da chuyên sâu 500.000đ. Chị xác nhận giúp em nhé?"),
@@ -199,7 +206,7 @@ def main() -> None:
     c3.mode, c3.needs_human, c3.handoff_reason = "human", True, "customer_requested_human"
     chat(web, "web-4", "Khách web", [
         ("customer", "Spa mở cửa mấy giờ vậy?"),
-        ("ai", "Dạ em là trợ lý ảo của Spa Hoa Mộc ạ. Spa mở cửa từ 8:00 đến 21:00 hằng ngày ạ."),
+        ("ai", "Dạ em là trợ lý ảo của Danama ạ. Spa mở cửa từ 8:00 đến 21:00 hằng ngày ạ."),
     ])
     session.commit()
     # Demo channels are not real: mark queued sends as delivered so the job worker does not try to send them.
@@ -230,6 +237,12 @@ def main() -> None:
     from scripts.seed_invoices import add_invoice_demo
 
     add_invoice_demo(session, owner, today)  # invoice settings, a test certificate, the last days' invoices
+    from scripts.seed_recalls import add_recall_demo
+
+    add_recall_demo(session, owner, today)  # recall rules, customers due for their 6-month check-up
+    from scripts.seed_commission import add_assistant_demo
+
+    add_assistant_demo(session, owner, today)  # dental assistant and collaborator on recent dental visits
     print(f"Demo data created for {today}. Log in as owner@spa.demo / {PASSWORD}")
 
 

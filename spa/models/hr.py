@@ -10,7 +10,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from spa import timeutil
 from spa.db import Base, UTCDateTime, new_id
 
-DEPARTMENTS = ("management", "reception", "telesale", "technician", "doctor", "marketing", "accounting")
+# assistant: phụ tá, helps the doctor or technician (not a calendar column of their own);
+# collaborator: cộng tác viên, outside the payroll, credited for customers they bring (commission only).
+DEPARTMENTS = ("management", "reception", "telesale", "technician", "doctor", "marketing", "accounting", "assistant",
+               "collaborator")
 
 
 class Employee(Base):

@@ -1,11 +1,16 @@
 import AccountsSection from './AccountsSection.jsx'
 import BranchesSection from './BranchesSection.jsx'
 import CallCenterSection from './CallCenterSection.jsx'
+import CategoryLeadsSection from './CategoryLeadsSection.jsx'
 import ChangesSection from './ChangesSection.jsx'
+import CustomerAppSection from './CustomerAppSection.jsx'
 import ChannelsSection from './ChannelsSection.jsx'
 import CommissionSection from './CommissionSection.jsx'
 import DailyReportSection from './DailyReportSection.jsx'
+import InvoiceSection from './InvoiceSection.jsx'
+import RecallSection from './RecallSection.jsx'
 import KnowledgeSection from './KnowledgeSection.jsx'
+import PackagesSection from './PackagesSection.jsx'
 import ResourcesSection from './ResourcesSection.jsx'
 import ServicesSection from './ServicesSection.jsx'
 import ShiftsSection from './ShiftsSection.jsx'
@@ -19,11 +24,16 @@ export const SETTINGS_ROLES = ['owner', 'manager']
 const SECTIONS = [
   { key: 'branches', label: 'Spa & chi nhánh', hint: 'Tên spa, địa chỉ, hotline', Component: BranchesSection },
   { key: 'services', label: 'Dịch vụ & bảng giá', hint: 'AI chỉ báo giá theo bảng này', Component: ServicesSection },
+  { key: 'packages', label: 'Gói dịch vụ', hint: 'Gói nhiều buổi, combo trị liệu', Component: PackagesSection },
+  { key: 'customer-app', label: 'App khách hàng', hint: 'Khách tự đặt lịch, xem gói', Component: CustomerAppSection },
   { key: 'resources', label: 'Phòng & máy', hint: 'Phòng, giường, ghế, máy', Component: ResourcesSection },
   { key: 'staff', label: 'Nhân viên', hint: 'Kỹ năng, chứng chỉ', Component: StaffSection },
   { key: 'shifts', label: 'Xếp ca', hint: 'Lịch làm theo tuần', Component: ShiftsSection },
+  { key: 'work', label: 'Phân việc theo hạng mục', hint: 'Trưởng massage, trị liệu, nha khoa…', Component: CategoryLeadsSection },
   { key: 'time-clock', label: 'Máy chấm công', hint: 'Vân tay, khuôn mặt (ZKTeco)', Component: TimeClockSection },
   { key: 'commission', label: 'Hoa hồng', hint: 'Mức theo dịch vụ, theo nhân viên', Component: CommissionSection },
+  { key: 'recalls', label: 'Nhắc tái khám', hint: 'Chu kỳ khám định kỳ, tự gửi ZNS', Component: RecallSection },
+  { key: 'invoices', label: 'Hóa đơn & thuế', hint: 'Công ty, chữ ký số, thuế suất', Component: InvoiceSection },
   { key: 'daily-report', label: 'Báo cáo hằng ngày', hint: 'Gửi chủ spa qua Zalo mỗi tối', Component: DailyReportSection },
   { key: 'accounts', label: 'Tài khoản đăng nhập', hint: 'Vai trò, khóa, đổi mật khẩu', Component: AccountsSection },
   { key: 'call-center', label: 'Tổng đài', hint: 'Telesale: cuộc gọi, ghi âm, chấm điểm', Component: CallCenterSection },
@@ -54,9 +64,9 @@ export default function SettingsPage({ me, branch, branches, section, onBranches
       </aside>
       <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50">
         <div className="mx-auto max-w-6xl p-6">
-          {!canEditSettings(me) && (
+          {!canEditSettings(me) && !(current.key === 'shifts' && me.role === 'manager') && (
             <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              Bạn đang xem cấu hình. Chỉ chủ spa sửa được; cần đổi gì hãy báo chủ spa.
+              Bạn đang xem cấu hình. Chỉ chủ spa sửa được (riêng Xếp ca thì quản lý cũng sửa được); cần đổi gì hãy báo chủ spa.
             </p>
           )}
           <Component key={`${current.key}:${branch.id}`} me={me} branch={branch} branches={branches}

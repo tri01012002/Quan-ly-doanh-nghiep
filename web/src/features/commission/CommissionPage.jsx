@@ -102,7 +102,7 @@ export default function CommissionPage({ me, branch, initialMonth }) {
           <div className="grid grid-cols-3 gap-3">
             <Stat label={all ? 'Tổng hoa hồng' : 'Hoa hồng của bạn'} value={vnd(data.total_vnd)} strong />
             <Stat label="Dịch vụ đã làm" value={data.employees.reduce((n, e) => n + e.services, 0)} />
-            <Stat label="Lượt khách đã bán" value={data.employees.reduce((n, e) => n + e.sold, 0)} />
+            <Stat label="Lượt khách CSKH / CTV" value={data.employees.reduce((n, e) => n + e.sold, 0)} />
           </div>
         )}
 
@@ -110,8 +110,9 @@ export default function CommissionPage({ me, branch, initialMonth }) {
           <table className="w-full text-sm">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
-                <Th>Nhân viên</Th><Th className="text-right">DV đã làm</Th><Th className="text-right">HH người làm</Th>
-                <Th className="text-right">Khách đã bán</Th><Th className="text-right">HH người bán</Th><Th className="text-right">Tổng</Th>
+                <Th>Nhân viên</Th><Th className="text-right">DV đã làm</Th><Th className="text-right">HH bác sĩ / KTV</Th>
+                <Th className="text-right">Lượt phụ</Th><Th className="text-right">HH phụ tá</Th>
+                <Th className="text-right">Khách CSKH / CTV</Th><Th className="text-right">HH CSKH / CTV</Th><Th className="text-right">Tổng</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -133,13 +134,15 @@ export default function CommissionPage({ me, branch, initialMonth }) {
                       </Td>
                       <Td className="text-right">{e.services || '–'}</Td>
                       <Td className="text-right">{e.services ? vnd(e.performer_vnd) : '–'}</Td>
+                      <Td className="text-right">{e.assisted || '–'}</Td>
+                      <Td className="text-right">{e.assisted ? vnd(e.assistant_vnd) : '–'}</Td>
                       <Td className="text-right">{e.sold || '–'}</Td>
                       <Td className="text-right">{e.sold ? vnd(e.seller_vnd) : '–'}</Td>
                       <Td className="text-right font-semibold text-slate-900">{vnd(e.total_vnd)}</Td>
                     </tr>
                     {expanded && (
                       <tr>
-                        <td colSpan={6} className="bg-slate-50 px-3 py-2">
+                        <td colSpan={8} className="bg-slate-50 px-3 py-2">
                           <Lines lines={data.lines.filter((l) => l.employee_id === e.employee_id)} tz={branch.timezone} />
                         </td>
                       </tr>

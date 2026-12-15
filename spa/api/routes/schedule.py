@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import AttendanceIn, AttendanceOut, ShiftBatchIn, ShiftOut
@@ -18,6 +18,13 @@ def list_shifts(branch_id: str, start_day: date, end_day: date, session: Session
                 employee_id: str | None = None):
     return shifts.list_shifts(session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day,
                               employee_id=employee_id)
+
+
+@router.get("/my-week")
+def my_week(start_day: date, session: SessionDep, ctx: ContextDep, employee_id: str | None = None,
+            days: int = Query(default=7, ge=1, le=31)) -> dict:
+    """The signed-in employee's shifts, bookings and leave for the week (managers: anyone's)."""
+    return shifts.week_of(session, ctx, start_day=start_day, days=days, employee_id=employee_id)
 
 
 @router.post("/shifts", response_model=list[ShiftOut], status_code=status.HTTP_201_CREATED)

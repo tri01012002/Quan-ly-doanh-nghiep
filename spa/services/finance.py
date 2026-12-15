@@ -307,6 +307,10 @@ def update_plan(session: Session, ctx: TenantContext, plan_id: str, **fields) ->
         plan.doctor_employee_id = fields["doctor_employee_id"]
     if "note" in fields:
         plan.note = _clean(fields["note"], 2000)
+    if "expires_on" in fields and fields["expires_on"] != plan.expires_on:
+        if not ctx.is_manager:
+            raise Forbidden("Only the owner or a manager can change a package's expiry", code="expiry_needs_manager")
+        plan.expires_on = fields["expires_on"]
     session.commit()
     return plan
 
@@ -401,10 +405,29 @@ def complete_item(session: Session, ctx: TenantContext, item_id: str, *, booking
     follows what the customer was quoted)."""
     ctx.require(*PLANNERS)
     item, plan = _item(session, ctx, item_id)
+    mark_done(session, ctx, item, plan, booking_id=booking_id, employee_id=employee_id, lots=lots)
+    session.commit()
+    return item
+
+
+def check_usable(session: Session, item: TreatmentPlanItem, plan: TreatmentPlan) -> None:
+    """Refuse a line that cannot be marked done now (plan not accepted, line done or dropped, expired)."""
     if plan.status != "accepted":
         raise Conflict("Accept the plan before marking work done", code="plan_not_accepted")
     if item.status != "planned":
         raise Conflict("This line is not planned", code="plan_item_locked")
+    branch = session.get(Branch, plan.branch_id)
+    if plan.expires_on is not None and timeutil.local_today(branch.timezone) > plan.expires_on:
+        raise Conflict("This package has expired", code="package_expired",
+                       details={"expires_on": plan.expires_on.isoformat()})
+
+
+def mark_done(session: Session, ctx: TenantContext, item: TreatmentPlanItem, plan: TreatmentPlan, *,
+              booking_id: str | None = None, employee_id: str | None = None,
+              lots: dict[str, str] | None = None) -> None:
+    """The body of ``complete_item``, without committing (completing a booking with a package session
+    does both in one transaction)."""
+    check_usable(session, item, plan)
     now = timeutil.now()
     if booking_id is not None:
         booking = session.get(Booking, booking_id)
@@ -443,8 +466,6 @@ def complete_item(session: Session, ctx: TenantContext, item_id: str, *, booking
                                       booking_id=item.booking_id, plan_item_id=item.id, customer_id=plan.customer_id,
                                       lots=lots, ctx=ctx)
     _refresh_status(session, plan)
-    session.commit()
-    return item
 
 
 def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPlanItem:
@@ -517,6 +538,7 @@ def plan_out(session: Session, plan: TreatmentPlan, data: dict) -> dict:
         "status": plan.status, "note": plan.note, "doctor_employee_id": plan.doctor_employee_id,
         "doctor_name": names.get(plan.doctor_employee_id), "created_at": plan.created_at,
         "accepted_at": plan.accepted_at, "closed_at": plan.closed_at, "cancel_reason": plan.cancel_reason,
+        "package_id": plan.package_id, "expires_on": plan.expires_on,
         "items": [{
             "id": i.id, "service_id": i.service_id, "service_name": services.get(i.service_id),
             "description": i.description, "tooth": i.tooth, "quantity": i.quantity,

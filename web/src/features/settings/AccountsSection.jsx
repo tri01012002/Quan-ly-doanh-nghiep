@@ -6,6 +6,8 @@ import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../comp
 import { Card, SectionHeader, StatusBadge, Td, Th, canEditSettings, useAction, useLoad } from './common.jsx'
 
 const ALL = ''
+// Roles that must use two-step login when the system runs in production (MFA_REQUIRED_ROLES).
+const MFA_ROLES = ['owner', 'manager', 'accountant']
 
 export default function AccountsSection({ me, branches }) {
   const [data, error, reload] = useLoad(async () => {
@@ -22,7 +24,7 @@ export default function AccountsSection({ me, branches }) {
     <>
       <SectionHeader
         title="Tài khoản đăng nhập"
-        description="Vai trò quyết định ai xem được gì: kỹ thuật viên và bác sĩ chỉ thấy lịch của mình, không thấy số điện thoại khách. Nhân viên nghỉ việc thì khóa tài khoản, không xóa, để giữ lịch sử."
+        description="Vai trò quyết định ai xem được gì: kỹ thuật viên và bác sĩ chỉ thấy lịch của mình, không thấy số điện thoại khách. Nhân viên nghỉ việc thì khóa tài khoản ngay hôm đó (máy nào đang đăng nhập cũng bị đăng xuất), không xóa, để giữ lịch sử. Mỗi người một tài khoản, không dùng chung."
       >
         {canEditSettings(me) && <Button variant="primary" onClick={() => setCreating(true)}>+ Tạo tài khoản</Button>}
       </SectionHeader>
@@ -30,7 +32,7 @@ export default function AccountsSection({ me, branches }) {
       <Card className="overflow-hidden">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50">
-            <tr><Th>Người dùng</Th><Th>Vai trò</Th><Th>Phạm vi</Th><Th>Hồ sơ nhân viên</Th><Th>Trạng thái</Th><Th /></tr>
+            <tr><Th>Người dùng</Th><Th>Vai trò</Th><Th>Phạm vi</Th><Th>Hồ sơ nhân viên</Th><Th>Hai lớp</Th><Th>Trạng thái</Th><Th /></tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {!data && <tr><Td className="text-slate-500">Đang tải…</Td></tr>}
@@ -43,6 +45,10 @@ export default function AccountsSection({ me, branches }) {
                 <Td><Badge className={a.role === 'owner' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}>{ROLES[a.role] || a.role}</Badge></Td>
                 <Td>{branchName(a.branch_id)}</Td>
                 <Td>{a.employee_name || <span className="text-slate-400">—</span>}</Td>
+                <Td>{a.mfa_enabled
+                  ? <Badge className="bg-emerald-100 text-emerald-800">Đã bật</Badge>
+                  : <Badge className={MFA_ROLES.includes(a.role) ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}>
+                      {MFA_ROLES.includes(a.role) ? 'Chưa bật · cần bật' : 'Chưa bật'}</Badge>}</Td>
                 <Td><StatusBadge active={a.status === 'active'} on="Hoạt động" off="Đã khóa" /></Td>
                 <Td className="text-right">
                   {canEdit(a) && <Button variant="ghost" className="!py-0.5 text-xs" onClick={() => setEditing(a)}>Sửa</Button>}
@@ -52,6 +58,7 @@ export default function AccountsSection({ me, branches }) {
           </tbody>
         </table>
       </Card>
+      {(me.role === 'owner' || (me.role === 'manager' && !me.branch_id)) && <LoginHistory me={me} />}
       {editing && (
         <EditAccountDialog
           me={me}
@@ -102,6 +109,11 @@ function EditAccountDialog({ me, account, branches, onClose, onSaved }) {
     if (Object.keys(body).length) await api(`/staff-accounts/${account.user_id}`, { method: 'PATCH', body })
     onSaved()
   })
+  const resetMfa = () => run(async () => {
+    if (!window.confirm(`Tắt xác thực hai lớp của ${account.full_name}? Chỉ làm khi đã gặp hoặc gọi đúng người (mất điện thoại). Họ sẽ phải đăng nhập và cài lại.`)) return
+    await api(`/staff-accounts/${account.user_id}`, { method: 'PATCH', body: { reset_mfa: true } })
+    onSaved()
+  })
   const toggleLock = () => run(async () => {
     await api(`/staff-accounts/${account.user_id}`, { method: 'PATCH', body: { active: !active } })
     onSaved()
@@ -116,7 +128,7 @@ function EditAccountDialog({ me, account, branches, onClose, onSaved }) {
           {active ? 'Khóa tài khoản' : 'Mở khóa'}
         </Button>
         <Button variant="ghost" onClick={onClose}>Hủy</Button>
-        <Button variant="primary" disabled={busy || (password && password.length < 8)} onClick={save}>Lưu</Button>
+        <Button variant="primary" disabled={busy || (password && password.length < 10)} onClick={save}>Lưu</Button>
       </>}
     >
       <p className="text-sm text-slate-500">{account.email}</p>
@@ -128,9 +140,15 @@ function EditAccountDialog({ me, account, branches, onClose, onSaved }) {
         </Field>
         <Field label="Phạm vi"><BranchSelect me={me} branches={branches} value={branchId} onChange={setBranchId} /></Field>
       </div>
-      <Field label="Đặt mật khẩu mới" hint="Để trống nếu không đổi. Ít nhất 8 ký tự.">
+      <Field label="Đặt mật khẩu mới" hint="Để trống nếu không đổi. Ít nhất 10 ký tự, không phổ biến. Đổi xong, mọi máy của người này bị đăng xuất; nhắc họ tự đổi lại mật khẩu riêng.">
         <input className={inputClass} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
       </Field>
+      {account.mfa_enabled && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <span className="text-slate-600">Xác thực hai lớp đang bật. Nhân viên mất điện thoại và hết mã dự phòng?</span>
+          <Button variant="danger" className="shrink-0 !py-1 text-xs" disabled={busy} onClick={resetMfa}>Tắt hai lớp</Button>
+        </div>
+      )}
       <ErrorBanner error={error} />
     </Modal>
   )
@@ -159,7 +177,7 @@ function NewAccountDialog({ me, branches, employees, onClose, onSaved }) {
       onClose={onClose}
       footer={<>
         <Button variant="ghost" onClick={onClose}>Hủy</Button>
-        <Button variant="primary" disabled={busy || !form.full_name.trim() || !form.email.includes('@') || form.password.length < 8} onClick={save}>Tạo</Button>
+        <Button variant="primary" disabled={busy || !form.full_name.trim() || !form.email.includes('@') || form.password.length < 10} onClick={save}>Tạo</Button>
       </>}
     >
       <Field label="Hồ sơ nhân viên" hint="Gắn với hồ sơ để nhân viên thấy lịch và chấm công của chính mình.">
@@ -180,10 +198,90 @@ function NewAccountDialog({ me, branches, employees, onClose, onSaved }) {
           <BranchSelect me={me} branches={branches} value={form.branch_id} onChange={(v) => setForm((f) => ({ ...f, branch_id: v }))} />
         </Field>
       </div>
-      <Field label="Mật khẩu tạm" hint="Ít nhất 8 ký tự. Gửi riêng cho nhân viên.">
+      <Field label="Mật khẩu tạm" hint="Ít nhất 10 ký tự, không phổ biến. Đưa trực tiếp cho nhân viên (không gửi qua nhóm chat) và nhắc họ đổi ở mục Tài khoản.">
         <input className={inputClass} type="password" value={form.password} onChange={set('password')} autoComplete="new-password" />
       </Field>
       <ErrorBanner error={error} />
     </Modal>
+  )
+}
+
+const OUTCOMES = {
+  ok: ['Đăng nhập', 'bg-emerald-100 text-emerald-800'],
+  password_ok: ['Đúng mật khẩu, chờ mã', 'bg-slate-100 text-slate-700'],
+  bad_password: ['Sai mật khẩu', 'bg-rose-100 text-rose-800'],
+  bad_code: ['Sai mã hai lớp', 'bg-rose-100 text-rose-800'],
+  locked: ['Bị chặn (khóa tạm)', 'bg-amber-100 text-amber-800'],
+  inactive: ['Tài khoản đã khóa', 'bg-slate-100 text-slate-700'],
+}
+
+function device(agent) {
+  if (!agent) return '—'
+  if (agent === 'owner unlock') return 'Chủ spa mở khóa'
+  const os = /iPhone|iPad/.test(agent) ? 'iPhone/iPad' : /Android/.test(agent) ? 'Android' : /Windows/.test(agent) ? 'Windows'
+    : /Mac OS/.test(agent) ? 'Mac' : /Linux/.test(agent) ? 'Linux' : ''
+  const browser = /Edg\//.test(agent) ? 'Edge' : /Chrome\//.test(agent) ? 'Chrome' : /Firefox\//.test(agent) ? 'Firefox'
+    : /Safari\//.test(agent) ? 'Safari' : ''
+  return [browser, os].filter(Boolean).join(' · ') || agent.slice(0, 40)
+}
+
+function LoginHistory({ me }) {
+  const [failuresOnly, setFailuresOnly] = useState(false)
+  const [data, error, reload] = useLoad(
+    () => api('/security/logins', { params: { days: 7, failures_only: failuresOnly } }), [failuresOnly])
+  const { busy, error: actionError, run } = useAction()
+  const unlock = (u) => run(async () => {
+    if (!window.confirm(`Mở khóa đăng nhập cho ${u.full_name}? Chỉ làm khi đã hỏi đúng người là họ nhập sai.`)) return
+    await api(`/security/logins/${u.user_id}/unlock`, { method: 'POST' })
+    reload()
+  })
+  return (
+    <Card className="mt-5 overflow-hidden">
+      <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
+        <div className="mr-auto">
+          <h2 className="font-medium text-slate-900">Lịch sử đăng nhập · 7 ngày</h2>
+          <p className="text-xs text-slate-500">Nhập sai mật khẩu hay mã {5} lần liền thì tài khoản bị khóa tạm 15 phút. Nhiều lần sai mà không phải chính người đó: đổi mật khẩu và bật hai lớp.</p>
+        </div>
+        {data && <span className="text-sm text-slate-600">{data.failed} lần sai</span>}
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          <input type="checkbox" checked={failuresOnly} onChange={(e) => setFailuresOnly(e.target.checked)} /> Chỉ lần sai / bị chặn
+        </label>
+      </div>
+      <div className="px-4 pt-3"><ErrorBanner error={error || actionError} /></div>
+      {data?.locked_now.length > 0 && (
+        <div className="mx-4 mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Đang bị khóa tạm:{' '}
+          {data.locked_now.map((u) => (
+            <span key={u.user_id} className="mr-3 inline-flex items-center gap-2">
+              <b>{u.full_name}</b> ({u.email})
+              {me.role === 'owner' && <Button className="!py-0.5 text-xs" disabled={busy} onClick={() => unlock(u)}>Mở khóa</Button>}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="max-h-96 overflow-y-auto">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 border-b border-slate-200 bg-slate-50">
+            <tr><Th>Lúc</Th><Th>Người</Th><Th>Kết quả</Th><Th>Địa chỉ IP</Th><Th>Thiết bị</Th></tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {!data && <tr><Td className="text-slate-500">Đang tải…</Td></tr>}
+            {data?.attempts.length === 0 && <tr><Td className="text-slate-500">Không có lần nào.</Td></tr>}
+            {data?.attempts.map((a) => {
+              const [label, cls] = OUTCOMES[a.outcome] || [a.outcome, 'bg-slate-100 text-slate-700']
+              return (
+                <tr key={a.id}>
+                  <Td className="whitespace-nowrap text-slate-600">{new Date(a.created_at).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</Td>
+                  <Td><div className="text-slate-900">{a.full_name}</div><div className="text-xs text-slate-500">{a.email}</div></Td>
+                  <Td><Badge className={cls}>{label}</Badge></Td>
+                  <Td className="font-mono text-xs text-slate-600">{a.ip || '—'}</Td>
+                  <Td className="text-slate-600">{device(a.user_agent)}</Td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   )
 }

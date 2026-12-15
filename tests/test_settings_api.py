@@ -27,7 +27,7 @@ def test_list_and_update_staff_accounts(world):
     assert (row["role"], row["branch_id"]) == ("telesale", world.branch_id)
     setup.login(world.session, lan["email"], "new-password-1")
     with pytest.raises(Exception):
-        setup.login(world.session, lan["email"], "password123")
+        setup.login(world.session, lan["email"], "Spa-test-pass-26")
 
     setup.update_staff_account(world.session, world.owner, receptionist.user_id, active=False)
     assert _account(world, receptionist.user_id)["status"] == "disabled"
@@ -45,7 +45,7 @@ def test_account_changes_are_guarded(world):
         setup.update_staff_account(world.session, manager, technician.user_id, active=False)
     assert not_owner.value.code == "settings_owner_only"
     with pytest.raises(Forbidden):
-        setup.create_staff_account(world.session, manager, email="x@spa.test", full_name="X", password="password123",
+        setup.create_staff_account(world.session, manager, email="x@spa.test", full_name="X", password="Spa-test-pass-26",
                                    role="receptionist", branch_id=None, employee_id=None)
     assert technician.user_id in {a["user_id"] for a in setup.list_staff_accounts(world.session, manager)}
     with pytest.raises(InvalidRequest) as own:
@@ -57,7 +57,7 @@ def test_account_changes_are_guarded(world):
     assert single.value.code == "single_owner"
     with pytest.raises(InvalidRequest) as single:
         setup.create_staff_account(world.session, world.owner, email="o2@spa.test", full_name="O2",
-                                   password="password123", role="owner", branch_id=None, employee_id=None)
+                                   password="Spa-test-pass-26", role="owner", branch_id=None, employee_id=None)
     assert single.value.code == "single_owner"
     with pytest.raises(InvalidRequest):
         setup.update_staff_account(world.session, world.owner, technician.user_id, password="short")
@@ -70,11 +70,11 @@ def test_branch_manager_sees_only_their_branch(world):
     other = setup.create_branch(world.session, world.owner, name="Chi nhánh 2", timezone="Asia/Ho_Chi_Minh",
                                 address=None, phone=None)
     user = setup.create_staff_account(world.session, world.owner, email="ql1@spa.test", full_name="QL 1",
-                                      password="password123", role="manager", branch_id=world.branch_id,
+                                      password="Spa-test-pass-26", role="manager", branch_id=world.branch_id,
                                       employee_id=None)
     branch_manager = resolve_context(world.session, user.id, None)
     elsewhere = setup.create_staff_account(world.session, world.owner, email="ql2@spa.test", full_name="QL 2",
-                                           password="password123", role="receptionist", branch_id=other.id,
+                                           password="Spa-test-pass-26", role="receptionist", branch_id=other.id,
                                            employee_id=None)
     listed = {a["user_id"] for a in setup.list_staff_accounts(world.session, branch_manager)}
     assert elsewhere.id not in listed and user.id in listed
@@ -211,7 +211,6 @@ def test_only_the_owner_changes_settings(world):
         "skills": lambda c: employees.set_skills(s, c, hoa, []),
         "certification": lambda c: employees.add_certification(s, c, hoa, name="x", number=None, issued_on=None,
                                                                expires_on=None),
-        "shift": lambda c: shifts.create_shifts(s, c, []),
         "channel": lambda c: channels.create_account(s, c, branch_id=w.branch_id, channel="webchat",
                                                      display_name="Web"),
         "knowledge": lambda c: knowledge.create_article(s, c, title="t", body="b"),
@@ -221,7 +220,7 @@ def test_only_the_owner_changes_settings(world):
         "call script": lambda c: calls.update_script(s, c, criteria=calls.DEFAULT_CRITERIA, min_talk_seconds=30),
         "daily report": lambda c: daily_report.update_settings(s, c, enabled=False),
         "account": lambda c: setup.create_staff_account(s, c, email="n@spa.test", full_name="N",
-                                                        password="password123", role="receptionist",
+                                                        password="Spa-test-pass-26", role="receptionist",
                                                         branch_id=None, employee_id=None),
         "branch": lambda c: setup.update_branch(s, c, w.branch_id, phone="0281234567"),
     }

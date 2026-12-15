@@ -22,6 +22,8 @@ const TYPES = {
   attendance_device_user: 'Mã máy chấm công',
   branch: 'Chi nhánh',
   organization: 'Tên spa',
+  invoice_settings: 'Hóa đơn & thuế',
+  recall_rule: 'Nhắc tái khám',
 }
 const ACTIONS = {
   create: { label: 'Thêm', badge: 'bg-emerald-50 text-emerald-700' },
@@ -38,11 +40,18 @@ const FIELDS = {
   display_name: 'Tên hiển thị', access_token: 'Token', config_json: 'Cài đặt', ai_enabled: 'AI trả lời',
   title: 'Tiêu đề', body: 'Nội dung', tags: 'Thẻ', address: 'Địa chỉ', google_review_url: 'Link đánh giá Google', timezone: 'Múi giờ',
   serial_number: 'Số serial', allowed_ips: 'Chỉ nhận từ IP', pin: 'Mã trên máy', agent_ref: 'Mã trên tổng đài',
+  legal_name: 'Tên công ty', tax_code: 'Mã số thuế', bank_account: 'Số tài khoản', bank_name: 'Ngân hàng',
+  series_letters: 'Ký hiệu', prices_include_vat: 'Giá đã gồm thuế', vat_rate: 'Thuế GTGT', vat_dental: 'Thuế GTGT nha khoa',
+  vat_spa: 'Thuế GTGT spa', vat_aesthetic: 'Thuế GTGT thẩm mỹ', vat_other: 'Thuế GTGT khác', cit_rate: 'Thuế TNDN (%)',
+  interval_days: 'Chu kỳ (ngày)', suggest_service_id: 'Dịch vụ mời làm', auto_send: 'Tự gửi ZNS', days_before: 'Nhắc trước (ngày)',
+  follow_up_days: 'Nhắc lại sau (ngày)', gateway: 'Gửi cơ quan thuế', start_day: 'Bắt đầu lập hóa đơn', certificate_p12: 'Chứng thư số',
+  certificate_password: 'Mật khẩu chứng thư', certificate_subject: 'Chủ chứng thư', certificate_serial: 'Số chứng thư',
+  certificate_issuer: 'Nơi cấp chứng thư', certificate_not_after: 'Chứng thư hết hạn', certificate_is_test: 'Chứng thư thử',
 }
 // Internal links between records: not useful to read in the log.
 const HIDDEN = new Set(['employee_id', 'user_id', 'device_id', 'account_id'])
 // Only the fact that these changed is logged, never the value.
-const SECRETS = new Set(['password', 'access_token'])
+const SECRETS = new Set(['password', 'access_token', 'certificate_p12', 'certificate_password'])
 const STATUS = { planned: 'Đã xếp', cancelled: 'Đã hủy', active: 'Đang hoạt động', disabled: 'Đã khóa' }
 const PAGE = 50
 

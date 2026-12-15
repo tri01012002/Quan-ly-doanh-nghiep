@@ -1,0 +1,62 @@
+"""Encrypted backups: nothing readable without the key, a restore check that catches damage, pruning."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+
+import pytest
+
+from spa import backup
+
+
+@pytest.fixture
+def db_url(world, engine):
+    return str(engine.url)
+
+
+def test_backup_is_encrypted_and_restores(db_url, tmp_path):
+    key = backup.new_key()
+    out = tmp_path / "backups"
+    manifest = backup.make_backup(url=db_url, out_dir=out, key=key, copy_dir=tmp_path / "copy", keep_days=30)
+    data = (out / manifest["file"]).read_bytes()
+    assert b"SQLite format" not in data and "Khách 1".encode() not in data
+    assert manifest["row_counts"]["customers"] == 5 and manifest["row_counts"]["users"] == 1
+    assert (tmp_path / "copy" / manifest["file"]).exists()
+    assert "Khách" not in json.dumps(manifest, ensure_ascii=False)  # the manifest holds counts, no customer data
+
+    result = backup.check_restore(out / manifest["file"], key=key)
+    assert result.ok, result.lines
+    assert any("customers: 5 rows" in line for line in result.lines)
+
+    restored = backup.restore_sqlite(out / manifest["file"], tmp_path / "restored.db", key=key)
+    with pytest.raises(backup.BackupError):
+        backup.restore_sqlite(out / manifest["file"], restored, key=key)  # never overwrites by itself
+
+
+def test_restore_check_catches_wrong_key_and_damage(db_url, tmp_path):
+    key = backup.new_key()
+    manifest = backup.make_backup(url=db_url, out_dir=tmp_path, key=key, copy_dir="", keep_days=30)
+    path = tmp_path / manifest["file"]
+    wrong = backup.check_restore(path, key=backup.new_key())
+    assert not wrong.ok and "wrong BACKUP_ENCRYPTION_KEY" in wrong.lines[-1]
+    data = bytearray(path.read_bytes())
+    data[100] ^= 1
+    path.write_bytes(bytes(data))
+    damaged = backup.check_restore(path, key=key)
+    assert not damaged.ok and "damaged or replaced" in damaged.lines[-1]
+
+
+def test_no_key_no_backup(db_url, tmp_path):
+    with pytest.raises(backup.BackupError) as err:
+        backup.make_backup(url=db_url, out_dir=tmp_path, key="")
+    assert "--new-key" in str(err.value)
+
+
+def test_prune_keeps_recent_and_foreign_files(tmp_path):
+    for name in ("spa-20261101-020000.sqlite.enc", "spa-20261101-020000.json", "spa-20261210-020000.sqlite.enc",
+                 "notes.txt"):
+        (tmp_path / name).write_text("x")
+    removed = backup.prune(tmp_path, 30, now=datetime(2026, 12, 14, tzinfo=UTC))
+    assert removed == ["spa-20261101-020000.json", "spa-20261101-020000.sqlite.enc"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["notes.txt", "spa-20261210-020000.sqlite.enc"]

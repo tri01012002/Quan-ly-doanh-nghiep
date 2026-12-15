@@ -16,7 +16,7 @@ import hashlib
 from functools import lru_cache
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
-from sqlalchemy import Text, bindparam, text
+from sqlalchemy import Text, bindparam, inspect, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.types import TypeDecorator
 
@@ -32,6 +32,7 @@ SECRET_COLUMNS = (
     ("call_accounts", "api_key_secret"),
     ("invoice_settings", "certificate_p12"),
     ("invoice_settings", "certificate_password"),
+    ("users", "mfa_secret"),
 )
 
 
@@ -100,11 +101,19 @@ class EncryptedText(TypeDecorator):
         return None if value is None else decrypt(value)
 
 
+def _present(connection: Connection) -> list[tuple[str, str]]:
+    """The secret columns that exist: an early migration (0008) runs before later tables and columns are created."""
+    inspector = inspect(connection)
+    tables = set(inspector.get_table_names())
+    columns = {table: {c["name"] for c in inspector.get_columns(table)} for table in {t for t, _ in SECRET_COLUMNS} & tables}
+    return [(table, column) for table, column in SECRET_COLUMNS if column in columns.get(table, ())]
+
+
 def reencrypt_all(connection: Connection, *, rotate: bool = True) -> dict[str, int]:
     """Encrypt plain values and (rotate=True) re-encrypt the rest with the first key. Returns rows changed."""
     fernet = _current()
     changed: dict[str, int] = {}
-    for table, column in SECRET_COLUMNS:
+    for table, column in _present(connection):
         rows = connection.execute(text(f"SELECT id, {column} FROM {table} WHERE {column} IS NOT NULL")).all()
         update = text(f"UPDATE {table} SET {column} = :value WHERE id = :id").bindparams(
             bindparam("value"), bindparam("id"))
@@ -128,7 +137,7 @@ def reencrypt_all(connection: Connection, *, rotate: bool = True) -> dict[str, i
 def decrypt_all(connection: Connection) -> dict[str, int]:
     """Back to plain text (migration downgrade only)."""
     changed: dict[str, int] = {}
-    for table, column in SECRET_COLUMNS:
+    for table, column in _present(connection):
         rows = connection.execute(text(f"SELECT id, {column} FROM {table} WHERE {column} IS NOT NULL")).all()
         count = 0
         for row_id, stored in rows:

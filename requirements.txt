@@ -13,7 +13,8 @@ tzdata  # IANA timezones on Windows (Asia/Ho_Chi_Minh)
 
 # Security
 pyjwt>=2.8
-cryptography>=43  # Fernet: secrets stored in the database (channel tokens, call centre keys)
+cryptography>=43  # Fernet: secrets stored in the database (channel tokens, call centre keys), backups
+qrcode>=7.4  # QR code for setting up two-step login (TOTP itself is in spa/services/signin.py)
 
 # HTTP / LLM providers (spa/core/llm)
 httpx>=0.27

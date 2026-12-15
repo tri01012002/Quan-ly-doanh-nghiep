@@ -41,6 +41,11 @@ class TreatmentPlan(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
+    # Set when the plan is a sold service package (gói dịch vụ). No database foreign key, like
+    # shifts.leave_request_id: adding one means rebuilding a table others point at on SQLite.
+    package_id: Mapped[str | None] = mapped_column(String(36))
+    # Last day its sessions can be used (packages with a validity); None: no limit.
+    expires_on: Mapped[date | None] = mapped_column(Date)
 
     __table_args__ = (
         CheckConstraint("status IN ('draft','accepted','completed','cancelled')", name="ck_treatment_plans_status"),

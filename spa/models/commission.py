@@ -10,8 +10,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from spa import timeutil
 from spa.db import Base, UTCDateTime, new_id
 
-# performer: did the service (technician, doctor); seller: brought the customer in (booking.sales_employee_id)
-COMMISSION_ROLES = ("performer", "seller")
+# performer: did the service (doctor, technician); assistant: helped them (booking.assistant_employee_id);
+# seller: customer care or collaborator who brought / looked after the customer (booking.sales_employee_id)
+COMMISSION_ROLES = ("performer", "assistant", "seller")
 RULE_KINDS = ("percent", "fixed")
 # Most specific first: a rate for this employee on this service beats one for the employee on any
 # service, which beats the service's rate for everyone, which beats the spa-wide default.
@@ -42,7 +43,7 @@ class CommissionRule(Base):
 
     __table_args__ = (
         UniqueConstraint("organization_id", "scope_key", name="uq_commission_rules_scope"),
-        CheckConstraint("role IN ('performer', 'seller')", name="ck_commission_rules_role"),
+        CheckConstraint("role IN ('performer', 'assistant', 'seller')", name="ck_commission_rules_role"),
         CheckConstraint(
             "(kind = 'percent' AND rate_bp BETWEEN 0 AND 10000 AND amount_vnd IS NULL)"
             " OR (kind = 'fixed' AND amount_vnd >= 0 AND rate_bp IS NULL)",

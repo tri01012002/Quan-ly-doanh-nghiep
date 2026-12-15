@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { BOOKING_STATUS, CHANNELS } from '../../lib/labels.js'
+import { BOOKING_STATUS, CHANNELS, DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime, fmtTime, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
 
-export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, onReschedule }) {
+export default function BookingPanel({ booking: b, tz, me, branchId, onClose, onChanged, onReschedule }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [cancelling, setCancelling] = useState(false)
@@ -18,13 +18,47 @@ export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, o
   const paid = b.charged_vnd ?? b.price_vnd
   const [paying, setPaying] = useState(null) // 'complete' | 'correct' while the amount box is open
   const [amount, setAmount] = useState('')
-  const openAmount = (mode) => { setAmount(paid.toLocaleString('vi-VN')); setPaying(mode) }
+  // Others who earn commission on it: the assistant (phụ tá) and customer care / collaborator (CSKH / CTV).
+  const [staff, setStaff] = useState([])
+  const [assistant, setAssistant] = useState('')
+  const [care, setCare] = useState('')
+  useEffect(() => {
+    if (!charger) return
+    api('/employees').then(setStaff).catch(() => setStaff([]))
+  }, [charger])
+  const staffName = (id) => staff.find((e) => e.id === id)?.full_name || '…'
+  // Package sessions (gói dịch vụ) the customer has for this service: completing the visit uses one.
+  const [sessions, setSessions] = useState([])
+  const [usePackage, setUsePackage] = useState(true)
+  const open = ['held', 'confirmed', 'checked_in'].includes(b.status)
+  useEffect(() => {
+    if (!open || !b.customer_id || !branchId) { setSessions([]); return }
+    api(`/finance/customers/${b.customer_id}/sessions`, { params: { branch_id: branchId, service_id: b.service_id } })
+      .then(setSessions).catch(() => setSessions([]))
+  }, [open, b.customer_id, b.service_id, branchId])
+  const line = sessions.find((s) => !s.expired)
+  const packageLine = usePackage && b.status === 'checked_in' ? line : null
+  const openAmount = (mode) => {
+    setAmount(paid.toLocaleString('vi-VN'))
+    setAssistant(b.assistant_employee_id || '')
+    setCare(b.sales_employee_id || '')
+    setPaying(mode)
+  }
   const amountValue = Number(amount.replace(/\D/g, ''))
   const saveAmount = async () => {
-    if (amount.replace(/\D/g, '') === '') { setError('Nhập số tiền khách trả'); return }
-    const ok = paying === 'complete'
-      ? await act('complete', amountValue === b.price_vnd ? undefined : { charged_vnd: amountValue })
-      : await act('charged', { charged_vnd: amountValue })
+    if (!(paying === 'complete' && packageLine) && amount.replace(/\D/g, '') === '') { setError('Nhập số tiền khách trả'); return }
+    const people = { assistant_employee_id: assistant || null, sales_employee_id: care || null }
+    const peopleChanged = people.assistant_employee_id !== (b.assistant_employee_id || null)
+      || people.sales_employee_id !== (b.sales_employee_id || null)
+    let ok
+    if (paying === 'complete' && packageLine) {
+      ok = await act('complete', { plan_item_id: packageLine.next_item_id, ...people })
+    } else if (paying === 'complete') {
+      ok = await act('complete', { ...(amountValue === b.price_vnd ? {} : { charged_vnd: amountValue }), ...people })
+    } else {
+      ok = amountValue === paid || await act('charged', { charged_vnd: amountValue })
+      if (ok && peopleChanged) ok = await act('people', people)
+    }
     if (ok) setPaying(null)
   }
 
@@ -62,7 +96,17 @@ export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, o
         <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Đóng">✕</button>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3 text-sm">
-        <Badge className={status.badge}>{status.label}</Badge>
+        <div className="flex flex-wrap gap-1.5">
+          <Badge className={status.badge}>{status.label}</Badge>
+          {['held', 'confirmed', 'checked_in'].includes(b.status) && (b.accepted_at
+            ? <Badge className="bg-emerald-100 text-emerald-800">✓ Người làm đã nhận việc {fmtTime(b.accepted_at, tz)}</Badge>
+            : <Badge className="bg-amber-100 text-amber-800">Người làm chưa nhận việc</Badge>)}
+        </div>
+        {b.needs_assignment && (
+          <p className="rounded-lg bg-violet-50 px-3 py-2 text-violet-800">
+            Khách tự đặt, chọn “Ai cũng được”: hệ thống tạm xếp người này. Trưởng hạng mục chốt hoặc đổi người ở mục <a className="font-medium underline" href="#/work">Phân việc</a>.
+          </p>
+        )}
         {b.status === 'held' && b.hold_expires_at && (
           <p className="text-amber-700">Giữ chỗ tới {fmtTime(b.hold_expires_at, tz)}, quá giờ sẽ tự nhả nếu chưa xác nhận.</p>
         )}
@@ -78,6 +122,8 @@ export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, o
           )}
           {b.customer_phone && <Row label="Điện thoại"><a className="text-indigo-600 hover:underline" href={`tel:${b.customer_phone}`}>{b.customer_phone}</a></Row>}
           <Row label="Nguồn">{CHANNELS[b.channel]?.label || b.channel}</Row>
+          {b.assistant_employee_id && <Row label="Phụ tá">{staffName(b.assistant_employee_id)}</Row>}
+          {b.sales_employee_id && <Row label="CSKH / cộng tác viên">{staffName(b.sales_employee_id)}</Row>}
           {b.note && <Row label="Ghi chú">{b.note}</Row>}
         </dl>
         {charger && b.customer_id && (
@@ -90,9 +136,30 @@ export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, o
             Lịch do AI đặt qua chat · Mở hội thoại →
           </a>
         )}
+        {open && sessions.length > 0 && (
+          <div className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+            {sessions.map((s) => (
+              <div key={s.plan_id}>
+                <span className="font-medium">{s.is_package ? 'Gói' : 'Kế hoạch'}: {s.title}</span>
+                {' · '}còn {s.left}/{s.total} buổi {s.service_name}
+                {s.expires_on && <span className={s.expired ? 'text-rose-700' : ''}> · {s.expired ? 'hết hạn' : 'hạn'} {s.expires_on.split('-').reverse().join('/')}</span>}
+              </div>
+            ))}
+            {b.status === 'checked_in' && line && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={usePackage} onChange={(e) => setUsePackage(e.target.checked)} />
+                Hoàn thành thì trừ 1 buổi ({vnd(line.next_amount_vnd)}), khách không trả thêm
+              </label>
+            )}
+            {!line && <div className="text-xs">Gói đã hết hạn: chủ spa hoặc quản lý gia hạn ở Thu ngân nếu đồng ý cho dùng tiếp.</div>}
+          </div>
+        )}
         <ErrorBanner error={error} onClose={() => setError(null)} />
         {paying && (
           <div className="space-y-2 rounded-lg bg-slate-50 p-3">
+            {paying === 'complete' && packageLine ? (
+              <p className="text-sm text-slate-700">Trừ 1 buổi trong gói “{packageLine.title}”, tính {vnd(packageLine.next_amount_vnd)} (hoa hồng theo số này).</p>
+            ) : (<>
             <label className="block text-sm font-medium text-slate-700" htmlFor="paid-amount">Thành tiền sau giảm giá</label>
             <div className="flex items-center gap-2">
               <input id="paid-amount" className={inputClass} inputMode="numeric" value={amount} autoFocus
@@ -101,6 +168,22 @@ export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, o
               <span className="text-slate-500">đ</span>
             </div>
             <p className="text-xs text-slate-500">Số khách phải trả cho lượt này, sau giảm giá / ưu đãi. Hoa hồng tính theo số này. Giá niêm yết {vnd(b.price_vnd)}. Thu tiền ở Thu ngân.</p>
+            </>)}
+            <label className="block text-sm font-medium text-slate-700" htmlFor="assistant">Phụ tá</label>
+            <select id="assistant" className={inputClass} value={assistant} onChange={(e) => setAssistant(e.target.value)}>
+              <option value="">Không có</option>
+              {staff.filter((e) => e.id !== b.employee_id).map((e) => (
+                <option key={e.id} value={e.id}>{e.full_name} · {DEPARTMENTS[e.department] || e.department}</option>
+              ))}
+            </select>
+            <label className="block text-sm font-medium text-slate-700" htmlFor="care">CSKH / cộng tác viên</label>
+            <select id="care" className={inputClass} value={care} onChange={(e) => setCare(e.target.value)}>
+              <option value="">Không có</option>
+              {staff.map((e) => (
+                <option key={e.id} value={e.id}>{e.full_name} · {DEPARTMENTS[e.department] || e.department}</option>
+              ))}
+            </select>
+            <p className="text-xs text-slate-500">Người chăm sóc hoặc cộng tác viên đưa khách tới. Mức hoa hồng ở Cấu hình → Hoa hồng.</p>
             <div className="flex gap-2">
               <Button variant="success" disabled={busy} onClick={saveAmount}>{paying === 'complete' ? 'Hoàn thành' : 'Lưu'}</Button>
               <Button variant="ghost" onClick={() => setPaying(null)}>Thôi</Button>
@@ -120,6 +203,9 @@ export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, o
         )}
       </div>
       <div className="flex flex-wrap gap-2 border-t border-slate-200 px-4 py-3">
+        {open && !b.accepted_at && me.employee_id && me.employee_id === b.employee_id && (
+          <Button variant="success" disabled={busy} onClick={() => act('accept')}>Đã nhận việc</Button>
+        )}
         {b.status === 'held' && frontDesk && (
           <Button variant="primary" disabled={busy} onClick={() => act('confirm', { expected_version: b.version })}>Xác nhận lịch</Button>
         )}
@@ -127,10 +213,13 @@ export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, o
           <Button variant="success" disabled={busy} onClick={() => act('check-in')}>Khách đã đến</Button>
         )}
         {b.status === 'checked_in' && !paying && (
-          <Button variant="success" disabled={busy} onClick={() => (charger ? openAmount('complete') : act('complete'))}>Hoàn thành</Button>
+          <Button variant="success" disabled={busy} onClick={() => (charger ? openAmount('complete')
+            : act('complete', packageLine ? { plan_item_id: packageLine.next_item_id } : undefined))}>
+            {packageLine ? 'Hoàn thành · trừ 1 buổi gói' : 'Hoàn thành'}
+          </Button>
         )}
         {b.status === 'completed' && charger && !paying && (
-          <Button disabled={busy} onClick={() => openAmount('correct')}>Sửa thành tiền</Button>
+          <Button disabled={busy} onClick={() => openAmount('correct')}>Sửa thành tiền / người hưởng HH</Button>
         )}
         {b.status === 'confirmed' && frontDesk && started && (
           <Button disabled={busy} onClick={() => act('no-show')}>Không đến</Button>

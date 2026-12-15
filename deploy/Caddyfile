@@ -1,0 +1,46 @@
+# SPA_DOMAIN (e.g. quanly.nhakhoa.vn) must point at this server; Caddy gets and renews the certificate itself.
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Real visitor address for the API's sign-in lockout (only Caddy talks to the API).
+		trusted_proxies static private_ranges
+	}
+}
+
+{$SPA_DOMAIN} {
+	encode zstd gzip
+
+	# API, customer pages (feedback, invoice lookup, web chat frame): they set their own security headers.
+	@api path /api/* /f/* /tra-cuu/* /health
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	# The web app.
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+		header {
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+			-Server
+		}
+	}
+}
+
+# Time clocks (ZKTeco) usually cannot speak HTTPS: plain HTTP only for /iclock/*, everything else goes to HTTPS.
+# The API still checks each clock's serial number and allowed IP.
+http://{$SPA_DOMAIN} {
+	@iclock path /iclock/*
+	handle @iclock {
+		reverse_proxy api:8000
+	}
+	handle {
+		redir https://{host}{uri} permanent
+	}
+}

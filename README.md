@@ -25,7 +25,8 @@ npm run dev
 ```
 
 Mở http://localhost:5173. Muốn có dữ liệu để xem thử, trên **cơ sở dữ liệu trống** chạy
-`.\.venv\Scripts\python scripts/seed_demo.py` rồi đăng nhập `owner@spa.demo` / `demo12345` (lễ tân:
+`.\.venv\Scripts\python scripts/seed_demo.py` rồi đăng nhập `owner@spa.demo` / `Demo-spa-2026` (cơ sở dữ liệu demo tạo
+trước giai đoạn 6 vẫn dùng `demo12345`; mật khẩu mới phải từ 10 ký tự) (lễ tân:
 `letan@spa.demo`, kỹ thuật viên: `hoa@spa.demo`). Dữ liệu mẫu có sẵn mức hoa hồng và cả tháng trước đã làm xong để
 thử chốt tháng; với cơ sở dữ liệu demo tạo trước đó, chạy thêm `.\.venv\Scripts\python scripts/seed_commission.py`. Lên production: `npm run build` rồi phục vụ `web/dist` cùng domain
 với API (ví dụ nginx chuyển `/api` sang uvicorn).
@@ -155,8 +156,11 @@ Cần key Anthropic mới chạy thật; không có key vẫn chạy kiểm tra 
 
 ## Có gì trong P2: hoa hồng
 
-- **Ai được hưởng**: người làm (KTV / bác sĩ của lịch) và người bán (nhân viên được ghi nhận đưa khách tới; telesale
-  tự đặt lịch thì tự được ghi). Mỗi bên một mức.
+- **Ai được hưởng**: bác sĩ / KTV làm dịch vụ (người của lịch), **phụ tá** phụ họ trong lượt đó, và **CSKH / cộng tác
+  viên** (người chăm sóc hoặc đưa khách tới; telesale tự đặt lịch thì tự được ghi). Mỗi bên một mức. Phụ tá và CSKH / CTV
+  do lễ tân, quản lý chọn khi bấm Hoàn thành (hoặc "Sửa thành tiền / người hưởng HH" sau đó); bác sĩ / KTV tự bấm Hoàn
+  thành thì không tự ghi được người hưởng. Nhân viên có thêm bộ phận **Phụ tá** (không thành cột trên lịch) và **Cộng
+  tác viên** (ngoài biên chế, chỉ hưởng hoa hồng).
 - **Mức nào áp dụng**: riêng nhân viên cho dịch vụ đó → riêng nhân viên cho mọi dịch vụ → theo dịch vụ → mặc định.
   Không có mức nào thì 0đ và màn hình báo rõ. Mức là % số tiền khách trả (tối đa 2 số lẻ) hoặc số tiền cố định mỗi lần.
 - **Tính trên số tiền khách thực trả**: lễ tân nhập khi bấm Hoàn thành (mặc định bằng giá niêm yết, sửa khi có giảm
@@ -166,7 +170,7 @@ Cần key Anthropic mới chạy thật; không có key vẫn chạy kiểm tra 
 - **Chốt tháng** lưu lại từng dòng kèm mức đã dùng. Lịch thuộc tháng đã chốt không hoàn thành hay sửa số tiền được nữa
   (`commission_month_closed`) cho tới khi chủ mở lại; mở lại thì tính lại theo mức hiện tại.
 - API: `GET/PUT/DELETE /commission-rules`, `GET /commissions?branch_id&month=2027-01`, `POST /commissions/close`,
-  `POST /commissions/reopen`, `POST /bookings/{id}/complete` (tùy chọn `charged_vnd`), `POST /bookings/{id}/charged`.
+  `POST /commissions/reopen`, `POST /bookings/{id}/complete` (tùy chọn `charged_vnd`, `assistant_employee_id`, `sales_employee_id`), `POST /bookings/{id}/charged`, `POST /bookings/{id}/people` (phụ tá, CSKH / cộng tác viên).
 - Chưa có: phiếu thu / thanh toán (số tiền khách trả chỉ để tính hoa hồng, chưa phải sổ quỹ), gói / thẻ liệu trình
   nhiều buổi, hoa hồng bậc thang theo doanh số tháng.
 
@@ -409,14 +413,16 @@ này, tháng trước, 90 ngày hoặc khoảng tự chọn (tối đa 1 năm), 
 
 - **Doanh thu là việc đã làm**, không phải tiền đã thu: lịch hẹn hoàn thành (không thuộc kế hoạch điều trị) theo giá
   thu thực, cộng dòng kế hoạch điều trị đã làm theo ngày làm. Tiền thu thực tế hiện bên cạnh để đối chiếu.
-- **Giá vốn** gắn vào đúng việc: vật tư xuất theo định mức (trừ phần trả lại), labo, hoa hồng (mức hiện tại).
+- **Giá vốn** gắn vào đúng việc: vật tư xuất theo định mức (trừ phần trả lại), labo, hoa hồng (mức hiện tại) tách ba
+  phần: bác sĩ / KTV, phụ tá, CSKH / cộng tác viên.
   Labo tính vào kỳ dòng kế hoạch được làm xong; đơn không gắn kế hoạch tính khi lắp cho khách; đơn phải làm lại tính
   lúc nhận (đã trả tiền mà không dùng). Labo đã về nhưng chưa lắp là hàng dở dang, chưa phải chi phí, và được ghi chú.
 - **Chi phí vận hành**: phiếu chi (trừ trả nhà cung cấp: hàng mua chỉ thành chi phí khi dùng) chia đều theo ngày của
   tháng nó thuộc về; chi cố định tháng này chưa trả được ước tính (tính từ tháng đầu tiên đã trả, không đoán ngược).
 - **Hao hụt kho**: thiếu khi kiểm kê và hàng hủy, tách riêng.
-- Lãi gộp = doanh thu − vật tư − labo − hoa hồng; lãi ròng = lãi gộp − chi phí vận hành − hao hụt.
-- Bảng: theo **dịch vụ** (lượt, giảm giá, vật tư, labo, hoa hồng, lãi gộp, biên, điểm khách chấm), theo **người làm**
+- **Lãi thật từng dịch vụ** (lãi gộp) = giá thu − vật tư − labo − hoa hồng bác sĩ / KTV − hoa hồng phụ tá − hoa hồng
+  CSKH / cộng tác viên; lãi ròng = lãi gộp − chi phí vận hành − hao hụt. Bảng này cho biết dịch vụ nào bán nhiều mà lời ít.
+- Bảng: theo **dịch vụ** (lượt, giảm giá, vật tư, labo, ba cột hoa hồng, lãi thật, biên, điểm khách chấm), theo **người làm**
   (doanh thu, giờ có khách / giờ ca, doanh thu mỗi giờ, giảm giá, tỷ lệ chốt báo giá, khách không đến, điểm), theo
   **nguồn khách** (khách, khách mới = lần đầu làm dịch vụ trong kỳ, doanh thu mỗi khách, chi quảng cáo mỗi khách mới),
   **báo giá** (lập, đồng ý, từ chối kèm lý do, đang chờ và danh sách gọi lại), **giờ trong ngày** (lấp đầy từng giờ).
@@ -436,25 +442,291 @@ này, tháng trước, 90 ngày hoặc khoảng tự chọn (tối đa 1 năm), 
 
 API: `/profit?branch_id&start&end` (GET), `/profit/trend?branch_id&months=6` (GET, tối đa 24 tháng).
 
+## Có gì trong kế toán giai đoạn 4: hóa đơn điện tử và thuế
+
+Dành cho **công ty (TNHH / CP)**. Gần như toàn bộ chạy trên máy chủ của spa, không phụ thuộc nhà cung cấp hóa đơn nào:
+
+- **Tự làm**: thông tin người bán, dãy số (mẫu số 1, ký hiệu `C{năm}T{2 chữ}`, số tăng liên tục không nhảy cóc), lập
+  hóa đơn từ việc đã làm (lịch hoàn thành, dòng kế hoạch điều trị đã làm; mỗi việc chỉ vào một hóa đơn), tách giá đã
+  gồm thuế ra giá chưa thuế / thuế theo từng dòng, tệp **XML** theo cấu trúc của cơ quan thuế (`DLHDon`, `NDHDon`,
+  `TToan`, số tiền bằng chữ), **ký số XML-DSig** (RSA-SHA256, chữ ký người bán kèm thời điểm ký) bằng chứng thư của chính
+  công ty, kiểm tra lại chữ ký, bản thể hiện để in, trang **tra cứu công khai** cho khách (`/tra-cuu/<mã>`, tải XML),
+  hóa đơn **thay thế** và **điều chỉnh** (từ 1/6/2025 không hủy hóa đơn đã lập), **hóa đơn tổng cuối ngày** cho khách
+  không lấy hóa đơn (điểm n khoản 4 Điều 9 Nghị định 123, sửa bởi Nghị định 70/2025), báo cáo thuế.
+- **Bước duy nhất ra ngoài: gửi cơ quan thuế cấp mã.** Luật buộc hóa đơn có mã phải chuyển qua một tổ chức **T-VAN**
+  được Tổng cục Thuế cấp phép, hoặc kết nối thẳng (chỉ cho doanh nghiệp rất lớn, cỡ 1 triệu hóa đơn / tháng theo các bài
+  phân tích Nghị định 70/2025; chưa đối chiếu văn bản gốc). Vì vậy phần gửi nằm sau một cổng có thể thay:
+  - `manual` (gửi tay): ký xong tải XML, kế toán nộp qua T-VAN của công ty rồi ghi mã (hoặc lý do bị từ chối) vào hóa đơn;
+  - `demo` (giả lập): cấp mã `THU-…` ngay để chạy thử, hóa đơn đánh dấu thử.
+  Nối T-VAN thật về sau là thêm một cổng mới (gửi XML, nhận mã) mà không đổi phần còn lại. **Kiểm tra `XML_VERSION` và
+  tên thẻ trong `spa/services/einvoice_xml.py` với tài liệu kỹ thuật của T-VAN** trước khi gửi thật.
+- **Chứng thư số**: mua của một nhà cung cấp chữ ký số được cấp phép loại **xuất được tệp .p12 / .pfx** (hoặc ký từ xa
+  có API). USB token không dùng được vì máy chủ không cắm token để ký. Tệp và mật khẩu được mã hóa trong DB như token
+  kênh; hệ thống từ chối chứng thư hết hạn hoặc không mang mã số thuế của công ty. Nút "Tạo chứng thư thử" tạo chứng
+  thư tự ký để chạy thử: hóa đơn ký bằng nó có chữ "BẢN THỬ, KHÔNG CÓ GIÁ TRỊ PHÁP LÝ".
+- **Thuế suất**: mặc định theo nhóm dịch vụ (nha khoa: không chịu thuế vì là khám chữa bệnh; spa, thẩm mỹ, khác: 10%),
+  sửa được ở Cấu hình và riêng từng dịch vụ (ví dụ tẩy trắng răng là làm đẹp: 10%). Mức 8% (giảm thuế) chỉ khi còn
+  chính sách giảm. Giá dịch vụ mặc định đã gồm thuế.
+- **Thuế GTGT theo tháng hoặc quý**: thuế đầu ra theo thuế suất từ các hóa đơn đã ký (hóa đơn bị thay thế không tính
+  nếu bản thay thế cùng kỳ), thuế đầu vào từ phiếu nhập kho và phiếu chi (ô mới "Tiền thuế GTGT trên hóa đơn đầu vào"),
+  phần được khấu trừ theo tỷ lệ doanh thu chịu thuế khi có cả doanh thu không chịu thuế, số phải nộp hoặc còn được trừ,
+  ghi chú (hóa đơn thử, dịch vụ chưa lập hóa đơn). **Thuế TNDN tạm tính** theo quý từ lãi ròng của trang Lãi lỗ × thuế
+  suất cấu hình (mặc định 20%). Đây là số ước tính để chuẩn bị, **kế toán vẫn lập tờ khai**.
+- Báo cáo buổi tối thêm việc tồn: dịch vụ hôm nay chưa lập hóa đơn, hóa đơn chờ mã, hóa đơn bị từ chối.
+
+API: `/invoice-settings` (GET, PUT), `/invoice-settings/certificate` (PUT, DELETE), `/invoice-settings/test-certificate`
+(POST), `/invoices` (GET, POST), `/invoices/unbilled`, `/invoices/day-summary` (POST), `/invoices/{id}` (GET, PATCH,
+DELETE), `/invoices/{id}/issue|authority|replace|adjust` (POST), `/invoices/{id}/xml|verify|html` (GET),
+`/tax/vat?period=2026-12|2026-Q4`, `/tax/income?year=2026`; trang công khai `/tra-cuu/{mã}` và `/tra-cuu/{mã}/xml`.
+
+## Có gì trong giai đoạn 5: nhắc tái khám
+
+Tab **Tái khám** (chủ, quản lý, lễ tân, telesale) là danh sách khách đến hạn quay lại, dùng cho nguồn doanh thu lặp lại
+rẻ nhất của phòng khám: khám định kỳ, lấy cao răng 6 tháng, kiểm tra implant hằng năm.
+
+- **Quy tắc** (Cấu hình → Nhắc tái khám, chỉ chủ sửa): tên, chu kỳ (ngày), các dịch vụ tính chu kỳ, dịch vụ mời làm,
+  tự gửi ZNS hay không. Ngày đến hạn = lần cuối khách làm một dịch vụ của quy tắc (lịch hoàn thành hoặc dòng kế hoạch
+  điều trị đã làm) + chu kỳ. Khách quay lại làm thì tự ra khỏi danh sách, không ai phải đánh dấu.
+- **Danh sách** khách đến hạn trong 30 ngày tới hoặc quá hạn tới một năm, chia: cần liên hệ, đã có lịch, chưa đồng ý
+  nhận liên hệ, ngừng liên hệ (khách từ chối, sai số, yêu cầu không liên hệ). Mỗi dòng: lần trước làm gì, đến hạn ngày
+  nào, các lần đã liên hệ (ai, lúc nào, kết quả, ghi chú, ngày hẹn gọi lại).
+- **Liên hệ**: gửi ZNS (mẫu "Nhắc tái khám" ở Kênh chat & ZNS), ghi kết quả cuộc gọi (hẹn lịch, hẹn gọi lại, không
+  nghe máy, không muốn, sai số, yêu cầu không liên hệ: khách được đánh dấu "không liên hệ"), nhắc tại quầy.
+- **Pháp lý (Nghị định 91/2020)**: tin và cuộc gọi mời quay lại là quảng cáo, nên chỉ liên hệ khách **đã đồng ý** và không
+  yêu cầu ngừng, từ 8:00 đến 20:00, tối đa một tin mỗi ngày và ba tin mỗi lần đến hạn (API chặn, không chỉ ẩn nút). Khách
+  chưa đồng ý chỉ được nhắc tại quầy; lễ tân hỏi và bấm "Khách đã đồng ý" khi chính khách đồng ý. Mẫu ZNS cần cách từ chối
+  nhận tin.
+- **Tự gửi** (`python -m spa.jobs`): với quy tắc bật tự gửi, tin đầu gửi trước hạn N ngày, nhắc lại một lần sau hạn M
+  ngày nếu chưa đặt lịch; khách đã quá hạn hơn 30 ngày lúc bật thì không gửi tự động (để người gọi).
+- **Kết quả** (tháng này / 90 ngày): khách đến hạn, đã liên hệ (theo cách), đặt lịch lại, đã quay lại làm và doanh thu.
+  Báo cáo buổi tối thêm "N khách đến hạn tái khám chưa được liên hệ".
+
+API: `/recall-rules` (GET, POST), `/recall-rules/{id}` (PATCH), `/recalls?branch_id&view=todo|scheduled|no_consent|stopped`,
+`/recalls/message` (POST), `/recalls/contacts` (POST), `/recalls/results?branch_id&start&end`.
+
+## Có gì trong giai đoạn 6: bảo mật đăng nhập, chạy thật và sao lưu
+
+Làm các mục "ưu tiên 1" của [Kế hoạch bảo mật hệ thống](#kế-hoạch-bảo-mật-hệ-thống).
+
+- **Chặn dò mật khẩu.** Mọi lần đăng nhập được ghi lại (bảng `login_attempts`: email, IP, thiết bị, kết quả). Sai mật
+  khẩu hoặc mã hai lớp 5 lần (kể từ lần đăng nhập đúng gần nhất) trong 15 phút thì email đó bị khóa tạm 15 phút, kể cả
+  khi nhập đúng (429 `too_many_attempts`); một IP sai 20 lần thì IP đó bị khóa (một máy thử nhiều email). Email không
+  tồn tại mất cùng thời gian kiểm tra như email có thật. Chủ spa mở khóa sớm được. Báo cáo buổi tối báo tài khoản bị khóa
+  tạm hoặc từ 10 lần sai trong ngày. Bản ghi đăng nhập tự xóa sau 180 ngày.
+- **Trang công khai.** `/tra-cuu/<mã>` và `/f/<mã>`: một IP thử sai 20 mã trong 10 phút thì bị chặn (429).
+- **Mật khẩu mạnh.** Ít nhất 10 ký tự; chặn mật khẩu phổ biến (`password123`, `matkhau123`, `123456789`…), dãy số liên
+  tiếp, ký tự lặp, mật khẩu gần giống tên hay email. Áp dụng khi tạo tài khoản, chủ đặt lại và tự đổi.
+- **Phiên đăng nhập.** Token mang số phiên bản của tài khoản; đổi mật khẩu (tự đổi hay chủ đặt lại), khóa tài khoản, tắt
+  hai lớp hay bấm **Đăng xuất mọi thiết bị** thì mọi token cũ hết hiệu lực ngay (401 `session_ended`).
+- **Tài khoản của tôi** (link "Tài khoản" góc trên, mọi vai trò): đổi mật khẩu (máy đang dùng vẫn đăng nhập, máy khác
+  bị đăng xuất), bật / tắt xác thực hai lớp, tạo mã dự phòng mới, đăng xuất mọi thiết bị.
+- **Xác thực hai lớp (TOTP).** Quét mã QR bằng Google Authenticator / Microsoft Authenticator, nhập mã 6 số để bật; nhận
+  8 mã dự phòng (chỉ hiện một lần, mỗi mã dùng một lần). Đăng nhập: mật khẩu, rồi mã 6 số (hoặc mã dự phòng) trong 5
+  phút. Một mã không dùng lại được. Khóa bí mật lưu mã hóa như token kênh; mã dự phòng chỉ lưu bản băm. **Bắt buộc** với
+  chủ, quản lý, kế toán khi chạy production (`MFA_ENFORCE` để trống = bắt buộc ở production; dev không bắt buộc nên tài
+  khoản demo vẫn đăng nhập bằng mật khẩu): người chưa bật chỉ thấy màn hình cài đặt, API trả 403 `mfa_setup_required`
+  cho mọi việc khác. Nhân viên mất điện thoại và hết mã dự phòng: chủ bấm **Tắt hai lớp** ở Cấu hình → Tài khoản (ghi
+  vào Nhật ký thay đổi), người đó đăng nhập và cài lại.
+- **Cấu hình → Tài khoản đăng nhập**: cột "Hai lớp" (đã bật / chưa bật, cần bật), **Lịch sử đăng nhập 7 ngày** (lúc nào,
+  ai, kết quả, IP, trình duyệt / máy; lọc lần sai), danh sách đang bị khóa tạm và nút **Mở khóa** (chủ). Chủ và quản lý
+  toàn hệ thống xem được.
+- **Header bảo mật** ở mọi phản hồi: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`,
+  `Content-Security-Policy` (API: không trang nào nhúng hay chạy được; trang khách và khung web chat giữ chính sách riêng),
+  `X-Frame-Options`, `Cache-Control: no-store` cho dữ liệu API, HSTS khi production.
+- **Production không khởi động** nếu: `SECRET_KEY` mặc định / ngắn, thiếu `DATA_ENCRYPTION_KEYS`, `ALLOWED_ORIGINS` có
+  `*` / localhost / http, `PUBLIC_BASE_URL` không phải https, `MFA_ENFORCE=false`, hay còn dùng SQLite. `/docs`,
+  `/redoc`, `/openapi.json` tắt ở production.
+- **Log không chứa SĐT và token**: mọi dòng log (của hệ thống và thư viện) được che trước khi ghi: `0901234567` thành
+  `090****67`, token / `Bearer …` / `password=…` thành `[token]` / `[redacted]`.
+- **Chạy thật bằng Docker** (`docker-compose.prod.yml`): Caddy tự lấy chứng chỉ HTTPS và là dịch vụ duy nhất mở cổng
+  (80, 443; cổng 80 chỉ chuyển sang HTTPS, trừ `/iclock/*` cho máy chấm công không nói được HTTPS); PostgreSQL ở mạng
+  không ra Internet, mật khẩu lấy từ `.env`; API, job nền và sao lưu không mở cổng, chạy bằng người dùng thường (không
+  phải root), hệ thống file chỉ đọc. `docker-compose.yml` cho máy dev chỉ nghe `127.0.0.1`, Redis có mật khẩu.
+  `.gitignore` chặn `.env`, file `.db`, ghi âm, sao lưu, chứng thư.
+- **Sao lưu mã hóa** (`scripts/backup.py`): bản sao nhất quán (SQLite backup API hoặc `pg_dump`), mã hóa bằng
+  `BACKUP_ENCRYPTION_KEY` (khóa riêng, không phải khóa dữ liệu), kèm file `.json` ghi số dòng các bảng chính và mã
+  kiểm tra (không chứa dữ liệu khách); chép sang nơi thứ hai (`BACKUP_COPY_DIR`), giữ `BACKUP_KEEP_DAYS` ngày. Docker
+  chạy mỗi ngày lúc 02:00. **Thử khôi phục** (`scripts/restore_check.py`): giải mã vào chỗ tạm, kiểm tra toàn vẹn,
+  khóa ngoại, phiên bản migration, số dòng từng bảng so với lúc sao lưu; sai khóa hay file bị sửa một byte là báo lỗi.
+
+Chạy thật lần đầu:
+
+```powershell
+.\.venv\Scripts\python scripts/rotate_secrets.py --new-key   # DATA_ENCRYPTION_KEYS
+.\.venv\Scripts\python scripts/backup.py --new-key           # BACKUP_ENCRYPTION_KEY
+# điền .env: SECRET_KEY, hai khóa trên, POSTGRES_PASSWORD, SPA_DOMAIN, ALLOWED_ORIGINS, PUBLIC_BASE_URL
+docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+```
+
+Cất `SECRET_KEY`, `DATA_ENCRYPTION_KEYS`, `BACKUP_ENCRYPTION_KEY`, `POSTGRES_PASSWORD` trong trình quản lý mật khẩu của
+chủ spa, không để cạnh bản sao lưu. Mỗi tháng: `python scripts/restore_check.py` (PostgreSQL cần
+`RESTORE_CHECK_DATABASE_URL` trỏ tới một database nháp). Sao lưu SQLite khôi phục thành file:
+`python scripts/restore_check.py <file> --restore-to storage/khoi-phuc.db`.
+
+API: `/auth/login` (trả `mfa_required` + `mfa_token` khi có hai lớp), `/auth/login/code`, `/auth/security`,
+`/auth/password`, `/auth/logout-all`, `/auth/mfa/setup|enable|disable|backup-codes`, `/security/logins?days&failures_only`,
+`/security/logins/{user_id}/unlock`; `PATCH /staff-accounts/{id}` thêm `reset_mfa`.
+
+Chưa làm ở giai đoạn này (đã ghi trong kế hoạch): token vẫn lưu ở `localStorage` (chuyển sang cookie `HttpOnly` là một
+bước riêng vì đổi cách đăng nhập của cả giao diện), nhật ký xem / xuất dữ liệu khách, giám sát cảnh báo, WAF. Chưa chạy
+thử `docker compose` thật (máy dev không có Docker) và chưa thử sao lưu / khôi phục PostgreSQL thật.
+
+## Có gì trong giai đoạn 7: gói dịch vụ, nhóm massage / trị liệu / khám, lịch làm của nhân viên
+
+Đẩy mạnh phần đặt lịch và gói dịch vụ cho nhân viên dùng hằng ngày.
+
+- **Nhóm dịch vụ mới**: Massage, Trị liệu (trị liệu cơ, cổ vai gáy, vật lý trị liệu), Khám bệnh, bên cạnh Chăm sóc da /
+  Spa, Thẩm mỹ, Nha khoa, Khác. Bảng giá lọc theo nhóm; ô chọn dịch vụ khi đặt lịch và lập gói chia theo nhóm. Thuế GTGT
+  mặc định: massage và trị liệu theo mức của spa, khám bệnh theo mức của nha khoa (mặc định không chịu thuế); dịch vụ nào
+  khác thì đặt riêng thuế suất ở dịch vụ đó. Thêm loại phòng: giường massage, phòng trị liệu, phòng khám.
+- **Gói dịch vụ** (Cấu hình → Gói dịch vụ, chỉ chủ sửa): gói nhiều buổi bán trước, một dịch vụ (10 buổi massage) hoặc
+  combo (5 massage + 5 trị liệu cổ vai gáy), tối đa 50 buổi; giá gói, hạn dùng (số ngày kể từ ngày mua, hoặc không hạn),
+  khách tiết kiệm bao nhiêu so với mua lẻ. Sửa gói chỉ áp dụng cho lần bán sau; ngừng bán thì khách đã mua vẫn dùng tiếp.
+- **Bán gói** (Thu ngân → tài khoản khách → "+ Bán gói"; chủ, quản lý, lễ tân): giảm quá 10% cần chủ hoặc quản lý. Gói đã
+  bán là một kế hoạch đã được khách đồng ý, mỗi buổi một dòng; giá gói chia cho từng buổi theo giá lẻ của dịch vụ (cộng
+  lại đúng bằng giá gói). Vì vậy thu tiền, trả góp, công nợ dùng chung với kế hoạch điều trị: khách trả trước thì là "trả
+  trước", mỗi buổi làm xong mới tính vào "đã làm". Thẻ gói hiện còn bao nhiêu buổi từng dịch vụ, hạn dùng; chủ hoặc quản
+  lý **gia hạn** được.
+- **Dùng buổi khi đặt và hoàn thành lịch**: chọn khách và dịch vụ lúc đặt lịch thì hiện "Khách còn 7/10 buổi trong gói…".
+  Bảng chi tiết lịch hẹn hiện gói của khách; lúc **Hoàn thành** có ô "trừ 1 buổi" (đánh sẵn), lịch đó tính đúng giá trị
+  một buổi trong gói (doanh thu, hoa hồng KTV theo số này), khách không trả thêm. Kỹ thuật viên tự bấm hoàn thành lịch của
+  mình cũng trừ được buổi. Máy chủ kiểm trước khi đổi gì: buổi phải của đúng khách, đúng dịch vụ, chưa dùng, gói chưa hết
+  hạn; bị từ chối thì lịch vẫn ở trạng thái đang phục vụ.
+- **Lịch làm** (tab "Lịch của tôi"; chủ và quản lý thấy "Lịch nhân viên" và chọn người): tuần làm việc của một nhân
+  viên, mỗi ngày: ca, ngày nghỉ đã duyệt, các lịch hẹn (giờ, dịch vụ, khách, trạng thái); tổng giờ trong ca, giờ có khách,
+  % kín lịch. Bấm lịch hẹn để mở ngày đó ở Lịch hẹn. Nhân viên chỉ xem được lịch của mình.
+- **Quản lý xếp ca**: ngoài chủ spa, quản lý cũng thêm / hủy ca ở Cấu hình → Xếp ca (quản lý bị giới hạn chi nhánh chỉ
+  xếp được nhân viên chi nhánh mình). Các mục Cấu hình khác vẫn chỉ chủ sửa. Mọi lần thêm / hủy ca ghi ở Nhật ký thay đổi.
+
+API: `GET/POST /packages`, `PATCH /packages/{id}`, `POST /finance/packages/sell`,
+`GET /finance/customers/{id}/sessions?branch_id&service_id` (buổi còn dùng được), `POST /bookings/{id}/complete` nhận
+thêm `plan_item_id`, `PATCH /finance/plans/{id}` nhận `expires_on` (chủ, quản lý), `GET /my-week?start_day&employee_id`.
+Migration 0017.
+
+## Có gì trong giai đoạn 8: app khách hàng (PWA)
+
+Khách tự xem dịch vụ, gói của mình và đặt lịch trên điện thoại; lịch vào thẳng hệ thống quản lý.
+
+- **Là gì**: một web app cài được lên màn hình điện thoại (PWA), không cần App Store / Google Play. Trang `app.html`,
+  cùng tên miền với phần quản lý. Chủ spa bật ở **Cấu hình → App khách hàng**, lấy link hoặc mã QR (in đặt ở quầy, gửi
+  qua Zalo). Khách mở link, chọn "Thêm vào màn hình chính" (iPhone: nút Chia sẻ trong Safari).
+- **Đăng nhập**: số điện thoại + mã 6 số qua SMS. Mã chỉ lưu dạng băm, dùng một lần, hết hạn sau 5 phút, khóa sau 5 lần
+  nhập sai; mỗi số tối đa 3 mã / 15 phút, 10 mã / ngày; mỗi địa chỉ IP 20 mã / giờ. Phiên của khách là token riêng
+  (30 ngày), không mở được gì bên phần quản lý, và token nhân viên không dùng được bên app khách.
+- **Đồng ý xử lý dữ liệu** (Nghị định 13/2023): lần đầu khách xác nhận họ tên và phải đồng ý chính sách (bắt buộc);
+  đồng ý lưu **thông tin sức khỏe** là mục riêng, không bắt buộc, rút lại được ở Tài khoản. Số điện thoại đã có trong
+  hệ thống thì nối vào đúng hồ sơ khách (thấy gói và lịch sử); số mới thì tạo khách mới. Khách đăng xuất trên mọi thiết
+  bị hoặc **đóng tài khoản app** (rút đồng ý) ngay trong app; lịch sử thanh toán vẫn giữ theo quy định kế toán.
+- **Các màn hình**: *Chào mừng* (lần đầu mở app: tên cơ sở, ba nhóm dịch vụ có hình, "Khám phá dịch vụ" / "Đăng
+  nhập") → *Trang chủ* (lịch hẹn sắp tới, nút lớn có hình minh họa cho từng nhóm: Nha khoa, Thẩm mỹ, Massage - Vật lý
+  trị liệu, Khám bệnh; gói ưu đãi; gói của bạn; địa chỉ, số điện thoại) → *Nhóm dịch vụ* (gói ưu đãi và dịch vụ lẻ
+  của nhóm) → *Chi tiết dịch vụ* (thời gian, giá, giới thiệu, gói có dịch vụ này, "Đặt lịch ngay") hoặc *Chi tiết gói*
+  (giá gói, giá lẻ, số buổi, thời hạn, gói gồm những gì). Thanh dưới: Trang chủ, Lịch hẹn, Gói của tôi, Tài khoản.
+  Xem dịch vụ và gói không cần đăng nhập; bấm đặt lịch thì app mời đăng nhập rồi quay lại đúng chỗ, mở sẵn bảng chọn
+  giờ. Nút quay lại của điện thoại dùng được. Nhóm hiện theo nhóm của dịch vụ trong bảng giá (nha khoa; thẩm mỹ và
+  chăm sóc da; massage và trị liệu; khám bệnh); nhóm chưa có dịch vụ thì ẩn. Mô tả dịch vụ lấy từ Cấu hình → Dịch vụ.
+  Hình minh họa vẽ bằng SVG trong `web/src/customer/art.jsx` (sau có thể thay bằng ảnh thật của cơ sở).
+- **Đặt lịch**: chọn ngày (14 ngày tới), giờ trống thật (cùng bộ xếp lịch với quầy: ca làm, kỹ năng, phòng, máy, không
+  trùng lịch), nhân viên hoặc "ai cũng được" (hệ thống tự xếp), ghi chú. Lịch đặt từ app có kênh **App khách**, xác
+  nhận luôn, nhân viên thấy ngay ở Lịch hẹn và Lịch của tôi. Khách còn buổi trong gói thì app báo buổi này trừ vào gói;
+  việc trừ vẫn làm ở bước Hoàn thành như trước. Mua gói: tại quầy.
+- **Hủy, đổi giờ**: khách tự làm trên app đến **trước giờ hẹn 3 tiếng** (chủ spa đổi được mốc này); sau mốc đó app ẩn
+  nút và hiện số điện thoại chi nhánh. Mỗi khách giữ tối đa 3 lịch sắp tới (đổi được) để tránh giữ chỗ rồi không đến.
+- **SMS**: đặt `SMS_PROVIDER=http`, `SMS_API_URL`, `SMS_API_KEY`, `SMS_BRANDNAME` trong `.env` và sửa
+  `spa/services/sms.py` theo định dạng của nhà cung cấp (eSMS, SpeedSMS, Viettel...). Gửi OTP cần đăng ký brandname.
+  Khi chưa cài, bản chạy thử hiện mã ngay trên màn hình (chỉ khi `ENVIRONMENT` không phải `production`; bản chính thức
+  báo lỗi và không cho đăng nhập).
+
+API khách (`/api/v1/app/...`): `GET /app/spa/{id}`, `GET /app/spa/{id}/catalog`, `POST /app/spa/{id}/otp`,
+`POST /app/spa/{id}/otp/verify`, `POST /app/signup`, `GET/PATCH /app/me`, `POST /app/me/logout-all`, `POST /app/me/close`,
+`GET /app/me/packages`, `GET /app/me/availability`, `GET/POST /app/me/bookings`, `POST /app/me/bookings/{id}/cancel`,
+`POST /app/me/bookings/{id}/reschedule`. Phần quản lý: `GET/PATCH /customer-app/settings`, `POST /customer-app/qr`.
+Migration 0018. Icon app vẽ lại bằng `python scripts/make_app_icons.py web/public`.
+
+**Video hướng dẫn cho nhân viên**: `python scripts/record_demo.py` (cần `pip install playwright`,
+`python -m playwright install ffmpeg`, Chrome, và hai máy chủ chạy thử với dữ liệu demo) tự bấm qua app như một khách
+thật, có chú thích tiếng Việt từng bước và vòng tròn chỗ bấm, rồi ghi ra `docs/video/1-app-khach-hang.mp4` (app trên
+điện thoại) và `docs/video/2-phia-nhan-vien.mp4` (lễ tân, kỹ thuật viên, chủ cơ sở thấy lịch đó ở đâu). Lịch đặt trong
+video được hủy ở cuối. Đổi giao diện thì chạy lại để có video mới.
+
+## Có gì trong giai đoạn 9: phân việc theo hạng mục
+
+- **Trưởng hạng mục**: chủ spa chọn ở **Cấu hình → Phân việc theo hạng mục** một hay vài người phụ trách mỗi nhóm
+  dịch vụ (massage, trị liệu, khám bệnh, chăm sóc da / spa, thẩm mỹ, nha khoa, khác). Trưởng hạng mục có thể là KTV
+  hay bác sĩ; họ có thêm tab **Phân việc**, chỉ cho hạng mục mình. Chủ, quản lý, lễ tân thấy mọi hạng mục. Hạng mục
+  chưa có trưởng thì quản lý và lễ tân của chi nhánh nhận thay (không có ai thì chủ spa). Thay đổi ghi vào nhật ký.
+- **Hàng chờ "Cần chốt người làm"**: khi khách tự đặt (app khách, trợ lý AI chat) và chọn "Ai cũng được", hệ thống vẫn
+  tạm xếp người rảnh, ít lịch nhất như trước (lịch không bao giờ treo), đánh dấu lịch **Chờ chốt** và báo trưởng hạng
+  mục. Trưởng hạng mục **Giữ** người đó, hoặc **Đổi người…**: danh sách chỉ gồm người làm được dịch vụ, đang trong ca,
+  rảnh giờ đó (cùng quy tắc phòng / máy như lúc đặt), kèm số giờ đã có lịch hôm đó. Khách đổi lịch trên app mà hệ
+  thống xếp người khác thì lịch quay lại hàng chờ.
+- **"Chưa bấm Đã nhận việc"**: lịch trong 24 giờ tới mà người làm chưa xác nhận đã thấy, để nhắc trực tiếp.
+- **Thông báo cho nhân viên** (chuông 🔔 trên đầu trang, tự cập nhật 30 giây; cho phép thì máy tính / điện thoại hiện
+  thông báo của trình duyệt): người làm được báo khi có lịch mới, đổi giờ, bị chuyển cho người khác, được giao, hoặc
+  lịch bị hủy (kèm lý do); không ai bị báo về việc chính mình vừa làm. Trưởng hạng mục được báo lịch cần chốt và khi
+  khách tự đổi / hủy trên app. Bấm thông báo mở thẳng lịch đó trên màn Lịch hẹn. Thông báo giữ 60 ngày.
+  Thông báo sinh ra ngay trong bộ máy đặt lịch (mỗi sự kiện của lịch), nên lịch đặt từ quầy, AI hay app đều không sót.
+- **"Đã nhận việc"**: nút ở **Lịch của tôi** và trong chi tiết lịch (chỉ người làm bấm được). Lịch hẹn hiện ✓ khi đã
+  nhận, "Người làm chưa nhận việc" khi chưa. Đổi giờ hay đổi người thì phải nhận lại.
+- API: `GET /notifications`, `POST /notifications/read`, `GET /work/me`, `GET /work/queue`,
+  `GET /work/bookings/{id}/candidates`, `POST /work/bookings/{id}/assign`, `POST /bookings/{id}/accept`,
+  `GET /work/leads`, `PUT /work/leads/{category}` (chỉ chủ spa).
+- Migration `0019`: bảng `category_leads`, `staff_notifications`; cột `bookings.needs_assignment`, `bookings.accepted_at`.
+- Chưa có: thông báo đẩy khi trình duyệt đã đóng (Web Push) và tin Zalo cho nhân viên; hiện cần mở trang quản lý
+  (có thể để một tab trên điện thoại).
+
+## Có gì trong giai đoạn 10: tính lương
+
+Tab **Lương** (chủ spa, kế toán; quản lý không thấy vì lương là thông tin riêng) ghép bảng lương tháng từ dữ liệu sẵn có.
+
+- **Mức lương nhân viên**: lương tháng (chia theo số công chuẩn, mặc định 26), lương theo giờ, hoặc không lương (cộng tác
+  viên, chỉ hoa hồng); phụ cấp cố định mỗi tháng; lương đóng BHXH (0 = không đóng); cách khấu trừ thuế TNCN (lũy tiến
+  cho hợp đồng từ 3 tháng, 10% cho thời vụ / CTV, hoặc không khấu trừ khi có cam kết 08); số người phụ thuộc. Lưu ở bảng
+  riêng `employee_pay`, không nằm trong hồ sơ nhân viên mà nhiều vai trò đọc được. Mọi lần đổi ghi Nhật ký thay đổi, chỉ
+  chủ spa xem.
+- **Công**: ngày có chấm vào (ứng dụng hoặc máy chấm công) + ngày phép năm / việc riêng có lương đã duyệt + ngày lễ (Cài
+  đặt tính lương, Điều 112). Nghỉ ốm do BHXH trả và nghỉ không lương không tính. Lương tháng tính tối đa đủ tháng; công
+  vượt chuẩn và đi làm ngày lễ được cảnh báo để trả thêm (nhập vào Thưởng). Lương theo giờ lấy giờ chấm vào – chấm ra.
+  **Đi trễ chỉ hiện để theo dõi, không trừ lương** (Điều 127 cấm phạt tiền, cắt lương).
+- **Thu nhập**: lương theo công + phụ cấp + hoa hồng của tháng + thưởng / phụ cấp thêm nhập tay.
+- **Khấu trừ**: BHXH 8%, BHYT 1,5%, BHTN 1% trên lương đóng BHXH (tới mức trần); không đóng tháng có từ 14 ngày nghỉ ốm /
+  không lương. Thuế TNCN theo biểu 5 bậc (5% – 35%) sau giảm trừ gia cảnh 15,5 triệu + 6,2 triệu mỗi người phụ thuộc,
+  hoặc 10% cho thu nhập từ 2 triệu (thời vụ). Rồi trừ khoản khấu trừ (bồi thường thiệt hại, Điều 129) và tạm ứng.
+  Phần công ty đóng (21,5%) hiện riêng để biết chi phí thật.
+- **Cài đặt tính lương**: số công chuẩn, số giờ một ngày, mức trần đóng bảo hiểm, giảm trừ gia cảnh, ngưỡng khấu trừ
+  10%, danh sách ngày lễ. Đặt sẵn theo mức năm 2026; khi nhà nước đổi mức thì kế toán sửa tại đây, không cần cập nhật
+  phần mềm.
+- **Chốt bảng lương** khi tháng đã hết, hoa hồng tháng đó đã chốt và mọi người đều có mức lương: phiếu lương đóng băng,
+  nhân viên xem được phiếu của mình ở tab **Phiếu lương**. Chủ spa mở lại được (nếu chưa ghi chi). **Ghi chi phí
+  lương** tạo một phiếu chi loại "lương" trong Kho & chi: lương + BHXH công ty đóng, không gồm hoa hồng (Lãi lỗ đã trừ
+  hoa hồng theo từng dịch vụ). Tải CSV để chuyển khoản hoặc gửi kế toán.
+- API: `GET/PUT /payroll/settings`, `GET /payroll/pay`, `PUT /payroll/pay/{employee_id}`, `GET /payroll?branch_id&month`,
+  `POST /payroll/adjustments`, `DELETE /payroll/adjustments/{id}`, `POST /payroll/close`, `POST /payroll/reopen` (chủ),
+  `POST /payroll/expense`, `GET /payroll/mine`. Migration `0020`.
+- Chưa có: phụ cấp miễn thuế (ăn trưa, đồng phục…; hiện tính như thu nhập chịu thuế), tăng ca tự động 150% / 200% / 300%,
+  nghỉ nửa ngày, quyết toán thuế năm, tờ khai BHXH (D02) và chuyển khoản lương hàng loạt. Các mức luật định nên được kế
+  toán đối chiếu trước lần chốt lương đầu tiên.
+
 ## Phân quyền
 
 Hệ thống có **một tài khoản chủ spa**: tài khoản tạo lúc cài đặt (`/setup/bootstrap`, chỉ chạy được khi cơ sở dữ liệu trống).
 Không ai tạo thêm hay đổi tài khoản khác thành chủ được (mã lỗi `single_owner`), kể cả chính chủ; tài khoản chủ không sửa
 được qua màn hình tài khoản.
 
-**Mọi thay đổi trong Cấu hình chỉ chủ spa làm được** (mã lỗi `settings_owner_only`, chặn ở API chứ không chỉ ẩn nút):
-bảng giá và dịch vụ, phòng & máy, nhân viên (hồ sơ, kỹ năng, chứng chỉ), xếp ca, tài khoản đăng nhập, chi nhánh và tên spa,
+**Mọi thay đổi trong Cấu hình chỉ chủ spa làm được** (mã lỗi `settings_owner_only`, chặn ở API chứ không chỉ ẩn nút), trừ
+**Xếp ca**: quản lý cũng thêm / hủy ca được, nhưng chỉ cho nhân viên của chi nhánh mình nếu tài khoản bị giới hạn chi nhánh.
+bảng giá và dịch vụ, phòng & máy, nhân viên (hồ sơ, kỹ năng, chứng chỉ), tài khoản đăng nhập, chi nhánh và tên spa,
 kênh chat & ZNS, tri thức cho AI, mức hoa hồng, tổng đài (kết nối, gán mã nhân viên, kịch bản chấm), máy chấm công (thêm
 máy, gán mã), giờ gửi và gửi thử báo cáo hằng ngày. Quản lý vẫn **xem** được toàn bộ Cấu hình (có dòng báo "Bạn đang xem cấu hình") và Nhật ký thay đổi.
 
 | Vai trò | Làm được |
 |---|---|
-| Chủ spa | Mọi thứ, gồm sửa Cấu hình và mở lại tháng hoa hồng đã chốt |
-| Quản lý | Hộp thư, lịch hẹn, khách hàng, thu tiền, chấm công (kể cả chấm hộ, trang Chấm công, tải file từ máy chấm công), duyệt nghỉ phép, báo cáo, xem cuộc gọi của chi nhánh và bấm "Chấm lại", chốt tháng hoa hồng, xem lãi lỗ, nhận báo cáo hằng ngày qua Zalo (quản lý toàn hệ thống); **xem** Cấu hình. Quản lý gắn một chi nhánh chỉ thấy chi nhánh đó |
-| Lễ tân | Hộp thư, lịch hẹn, khách hàng, thu tiền, lập kế hoạch điều trị, chốt két, công nợ; nhập hàng, xuất dùng, gửi labo, chi tiền mặt việc nhỏ từ két; cuộc gọi, hoa hồng và đơn nghỉ phép của mình |
-| Telesale | Hộp thư, lịch hẹn, khách hàng; cuộc gọi, hoa hồng và đơn nghỉ phép của mình |
+| Chủ spa | Mọi thứ, gồm sửa Cấu hình, mở lại tháng hoa hồng và bảng lương đã chốt |
+| Quản lý | Hộp thư, lịch hẹn, khách hàng, thu tiền, chấm công (kể cả chấm hộ, trang Chấm công, tải file từ máy chấm công), duyệt nghỉ phép, báo cáo, xem cuộc gọi của chi nhánh và bấm "Chấm lại", chốt tháng hoa hồng, xem lãi lỗ, hóa đơn và báo cáo thuế, nhận báo cáo hằng ngày qua Zalo (quản lý toàn hệ thống); **xem** Cấu hình. Quản lý gắn một chi nhánh chỉ thấy chi nhánh đó |
+| Lễ tân | Hộp thư, lịch hẹn, khách hàng, thu tiền, lập kế hoạch điều trị, chốt két, công nợ; lập và ký hóa đơn cho khách, hóa đơn tổng cuối ngày (không thay thế / điều chỉnh); nhắc tái khám; nhập hàng, xuất dùng, gửi labo, chi tiền mặt việc nhỏ từ két; cuộc gọi, hoa hồng và đơn nghỉ phép của mình |
+| Telesale | Hộp thư, lịch hẹn, khách hàng; nhắc tái khám (gọi, gửi ZNS); cuộc gọi, hoa hồng và đơn nghỉ phép của mình |
 | Kỹ thuật viên, bác sĩ | Cột lịch, hoa hồng và đơn nghỉ phép của mình; lập kế hoạch điều trị, đánh dấu đã làm và chọn seri implant (không thu tiền); xem kho, định mức, gửi và nhận labo; không thấy số điện thoại khách |
-| Kế toán | Báo cáo, thu tiền, chốt két, công nợ, hoa hồng của mọi người (xem, chốt tháng); sổ chi, chi cố định, nhà cung cấp, nhập kho, kiểm kê, hủy hàng; lãi lỗ |
+| Kế toán | Báo cáo, thu tiền, chốt két, công nợ, hoa hồng của mọi người (xem, chốt tháng); sổ chi, chi cố định, nhà cung cấp, nhập kho, kiểm kê, hủy hàng; lãi lỗ; hóa đơn (lập, ký, thay thế, điều chỉnh, ghi mã cơ quan thuế) và báo cáo thuế; tính lương (mức lương, thưởng / tạm ứng, chốt bảng lương, ghi chi lương) |
 | Marketing | Báo cáo (gồm đánh giá của khách, không thấy SĐT khách cần gọi lại). Trước đây được sửa Tri thức cho AI; nay phần đó cũng chỉ chủ sửa |
 
 Muốn giao lại quyền chủ (bán spa, đổi người phụ trách): hiện chưa có trên giao diện, làm bằng script có kiểm soát.
@@ -465,17 +737,24 @@ Muốn giao lại quyền chủ (bán spa, đổi người phụ trách): hiện
 |---|---|
 | **Hộp thư** | Hội thoại Messenger / Zalo / web chat; tab "Cần xử lý" (kèm số đếm) gom các ca AI chuyển người, có lý do (y khoa, khiếu nại, khách muốn gặp người…). Xem hội thoại, xem **AI đã làm gì** ở từng câu (tra giá, tìm giờ, giữ chỗ, bị guardrail chặn), nhận xử lý / trả lời / trả lại cho AI / đóng, xem lịch AI đã đặt. Tự cập nhật mỗi vài giây. |
 | **Lịch hẹn** | Lưới theo ngày, mỗi cột một KTV/bác sĩ: ca làm (nền trắng) và ngoài ca (gạch chéo), lịch hẹn theo màu trạng thái, thời gian dọn phòng, vạch giờ hiện tại, **% lấp lịch** từng người, tổng lịch / đã đến / doanh thu dự kiến trong ngày. Bấm giờ trống để đặt lịch (gợi ý giờ còn trống, tìm hoặc tạo khách); bấm lịch để xác nhận, check-in, hoàn thành, báo không đến, hủy. **Kéo lịch** sang giờ khác hoặc cột người khác để đổi lịch (khung xanh/đỏ báo trước có trong ca và có được giao dịch vụ không; hỏi lại trước khi lưu, máy chủ kiểm lại phòng/máy, lịch khác của khách và việc người khác vừa sửa), hoặc nút **Đổi lịch** để chuyển sang ngày khác. Tin nhắc ZNS đã xếp hàng theo giờ cũ sẽ không gửi; tin mới gửi theo giờ mới. Lịch do AI đặt có nhãn **AI** và link sang hội thoại. |
-| **Thu ngân** | **Hôm nay**: tiền thu thực tế theo hình thức, dịch vụ đã làm trong ngày và chênh lệch (khách trả trước / còn nợ), danh sách phiếu (in lại, đối soát, hủy). **Chốt két**: két phải có, nhập số đếm được và để lại, lịch sử các lần chốt kèm lệch. **Công nợ**: khách còn nợ, quá hạn, kỳ tới, lần trả gần nhất; khách trả trước. **Khách & kế hoạch**: tài khoản từng khách (còn nợ, kế hoạch, lịch trả góp, lịch sử tiền), thu tiền, hoàn tiền, lập báo giá. Từ lịch hẹn bấm sang tài khoản khách. Bác sĩ, KTV thấy tab này dưới tên "Kế hoạch điều trị". Tài khoản khách có thêm implant đã cắm (seri) và đơn labo. |
+| **Thu ngân** | **Hôm nay**: tiền thu thực tế theo hình thức, dịch vụ đã làm trong ngày và chênh lệch (khách trả trước / còn nợ), danh sách phiếu (in lại, đối soát, hủy). **Chốt két**: két phải có, nhập số đếm được và để lại, lịch sử các lần chốt kèm lệch. **Công nợ**: khách còn nợ, quá hạn, kỳ tới, lần trả gần nhất; khách trả trước. **Khách & kế hoạch**: tài khoản từng khách (còn nợ, kế hoạch, lịch trả góp, lịch sử tiền), thu tiền, hoàn tiền, lập báo giá, **bán gói** (thẻ gói: còn bao nhiêu buổi, hạn dùng, gia hạn). Từ lịch hẹn bấm sang tài khoản khách. Bác sĩ, KTV thấy tab này dưới tên "Kế hoạch điều trị". Tài khoản khách có thêm implant đã cắm (seri) và đơn labo. |
 | **Kho & chi** | **Tồn kho**: giá trị tồn, sắp hết, âm kho, lô hết hạn; từng vật tư: tồn, dùng 30 ngày, đủ dùng bao nhiêu ngày, các lô (truy xuất, hủy hàng); xuất dùng, kiểm kê; xuất nhập gần đây. **Nhập hàng**: phiếu nhập theo tháng, hủy phiếu chưa dùng. **Định mức**: vật tư mỗi dịch vụ, giá vốn vật tư và % giá bán (chủ sửa). **Labo**: đơn đang ở labo, đã về chờ lắp, trễ hẹn; làm lại. **Sổ chi**: chi phí, trả nhà cung cấp, theo khoản; chi cố định tháng này; danh sách phiếu chi. **Nhà cung cấp**: đã mua, đã trả, còn nợ, chi tiết, trả tiền. Bác sĩ, KTV thấy "Kho & labo" (tồn kho, định mức, labo). Màn Chốt két có nút "Chi tiền mặt từ két". |
 | **Lãi lỗ** | Chủ, quản lý, kế toán: doanh thu (việc đã làm), lãi gộp, chi phí, lãi ròng so với kỳ trước; thẻ "Cần xem lại" với nguyên nhân và việc nên làm; báo cáo lãi lỗ; biểu đồ 6 tháng; bảng theo dịch vụ, người làm, nguồn khách, báo giá, giờ trong ngày. |
+| **Lịch của tôi** | Nhân viên có hồ sơ: ca, ngày nghỉ, lịch hẹn trong tuần, giờ làm và % kín lịch. Chủ, quản lý: "Lịch nhân viên", chọn người. |
+| **Phân việc** (trưởng hạng mục, chủ, quản lý, lễ tân) | Lịch khách tự đặt "ai cũng được" chờ chốt người: giữ hoặc giao người khác rảnh giờ đó; lịch 24 giờ tới mà người làm chưa bấm "Đã nhận việc". Chuông 🔔 trên đầu trang báo lịch mới / đổi / hủy cho từng người. |
+| **App khách** (`/app.html`, điện thoại) | Khách đăng nhập bằng SMS, xem dịch vụ, gói ưu đãi, gói của mình, tự đặt / đổi / hủy lịch (trước hẹn 3 tiếng). |
+| **Tài khoản** | Mọi người, link góc trên: đổi mật khẩu, bật / tắt xác thực hai lớp, mã dự phòng, đăng xuất mọi thiết bị. |
+| **Tái khám** | Chủ, quản lý, lễ tân, telesale. Kết quả nhắc (đến hạn, đã liên hệ, đặt lại, quay lại, doanh thu); danh sách cần liên hệ / đã có lịch / chưa đồng ý / ngừng liên hệ; gửi ZNS, ghi cuộc gọi, nhắc tại quầy, ghi khách đã đồng ý. |
+| **Hóa đơn** | Chủ, quản lý, kế toán, lễ tân. **Danh sách** theo tháng và trạng thái (đang soạn, chờ mã, bị từ chối), cảnh báo khi đang dùng chứng thư thử hay gửi giả lập. **Hóa đơn**: bản xem trước để in, Ký & gửi, sửa người mua / bỏ dòng khi còn nháp, tải XML, kiểm tra chữ ký, ghi kết quả cơ quan thuế (gửi tay), thay thế, điều chỉnh, link tra cứu. **Cuối ngày**: dịch vụ đã làm chưa có hóa đơn theo ngày, lập và ký hóa đơn tổng. **Thuế** (chủ, quản lý, kế toán toàn hệ thống): thuế GTGT tháng / quý, thuế TNDN tạm tính theo quý. Tài khoản khách ở Thu ngân có nút **Xuất hóa đơn** (chọn việc đã làm, thông tin người mua cá nhân hoặc công ty). |
 | **Cuộc gọi** | Telesale theo nhân viên (gọi ra, nghe máy, gọi đến, thời gian nói, lịch đặt từ cuộc gọi, khách đến, điểm trung bình; bấm một dòng để lọc), danh sách cuộc gọi 1 ngày / 7 ngày / 30 ngày, lọc theo kết quả; bấm xem ghi âm, bản ghi lời nói, kiểm tra tự động và điểm từng tiêu chí kèm câu trích; quản lý bấm "Chấm lại". Telesale và lễ tân chỉ thấy cuộc gọi của mình. |
 | **Chấm công** | Theo tuần: từng nhân viên có bao nhiêu ca xếp, có mặt, vắng, đi trễ / về sớm (số lần, số phút), quên chấm ra, chấm ngoài ca, tổng giờ làm. Danh sách lần chấm từ máy theo ngày, mỗi lần kèm kết quả và lý do (bấm trùng, chưa gán mã, giờ máy sai…). Tình trạng máy (mất liên lạc, mã chưa gán) và nút tải file USB từ máy. Chủ và quản lý. |
 | **Nghỉ phép** | Nhân viên: số ngày phép năm (được nghỉ, đã duyệt, đang chờ, còn lại), gửi đơn, xem trạng thái và lý do từ chối, rút đơn đang chờ. Quản lý: đơn chờ duyệt (kèm số phép còn lại trước đơn, ai tạo hộ), duyệt / từ chối, bảng ngày phép cả chi nhánh (phép năm, ốm, việc riêng, không lương), tất cả đơn trong năm, ghi đơn hộ, rút đơn đã duyệt chưa tới ngày. |
 | **Báo cáo** | Chọn 7 / 30 ngày qua, hôm nay, ngày mai, 7 ngày tới. **Lấp lịch**: tỷ lệ, giờ còn trống, khung giờ vắng nhất; thanh lấp lịch từng người và biểu đồ theo giờ (di chuột xem số, có dạng bảng). Chỉ tính người làm dịch vụ (có ít nhất một dịch vụ trong ma trận kỹ năng): ca của lễ tân, telesale không phải giờ trống để mời khách. Xem trước ngày mai / tuần tới để biết giờ nào cần ưu đãi hay telesale gọi mời. **KTV & bác sĩ** (hoàn thành, doanh thu, khách quay lại, không đến, hủy), **người đặt lịch** (lịch đặt, tỷ lệ khách đến, doanh thu), **nguồn khách** (lịch theo kênh, khách mới theo nguồn), **trợ lý AI chat** (hội thoại, thời gian phản hồi đầu, tỷ lệ chuyển nhân viên và lý do, tỷ lệ hội thoại thành lịch), **đánh giá của khách** (điểm trung bình, tỷ lệ trả lời, phân bố số sao, điểm từng người, góp ý gần đây, danh sách cần gọi lại và nút "Đã gọi lại"). Chủ, quản lý, marketing, kế toán. |
-| **Hoa hồng** | Theo tháng: tổng hoa hồng từng nhân viên (phần người làm, phần người bán), bấm vào xem từng lịch: khách, dịch vụ, số tiền khách trả (gạch giá niêm yết nếu có giảm), mức áp dụng và vì sao (riêng nhân viên / theo dịch vụ / mặc định). Cảnh báo lịch trong tháng chưa xử lý và dòng chưa có mức nào. **Chốt tháng** (chủ, quản lý, kế toán) khi tháng đã hết và mọi lịch đã hoàn thành / không đến / hủy: số liệu đóng băng, sửa mức hay sửa số tiền về sau không làm đổi; chỉ chủ **mở lại** được. Tải CSV. Kỹ thuật viên, bác sĩ, telesale, lễ tân chỉ thấy phần của mình. |
-| **Cấu hình** | **Spa & chi nhánh** (tên spa mà AI dùng để tự giới thiệu; địa chỉ, hotline từng chi nhánh để AI chỉ đường và cho số gọi; link đánh giá Google mời khách sau khi chấm; thêm chi nhánh; tắt chi nhánh khi tạm đóng, chỉ được khi không còn lịch hẹn sắp tới hay kênh chat đang bật; không đổi được múi giờ khi đã có ca hoặc lịch) · **Dịch vụ & bảng giá** (AI chỉ báo giá theo bảng này; cảnh báo dịch vụ cần loại phòng/máy mà chi nhánh chưa có) · **Phòng & máy** (thêm, tạm tắt khi sửa chữa) · **Nhân viên** (hồ sơ, dịch vụ được làm và trình độ, chứng chỉ hành nghề, tạo tài khoản) · **Xếp ca** theo tuần (thêm một ca cho nhiều ngày, mẫu ca sáng/chiều, chép ca tuần trước, không hủy được ca đã kết thúc, đã chấm công hoặc còn lịch hẹn) · **Máy chấm công** (số serial, chỉ nhận từ IP, hướng dẫn cài trên máy, gán mã trên máy cho nhân viên, mã chưa gán kèm số lần chấm đang chờ) · **Tài khoản** (vai trò, giới hạn chi nhánh, khóa/mở, đặt lại mật khẩu; không tự sửa tài khoản mình; không tạo hay đổi được tài khoản thành chủ spa) · **Kênh chat & ZNS** (kết nối Messenger/Zalo/web chat, bật tắt AI từng kênh, mẫu ZNS nhắc lịch, hỏi đánh giá và cách điền tham số) · **Tri thức cho AI** · **Tổng đài** (kết nối Stringee / tổng đài khác, địa chỉ webhook, gán mã nhân viên, thời hạn giữ ghi âm, kịch bản chấm cuộc gọi) · **Báo cáo hằng ngày** (giờ gửi, người nhận qua Zalo, xem trước, gửi thử, lịch sử) · **Hoa hồng** (mức mặc định, theo dịch vụ, riêng từng nhân viên; % số tiền khách trả hoặc số tiền cố định mỗi lần; chỉ chủ sửa) · **Nhật ký thay đổi** (ai đổi giá, dịch vụ, mức hoa hồng, chốt / mở lại tháng, nhân viên, kỹ năng, ca làm, tài khoản, kênh chat, tri thức AI, thông tin spa/chi nhánh, lúc nào, từ gì sang gì; lọc theo loại; ghi tự động ở tầng dữ liệu nên không màn hình hay script nào bỏ sót được; mật khẩu và token chỉ ghi là "đã đổi"; quản lý bị giới hạn chi nhánh chỉ thấy chi nhánh mình và phần dùng chung). |
+| **Hoa hồng** | Theo tháng: tổng hoa hồng từng nhân viên (phần bác sĩ / KTV, phần phụ tá, phần CSKH / cộng tác viên), bấm vào xem từng lịch: khách, dịch vụ, số tiền khách trả (gạch giá niêm yết nếu có giảm), mức áp dụng và vì sao (riêng nhân viên / theo dịch vụ / mặc định). Cảnh báo lịch trong tháng chưa xử lý và dòng chưa có mức nào. **Chốt tháng** (chủ, quản lý, kế toán) khi tháng đã hết và mọi lịch đã hoàn thành / không đến / hủy: số liệu đóng băng, sửa mức hay sửa số tiền về sau không làm đổi; chỉ chủ **mở lại** được. Tải CSV. Kỹ thuật viên, bác sĩ, telesale, lễ tân chỉ thấy phần của mình. |
+| **Lương** (chủ, kế toán) | Bảng lương tháng: công, lương, phụ cấp, hoa hồng, thưởng, BHXH, thuế TNCN, tạm ứng, thực lĩnh; bấm từng người xem phiếu lương, thêm thưởng / khấu trừ / tạm ứng. Chốt bảng lương, ghi chi phí lương, tải CSV. Mức lương nhân viên và Cài đặt tính lương (mức trần bảo hiểm, giảm trừ gia cảnh, ngày lễ). Nhân viên khác có tab **Phiếu lương** xem phiếu của mình sau khi chốt. |
+| **Cấu hình** | **Spa & chi nhánh** (tên spa mà AI dùng để tự giới thiệu; địa chỉ, hotline từng chi nhánh để AI chỉ đường và cho số gọi; link đánh giá Google mời khách sau khi chấm; thêm chi nhánh; tắt chi nhánh khi tạm đóng, chỉ được khi không còn lịch hẹn sắp tới hay kênh chat đang bật; không đổi được múi giờ khi đã có ca hoặc lịch) · **Dịch vụ & bảng giá** (AI chỉ báo giá theo bảng này; lọc theo nhóm; cảnh báo dịch vụ cần loại phòng/máy mà chi nhánh chưa có) · **Gói dịch vụ** (gói nhiều buổi, combo, giá gói, hạn dùng) · **App khách hàng** (bật / tắt, giờ hủy-đổi tối đa trước hẹn, số lịch sắp tới mỗi khách, link và mã QR cho khách, số khách đã đăng ký) · **Phòng & máy** (thêm, tạm tắt khi sửa chữa) · **Nhân viên** (hồ sơ, dịch vụ được làm và trình độ, chứng chỉ hành nghề, tạo tài khoản) · **Phân việc theo hạng mục** (trưởng massage, trị liệu, nha khoa…: nhận lịch khách tự đặt "ai cũng được" để chốt người) · **Xếp ca** theo tuần (thêm một ca cho nhiều ngày, mẫu ca sáng/chiều, chép ca tuần trước, không hủy được ca đã kết thúc, đã chấm công hoặc còn lịch hẹn) · **Máy chấm công** (số serial, chỉ nhận từ IP, hướng dẫn cài trên máy, gán mã trên máy cho nhân viên, mã chưa gán kèm số lần chấm đang chờ) · **Tài khoản** (vai trò, giới hạn chi nhánh, khóa/mở, đặt lại mật khẩu, tắt xác thực hai lớp khi nhân viên mất điện thoại, lịch sử đăng nhập và mở khóa tạm; không tự sửa tài khoản mình; không tạo hay đổi được tài khoản thành chủ spa) · **Kênh chat & ZNS** (kết nối Messenger/Zalo/web chat, bật tắt AI từng kênh, mẫu ZNS nhắc lịch, hỏi đánh giá và cách điền tham số) · **Tri thức cho AI** · **Tổng đài** (kết nối Stringee / tổng đài khác, địa chỉ webhook, gán mã nhân viên, thời hạn giữ ghi âm, kịch bản chấm cuộc gọi) · **Nhắc tái khám** (quy tắc: chu kỳ, dịch vụ tính chu kỳ, dịch vụ mời làm, tự gửi ZNS trước / sau hạn) · **Hóa đơn & thuế** (thông tin công ty, ký hiệu, thuế suất mặc định theo nhóm, giá đã gồm thuế, thuế TNDN, gửi tay / giả lập, ngày bắt đầu, tải chứng thư số .p12 hoặc tạo chứng thư thử) · **Báo cáo hằng ngày** (giờ gửi, người nhận qua Zalo, xem trước, gửi thử, lịch sử) · **Hoa hồng** (mức cho bác sĩ / KTV, phụ tá, CSKH / cộng tác viên: mặc định, theo dịch vụ, riêng từng nhân viên; % số tiền khách trả hoặc số tiền cố định mỗi lần; chỉ chủ sửa) · **Nhật ký thay đổi** (ai đổi giá, dịch vụ, mức hoa hồng, chốt / mở lại tháng, nhân viên, kỹ năng, ca làm, tài khoản, kênh chat, tri thức AI, thông tin spa/chi nhánh, lúc nào, từ gì sang gì; lọc theo loại; ghi tự động ở tầng dữ liệu nên không màn hình hay script nào bỏ sót được; mật khẩu và token chỉ ghi là "đã đổi"; quản lý bị giới hạn chi nhánh chỉ thấy chi nhánh mình và phần dùng chung). |
 
-Lễ tân, telesale, quản lý, chủ thấy Hộp thư và Lịch hẹn; chủ và quản lý mở được Cấu hình, nhưng **chỉ chủ spa sửa được**
+Lễ tân, telesale, quản lý, chủ thấy Hộp thư và Lịch hẹn; chủ và quản lý mở được Cấu hình, nhưng **chỉ chủ spa sửa được** (riêng Xếp ca quản lý cũng sửa được)
 (xem mục "Phân quyền" bên dưới). Token kênh chỉ nhập, được mã hóa trong DB, không
 bao giờ hiển thị lại; app secret và verify token của Meta/Zalo nằm trong `.env`, không nhập qua giao diện; kỹ thuật viên và bác sĩ chỉ thấy cột lịch của mình, không thấy số
 điện thoại khách. API riêng cho giao diện: `GET /calendar/day` (gộp nhân viên, ca, lịch kèm tên khách và dịch vụ),
@@ -508,24 +787,29 @@ giản hơn và dễ kiểm thử hơn cho luồng tư vấn + đặt lịch), `
 spa/
   config.py, db.py, security.py, crypto.py (mã hóa bí mật trong DB), tenancy.py, timeutil.py, errors.py
   models/      org, catalog, hr, crm, booking, conversation, commission, daily_report, calls, devices, feedback, finance,
-               inventory (nhà cung cấp, vật tư, lô, xuất nhập, labo, phiếu chi)
+               inventory (nhà cung cấp, vật tư, lô, xuất nhập, labo, phiếu chi), invoice (hóa đơn, dòng, ký hiệu, cài đặt),
+               recall (quy tắc nhắc, lần liên hệ)
   services/    setup, catalog, employees, customers, shifts, attendance, bookings, reports,
                channels (webhook, intake), webchat (cài đặt widget), conversations (inbox), knowledge,
                outbox, reminders, commissions, daily_report, calls (tổng đài, chấm cuộc gọi),
                devices (máy chấm công), leave (nghỉ phép), feedback (đánh giá sau khi làm),
                finance (kế hoạch điều trị, phiếu thu, công nợ, chốt két), expenses (sổ chi, chi cố định,
                nhà cung cấp), inventory (định mức, nhập kho, tự trừ vật tư, kiểm kê, seri, labo),
-               profit (lãi lỗ, phân tích, mặt yếu)
+               profit (lãi lỗ, phân tích, mặt yếu), recalls (nhắc tái khám), invoices (hóa đơn điện tử), einvoice_xml (XML, ký số,
+               kiểm tra chữ ký), tax (thuế GTGT, thuế TNDN tạm tính), signin (khóa tạm, mật khẩu, phiên, xác thực hai lớp)
+  middleware.py header bảo mật, che SĐT / token trong log, kiểm tra cấu hình production
+  ratelimit.py  giới hạn thử mã ở trang công khai; backup.py: sao lưu mã hóa, thử khôi phục
   ai/          agent (công cụ + vòng lặp), guardrails, runner (lease, xử lý nền)
   jobs.py      job nền: python -m spa.jobs
-web/           giao diện quản lý (Vite + React + Tailwind): src/features/inbox, calendar, cashier, stock, calls, attendance, leave, reports, commission, settings
-scripts/       seed_demo.py: dữ liệu mẫu; seed_commission.py: mức hoa hồng + tháng trước; seed_calls.py: tổng đài mẫu + một tuần cuộc gọi; seed_time_clock.py: máy chấm công mẫu + bốn ngày ca và lần chấm; seed_leave.py: đơn nghỉ phép mẫu; seed_feedback.py: đánh giá mẫu (một khách chấm thấp); seed_finance.py: dịch vụ nha khoa, kế hoạch điều trị, phiếu thu, chốt két mẫu; seed_stock.py: nhà cung cấp, labo, vật tư và định mức, nhập kho, đơn labo, một tháng phiếu chi; rotate_secrets.py: tạo / đổi khóa mã hóa bí mật; check_llm.py: thử key LLM; demo_website/: trang giả làm website spa để thử widget chat
+web/           giao diện quản lý (Vite + React + Tailwind): src/features/auth, account, inbox, calendar, cashier, stock, profit, invoices, recalls, calls, attendance, leave, reports, commission, settings
+Dockerfile, docker-compose.prod.yml, deploy/  chạy thật: API + job + sao lưu, Caddy (HTTPS, giao diện đã build), PostgreSQL
+scripts/       seed_demo.py: dữ liệu mẫu; seed_commission.py: mức hoa hồng + tháng trước, phụ tá và cộng tác viên trên các lượt nha khoa gần đây; seed_calls.py: tổng đài mẫu + một tuần cuộc gọi; seed_time_clock.py: máy chấm công mẫu + bốn ngày ca và lần chấm; seed_leave.py: đơn nghỉ phép mẫu; seed_feedback.py: đánh giá mẫu (một khách chấm thấp); seed_finance.py: dịch vụ nha khoa, kế hoạch điều trị, phiếu thu, chốt két mẫu; seed_stock.py: nhà cung cấp, labo, vật tư và định mức, nhập kho, đơn labo, một tháng phiếu chi; seed_invoices.py: thông tin công ty mẫu, chứng thư thử, hóa đơn tổng ngày trước và một hóa đơn cho khách hôm nay; seed_recalls.py: quy tắc nhắc, khách lấy cao răng khoảng 6 tháng trước; rotate_secrets.py: tạo / đổi khóa mã hóa bí mật; check_llm.py: thử key LLM; backup.py, restore_check.py: sao lưu mã hóa, thử khôi phục; demo_website/: trang giả làm website spa để thử widget chat
 spa/static/webchat/  widget chat nhúng website: loader.js, trang iframe (frame.html/js/css)
 spa/static/feedback/ trang khách chấm điểm (page.html/js/css), phục vụ ở /f/<mã>
   api/routes/  một file cho mỗi nhóm API
   core/        copy từ interview: infrastructure, llm provider (OpenAI-compatible), metrics;
                llm/anthropic_provider.py: Claude; stt.py: chuyển giọng nói (FPT.AI, OpenAI-compatible)
-alembic/       migration (0001 = P0, 0002 = P1 chat, 0003 = nhật ký thay đổi cấu hình, 0004 = hoa hồng, 0005 = báo cáo hằng ngày, 0006 = tổng đài, 0007 = máy chấm công, 0008 = mã hóa bí mật đã lưu, 0009 = nghỉ phép, 0010 = đánh giá của khách, 0011 = kế hoạch điều trị, phiếu thu, chốt két, 0012 = nhà cung cấp, kho, labo, sổ chi)
+alembic/       migration (0001 = P0, 0002 = P1 chat, 0003 = nhật ký thay đổi cấu hình, 0004 = hoa hồng, 0005 = báo cáo hằng ngày, 0006 = tổng đài, 0007 = máy chấm công, 0008 = mã hóa bí mật đã lưu, 0009 = nghỉ phép, 0010 = đánh giá của khách, 0011 = kế hoạch điều trị, phiếu thu, chốt két, 0012 = nhà cung cấp, kho, labo, sổ chi, 0013 = hóa đơn điện tử, thuế suất dịch vụ, thuế GTGT đầu vào, 0014 = nhắc tái khám, 0015 = hoa hồng phụ tá, bộ phận phụ tá / cộng tác viên, 0016 = bảo mật đăng nhập: lần đăng nhập, phiên, xác thực hai lớp, 0017 = gói dịch vụ, hạn dùng của kế hoạch)
 tests/         test engine, chấm công, báo cáo, chat AI (mô hình giả lập), webhook, outbox, nhắc lịch, API
 evals/         chat_agent: bộ hội thoại + chấm điểm trợ lý AI (python -m evals.chat_agent.run)
 ```
@@ -554,6 +838,114 @@ evals/         chat_agent: bộ hội thoại + chấm điểm trợ lý AI (pyt
 - `PUBLIC_BASE_URL` (link đánh giá trong tin ZNS) phải là HTTPS và trỏ đúng máy chủ API: đổi tên miền thì link đã gửi
   cũ hết dùng được. Ghi việc lưu điểm và góp ý của khách vào chính sách bảo mật của spa.
 
+## Kế hoạch bảo mật hệ thống
+
+Mục tiêu: không để lộ hay mất dữ liệu khách (tên, SĐT, lịch sử điều trị, ghi âm, tiền), không để người ngoài vào hệ
+thống, và khi có sự cố thì phát hiện sớm, khôi phục được. Hồ sơ điều trị nha khoa là **dữ liệu sức khỏe**, thuộc nhóm
+dữ liệu cá nhân nhạy cảm, nên phải bảo vệ ở mức cao hơn dữ liệu thông thường.
+
+### Đã có trong code
+
+| Lớp | Đang làm |
+|---|---|
+| Mật khẩu | Băm PBKDF2-SHA256 200.000 vòng, muối riêng, so sánh hằng thời gian; không lưu hay ghi log mật khẩu |
+| Đăng nhập | Token JWT ký bằng `SECRET_KEY`, hết hạn sau 12 giờ; mỗi yêu cầu kiểm lại tài khoản còn mở, còn thuộc spa, chi nhánh còn hoạt động và số phiên bản phiên (đổi mật khẩu, khóa, đăng xuất mọi thiết bị là hết hiệu lực ngay). Khóa tạm sau 5 lần sai theo email / 20 lần theo IP; ghi mọi lần đăng nhập. Mật khẩu từ 10 ký tự, chặn mật khẩu phổ biến. Xác thực hai lớp TOTP, bắt buộc với chủ, quản lý, kế toán ở production (giai đoạn 6) |
+| Header và log | CSP, nosniff, X-Frame-Options, Referrer-Policy, HSTS (production), `no-store` cho dữ liệu API; log tự che SĐT và token |
+| Triển khai và sao lưu | `docker-compose.prod.yml`: chỉ Caddy (HTTPS) mở cổng, PostgreSQL ở mạng kín; sao lưu mã hóa hằng ngày và công cụ thử khôi phục |
+| Phân quyền | Kiểm ở API (không chỉ ẩn nút): vai trò, phạm vi chi nhánh, một tài khoản chủ duy nhất, chỉ chủ sửa Cấu hình; KTV / bác sĩ không thấy SĐT khách; mọi truy vấn lọc theo spa (tenant) |
+| Bí mật trong DB | Token kênh, khóa tổng đài, chứng thư số mã hóa Fernet; API không bao giờ trả lại; xoay khóa bằng `scripts/rotate_secrets.py` |
+| Cấu hình chạy thật | API không khởi động ở `ENVIRONMENT=production` nếu `SECRET_KEY` còn mặc định / ngắn, thiếu `DATA_ENCRYPTION_KEYS`, `ALLOWED_ORIGINS` không phải https, tắt hai lớp hay còn dùng SQLite; `/docs` tắt |
+| Webhook | Kiểm chữ ký Messenger (`X-Hub-Signature-256`), Zalo, tổng đài; máy chấm công theo serial và IP cho phép |
+| Dữ liệu vào | Schema `extra="forbid"`, giới hạn độ dài; ORM (không ghép chuỗi SQL); tin của khách luôn hiển thị dạng chữ, không chèn HTML |
+| Trang công khai | Link đánh giá dùng mã ngẫu nhiên khó đoán và có hạn; mã tra cứu hóa đơn ngẫu nhiên (16 ký tự); một IP thử sai 20 mã / 10 phút thì bị chặn; web chat giới hạn số tin và số hội thoại mới theo IP |
+| Truy vết | Nhật ký thay đổi cấu hình ghi tự động ở tầng dữ liệu (ai, lúc nào, từ gì sang gì); lịch sử thay đổi từng lịch hẹn |
+| AI | Guardrail không tin mô hình: câu hỏi y khoa, khiếu nại, khách muốn gặp người thì chuyển thẳng nhân viên; mọi giá hay % trong câu trả lời phải lấy từ bảng giá / tri thức; không hứa kết quả y khoa; không nhận là người. AI chỉ gọi được các công cụ khai báo sẵn, có giới hạn số bước |
+
+### Ưu tiên 1: trước khi chạy thật
+
+Trạng thái sau giai đoạn 6: **xong** = có trong code và test; **việc của người vận hành** = code đã sẵn, cần làm trên
+máy chủ thật.
+
+| # | Việc | Trạng thái |
+|---|---|---|
+| 1 | Chặn dò mật khẩu | Xong (cả trang `/tra-cuu/`, `/f/`) |
+| 2 | Xác thực hai lớp, mật khẩu mạnh | Xong |
+| 3 | Thu hồi phiên | Xong, trừ chuyển token sang cookie `HttpOnly` (để bước sau) |
+| 4 | HTTPS, chỉ mở 443 | Caddy + compose đã viết; việc của người vận hành: trỏ tên miền, chạy compose, kiểm tra |
+| 5 | Header bảo mật | Xong (API và Caddy cho giao diện) |
+| 6 | Tắt `/docs` ở production | Xong |
+| 7 | PostgreSQL | Compose đã viết, production từ chối SQLite; việc của người vận hành: bật mã hóa ổ đĩa máy chủ |
+| 8 | Sao lưu và thử khôi phục | Script xong (SQLite đã thử); việc của người vận hành: nơi lưu thứ hai, thử khôi phục hằng tháng |
+| 9 | Bí mật ngoài code | `.gitignore` đã chặn; **còn việc**: `storage/demo.db`, `storage/spa.db` và file ghi âm mẫu đang có trong lịch sử Git (repo có remote GitHub); gỡ khỏi Git và đổi khóa nếu từng có dữ liệu thật |
+
+Chi tiết từng việc:
+
+1. **Chặn dò mật khẩu**: giới hạn số lần đăng nhập sai theo email và theo IP (vd 5 lần / 15 phút rồi khóa tạm), ghi
+   log mỗi lần sai, báo chủ spa khi một tài khoản bị thử nhiều lần. Hiện `/auth/login` chưa có giới hạn này; trang
+   `/tra-cuu/` và `/f/` cũng chưa giới hạn số lần thử mã theo IP.
+2. **Xác thực hai lớp (2FA)** bằng ứng dụng OTP (TOTP) cho chủ, quản lý, kế toán: các tài khoản xem được tiền, lãi
+   lỗ và toàn bộ khách. Bắt buộc mật khẩu tối thiểu 10 ký tự, chặn mật khẩu phổ biến.
+3. **Thu hồi phiên**: thêm `token_version` vào tài khoản để "Đăng xuất mọi thiết bị" và tự hủy token khi đổi mật khẩu
+   hay đặt lại mật khẩu; rút thời hạn token xuống vài giờ kèm làm mới. Cân nhắc chuyển token từ `localStorage` sang
+   cookie `HttpOnly; Secure; SameSite=Strict` để mã độc chèn vào trang không đọc được token.
+4. **HTTPS ở mọi nơi**: đặt API sau reverse proxy (Nginx / Caddy) có chứng chỉ TLS, chuyển HTTP sang HTTPS, bật HSTS.
+   Chỉ mở cổng 443 ra Internet; cổng 8000, cơ sở dữ liệu, Redis chỉ nghe trong máy hoặc mạng nội bộ.
+5. **Header bảo mật** ở proxy hoặc middleware: `Content-Security-Policy`, `X-Content-Type-Options: nosniff`,
+   `X-Frame-Options` / `frame-ancestors` (trừ trang iframe web chat), `Referrer-Policy`. `ALLOWED_ORIGINS` chỉ ghi đúng
+   tên miền giao diện thật.
+6. **Tắt `/docs` và `/openapi.json` ở production** (hoặc chỉ cho IP nội bộ) để người ngoài không có bản đồ API.
+7. **Chuyển sang PostgreSQL** có mật khẩu mạnh, tài khoản ứng dụng chỉ có quyền trên đúng database, kết nối nội bộ;
+   bật mã hóa ổ đĩa của máy chủ. File SQLite hiện không mã hóa: ai lấy được file là đọc được hết.
+8. **Sao lưu**: sao lưu tự động hằng ngày, mã hóa bản sao lưu, giữ một bản ở nơi khác (khác máy, khác tài khoản đám
+   mây), giữ 30 ngày; **mỗi tháng thử khôi phục một lần**. Bản sao lưu cũng là dữ liệu khách, cần bảo vệ như bản gốc.
+   Cất khóa `DATA_ENCRYPTION_KEYS` và `SECRET_KEY` trong trình quản lý mật khẩu của chủ spa, tách khỏi bản sao lưu.
+9. **Bí mật ngoài code**: `.env` không đưa vào Git, quyền đọc chỉ cho tài khoản chạy dịch vụ; khi một nhân viên kỹ thuật
+   nghỉ việc thì đổi các khóa họ từng biết.
+
+### Trong tháng đầu chạy thật (ưu tiên 2)
+
+1. **Nhật ký truy cập dữ liệu khách**: ghi ai mở hồ sơ, xuất danh sách, xem SĐT, nghe ghi âm (không chỉ ai sửa cấu
+   hình); cảnh báo khi một tài khoản xem / xuất bất thường nhiều khách trong thời gian ngắn (dấu hiệu nhân viên lấy
+   danh sách khách mang đi). Giới hạn và ghi lại mọi lần tải CSV.
+2. **Giám sát và cảnh báo**: gom log API vào một chỗ, cảnh báo khi đăng nhập sai nhiều, lỗi 401 / 403 tăng đột biến,
+   webhook sai chữ ký, máy chủ đầy ổ hay mất sao lưu. Không ghi SĐT, nội dung tin, token vào log.
+3. **Cập nhật phần mềm**: bật cập nhật bảo mật tự động cho hệ điều hành; mỗi tháng chạy `pip-audit` và `npm audit`,
+   cập nhật thư viện có lỗ hổng; ghim phiên bản trong `requirements.txt` và `package-lock.json`.
+4. **Tường lửa và chống tấn công từ chối dịch vụ**: đặt sau Cloudflare (hoặc dịch vụ tương đương) với WAF và giới hạn
+   tốc độ cho các đường dẫn công khai (`/auth/login`, web chat, `/f/`, `/tra-cuu/`, webhook).
+5. **Quy trình nhân sự**: mỗi người một tài khoản (không dùng chung), khóa tài khoản ngay ngày nghỉ việc, mỗi quý chủ
+   spa rà danh sách tài khoản và vai trò; dạy nhân viên nhận diện tin nhắn / cuộc gọi lừa xin mật khẩu hay mã OTP.
+6. **Máy tính tại quầy**: khóa màn hình tự động, không lưu mật khẩu trên trình duyệt dùng chung, có phần mềm diệt mã
+   độc; Wi-Fi khách tách khỏi mạng của máy chấm công và máy quầy.
+
+### Về sau (ưu tiên 3)
+
+1. Kiểm thử xâm nhập (pentest) bởi bên ngoài trước khi mở rộng nhiều chi nhánh, và sau mỗi thay đổi lớn.
+2. Mã hóa thêm ở mức cột cho dữ liệu nhạy cảm nhất (ghi chú điều trị, ảnh X-quang khi có), tự xóa ghi âm hết hạn.
+3. Đăng nhập một lần (SSO) hoặc khóa bảo mật phần cứng cho chủ spa; chỉ cho đăng nhập trang quản trị từ IP chi nhánh.
+4. Kế hoạch khôi phục sau thảm họa: viết sẵn các bước dựng lại máy chủ từ bản sao lưu, đặt mục tiêu (vd mất tối đa
+   1 ngày dữ liệu, chạy lại trong 4 giờ) và diễn tập mỗi năm.
+
+### Khi có sự cố
+
+1. **Chặn**: khóa tài khoản bị chiếm, đổi `SECRET_KEY` (mọi token cũ mất hiệu lực, mọi người đăng nhập lại), xoay
+   `DATA_ENCRYPTION_KEYS`, đổi token kênh Zalo / Messenger và khóa tổng đài.
+2. **Giữ bằng chứng**: sao lưu log và cơ sở dữ liệu tại thời điểm phát hiện trước khi sửa.
+3. **Đánh giá**: dữ liệu nào, của bao nhiêu khách, từ lúc nào, qua đường nào.
+4. **Thông báo theo luật**: vi phạm dữ liệu cá nhân phải báo cơ quan chuyên trách bảo vệ dữ liệu cá nhân (Cục A05,
+   Bộ Công an) trong **72 giờ** và báo khách bị ảnh hưởng khi cần. Nhờ luật sư xác nhận lại thời hạn và mẫu báo theo
+   quy định hiện hành (Nghị định 13/2023 và Luật Bảo vệ dữ liệu cá nhân).
+5. **Rút kinh nghiệm**: ghi lại nguyên nhân, sửa lỗ hổng, cập nhật kế hoạch này.
+
+### Hồ sơ pháp lý về dữ liệu cá nhân
+
+- Lập và lưu **hồ sơ đánh giá tác động xử lý dữ liệu cá nhân**, nộp theo quy định; cập nhật khi thêm nhà cung cấp mới
+  (LLM, chuyển giọng nói, tổng đài, T-VAN).
+- Chính sách bảo mật công khai cho khách: thu gì, dùng làm gì, gửi cho ai (kể cả nhà cung cấp AI ở nước ngoài), giữ bao
+  lâu, cách yêu cầu xem, sửa, xóa. Có sự đồng ý riêng cho dữ liệu sức khỏe và cho việc nhận tin quảng cáo.
+- Hợp đồng xử lý dữ liệu với từng nhà cung cấp, chọn bên cam kết không dùng dữ liệu để huấn luyện.
+- Cam kết bảo mật trong hợp đồng lao động của nhân viên được xem dữ liệu khách.
+
 ## Việc tiếp theo
 
 1. Khi có key Anthropic: chạy thử 5 hội thoại, đọc điểm giám khảo cho khớp với đánh giá của người, rồi chạy cả bộ để
@@ -562,7 +954,24 @@ evals/         chat_agent: bộ hội thoại + chấm điểm trợ lý AI (pyt
    lý, chỉnh kịch bản; nối Stringee thật và kiểm tra chiều gọi / người nghe máy cuộc gọi đến.
 3. Lắp một máy ZKTeco thật: kiểm tra bắt tay, lần chấm thời gian thực và lần máy gửi lại sau khi mất mạng; nếu máy dùng
    giao thức PUSH mới (`/iclock/registry`) thì bổ sung.
-4. Kế toán giai đoạn 4: hóa đơn điện tử qua nhà cung cấp được cấp phép và câu hỏi thuế; cần biết spa là hộ kinh doanh
-   hay công ty và đang dùng nhà cung cấp hóa đơn nào.
-#   Q u a n - l y - d o a n h - n g h i e p  
+4. Hóa đơn điện tử chạy thật: mua chứng thư số loại tệp .p12; ký hợp đồng với một T-VAN (chỉ để chuyển hóa đơn tới
+   cơ quan thuế), đối chiếu `XML_VERSION` và cấu trúc XML với tài liệu của họ, thêm cổng gửi tự động; đăng ký sử dụng
+   hóa đơn có mã (mẫu 01/ĐKTĐ-HĐĐT). Nhờ kế toán xác nhận: thuế suất từng dịch vụ (nhất là nha khoa thẩm mỹ), cách khấu
+   trừ thuế đầu vào dùng chung, thuế suất TNDN. Trước đó để cổng `manual` và kiểm tra vài hóa đơn với kế toán.
+5. Nhắc tái khám chạy thật: đăng ký mẫu ZNS "Nhắc tái khám" với Zalo (có cách từ chối nhận tin), thêm câu hỏi đồng ý
+   nhận tin vào phiếu thông tin khách lúc đến lần đầu, chạy vài tuần ở chế độ gọi tay rồi mới bật tự gửi.
+6. Bảo mật trước khi chạy thật: phần code của "ưu tiên 1" đã xong ở giai đoạn 6. Còn: gỡ `storage/*.db` và ghi âm mẫu
+   khỏi Git; chạy `docker-compose.prod.yml` trên máy chủ thật (tên miền, HTTPS, mã hóa ổ đĩa), thử sao lưu / khôi phục
+   PostgreSQL thật; chuyển token sang cookie `HttpOnly`; làm "ưu tiên 2"; lập hồ sơ đánh giá tác động xử lý dữ liệu cá
+   nhân.
+7. Gói dịch vụ: quy định khi khách đặt lịch
+   dùng gói mà không đến (hiện không trừ buổi); in thẻ gói / biên nhận gói cho khách; cho trợ lý AI chat biết khách còn
+   buổi trong gói khi tư vấn.
+8. App khách hàng: ký hợp đồng một nhà cung cấp SMS có brandname, nối `spa/services/sms.py`, thử gửi mã thật; đưa
+   chính sách dữ liệu cá nhân trong app cho luật sư đọc. Phân việc theo hạng mục: đã có (giai đoạn 9); còn thông báo
+   đẩy khi đóng trình duyệt (Web Push) hoặc tin Zalo cho nhân viên. Giai đoạn C: mua gói và đặt cọc online (VNPay, MoMo), Zalo Mini App hoặc app trên kho ứng dụng.
+9. Lương (giai đoạn 10): nhờ kế toán đối chiếu các mức trong Cài đặt tính lương và tính thử một tháng song song với cách
+   đang làm; sau đó thêm phụ cấp miễn thuế, tăng ca, xuất file chuyển khoản lương cho ngân hàng và tờ khai BHXH.
+#   Q u a n - l y - d o a n h - n g h i e p 
+ 
  

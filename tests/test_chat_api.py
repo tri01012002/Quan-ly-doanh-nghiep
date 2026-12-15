@@ -32,7 +32,7 @@ def client(engine, clock, monkeypatch):
 def spa(client):
     res = client.post(f"{API}/setup/bootstrap", json={
         "organization_name": "Spa Demo", "branch_name": "Quận 1", "owner_email": "owner@spa.test",
-        "owner_name": "Chủ spa", "owner_password": "password123"})
+        "owner_name": "Chủ spa", "owner_password": "Spa-test-pass-26"})
     branch_id = res.json()["branch_id"]
     owner = auth(login(client, "owner@spa.test"))
     client.post(f"{API}/services", headers=owner, json={

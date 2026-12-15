@@ -4,7 +4,7 @@
     python -m spa.jobs --once     # one pass (cron / scheduled task)
 
 Each pass: expire stale holds, answer conversations left unanswered, queue
-booking reminders and feedback requests after visits, make the evening report once its time has come, fetch / transcribe / score
+booking reminders, feedback requests after visits and recall messages, make the evening report once its time has come, fetch / transcribe / score
 call recordings, deliver the outbox. Every step is idempotent.
 """
 
@@ -21,9 +21,22 @@ from spa import models  # noqa: F401  (registers tables)
 from spa.ai import runner
 from spa.db import SessionLocal
 from spa.models import Branch
-from spa.services import bookings, calls, daily_report, feedback, outbox, reminders
+from spa.services import customer_app, bookings, notifications, calls, daily_report, feedback, outbox, recalls, reminders, signin
 
 logger = logging.getLogger("spa.jobs")
+
+
+_last_prune = 0.0
+
+
+def _prune_hourly(session: Session) -> None:
+    """Old sign-in records are personal data kept only LOGIN_ATTEMPT_RETENTION_DAYS."""
+    global _last_prune
+    if time.monotonic() - _last_prune >= 3600:
+        signin.prune(session)
+        customer_app.prune_codes(session)
+        notifications.prune(session)
+        _last_prune = time.monotonic()
 
 
 def run_once(session: Session, senders: dict | None = None, llm=None) -> dict:
@@ -33,10 +46,12 @@ def run_once(session: Session, senders: dict | None = None, llm=None) -> dict:
     answered = runner.process_pending(session, llm)
     queued = reminders.enqueue_reminders(session)
     asked = feedback.enqueue_requests(session)
+    recalled = recalls.enqueue_due(session)
     reports_made = daily_report.run_due(session, llm)
     call_work = calls.process_due(session, llm=llm if llm is not None else runner.get_llm())
     delivered = outbox.dispatch_due(session, senders if senders is not None else outbox.default_senders())
-    return {"conversations_answered": answered, "reminders": queued, "feedback": asked, "daily_reports": reports_made,
+    _prune_hourly(session)
+    return {"conversations_answered": answered, "reminders": queued, "feedback": asked, "recalls": recalled, "daily_reports": reports_made,
             "calls": call_work,
             "outbox": delivered}
 

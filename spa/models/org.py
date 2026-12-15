@@ -8,6 +8,7 @@ from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, Str
 from sqlalchemy.orm import Mapped, mapped_column
 
 from spa import timeutil
+from spa.crypto import EncryptedText
 from spa.db import Base, UTCDateTime, new_id
 
 ROLES = (
@@ -61,6 +62,16 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    # Every login token carries this number; raising it ends every session at once (password change,
+    # "log out everywhere", 2FA reset).
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    password_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Two-step login (TOTP): the secret is stored encrypted; it only counts once mfa_enabled_at is set
+    # (a secret without it is a setup the user has not confirmed with a code yet).
+    mfa_secret: Mapped[str | None] = mapped_column(EncryptedText)
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # The last TOTP time step accepted: the same code cannot be used twice.
+    mfa_last_step: Mapped[int | None] = mapped_column(Integer)
 
 
 class Membership(Base):

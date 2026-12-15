@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { addDays, vnd } from '../../lib/time.js'
+import { addDays, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { useAction, useLoad } from '../settings/common.jsx'
 import { MoneyInput } from './common.jsx'
@@ -232,6 +232,78 @@ export function ItemDoneDialog({ item, visits, branch, onClose, onSaved }) {
             {doctors.map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
           </select>
         </Field>
+      )}
+      <ErrorBanner error={error} />
+    </Modal>
+  )
+}
+
+/** Sell a service package (gói dịch vụ): it becomes a plan the customer has agreed to, one line per session. */
+export function SellPackageDialog({ branch, customer, me, onClose, onSaved }) {
+  const [packages, setPackages] = useState(null)
+  const [loadError, setLoadError] = useState(null)
+  const [packageId, setPackageId] = useState('')
+  const [price, setPrice] = useState(0)
+  const [note, setNote] = useState('')
+  const { busy, error, run } = useAction()
+  useEffect(() => {
+    api('/packages').then(setPackages).catch((err) => setLoadError(errorText(err)))
+  }, [])
+  const pkg = (packages || []).find((p) => p.id === packageId)
+  const manager = ['owner', 'manager'].includes(me.role)
+  const discountPct = pkg && pkg.price_vnd ? ((pkg.price_vnd - price) * 100) / pkg.price_vnd : 0
+  const tooMuch = discountPct > 10 && !manager
+  const choose = (id) => {
+    setPackageId(id)
+    setPrice((packages || []).find((p) => p.id === id)?.price_vnd || 0)
+  }
+  const expiry = pkg?.valid_days ? addDays(todayIn(branch.timezone), pkg.valid_days - 1) : null
+
+  const save = () => run(async () => {
+    const plan = await api('/finance/packages/sell', {
+      method: 'POST',
+      body: { branch_id: branch.id, customer_id: customer.id, package_id: packageId,
+              price_vnd: price === pkg.price_vnd ? null : price, note: note.trim() || null },
+    })
+    onSaved(plan)
+  })
+
+  return (
+    <Modal title={`Bán gói · ${customer.full_name}`} onClose={onClose}
+           footer={<>
+             <Button variant="ghost" onClick={onClose}>Thôi</Button>
+             <Button variant="primary" disabled={busy || !pkg || tooMuch} onClick={save}>Bán gói {pkg && vnd(price)}</Button>
+           </>}>
+      <ErrorBanner error={loadError} />
+      {packages && packages.length === 0 && (
+        <p className="text-sm text-slate-500">Chưa có gói nào đang bán. Chủ spa thêm gói ở Cấu hình → Gói dịch vụ.</p>
+      )}
+      <div className="space-y-2" role="radiogroup" aria-label="Chọn gói">
+        {(packages || []).map((p) => (
+          <label key={p.id} className={`flex cursor-pointer gap-3 rounded-lg border p-3 text-sm ${packageId === p.id ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+            <input type="radio" name="package" checked={packageId === p.id} onChange={() => choose(p.id)} className="mt-1" />
+            <span className="flex-1">
+              <span className="flex justify-between gap-2">
+                <span className="font-medium text-slate-900">{p.name}</span>
+                <span className="font-medium tabular-nums">{vnd(p.price_vnd)}</span>
+              </span>
+              <span className="block text-xs text-slate-600">{p.items.map((i) => `${i.sessions} × ${i.service_name}`).join(' + ')}</span>
+              <span className="block text-xs text-slate-500">
+                {p.valid_days ? `Dùng trong ${p.valid_days} ngày` : 'Không hạn'}
+                {p.saving_vnd > 0 && ` · tiết kiệm ${vnd(p.saving_vnd)} so với mua lẻ`}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {pkg && (
+        <>
+          <Field label="Giá bán" hint={tooMuch ? 'Giảm quá 10% cần chủ spa hoặc quản lý.' : expiry ? `Hạn dùng đến hết ${expiry.split('-').reverse().join('/')}.` : null}>
+            <MoneyInput value={price} onChange={setPrice} />
+          </Field>
+          <Field label="Ghi chú"><input className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Không bắt buộc" /></Field>
+          <p className="text-xs text-slate-500">Sau khi bán, bấm “Thu cho kế hoạch” trên thẻ gói để thu tiền (trả đủ hoặc trả góp).</p>
+        </>
       )}
       <ErrorBanner error={error} />
     </Modal>

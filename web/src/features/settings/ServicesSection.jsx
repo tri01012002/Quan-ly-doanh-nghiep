@@ -5,6 +5,7 @@ import { RESOURCE_TYPES, SERVICE_CATEGORIES, resourceTypeLabel } from '../../lib
 import { vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
 import { Card, SectionHeader, StatusBadge, Td, Th, canEditSettings, toInt, useAction, useLoad } from './common.jsx'
+import { VAT_RATES } from '../invoices/common.js'
 
 export default function ServicesSection({ me, branch }) {
   const canEdit = canEditSettings(me)
@@ -17,8 +18,11 @@ export default function ServicesSection({ me, branch }) {
   }, [branch.id])
   const [editing, setEditing] = useState(null) // service or {} for new
   const [showInactive, setShowInactive] = useState(false)
+  const [category, setCategory] = useState('')
 
-  const services = (data?.services || []).filter((s) => showInactive || s.is_active)
+  const shown = (data?.services || []).filter((s) => showInactive || s.is_active)
+  const services = shown.filter((s) => !category || s.category === category)
+  const counts = shown.reduce((acc, s) => ({ ...acc, [s.category]: (acc[s.category] || 0) + 1 }), {})
   const typesHere = new Set((data?.resources || []).filter((r) => r.is_active).map((r) => r.resource_type))
 
   return (
@@ -34,6 +38,16 @@ export default function ServicesSection({ me, branch }) {
         {canEdit && <Button variant="primary" onClick={() => setEditing({})}>+ Thêm dịch vụ</Button>}
       </SectionHeader>
       <ErrorBanner error={error} />
+      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo nhóm">
+        {[['', 'Tất cả', shown.length], ...Object.entries(SERVICE_CATEGORIES).map(([k, v]) => [k, v, counts[k] || 0])]
+          .filter(([k, , n]) => !k || n > 0 || k === category)
+          .map(([k, label, n]) => (
+            <button key={k || 'all'} type="button" onClick={() => setCategory(k)} aria-pressed={category === k}
+                    className={`rounded-full px-3 py-1 text-xs ring-1 ${category === k ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'}`}>
+              {label} <span className="opacity-70">{n}</span>
+            </button>
+          ))}
+      </div>
       <Card className="overflow-hidden">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50">
@@ -92,6 +106,7 @@ function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
     price_vnd: service?.price_vnd ?? 0,
     resource_types: service?.resource_types || [],
     is_active: service?.is_active ?? true,
+    vat_rate: service?.vat_rate || '',
   }))
   const { busy, error, run } = useAction()
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -109,6 +124,7 @@ function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
       buffer_minutes: toInt(form.buffer_minutes) ?? 0,
       price_vnd: toInt(form.price_vnd) ?? 0,
       resource_types: form.resource_types,
+      vat_rate: form.vat_rate || null,
     }
     if (service) await api(`/services/${service.id}`, { method: 'PATCH', body: { ...body, is_active: form.is_active } })
     else await api('/services', { method: 'POST', body: { ...body, code: form.code.trim() } })
@@ -146,6 +162,12 @@ function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
         </Field>
         <Field label="Dọn phòng sau (phút)">
           <input className={inputClass} type="number" min="0" max="120" step="5" value={form.buffer_minutes} onChange={set('buffer_minutes')} />
+        </Field>
+        <Field label="Thuế GTGT trên hóa đơn" hint="Ví dụ tẩy trắng răng là làm đẹp nên chịu thuế, dù thuộc nhóm nha khoa">
+          <select className={inputClass} value={form.vat_rate} onChange={set('vat_rate')}>
+            <option value="">Theo mặc định của nhóm</option>
+            {Object.entries(VAT_RATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
         </Field>
       </div>
       <Field label="Mô tả" hint="AI dùng mô tả này để giới thiệu dịch vụ. Không ghi cam kết hiệu quả điều trị.">

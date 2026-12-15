@@ -10,6 +10,7 @@ from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import (
     ClosingIn,
     InstallmentsIn,
+    PackageSaleIn,
     ItemDone,
     PaymentIn,
     PlanCancel,
@@ -19,7 +20,8 @@ from spa.schemas.api import (
     PlanUpdate,
     VoidIn,
 )
-from spa.services import finance
+from spa.services import finance, packages
+from spa.tenancy import load_branch
 
 router = APIRouter(prefix="/finance", tags=["finance"])
 
@@ -148,3 +150,18 @@ def close_drawer(body: ClosingIn, session: SessionDep, ctx: ContextDep) -> dict:
 @router.get("/closings")
 def closings(branch_id: str, session: SessionDep, ctx: ContextDep) -> list[dict]:
     return finance.closings(session, ctx, branch_id)
+
+
+@router.post("/packages/sell", status_code=status.HTTP_201_CREATED)
+def sell_package(body: PackageSaleIn, session: SessionDep, ctx: ContextDep) -> dict:
+    """Sell a service package to a customer: it becomes an accepted plan, one line per session."""
+    plan = packages.sell(session, ctx, **body.model_dump())
+    return _plan(session, ctx, plan.id)
+
+
+@router.get("/customers/{customer_id}/sessions")
+def sessions_left(customer_id: str, branch_id: str, session: SessionDep, ctx: ContextDep,
+                  service_id: str | None = None) -> list[dict]:
+    """Package sessions (and plan lines) the customer can still use, per service."""
+    branch = load_branch(session, ctx, branch_id)
+    return packages.sessions_left(session, ctx, customer_id, service_id=service_id, branch_timezone=branch.timezone)

@@ -42,7 +42,7 @@ from spa.models import (
     Shift,
 )
 from spa.models.booking import ACTIVE_STATUSES, BOOKING_CHANNELS
-from spa.services import commissions
+from spa.services import commissions, notifications
 from spa.services.catalog import required_resource_types
 from spa.tenancy import EVERYONE, FRONT_DESK, TenantContext, load_branch
 
@@ -244,6 +244,7 @@ def _event(session: Session, booking: Booking, ctx: TenantContext | None, event_
             details_json=json.dumps(details, default=str, sort_keys=True),
         )
     )
+    notifications.on_booking_event(session, booking, ctx, event_type, details)
 
 
 def _release(session: Session, booking_id: str) -> None:
@@ -471,6 +472,8 @@ def create_booking(
         note=note,
         created_by_user_id=ctx.user_id,
         conversation_id=conversation_id,
+        # The customer booked "anyone" themself (app, AI chat): a category lead checks the pick.
+        needs_assignment=employee_id is None and ctx.user_id is None,
         created_at=now,
         updated_at=now,
     )
@@ -570,8 +573,48 @@ def _check_charged(charged_vnd: int) -> None:
         raise InvalidRequest("The amount charged must be zero or more", code="invalid_amount")
 
 
-def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd: int | None = None) -> Booking:
-    """Mark the service done. ``charged_vnd``: what the customer actually paid, if not the list price."""
+_UNSET = object()
+
+
+def _helper(session: Session, ctx: TenantContext, booking: Booking, employee_id: str | None, role: str) -> str | None:
+    """An assistant or a customer-care / collaborator credited on the booking: someone of this spa, not the performer."""
+    if employee_id is None:
+        return None
+    employee = session.get(Employee, employee_id)
+    if employee is None or employee.organization_id != ctx.organization_id or not employee.is_active:
+        raise NotFound("Employee not found")
+    if role == "assistant" and employee_id == booking.employee_id:
+        raise InvalidRequest("The assistant is someone other than the person doing the service", code="assistant_is_performer")
+    return employee_id
+
+
+def _set_helpers(session: Session, ctx: TenantContext, booking: Booking, assistant_employee_id, sales_employee_id) -> bool:
+    changed = {}
+    if assistant_employee_id is not _UNSET:
+        value = _helper(session, ctx, booking, assistant_employee_id, "assistant")
+        if value != booking.assistant_employee_id:
+            changed["assistant_employee_id"] = (booking.assistant_employee_id, value)
+            booking.assistant_employee_id = value
+    if sales_employee_id is not _UNSET:
+        value = _helper(session, ctx, booking, sales_employee_id, "seller")
+        if value != booking.sales_employee_id:
+            changed["sales_employee_id"] = (booking.sales_employee_id, value)
+            booking.sales_employee_id = value
+    if changed:
+        _event(session, booking, ctx, "people", **{k: v[1] for k, v in changed.items()},
+               previous={k: v[0] for k, v in changed.items()})
+    return bool(changed)
+
+
+def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd: int | None = None, *,
+             assistant_employee_id=_UNSET, sales_employee_id=_UNSET, plan_item_id: str | None = None) -> Booking:
+    """Mark the service done. ``charged_vnd``: what the customer actually paid, if not the list price.
+    ``assistant_employee_id`` / ``sales_employee_id``: the assistant and the customer-care / collaborator
+    credited for it (commission), when given. ``plan_item_id``: a session of the customer's package (or a
+    line of their treatment plan) for this service, used up by this visit: the booking then costs what
+    that session is worth, in the same transaction."""
+    if plan_item_id is not None and charged_vnd is not None:
+        raise InvalidRequest("A package session sets the amount itself", code="charged_with_package")
     ctx.require("owner", "manager", "receptionist", *PERFORMER_ROLES)
     booking = _get_booking(session, ctx, booking_id)
     if ctx.role in PERFORMER_ROLES:
@@ -582,19 +625,48 @@ def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd:
             raise Forbidden("The front desk records the amount charged", code="charged_by_front_desk")
     if charged_vnd is not None:
         _check_charged(charged_vnd)
+    # The package session is checked before anything changes: the booking is not completed on a refusal.
+    plan_line = _plan_item(session, ctx, booking, plan_item_id) if plan_item_id is not None else None
     commissions.ensure_month_open(session, booking)
+    if ctx.role not in PERFORMER_ROLES:  # check who is credited before anything changes
+        for value, role in ((assistant_employee_id, "assistant"), (sales_employee_id, "seller")):
+            if value is not _UNSET:
+                _helper(session, ctx, booking, value, role)
     extra = {"charged_vnd": charged_vnd} if charged_vnd is not None else {}
     booking = _transition(session, ctx, booking_id, "completed", expected_version=None, now=timeutil.now(), **extra)
     if charged_vnd is not None:
         booking.charged_vnd = charged_vnd
+    if ctx.role not in PERFORMER_ROLES:  # who else earns on it is the front desk's to record
+        _set_helpers(session, ctx, booking, assistant_employee_id, sales_employee_id)
     # Materials of the service's standard usage leave stock (phase 2).
     from spa.services import inventory
 
     inventory.consume_for_service(session, organization_id=booking.organization_id, branch_id=booking.branch_id,
                                   service_id=booking.service_id, factor=1, user_id=ctx.user_id,
                                   booking_id=booking.id, customer_id=booking.customer_id)
+    if plan_line is not None:
+        from spa.services import finance
+
+        finance.mark_done(session, ctx, *plan_line, booking_id=booking.id)
     session.commit()
     return booking
+
+
+def _plan_item(session: Session, ctx: TenantContext, booking: Booking, plan_item_id: str):
+    """(line, plan) of the customer's package or plan that this visit uses, refused if it cannot be."""
+    from spa.models import TreatmentPlan, TreatmentPlanItem
+    from spa.services import finance
+
+    item = session.get(TreatmentPlanItem, plan_item_id)
+    plan = session.get(TreatmentPlan, item.plan_id) if item is not None else None
+    if plan is None or plan.organization_id != ctx.organization_id or plan.customer_id != booking.customer_id:
+        raise NotFound("Package session not found", code="plan_item_not_found")
+    if item.service_id != booking.service_id:
+        raise Conflict("That session is for another service", code="plan_item_other_service")
+    if item.booking_id is not None:
+        raise Conflict("That session is already used", code="plan_item_locked")
+    finance.check_usable(session, item, plan)
+    return item, plan
 
 
 def set_charged(session: Session, ctx: TenantContext, booking_id: str, charged_vnd: int) -> Booking:
@@ -611,6 +683,22 @@ def set_charged(session: Session, ctx: TenantContext, booking_id: str, charged_v
         booking.version += 1
         booking.updated_at = timeutil.now()
         _event(session, booking, ctx, "charged", previous=before, charged_vnd=charged_vnd)
+    session.commit()
+    return booking
+
+
+def set_people(session: Session, ctx: TenantContext, booking_id: str, *, assistant_employee_id=_UNSET,
+               sales_employee_id=_UNSET) -> Booking:
+    """Record or correct the assistant and the customer-care / collaborator of a booking (commission follows
+    while its month is open)."""
+    ctx.require(*CHARGERS)
+    booking = _get_booking(session, ctx, booking_id)
+    if booking.status in ("cancelled", "expired"):
+        raise Conflict("Booking is cancelled", code="booking_cancelled")
+    commissions.ensure_month_open(session, booking)
+    if _set_helpers(session, ctx, booking, assistant_employee_id, sales_employee_id):
+        booking.version += 1
+        booking.updated_at = timeutil.now()
     session.commit()
     return booking
 
@@ -632,7 +720,9 @@ def reschedule(
     expected_version: int,
     start_at: datetime,
     employee_id: str | None = None,
+    why: str | None = None,
 ) -> Booking:
+    """``why``: kept in the history and tells the notifications why (e.g. "assigned" by a category lead)."""
     ctx.require(*FRONT_DESK)
     now = timeutil.now()
     start_at = _check_start(start_at, now)
@@ -667,9 +757,24 @@ def reschedule(
     session.flush()
     _reserve(session, booking, choice)
     _event(session, booking, ctx, "rescheduled", old=old,
-           new={"start_at": start_at.isoformat(), "employee_id": choice.employee.id})
+           new={"start_at": start_at.isoformat(), "employee_id": choice.employee.id},
+           **({"reason": why} if why else {}))
     session.commit()
     return booking
+
+
+def record_event(session: Session, booking: Booking, ctx: TenantContext | None, event_type: str, **details) -> None:
+    """Append to a booking's history (and tell the people concerned) from another service."""
+    _event(session, booking, ctx, event_type, **details)
+
+
+def free_performers(session: Session, booking: Booking, service: Service) -> list[Employee]:
+    """Everyone qualified who could take ``booking`` at its current time instead (on shift, free,
+    rooms/machines as when booking), the current performer included."""
+    qualified = _qualified_employees(session, booking.organization_id, booking.branch_id, booking.service_id)
+    planner = _Planner(session, booking.organization_id, booking.branch_id, service, qualified, booking.start_at,
+                       booking.end_at, timeutil.now(), booking.customer_id, exclude_booking_id=booking.id)
+    return [e for e in qualified if planner.plan(booking.start_at, e.id)[0] is not None]
 
 
 # --------------------------------------------------------------------------- queries

@@ -34,6 +34,7 @@ from spa.models import (
     TreatmentPlan,
     TreatmentPlanItem,
 )
+from spa.models.catalog import VAT_GROUP
 from spa.models.invoice import GATEWAYS, VAT_RATES
 from spa.services import einvoice_xml
 from spa.services.finance import amount_in_words
@@ -224,6 +225,7 @@ def vat_rate_for(service: Service | None, setting: InvoiceSetting) -> str:
     if service is not None and service.vat_rate:
         return service.vat_rate
     category = service.category if service is not None else "other"
+    category = VAT_GROUP.get(category, category)
     return getattr(setting, f"vat_{category}", None) or setting.vat_other
 
 

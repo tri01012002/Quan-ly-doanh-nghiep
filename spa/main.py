@@ -6,13 +6,14 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from spa import crypto, models  # noqa: F401  (models registers tables)
+from spa import crypto, middleware, models  # noqa: F401  (models registers tables)
 from spa.api.routes import (
     audit,
     auth,
     bookings,
     calendar,
     calls,
+    customer_app,
     catalog,
     channels,
     commissions,
@@ -24,13 +25,16 @@ from spa.api.routes import (
     finance,
     stock,
     profit,
+    recalls,
     invoices,
     inbox,
     knowledge,
     leave,
+    payroll,
     reports,
     schedule,
     webchat,
+    work,
 )
 from spa.config import DEV_SECRET_KEY, settings
 from spa.errors import DomainError
@@ -44,11 +48,20 @@ def _check_production_settings() -> None:
         raise RuntimeError("Set a random SECRET_KEY of at least 32 characters in production")
     if crypto.DEV_DATA_KEY in crypto.configured_keys():
         raise RuntimeError("Set DATA_ENCRYPTION_KEYS in production (python scripts/rotate_secrets.py --new-key)")
+    problems = middleware.production_problems()
+    if problems:
+        raise RuntimeError("Unsafe production settings:\n- " + "\n- ".join(problems))
 
 
 def create_app() -> FastAPI:
     _check_production_settings()
-    app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION)
+    middleware.install_log_redaction()
+    production = settings.ENVIRONMENT == "production"
+    # No public map of the API in production: /docs, /redoc and /openapi.json are off.
+    app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION,
+                  docs_url=None if production else "/docs", redoc_url=None if production else "/redoc",
+                  openapi_url=None if production else "/openapi.json")
+    app.add_middleware(middleware.SecurityHeaders)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.ALLOWED_ORIGINS,
@@ -70,7 +83,7 @@ def create_app() -> FastAPI:
 
     for module in (auth, calendar, catalog, employees, customers, schedule, bookings, reports, channels, inbox, knowledge,
                    webchat, audit, commissions, daily_report, calls, devices, leave, feedback, finance,
-                   stock, profit, invoices):
+                   stock, profit, invoices, recalls, customer_app, work, payroll):
         app.include_router(module.router, prefix=settings.API_PREFIX)
     # Time clocks call /iclock/* at the server root (their firmware fixes the path).
     app.include_router(devices.iclock_router)

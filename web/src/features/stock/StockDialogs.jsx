@@ -146,6 +146,7 @@ export function GoodsReceiptDialog({ branch, materials, suppliers, onClose, onSa
   const blank = { material_id: '', quantity: '', unit_cost_vnd: 0, lot_no: '', expiry_day: '' }
   const [supplierId, setSupplierId] = useState('')
   const [invoiceNo, setInvoiceNo] = useState('')
+  const [vat, setVat] = useState(0)
   const [lines, setLines] = useState([{ ...blank }])
   const { busy, error, run } = useAction()
   const setLine = (i, patch) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))
@@ -157,7 +158,7 @@ export function GoodsReceiptDialog({ branch, materials, suppliers, onClose, onSa
     const saved = await api('/stock/receipts', {
       method: 'POST',
       body: {
-        branch_id: branch.id, supplier_id: supplierId, invoice_no: invoiceNo.trim() || null,
+        branch_id: branch.id, supplier_id: supplierId, invoice_no: invoiceNo.trim() || null, vat_vnd: vat,
         lines: lines.map((l) => ({ material_id: l.material_id, quantity: numberValue(l.quantity),
           unit_cost_vnd: l.unit_cost_vnd || 0, lot_no: l.lot_no.trim() || null, expiry_day: l.expiry_day || null })),
       },
@@ -175,6 +176,9 @@ export function GoodsReceiptDialog({ branch, materials, suppliers, onClose, onSa
           </select>
         </Field>
         <Field label="Số hóa đơn của nhà cung cấp"><input className={inputClass} value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} maxLength={64} /></Field>
+        <Field label="Tiền thuế GTGT trên hóa đơn đầu vào" hint="Đã gồm trong đơn giá; dùng để tính thuế được khấu trừ. Không có hóa đơn GTGT thì để 0">
+          <MoneyInput value={vat} onChange={setVat} id="receipt-vat" />
+        </Field>
       </div>
       <div className="space-y-2">
         {lines.map((l, i) => {

@@ -24,8 +24,16 @@ const FEEDBACK_FIELDS = {
   customer_name: 'Tên khách', service_name: 'Các dịch vụ đã làm', employee_name: 'Người làm', visit_date: 'Ngày ghé (12/12/2026)',
   branch_name: 'Tên chi nhánh', feedback_link: 'Link đánh giá đầy đủ', feedback_token: 'Mã link (phần sau /f/, cho nút trong mẫu)',
 }
+const RECALL_FIELDS = {
+  customer_name: 'Tên khách', last_service: 'Dịch vụ lần trước', last_visit_date: 'Ngày làm lần trước', due_date: 'Ngày đến hạn',
+  suggest_service: 'Dịch vụ mời làm', branch_name: 'Tên chi nhánh', branch_phone: 'Hotline chi nhánh', branch_address: 'Địa chỉ chi nhánh',
+}
 // ZNS templates the spa registers with Zalo, and what each parameter can be filled with.
 const TEMPLATES = {
+  recall: {
+    label: 'Nhắc tái khám', fields: RECALL_FIELDS,
+    hint: 'Chỉ gửi cho khách đã đồng ý nhận tin, từ 8:00 đến 20:00. Đây là tin mời quay lại nên mẫu cần có cách từ chối nhận tin (ví dụ "nhắn TUCHOI để ngừng nhận"). Để trống thì không gửi.',
+  },
   day_before: { label: 'Nhắc trước 1 ngày', fields: BOOKING_FIELDS, hint: 'Để trống thì không gửi nhắc lịch này.' },
   two_hours: { label: 'Nhắc trước 2 giờ', fields: BOOKING_FIELDS, hint: 'Để trống thì không gửi nhắc lịch này.' },
   feedback: {
@@ -162,7 +170,7 @@ function NewChannelDialog({ branch, onClose, onSaved }) {
         </select>
       </Field>
       <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{kind.help}</p>
-      <Field label="Tên hiển thị"><input className={inputClass} value={form.display_name} onChange={set('display_name')} placeholder="VD: Fanpage Spa Hoa Mộc" /></Field>
+      <Field label="Tên hiển thị"><input className={inputClass} value={form.display_name} onChange={set('display_name')} placeholder="VD: Fanpage Danama" /></Field>
       {kind.idLabel && <Field label={kind.idLabel}><input className={inputClass} value={form.external_id} onChange={set('external_id')} /></Field>}
       {kind.tokenLabel && (
         <Field label={kind.tokenLabel} hint="Lưu trên máy chủ, không hiển thị lại. Có thể nhập sau.">

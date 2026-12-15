@@ -10,7 +10,17 @@ from sqlalchemy.orm import Mapped, mapped_column
 from spa import timeutil
 from spa.db import Base, UTCDateTime, new_id
 
-SERVICE_CATEGORIES = ("spa", "aesthetic", "dental", "other")
+# massage: massage body / foot / đá nóng; therapy: trị liệu cơ, cổ vai gáy, vật lý trị liệu;
+# medical: khám bệnh, tư vấn bác sĩ, xét nghiệm (dịch vụ y tế, thường không chịu thuế GTGT).
+SERVICE_CATEGORIES = ("spa", "massage", "therapy", "medical", "aesthetic", "dental", "other")
+# Vietnamese names of the categories (hạng mục), as the staff app shows them.
+CATEGORY_LABELS = {
+    "massage": "Massage", "therapy": "Trị liệu", "medical": "Khám bệnh", "spa": "Chăm sóc da / Spa",
+    "aesthetic": "Thẩm mỹ", "dental": "Nha khoa", "other": "Khác",
+}
+# Which VAT setting a category falls under when the service has no rate of its own
+# (the invoice settings keep one default per group: dental, spa, aesthetic, other).
+VAT_GROUP = {"massage": "spa", "therapy": "spa", "medical": "dental"}
 
 
 class Service(Base):

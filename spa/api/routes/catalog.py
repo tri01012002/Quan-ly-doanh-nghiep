@@ -5,8 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, status
 
 from spa.api.deps import ContextDep, SessionDep
-from spa.schemas.api import ResourceIn, ResourceOut, ServiceIn, ServiceOut, ServiceUpdate
-from spa.services import catalog
+from spa.schemas.api import PackageIn, PackageUpdate, ResourceIn, ResourceOut, ServiceIn, ServiceOut, ServiceUpdate
+from spa.services import catalog, packages
 
 router = APIRouter(tags=["catalog"])
 
@@ -54,3 +54,23 @@ def deactivate_resource(resource_id: str, session: SessionDep, ctx: ContextDep):
 @router.post("/resources/{resource_id}/activate", response_model=ResourceOut)
 def activate_resource(resource_id: str, session: SessionDep, ctx: ContextDep):
     return catalog.set_resource_active(session, ctx, resource_id, True)
+
+
+@router.get("/packages")
+def list_packages(session: SessionDep, ctx: ContextDep, include_inactive: bool = False) -> list[dict]:
+    """Service packages (gói dịch vụ) in the price list, with their sessions and the saving."""
+    return packages.list_packages(session, ctx, include_inactive=include_inactive)
+
+
+@router.post("/packages", status_code=status.HTTP_201_CREATED)
+def create_package(body: PackageIn, session: SessionDep, ctx: ContextDep) -> dict:
+    data = body.model_dump()
+    items = data.pop("items")
+    return packages.packages_out(session, [packages.create_package(session, ctx, items=items, **data)])[0]
+
+
+@router.patch("/packages/{package_id}")
+def update_package(package_id: str, body: PackageUpdate, session: SessionDep, ctx: ContextDep) -> dict:
+    data = body.model_dump(exclude_unset=True)
+    items = data.pop("items", None)
+    return packages.packages_out(session, [packages.update_package(session, ctx, package_id, items=items, **data)])[0]

@@ -99,4 +99,7 @@ def test_keys_are_checked_at_startup(keys, monkeypatch):
     with pytest.raises(RuntimeError, match="DATA_ENCRYPTION_KEYS"):
         _check_production_settings()  # the development key is refused in production
     keys(crypto.generate_key())
+    # The other production checks (web address, database) are covered in test_signin.py.
+    monkeypatch.setattr(settings, "ALLOWED_ORIGINS", ["https://quanly.nhakhoa.vn"])
+    monkeypatch.setattr(settings, "DATABASE_URL", "postgresql+psycopg://spa@db/spa")
     _check_production_settings()

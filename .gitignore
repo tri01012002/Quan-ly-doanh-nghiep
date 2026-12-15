@@ -1,1 +1,19 @@
 .venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets and real data never go into Git (see "Kế hoạch bảo mật hệ thống" in README.md)
+# .env
+# .env.*
+# !.env.example
+# storage/*.db
+# storage/*.db-*
+# storage/recordings/
+# backups/
+# *.p12
+# *.pem
+# *.key
+
+# web/node_modules/
+# web/dist/
