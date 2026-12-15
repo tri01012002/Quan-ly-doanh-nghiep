@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { api, errorText, fileSize, openFile } from '../../lib/api.js'
 import { ROLES } from '../../lib/labels.js'
+import { PushToggle } from './push.jsx'
 import { Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal, usePolling } from '../../components/ui.jsx'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -74,7 +75,8 @@ export default function ChatPage({ me, roomId }) {
             </button>
           ))}
         </div>
-        <p className="border-t border-slate-200 p-3 text-[11px] leading-relaxed text-slate-400">
+        <div className="border-t border-slate-200 px-3 pt-3"><PushToggle /></div>
+        <p className="p-3 text-[11px] leading-relaxed text-slate-400">
           Chỉ người trong cuộc trò chuyện đọc được tin nhắn, kể cả chủ spa cũng không xem được chat của người khác.
           Không gửi thông tin sức khỏe của khách qua chat khi không cần thiết.
         </p>

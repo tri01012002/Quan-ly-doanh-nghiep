@@ -799,3 +799,22 @@ def set_access(session: Session, ctx: TenantContext, folder_id: str, entries: li
                                 level=level))
     session.commit()
     return get_access(session, ctx, folder.id)
+
+
+# --------------------------------------------------------------------------- push notifications
+
+
+def push_for_message(session: Session, ctx: TenantContext, room_id: str, message: dict) -> list:
+    """Encrypted Web Push messages for the other members' devices (sent after the response)."""
+    from spa.services import push  # noqa: PLC0415 (push imports models; keep this module light)
+
+    room = session.get(ChatRoom, room_id)
+    others = [m.user_id for m in _members(session, room_id) if m.user_id != ctx.user_id]
+    sender = message.get("sender_name") or _names(session, [ctx.user_id]).get(ctx.user_id) or ""
+    text = message.get("body") or ""
+    if message.get("file"):
+        text = f"📎 {message['file']['name']}" + (f" · {text}" if text else "")
+    title = sender if room.kind == "direct" else room.name
+    body = text if room.kind == "direct" else f"{sender}: {text}"
+    return push.prepare(session, others, {"title": title, "body": body[:200], "url": f"/#/chat/{room_id}",
+                                          "tag": f"chat{room_id}", "kind": "chat"})

@@ -24,3 +24,5 @@ __pycache__/
 # Staff documents and chat files (backed up encrypted by scripts/backup.py)
 storage/drive/
 storage/drive_*/
+# Web Push signing key made on first use (a secret)
+storage/vapid_private.pem

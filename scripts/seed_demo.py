@@ -250,6 +250,9 @@ def main() -> None:
     from scripts.seed_workspace import add_workspace_demo
 
     add_workspace_demo(session, owner, today)  # staff chats and shared documents
+    from scripts.seed_crm import add_crm_demo
+
+    add_crm_demo(session, owner, today)  # leads at every stage, notes, a dentist login, service records
     print(f"Demo data created for {today}. Log in as owner@spa.demo / {PASSWORD}")
 
 

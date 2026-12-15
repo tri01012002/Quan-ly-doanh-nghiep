@@ -32,6 +32,7 @@ from spa.api.routes import (
     leave,
     payroll,
     workspace,
+    crm,
     reports,
     schedule,
     webchat,
@@ -84,7 +85,7 @@ def create_app() -> FastAPI:
 
     for module in (auth, calendar, catalog, employees, customers, schedule, bookings, reports, channels, inbox, knowledge,
                    webchat, audit, commissions, daily_report, calls, devices, leave, feedback, finance,
-                   stock, profit, invoices, recalls, customer_app, work, payroll, workspace):
+                   stock, profit, invoices, recalls, customer_app, work, payroll, workspace, crm):
         app.include_router(module.router, prefix=settings.API_PREFIX)
     # Time clocks call /iclock/* at the server root (their firmware fixes the path).
     app.include_router(devices.iclock_router)

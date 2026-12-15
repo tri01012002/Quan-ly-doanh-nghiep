@@ -1,6 +1,6 @@
 # Hướng dẫn chạy demo – Danama
 
-Tài liệu này dùng để trình diễn hệ thống trên một máy tính khác. Có 6 kịch bản:
+Tài liệu này dùng để trình diễn hệ thống trên một máy tính khác. Có 7 kịch bản:
 
 | | Kịch bản | Thời lượng |
 |---|---|---|
@@ -10,6 +10,7 @@ Tài liệu này dùng để trình diễn hệ thống trên một máy tính k
 | D | Khách đặt lịch trên app → hệ thống cập nhật → trưởng nhóm chia việc | 10 phút |
 | E | Kế toán: thu chi, hoa hồng, lương, lãi lỗ | 10 phút |
 | F | Tin nhắn nội bộ và tài liệu (kiểu Google Chat / Drive) | 5 phút |
+| G | Khách hàng: khách tiềm năng, dòng thời gian, hồ sơ dịch vụ, hiệu quả theo nguồn | 10 phút |
 
 Toàn bộ là **dữ liệu giả**: khách, nhân viên, số tiền đều do script tạo ra. Không có tin nhắn hay SMS thật nào được gửi đi.
 
@@ -70,6 +71,7 @@ Mật khẩu chung cho mọi tài khoản: **`Demo-spa-2026`**
 | **2** | `ketoan@spa.demo` | Phương, kế toán trưởng | Thu ngân, kho và chi, hóa đơn, lãi lỗ, hoa hồng, **lương** (chốt bảng lương, ghi chi) |
 | **2** | `ngoc@spa.demo` | Ngọc, trưởng nhóm massage – trị liệu | Như một kỹ thuật viên, thêm tab **Phân việc** chỉ cho 2 hạng mục Massage và Trị liệu: chốt hoặc đổi người làm cho các lịch khách tự đặt |
 | **3** | `hoa@spa.demo`, `mai@spa.demo` | Kỹ thuật viên | Chỉ thấy lịch **của mình**, nút "Đã nhận việc", chuông thông báo, đơn nghỉ phép, hoa hồng và phiếu lương của mình. Không thấy số điện thoại khách |
+| **2** | `bacsi@spa.demo` | BS. Minh, nha sĩ | Lịch của mình, khách hàng, kế hoạch điều trị, **ghi hồ sơ dịch vụ** (nha khoa) |
 | **3** | `letan@spa.demo` | Thảo, lễ tân | Hộp thư, lịch hẹn của mọi người, khách hàng, thu ngân, hóa đơn |
 
 **Mẹo khi trình diễn nhiều tài khoản cùng lúc:** cùng một trình duyệt chỉ đăng nhập được **một** tài khoản nhân viên, vì đăng nhập người sau thì người trước bị thoát. Nên mở:
@@ -206,6 +208,12 @@ thư mục theo bộ phận.
 3. Nhóm có sẵn: **Cả spa Danama** (mọi người), **Nhóm massage – trị liệu** (Ngọc, Hoa, Mai), **Quản lý** (chủ spa,
    quản lý, kế toán). Bấm **+ Nhóm mới** để tạo nhóm, chọn người; trong nhóm bấm **Thành viên** để thêm, mời ra.
 4. Di chuột lên tin của mình → **Thu hồi**.
+4b. **Thông báo đẩy** (dùng **Chrome hoặc Edge thật**, không dùng cửa sổ ẩn danh vì ẩn danh không nhận thông báo đẩy):
+   đăng nhập `hoa@spa.demo` → Tin nhắn → dòng **🔔 Thông báo tin nhắn trên máy này** → **Bật** → trình duyệt hỏi →
+   **Cho phép** → **Gửi thử**: góc màn hình hiện thông báo. Giờ **đóng tab** của Hoa; ở cửa sổ khác, `quanly@spa.demo`
+   nhắn cho Hoa → vài giây sau máy hiện thông báo "Quản lý Hà: …", bấm vào là mở đúng cuộc trò chuyện.
+   Không thấy thông báo: tắt chế độ Không làm phiền / Focus assist của Windows, và trong Cài đặt Windows → Thông báo,
+   cho phép Chrome. Máy demo cần có Internet (thông báo đi qua dịch vụ đẩy của Google / Microsoft).
 5. Nhấn mạnh: **chủ spa cũng không đọc được** chat riêng của nhân viên. Đăng nhập `owner@spa.demo` → Tin nhắn: không có
    cuộc trò chuyện giữa Hà và Hoa.
 
@@ -218,6 +226,34 @@ thư mục theo bộ phận.
 8. Thử tải một tệp `.exe`: hệ thống từ chối (chặn tệp có thể chứa mã độc).
 9. **Tài liệu của tôi**: giấy tờ riêng, chỉ mình thấy. Xóa một tệp → **Thùng rác** → **Khôi phục**.
 10. `owner@spa.demo` → Tài liệu chung: chủ spa thấy và sửa được **mọi** thư mục chung.
+
+## Kịch bản G – Khách hàng: khách tiềm năng và hồ sơ 360°
+
+Tab **Khách hàng**. Dữ liệu demo có 10 khách tiềm năng từ Facebook, TikTok, Zalo, Google, Instagram, website và người
+quen giới thiệu, đủ các giai đoạn.
+
+1. `letan@spa.demo` (Thảo) → **Khách hàng**. Bốn ô trên cùng: **Cần gọi lại hôm nay**, **Khách nóng**, chưa có người
+   phụ trách, khách mới 7 ngày. Bấm ô **Cần gọi lại hôm nay**: danh sách chỉ còn khách đến hạn, giờ gọi lại màu đỏ.
+2. Di chuột vào nhãn **Ấm / Nóng**: hệ thống ghi rõ vì sao (vừa trao đổi, đang tư vấn, người quen giới thiệu…). Không
+   cần AI, quy tắc cố định nên giải thích được với khách hàng doanh nghiệp.
+3. Mở **Ngô Thị Kim Chi** (quan tâm niềng răng): dòng thời gian có tin nhắn fanpage, cuộc gọi tư vấn, lần đổi giai đoạn.
+   Ghi thêm: chọn **Gọi điện**, gõ "Khách hẹn thứ 7 qua khám", chọn **Gọi lại ngày mai** → **Lưu ghi chú**: hiện ngay
+   trên dòng thời gian, giờ gọi lại đổi.
+4. **+ Thêm khách**: nhập tên, số điện thoại, nguồn TikTok, quan tâm "Tẩy trắng răng" → vào thẳng hồ sơ mới, giai đoạn
+   "Mới". Nhập trùng số điện thoại một khách cũ: hệ thống báo và mời mở hồ sơ cũ.
+5. Chuyển một khách sang **Không thành**: bắt buộc ghi lý do (Giá cao, Ở xa…). Đặt lịch cho khách đó ở tab Lịch hẹn →
+   quay lại hồ sơ: tự thành **Đã hẹn**.
+6. `owner@spa.demo` → **Khách hàng → Hiệu quả theo nguồn**: mỗi nguồn ra bao nhiêu khách mới, % đặt lịch, % đến làm,
+   doanh thu, doanh thu mỗi khách mới; lý do không thành hay gặp. Dùng để quyết định dồn tiền quảng cáo vào kênh nào.
+7. **Hồ sơ dịch vụ** (thông tin sức khỏe): `owner@spa.demo` mở khách **Võ Ngọc Hân** → tab **Hồ sơ dịch vụ**: 3 lần khám
+   răng của BS. Minh (tình trạng, đã làm, dặn dò); hồ sơ cũ ghi "đã khóa".
+8. Cùng khách đó bằng `letan@spa.demo`: **không có** tab Hồ sơ dịch vụ. Lễ tân thấy lịch và tiền, không thấy thông tin
+   sức khỏe.
+9. `hoa@spa.demo` → Lịch hẹn → bấm một lịch của mình → **Hồ sơ khách**: số điện thoại bị che, không có tiền và chat;
+   có hồ sơ chăm sóc da Hoa đã ghi. Với khách **Lê Hoàng Anh** (Hoa làm da): buổi 2 bấm **Sửa** được (24 giờ sau khi ghi);
+   buổi 1 đã khóa. Bấm **+ Ghi hồ sơ** để ghi buổi mới, thêm ảnh ở ô **Ảnh / PDF**.
+10. Khách chưa đồng ý lưu thông tin sức khỏe thì nút ghi hồ sơ bị chặn, kèm lời nhắc Nghị định 13/2023. Lễ tân bấm
+    **Ghi nhận khách đã đồng ý** (sau khi khách ký phiếu) rồi kỹ thuật viên mới ghi được.
 
 ## Sự cố thường gặp
 
@@ -236,7 +272,8 @@ thư mục theo bộ phận.
 - **SMS**: mã đăng nhập hiện trên màn hình. Bản thật cần hợp đồng dịch vụ SMS brandname.
 - **Không gửi tin thật**: Zalo, Messenger, ZNS trong demo là giả.
 - **Trợ lý AI chat** cần key Anthropic (chưa có): hộp thư chỉ có các đoạn chat mẫu.
-- **Tin nhắn nội bộ**: chưa có gọi thoại/video, chưa soạn tài liệu cùng lúc như Google Docs (tệp Word/Excel tải về mở bằng ứng dụng trên máy).
+- **Hồ sơ dịch vụ**: mẫu chung cho cả 3 ngành (tình trạng, đã làm, dặn dò, ảnh). Chưa có sơ đồ răng, phiếu đồng ý ký điện tử.
+- **Tin nhắn nội bộ**: thông báo đẩy cần trình duyệt còn chạy (đóng tab được, tắt hẳn Chrome thì không) và cần Internet; chưa có gọi thoại/video, chưa soạn tài liệu cùng lúc như Google Docs (tệp Word/Excel tải về mở bằng ứng dụng trên máy).
 - **Thông báo nhân viên** hiện khi trang quản lý đang mở (có thể mở ở tab nền). Chưa có thông báo đẩy khi đã đóng trình duyệt.
 - **"Chia việc" hiện là chia lịch khách** (chốt người làm), cộng thêm xếp ca và duyệt nghỉ. Chưa có danh sách việc chung kiểu "dọn kho, kiểm hàng" giao cho nhân viên.
 - Chạy trên máy tính demo (`localhost`). Muốn khách thật dùng thì phải đưa lên máy chủ có tên miền và HTTPS.

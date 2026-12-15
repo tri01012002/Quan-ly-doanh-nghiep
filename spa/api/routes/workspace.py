@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 from urllib.parse import quote
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 from fastapi.responses import FileResponse
 from pydantic import Field
 
@@ -17,7 +17,7 @@ from spa.api.deps import ContextDep, SessionDep
 from spa.config import get_settings
 from spa.errors import InvalidRequest
 from spa.schemas.api import _In
-from spa.services import workspace
+from spa.services import push, workspace
 
 router = APIRouter(tags=["workspace"])
 
@@ -102,19 +102,61 @@ def messages(room_id: str, session: SessionDep, ctx: ContextDep, before: datetim
 
 
 @router.post("/chat/rooms/{room_id}/messages", status_code=status.HTTP_201_CREATED)
-def send(room_id: str, body: MessageIn, session: SessionDep, ctx: ContextDep) -> dict:
-    return workspace.send(session, ctx, room_id, body=body.body)
+def send(room_id: str, body: MessageIn, session: SessionDep, ctx: ContextDep, tasks: BackgroundTasks) -> dict:
+    message = workspace.send(session, ctx, room_id, body=body.body)
+    tasks.add_task(push.deliver, workspace.push_for_message(session, ctx, room_id, message))
+    return message
 
 
 @router.post("/chat/rooms/{room_id}/files", status_code=status.HTTP_201_CREATED)
-async def send_file(room_id: str, name: str, request: Request, session: SessionDep, ctx: ContextDep) -> dict:
-    return workspace.send_file(session, ctx, room_id, name=name, data=await _body(request))
+async def send_file(room_id: str, name: str, request: Request, session: SessionDep, ctx: ContextDep,
+                    tasks: BackgroundTasks) -> dict:
+    message = workspace.send_file(session, ctx, room_id, name=name, data=await _body(request))
+    tasks.add_task(push.deliver, workspace.push_for_message(session, ctx, room_id, message))
+    return message
 
 
 @router.delete("/chat/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
 def unsend(message_id: str, session: SessionDep, ctx: ContextDep) -> Response:
     workspace.delete_message(session, ctx, message_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --------------------------------------------------------------------------- push notifications
+
+
+class PushIn(_In):
+    endpoint: str = Field(max_length=1000)
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class PushOut(_In):
+    endpoint: str = Field(max_length=1000)
+
+
+@router.get("/push")
+def push_status(session: SessionDep, ctx: ContextDep, endpoint: str | None = None) -> dict:
+    return push.status(session, ctx, endpoint)
+
+
+@router.post("/push/subscriptions")
+def push_subscribe(body: PushIn, request: Request, session: SessionDep, ctx: ContextDep) -> dict:
+    return push.subscribe(session, ctx, endpoint=body.endpoint, p256dh=body.p256dh, auth=body.auth,
+                          user_agent=request.headers.get("user-agent"))
+
+
+@router.post("/push/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
+def push_unsubscribe(body: PushOut, session: SessionDep, ctx: ContextDep) -> Response:
+    push.unsubscribe(session, ctx, body.endpoint)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/push/test")
+def push_test(session: SessionDep, ctx: ContextDep) -> dict:
+    """Send a test notification to every device of the caller, now (to see it works)."""
+    return push.deliver(push.prepare(session, [ctx.user_id], {
+        "title": "Danama", "body": "Thông báo đã bật trên thiết bị này", "url": "/#/chat", "tag": "test", "kind": "test"}))
 
 
 # --------------------------------------------------------------------------- documents

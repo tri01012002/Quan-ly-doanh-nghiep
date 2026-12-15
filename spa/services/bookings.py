@@ -42,7 +42,7 @@ from spa.models import (
     Shift,
 )
 from spa.models.booking import ACTIVE_STATUSES, BOOKING_CHANNELS
-from spa.services import commissions, notifications
+from spa.services import commissions, crm, notifications
 from spa.services.catalog import required_resource_types
 from spa.tenancy import EVERYONE, FRONT_DESK, TenantContext, load_branch
 
@@ -245,6 +245,7 @@ def _event(session: Session, booking: Booking, ctx: TenantContext | None, event_
         )
     )
     notifications.on_booking_event(session, booking, ctx, event_type, details)
+    crm.on_booking_event(session, booking, event_type)
 
 
 def _release(session: Session, booking_id: str) -> None:

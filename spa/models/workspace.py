@@ -137,3 +137,21 @@ class DriveAccess(Base):
         CheckConstraint("level IN ('view', 'edit')", name="ck_drive_access_level"),
         UniqueConstraint("folder_id", "kind", "value", name="uq_drive_access"),
     )
+
+
+class PushSubscription(Base):
+    """One browser or phone that asked for push notifications (Web Push), for one staff account."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    endpoint: Mapped[str] = mapped_column(String(1000), nullable=False, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200), nullable=False)
+    auth: Mapped[str] = mapped_column(String(100), nullable=False)
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    last_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    __table_args__ = (Index("ix_push_subscriptions_user", "user_id"),)

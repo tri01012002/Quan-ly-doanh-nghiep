@@ -135,6 +135,13 @@ class Settings(BaseSettings):
     DRIVE_DIR: str = "./storage/drive"
     DRIVE_MAX_FILE_MB: int = 25
     DRIVE_QUOTA_MB: int = 5000
+    # Push notifications for staff chat (Web Push, phase 11). VAPID_PRIVATE_KEY: the server's signing key (PEM, or the
+    # raw 32-byte key in base64url); empty: one is made on first use and kept in VAPID_KEY_FILE (not in Git, keep it
+    # with the backups; if it is lost, staff only switch notifications on again). VAPID_SUBJECT: how a push service can
+    # reach whoever runs this server ("mailto:it@yourspa.vn" or an https URL); empty: PUBLIC_BASE_URL is used.
+    VAPID_PRIVATE_KEY: str = Field(default="", repr=False)
+    VAPID_KEY_FILE: str = "./storage/vapid_private.pem"
+    VAPID_SUBJECT: str = ""
     CALL_RECORDING_MAX_BYTES: int = Field(default=50 * 1024 * 1024, ge=1024)
     # Speech-to-text for call recordings: none | fpt | openai_compatible
     #   fpt: FPT.AI speech-to-text (POST the audio file, header api_key).

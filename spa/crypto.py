@@ -33,6 +33,9 @@ SECRET_COLUMNS = (
     ("invoice_settings", "certificate_p12"),
     ("invoice_settings", "certificate_password"),
     ("users", "mfa_secret"),
+    ("service_records", "findings"),
+    ("service_records", "treatment"),
+    ("service_records", "advice"),
 )
 
 

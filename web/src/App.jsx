@@ -14,6 +14,7 @@ import { canSeeStock, STOCK_ROLES } from './features/stock/common.js'
 import ProfitPage, { PROFIT_ROLES } from './features/profit/ProfitPage.jsx'
 import InvoicesPage, { INVOICE_ROLES } from './features/invoices/InvoicesPage.jsx'
 import RecallsPage, { RECALL_ROLES } from './features/recalls/RecallsPage.jsx'
+import CustomersPage, { CRM_ROLES } from './features/customers/CustomersPage.jsx'
 import { CASHIER_ROLES, canSeeCashier } from './features/cashier/common.jsx'
 import CommissionPage, { VIEW_ALL as COMMISSION_VIEW_ALL } from './features/commission/CommissionPage.jsx'
 import InboxPage from './features/inbox/InboxPage.jsx'
@@ -27,6 +28,7 @@ import NotificationBell from './features/work/NotificationBell.jsx'
 import WorkPage from './features/work/WorkPage.jsx'
 import ChatPage from './features/workspace/ChatPage.jsx'
 import DrivePage from './features/workspace/DrivePage.jsx'
+import { disablePush } from './features/workspace/push.jsx'
 import { ErrorBanner, usePolling } from './components/ui.jsx'
 
 const INBOX_ROLES = ['owner', 'manager', 'receptionist', 'telesale']
@@ -86,7 +88,8 @@ export default function App() {
   }
 
   const { me, branches, work } = session
-  const logout = () => { clearToken(); setSession(null) }
+  // On a shared computer the next person must not get this account's chat notifications.
+  const logout = async () => { await disablePush().catch(() => {}); clearToken(); setSession(null) }
 
   if (me.mfa_setup_required) {
     return (
@@ -119,6 +122,7 @@ export default function App() {
   const canProfit = PROFIT_ROLES.includes(me.role)
   const canInvoices = INVOICE_ROLES.includes(me.role)
   const canRecalls = RECALL_ROLES.includes(me.role)
+  const canCustomers = CRM_ROLES.includes(me.role)
   const canLeave = canSeeLeave(me)
   // Anyone linked to an employee has a working week; owners and managers look at anyone's.
   const canMyWeek = Boolean(me.employee_id) || ['owner', 'manager'].includes(me.role)
@@ -131,6 +135,8 @@ export default function App() {
     : route.page === 'chat' ? 'chat'
     : route.page === 'drive' ? 'drive'
     : route.page === 'settings' && canSettings ? 'settings'
+    // Technicians open one customer they served (from the calendar), not the list.
+    : route.page === 'customers' && (canCustomers || (route.id && me.employee_id)) ? 'customers'
     : route.page === 'cashier' && canCashier ? 'cashier'
     : route.page === 'stock' && canStock ? 'stock'
     : route.page === 'profit' && canProfit ? 'profit'
@@ -166,6 +172,7 @@ export default function App() {
         <nav className="flex gap-1">
           {canInbox && tab('inbox', 'Hộp thư')}
           {tab('calendar', 'Lịch hẹn')}
+          {canCustomers && tab('customers', 'Khách hàng')}
           {canMyWeek && tab('my-week', me.employee_id ? 'Lịch của tôi' : 'Lịch nhân viên')}
           {canWork && tab('work', 'Phân việc')}
           {canCashier && tab('cashier', CASHIER_ROLES.includes(me.role) ? 'Thu ngân' : 'Kế hoạch điều trị')}
@@ -221,6 +228,8 @@ export default function App() {
           <CashierPage key={branch.id} me={me} branch={branch} customerId={route.id || null} view={route.params.view} />
         ) : page === 'stock' ? (
           <StockPage key={branch.id} me={me} branch={branch} view={route.params.view} />
+        ) : page === 'customers' ? (
+          <CustomersPage key={route.id || 'list'} me={me} branch={branch} customerId={route.id || null} view={route.params.view} />
         ) : page === 'recalls' ? (
           <RecallsPage key={branch.id} me={me} branch={branch} />
         ) : page === 'invoices' ? (

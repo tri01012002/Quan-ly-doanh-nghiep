@@ -720,6 +720,15 @@ nhắn** và **📁 Tài liệu** ở thanh trên cùng, mọi tài khoản đ�
   (bấm 📎 hoặc kéo thả, tối đa 25 MB), thu hồi tin của mình, "Đã xem" trong trò chuyện riêng. Người tạo nhóm là quản trị:
   đổi tên, thêm, mời ra, cho người khác làm quản trị; ai cũng rời nhóm được (người quản trị cuối rời thì nhóm tự chuyển
   quyền cho người khác). Số tin chưa đọc hiện trên nút Tin nhắn; tin mới tự hiện sau vài giây.
+- **Thông báo đẩy** (Web Push): trong Tin nhắn bấm **🔔 Thông báo tin nhắn trên máy này → Bật**, trình duyệt hỏi quyền,
+  rồi **Gửi thử**. Từ đó có tin mới là máy tính / điện thoại hiện thông báo (người gửi, nhóm, vài chữ đầu tin), kể cả khi
+  đã đóng trang quản lý, miễn trình duyệt còn chạy; bấm vào là mở đúng cuộc trò chuyện. Đang mở đúng cuộc trò chuyện đó
+  thì không hiện thêm. Mỗi máy bật riêng; đăng xuất thì máy đó tự tắt (máy dùng chung không nhận tin của người trước).
+  Chạy theo chuẩn Web Push (RFC 8291 mã hóa, RFC 8292 VAPID), không cần tài khoản Firebase hay dịch vụ ngoài: dịch vụ đẩy
+  của trình duyệt (Google, Mozilla, Microsoft, Apple) chỉ chuyển bản đã mã hóa. Máy chủ chỉ gửi tới địa chỉ của các dịch
+  vụ đẩy đó. Cần HTTPS (hoặc `localhost` khi demo); iPhone cần iOS 16.4+ và thêm trang vào Màn hình chính. Khóa ký
+  `VAPID_PRIVATE_KEY` (để trống thì tự tạo ở `storage/vapid_private.pem`, không đưa lên Git); `VAPID_SUBJECT` là email
+  hoặc trang web để dịch vụ đẩy liên hệ khi có sự cố.
 - **Chỉ người trong cuộc trò chuyện đọc được**, kể cả chủ spa cũng không có "cửa sau" xem chat của người khác: tin nhắn
   nội bộ là dữ liệu cá nhân (Nghị định 13/2023). Tệp gửi trong chat chỉ thành viên tải được.
 - **Tài liệu chung**: thư mục cấp trên cùng do chủ spa, quản lý hoặc kế toán tạo; người tạo (và chủ spa) bấm **Ai được
@@ -740,10 +749,59 @@ nhắn** và **📁 Tài liệu** ở thanh trên cùng, mọi tài khoản đ�
   `POST /chat/rooms/{id}/files?name=`, `DELETE /chat/messages/{id}`; `GET /drive?space=shared|mine&folder_id=`,
   `GET /drive/search`, `GET /drive/usage`, `GET /drive/trash`, `POST /drive/folders`, `PATCH|DELETE /drive/folders/{id}`,
   `GET|PUT /drive/folders/{id}/access`, `POST /drive/files?space&folder_id&name` (thân yêu cầu là tệp),
-  `GET /drive/files/{id}/content`, `PATCH|DELETE /drive/files/{id}`, `POST /drive/files/{id}/restore`. Migration `0021`.
+  `GET /drive/files/{id}/content`, `PATCH|DELETE /drive/files/{id}`, `POST /drive/files/{id}/restore`; thông báo đẩy:
+  `GET /push`, `POST /push/subscriptions`, `POST /push/unsubscribe`, `POST /push/test`. Migration `0021`, `0022`.
 - Chưa có: soạn thảo tài liệu cùng lúc như Google Docs (mở tệp Word/Excel bằng ứng dụng trên máy), lịch sử phiên bản
-  tệp, gọi thoại / video, nhắc tên `@` trong nhóm, thông báo đẩy khi đã đóng trình duyệt (tin mới chỉ hiện khi trang
-  quản lý đang mở).
+  tệp, gọi thoại / video, nhắc tên `@` trong nhóm, tắt thông báo riêng từng nhóm; thông báo đẩy mới có cho tin nhắn,
+  chưa có cho lịch hẹn (chuông 🔔 vẫn chỉ báo khi trang đang mở).
+
+## Có gì trong giai đoạn 12: hồ sơ khách hàng 360° và khách tiềm năng
+
+Tab **Khách hàng** (chủ spa, quản lý, lễ tân, telesale, marketing, bác sĩ). Kỹ thuật viên không có tab này mà mở hồ sơ
+khách từ lịch hẹn của mình (bảng chi tiết lịch → **Hồ sơ khách**).
+
+- **Danh sách khách**: tìm theo tên, số điện thoại, email; lọc theo giai đoạn, mức độ, người phụ trách, nguồn, "cần gọi
+  lại hôm nay". Bốn ô trên cùng: số khách cần gọi lại hôm nay (của tôi / tất cả), khách nóng, khách chưa có người phụ
+  trách, khách mới 7 ngày qua; bấm vào ô là lọc luôn.
+- **Giai đoạn khách tiềm năng**: Mới → Đã liên hệ → Đang tư vấn → Đã hẹn → Đã thành khách, hoặc Không thành (bắt buộc ghi
+  lý do). Hệ thống tự chuyển: ghi một cuộc gọi / tin nhắn / buổi gặp thì "Mới" thành "Đã liên hệ"; khách đặt lịch (đã
+  xác nhận) thì thành "Đã hẹn", kể cả khách từng "Không thành"; làm xong dịch vụ thì thành "Đã thành khách". Khi nâng cấp,
+  khách cũ được xếp theo lịch hẹn đã có.
+- **Người phụ trách và hẹn gọi lại**: giao khách cho lễ tân, telesale, marketing, quản lý; đặt giờ gọi lại (nút nhanh:
+  mai, 3 ngày, 1 tuần). Quá hạn hoặc đến hạn trong ngày thì hiện đỏ.
+- **Khách nóng / ấm / lạnh**: tính bằng quy tắc rõ ràng, không cần AI, và luôn ghi **vì sao** (di chuột vào nhãn hoặc xem
+  trong hồ sơ): có lịch hẹn sắp tới (+40), vừa nhắn tin trong 2 ngày (+35) hoặc trong tuần (+20), nghe máy trong tuần
+  (+15), vừa trao đổi với nhân viên trong 2 ngày (+15), đang tư vấn (+15), đã ghi dịch vụ quan tâm (+10), người quen giới
+  thiệu (+10), không tương tác hơn 30 ngày (−20). Từ 50 là nóng, 25 là ấm. Khách yêu cầu không liên hệ luôn là lạnh.
+- **Hồ sơ một khách**: thông tin, số lần đến, đã chi, lịch sắp tới, đồng ý nhận tin; ô ghi nhanh (gọi điện, nhắn tin, gặp
+  trực tiếp, ghi chú, kèm hẹn gọi lại); **dòng thời gian** gom mọi thứ theo thứ tự mới nhất: lịch hẹn, hội thoại chat
+  (bấm mở trong Hộp thư), cuộc gọi tổng đài (thời lượng, điểm chấm), thanh toán và hoàn tiền, kế hoạch điều trị, nhắc tái
+  khám, đánh giá sau dịch vụ, ghi chú, đổi giai đoạn, đổi người phụ trách (ai làm, lúc nào).
+- **Hồ sơ dịch vụ** (tình trạng, đã làm, dặn dò, ảnh trước/sau, phim X-quang dạng ảnh hoặc PDF), loại nha khoa, thẩm mỹ,
+  vật lý trị liệu:
+  - chỉ ghi được khi khách **đồng ý lưu thông tin sức khỏe** (Nghị định 13/2023), ghi nhận tại quầy hoặc trong app khách;
+    khách rút lại thì không ghi thêm được;
+  - **ai xem**: chủ spa, quản lý, bác sĩ, và kỹ thuật viên **đã làm cho khách đó**. Lễ tân, telesale, marketing, kế toán
+    không thấy (cả trên dòng thời gian);
+  - **ai ghi**: chủ spa, bác sĩ, kỹ thuật viên đã làm cho khách;
+  - nội dung được **mã hóa trong cơ sở dữ liệu** (cùng khóa `DATA_ENCRYPTION_KEYS` với các bí mật khác; script xoay khóa
+    xử lý luôn); ảnh / PDF lưu trong `DRIVE_DIR` và được `scripts/backup.py` sao lưu mã hóa như tài liệu;
+  - người ghi sửa và thêm ảnh được trong **24 giờ**, sau đó hồ sơ khóa lại, muốn đính chính thì ghi hồ sơ mới (giữ được
+    lịch sử như hồ sơ bệnh án giấy).
+- **Kỹ thuật viên** mở hồ sơ khách mình đã làm: thấy lịch hẹn, đánh giá, ghi chú và hồ sơ dịch vụ; **không** thấy số điện
+  thoại (che giữa), thanh toán, chat, cuộc gọi, giai đoạn khách tiềm năng.
+- **Hiệu quả theo nguồn** (Khách hàng → Hiệu quả theo nguồn): với khách **mới** trong khoảng ngày chọn, từng nguồn
+  (Facebook, TikTok, Zalo, Google, website, người quen…) có bao nhiêu khách, bao nhiêu % đặt lịch, % đến làm, bao nhiêu
+  không thành, doanh thu đến nay và doanh thu trung bình mỗi khách mới; thêm danh sách lý do không thành hay gặp nhất.
+- API: `GET /crm/customers` (`q`, `stage` = `open` hoặc một giai đoạn, `assigned` = `me` / `none` / id, `source`,
+  `temperature`, `follow_up=due`), `GET /crm/pipeline`, `GET /crm/assignees`, `GET /crm/customers/{id}`,
+  `PATCH /crm/customers/{id}/lead`, `POST /crm/customers/{id}/notes`, `GET /crm/customers/{id}/timeline`,
+  `GET|POST /crm/customers/{id}/records`, `PATCH /crm/records/{id}`, `POST /crm/records/{id}/files?name=`,
+  `GET /crm/record-files/{id}/content`, `GET /crm/reports/sources?start&end`. Migration `0023`.
+- Dữ liệu demo (`scripts/seed_crm.py`, `seed_demo.py` gọi luôn): 10 khách tiềm năng từ nhiều nguồn ở đủ giai đoạn, ghi
+  chú cuộc gọi, tài khoản bác sĩ `bacsi@spa.demo` và hồ sơ dịch vụ nha khoa, chăm sóc da.
+- Chưa có: sơ đồ răng (odontogram) và phác đồ theo từng răng, mẫu khám riêng theo ngành, chữ ký điện tử trên phiếu đồng
+  ý, nhập khách hàng loạt từ Excel, gộp hai hồ sơ trùng, tự chia khách mới đều cho telesale.
 
 ## Phân quyền
 
@@ -1013,8 +1071,13 @@ Chi tiết từng việc:
 9. Lương (giai đoạn 10): nhờ kế toán đối chiếu các mức trong Cài đặt tính lương và tính thử một tháng song song với cách
    đang làm; sau đó thêm phụ cấp miễn thuế, tăng ca, xuất file chuyển khoản lương cho ngân hàng và tờ khai BHXH.
 10. Tin nhắn và tài liệu (giai đoạn 11): khi chạy thật, đặt `DRIVE_DIR` trên ổ được mã hóa và kiểm tra bản sao lưu
-   `BACKUP_DIR/drive/` khôi phục được; sau đó cân nhắc thông báo đẩy (Web Push) cho tin nhắn, nhắc tên `@`, và mở xem
+   `BACKUP_DIR/drive/` khôi phục được; đặt `VAPID_SUBJECT` và thử thông báo đẩy trên vài điện thoại thật (Android,
+   iPhone đã thêm vào Màn hình chính); sau đó cân nhắc đẩy cả thông báo lịch hẹn, nhắc tên `@`, và mở xem
    Word / Excel ngay trên trình duyệt.
+11. Hồ sơ khách và khách tiềm năng (giai đoạn 12): soạn mẫu phiếu đồng ý lưu thông tin sức khỏe cùng luật sư; nhờ bác
+   sĩ, kỹ thuật viên ghi thử hồ sơ một tuần để chỉnh mẫu theo ngành (sơ đồ răng cho nha khoa, thang đau cho trị liệu);
+   chỉnh trọng số khách nóng / ấm / lạnh theo tỷ lệ chốt thật sau 1–2 tháng; nối form quảng cáo Facebook / TikTok để
+   khách tiềm năng tự vào danh sách.
 #   Q u a n - l y - d o a n h - n g h i e p 
  
  

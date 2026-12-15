@@ -7,7 +7,7 @@ from spa.models.calls import Call, CallAccount, CallAgent, CallScript
 from spa.models.conversation import ChannelAccount, Conversation, KnowledgeArticle, Message, OutboundMessage
 from spa.models.commission import CommissionLine, CommissionPeriod, CommissionRule
 from spa.models.catalog import Resource, Service, ServiceResourceRequirement
-from spa.models.crm import Customer
+from spa.models.crm import Customer, CustomerNote, RecordFile, ServiceRecord
 from spa.models.customer_app import CustomerAppAccount, CustomerAppSetting, CustomerOtp
 from spa.models.daily_report import DailyReport, ReportLinkCode, ReportRecipient
 from spa.models.devices import AttendanceDevice, DevicePunch, DeviceUser
@@ -36,7 +36,7 @@ from spa.models.finance import (
 )
 from spa.models.hr import Attendance, Certification, Employee, EmployeeSkill, LeaveRequest, Shift
 from spa.models.payroll import EmployeePay, PayrollAdjustment, PayrollPeriod, PayrollSetting, PayrollSlip
-from spa.models.workspace import ChatMember, ChatMessage, ChatRoom, DriveAccess, DriveFile, DriveFolder
+from spa.models.workspace import ChatMember, ChatMessage, ChatRoom, DriveAccess, DriveFile, DriveFolder, PushSubscription
 from spa.models.package import ServicePackage, ServicePackageItem
 from spa.models.org import Branch, Membership, Organization, ScheduleLock, User
 
@@ -47,6 +47,7 @@ __all__ = [
     "DriveAccess",
     "DriveFile",
     "DriveFolder",
+    "PushSubscription",
     "EmployeePay",
     "PayrollAdjustment",
     "PayrollPeriod",
@@ -109,6 +110,9 @@ __all__ = [
     "CommissionRule",
     "ConfigChange",
     "Customer",
+    "CustomerNote",
+    "RecordFile",
+    "ServiceRecord",
     "DailyReport",
     "ReportLinkCode",
     "ReportRecipient",
