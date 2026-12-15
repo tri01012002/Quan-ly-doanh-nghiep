@@ -11,7 +11,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.api.routes.workspace import _body
-from spa.services import crm
+from spa.services import charts, crm
 
 router = APIRouter(prefix="/crm", tags=["crm"])
 
@@ -43,6 +43,7 @@ class RecordIn(_In):
     findings: str | None = None
     treatment: str | None = None
     advice: str | None = None
+    chart: dict | None = None
 
 
 class RecordUpdate(_In):
@@ -50,6 +51,7 @@ class RecordUpdate(_In):
     findings: str | None = None
     treatment: str | None = None
     advice: str | None = None
+    chart: dict | None = None
 
 
 @router.get("/customers")
@@ -94,6 +96,16 @@ def timeline(customer_id: str, session: SessionDep, ctx: ContextDep) -> list[dic
 @router.get("/customers/{customer_id}/records")
 def list_records(customer_id: str, session: SessionDep, ctx: ContextDep) -> list[dict]:
     return crm.list_records(session, ctx, customer_id)
+
+
+@router.get("/customers/{customer_id}/charts")
+def customer_charts(customer_id: str, session: SessionDep, ctx: ContextDep) -> dict:
+    return crm.customer_charts(session, ctx, customer_id)
+
+
+@router.get("/chart-options")
+def chart_options(ctx: ContextDep) -> dict:
+    return charts.options()
 
 
 @router.post("/customers/{customer_id}/records", status_code=status.HTTP_201_CREATED)

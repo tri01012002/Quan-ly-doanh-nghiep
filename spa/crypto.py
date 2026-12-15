@@ -36,6 +36,7 @@ SECRET_COLUMNS = (
     ("service_records", "findings"),
     ("service_records", "treatment"),
     ("service_records", "advice"),
+    ("service_records", "chart"),
 )
 
 

@@ -92,6 +92,8 @@ class ServiceRecord(Base):
     findings: Mapped[str | None] = mapped_column(EncryptedText)
     treatment: Mapped[str | None] = mapped_column(EncryptedText)
     advice: Mapped[str | None] = mapped_column(EncryptedText)
+    # JSON of the trade's chart (spa.services.charts): teeth, pain scale and areas, or skin. Encrypted like the text.
+    chart: Mapped[str | None] = mapped_column(EncryptedText)
     employee_id: Mapped[str | None] = mapped_column(ForeignKey("employees.id"))
     author_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)

@@ -327,6 +327,7 @@ const MESSAGES = {
   record_locked: 'Hồ sơ đã khóa (chỉ người ghi sửa được trong 24 giờ). Ghi hồ sơ mới để đính chính',
   record_not_found: 'Không tìm thấy hồ sơ',
   record_file_type: 'Chỉ nhận ảnh (JPG, PNG, WEBP, HEIC) hoặc PDF',
+  record_chart: 'Phiếu chưa hợp lệ: kiểm tra lại răng, thang đau hoặc mức độ đã chọn',
   report_range: 'Chọn khoảng tối đa 1 năm, ngày bắt đầu trước ngày kết thúc',
   timezone_locked: 'Chi nhánh đã có ca làm hoặc lịch hẹn nên không đổi được múi giờ (giờ đã nhập sẽ bị lệch)',
 }

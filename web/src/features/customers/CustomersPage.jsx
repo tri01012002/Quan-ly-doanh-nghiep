@@ -6,6 +6,7 @@ import { BOOKING_STATUS, CHANNELS, CUSTOMER_SOURCES, ROLES, sourceLabel } from '
 import { Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
+import { ChartEditor, ChartView, CustomerCharts } from './Charts.jsx'
 
 /** Who has the "Khách hàng" tab. Technicians open a customer they served from the calendar (limited view). */
 export const CRM_ROLES = ['owner', 'manager', 'receptionist', 'telesale', 'marketing', 'doctor']
@@ -371,14 +372,14 @@ function CustomerProfile({ me, branch, customerId }) {
           <div className="space-y-4">
             <NoteForm c={c} tz={tz} canFollowUp={c.can_edit_lead} onSaved={changed} />
             <div className="flex gap-1 border-b border-slate-200">
-              {[['timeline', 'Dòng thời gian'], ...(c.can_read_records ? [['records', `Hồ sơ dịch vụ (${c.records_count})`]] : [])].map(([k, l]) => (
+              {[['timeline', 'Dòng thời gian'], ...(c.can_read_records ? [['records', `Hồ sơ dịch vụ (${c.records_count})`], ['charts', 'Sơ đồ & biểu đồ']] : [])].map(([k, l]) => (
                 <button key={k} type="button" onClick={() => setTab(k)}
                   className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === k ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{l}</button>
               ))}
             </div>
-            {tab === 'records' && c.can_read_records
-              ? <Records c={c} me={me} tz={tz} onChanged={changed} />
-              : <Timeline customerId={c.id} tz={tz} tick={tick} />}
+            {tab === 'records' && c.can_read_records && <Records c={c} me={me} tz={tz} onChanged={changed} />}
+            {tab === 'charts' && c.can_read_records && <CustomerCharts key={tick} customerId={c.id} />}
+            {(tab === 'timeline' || !c.can_read_records) && <Timeline customerId={c.id} tz={tz} tick={tick} />}
           </div>
         </div>
       </div>
@@ -588,6 +589,7 @@ function Records({ c, me, tz, onChanged }) {
             <span className="text-sm text-slate-500">{dmy(r.record_day)}{r.employee_name && ` · ${r.employee_name}`}</span>
             {r.editable && <button type="button" className="ml-auto text-sm text-indigo-700 hover:underline" onClick={() => setEditing(r)}>Sửa</button>}
           </div>
+          <ChartView category={r.category} chart={r.chart} />
           <RecordText label="Tình trạng" text={r.findings} />
           <RecordText label="Đã làm" text={r.treatment} />
           <RecordText label="Dặn dò" text={r.advice} />
@@ -664,12 +666,16 @@ function RecordDialog({ c, tz, record, onClose, onSaved }) {
   const [form, setForm] = useState({
     title: record?.title || '', booking_id: '', category: '', record_day: todayIn(tz),
     findings: record?.findings || '', treatment: record?.treatment || '', advice: record?.advice || '',
+    chart: record?.chart || null,
   })
+  const category = record ? record.category
+    : form.category || visits?.find((v) => v.id === form.booking_id)?.record_category || (form.booking_id ? '' : 'other')
+  const [summary] = useLoad(() => (category === 'dental' ? api(`/crm/customers/${c.id}/charts`) : Promise.resolve(null)), [c.id, category])
   const { busy, error, run } = useAction()
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
   const save = () => run(async () => {
     if (record) {
-      await api(`/crm/records/${record.id}`, { method: 'PATCH', body: { title: form.title, findings: form.findings, treatment: form.treatment, advice: form.advice } })
+      await api(`/crm/records/${record.id}`, { method: 'PATCH', body: { title: form.title, findings: form.findings, treatment: form.treatment, advice: form.advice, chart: form.chart } })
     } else {
       await api(`/crm/customers/${c.id}/records`, {
         method: 'POST',
@@ -680,7 +686,7 @@ function RecordDialog({ c, tz, record, onClose, onSaved }) {
   })
   const pickVisit = (id) => {
     const v = visits?.find((x) => x.id === id)
-    set({ booking_id: id, title: form.title || v?.title || '' })
+    set({ booking_id: id, title: form.title || v?.title || '', chart: null })
   }
   return (
     <Modal wide title={record ? 'Sửa hồ sơ dịch vụ' : `Ghi hồ sơ dịch vụ · ${c.full_name}`} onClose={onClose}
@@ -696,7 +702,7 @@ function RecordDialog({ c, tz, record, onClose, onSaved }) {
               </select>
             </Field>
             <Field label="Loại">
-              <select className={inputClass} value={form.category} onChange={(e) => set({ category: e.target.value })}>
+              <select className={inputClass} value={form.category} onChange={(e) => set({ category: e.target.value, chart: null })}>
                 <option value="">Theo dịch vụ</option>
                 {Object.entries(RECORD_CATEGORIES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
@@ -705,6 +711,8 @@ function RecordDialog({ c, tz, record, onClose, onSaved }) {
           </div>
         )}
         <Field label="Tiêu đề"><input className={inputClass} value={form.title} onChange={(e) => set({ title: e.target.value })} placeholder="VD: Trám răng 36 · Laser trẻ hóa buổi 2 · Trị liệu cổ vai gáy buổi 3" /></Field>
+        <ChartEditor category={category} value={form.chart} onChange={(update) => setForm((f) => ({ ...f, chart: typeof update === 'function' ? update(f.chart) : update }))}
+          current={record ? null : summary?.teeth} />
         <Field label="Tình trạng / khám thấy"><textarea className={inputClass} rows={3} value={form.findings} onChange={(e) => set({ findings: e.target.value })} /></Field>
         <Field label="Đã làm"><textarea className={inputClass} rows={3} value={form.treatment} onChange={(e) => set({ treatment: e.target.value })} /></Field>
         <Field label="Dặn dò khách"><textarea className={inputClass} rows={2} value={form.advice} onChange={(e) => set({ advice: e.target.value })} /></Field>

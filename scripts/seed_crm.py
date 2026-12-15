@@ -15,7 +15,7 @@ Skipped if the organization already has customer notes.
 from __future__ import annotations
 
 import sys
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -25,7 +25,7 @@ from sqlalchemy import select  # noqa: E402
 from spa import timeutil  # noqa: E402
 from spa.db import SessionLocal  # noqa: E402
 from spa.models import (  # noqa: E402
-    Booking, Branch, Customer, CustomerNote, Employee, Membership, ServiceRecord, User,
+    Booking, Branch, Customer, CustomerNote, Employee, Membership, Service, ServiceRecord, User,
 )
 from spa.services import crm, customers, setup  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
@@ -117,45 +117,107 @@ def add_crm_demo(session, owner, today) -> bool:
         c.assigned_user_id = staff["letan"].user_id if staff.get("letan") else None
     session.commit()
 
-    # Service records: a dental customer (BS. Minh) and a skin care customer (Hoa), with consent.
-    doctor, hoa = _ctx(session, "bacsi@spa.demo"), _ctx(session, "hoa@spa.demo")
-    for ctx, entries, category in ((doctor, DENTAL, "dental"), (hoa, SKIN, "aesthetic")):
+    add_record_demo(session, org, today, at)
+    return True
+
+
+def add_record_demo(session, org: str, today, at) -> None:
+    """Service records with their trade's chart: a dental customer (BS. Minh: tooth chart), a skin care customer
+    (Hoa: skin type and concerns) and a neck-and-shoulder therapy customer (Mai: pain scale), with consent."""
+    doctor, hoa, mai = (_ctx(session, f"{n}@spa.demo") for n in ("bacsi", "hoa", "mai"))
+    branch_tz = timeutil.zone(session.execute(select(Branch.timezone).where(Branch.organization_id == org)).scalars().first())
+    for ctx, entries, category, kinds in ((doctor, DENTAL, "dental", ("dental",)),
+                                          (hoa, SKIN, "aesthetic", ("spa", "aesthetic")),
+                                          (mai, THERAPY, "therapy", ("massage", "therapy"))):
         if ctx is None or not ctx.employee_id:
             continue
-        booking = session.execute(select(Booking).where(Booking.organization_id == org,
-                                                        Booking.employee_id == ctx.employee_id,
-                                                        Booking.status == "completed")
+        booking = session.execute(select(Booking).join(Service, Service.id == Booking.service_id)
+                                  .where(Booking.organization_id == org, Booking.employee_id == ctx.employee_id,
+                                         Booking.status == "completed", Service.category.in_(kinds))
                                   .order_by(Booking.start_at.desc())).scalars().first()
         if booking is None:
             continue
         customer = session.get(Customer, booking.customer_id)
-        customer.health_consent_at = at(30, 9)
+        # Earlier visits are counted back from the linked (latest) visit, so the series stays in order; consent
+        # was given at the first one.
+        start = booking.start_at if booking.start_at.tzinfo else booking.start_at.replace(tzinfo=timezone.utc)
+        base = (today - start.astimezone(branch_tz).date()).days
+        first = base + max(d for d, *_ in entries if d is not None)
+        customer.health_consent_at = at(first, 8)
         session.commit()
-        for days_ago, title, findings, treatment, advice in entries:
+        for days_before, title, findings, treatment, advice, chart in entries:
+            days_ago = None if days_before is None else base + days_before
             rec = crm.create_record(session, ctx, customer.id, title=title, findings=findings, treatment=treatment,
-                                    advice=advice, category=category, booking_id=booking.id if days_ago is None else None,
+                                    advice=advice, category=category, chart=chart,
+                                    booking_id=booking.id if days_ago is None else None,
                                     record_day=None if days_ago is None else today - timedelta(days=days_ago))
+            if category == "aesthetic":  # a made-up skin photo per visit, for the before / after compare
+                spots = SKIN_SPOTS[: max(2, len(SKIN_SPOTS) - 7 * entries.index(
+                    (days_before, title, findings, treatment, advice, chart)))]
+                crm.add_record_file(session, ctx, rec["id"], name=f"da-{title[-6:].strip().replace(' ', '-')}.png",
+                                    data=demo_photo(spots))
             row = session.get(ServiceRecord, rec["id"])
             if days_ago is not None:
                 row.created_at = at(days_ago, 17)
         session.commit()
-    return True
+
+
+SKIN_SPOTS = [(120, 140, 9), (150, 170, 7), (260, 150, 10), (230, 190, 6), (200, 320, 8), (170, 350, 6),
+              (250, 340, 9), (140, 250, 5), (280, 260, 7)]
+
+
+def demo_photo(spots, width: int = 400, height: int = 500) -> bytes:
+    """A plain PNG of skin-coloured background with darker spots (no image library needed). Demo only."""
+    import struct
+    import zlib
+    rows = []
+    for y in range(height):
+        row = bytearray([0])
+        for x in range(width):
+            dark = any((x - cx) ** 2 + (y - cy) ** 2 <= r * r for cx, cy, r in spots)
+            row += bytes((217, 160, 140) if dark else (241, 211, 199))
+        rows.append(bytes(row))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
 
 
 DENTAL = [
     (180, "Khám tổng quát, chụp phim", "Cao răng độ 2, sâu men răng 36 mặt nhai. Lợi viêm nhẹ vùng răng cửa dưới.",
-     "Cạo vôi, đánh bóng. Hẹn trám 36.", "Chải răng 2 lần/ngày, dùng chỉ nha khoa. Tái khám 6 tháng."),
+     "Cạo vôi, đánh bóng. Hẹn trám 36.", "Chải răng 2 lần/ngày, dùng chỉ nha khoa. Tái khám 6 tháng.",
+     {"teeth": {"36": {"state": "caries", "surfaces": "O"}, "46": {"state": "root_canal"},
+                "18": {"state": "extract", "note": "Răng khôn mọc lệch"}, "26": {"state": "crown"},
+                "41": {"state": "watch", "note": "Lợi viêm"}, "31": {"state": "watch", "note": "Lợi viêm"}}}),
     (170, "Trám răng 36", "Sâu men mặt nhai 36, chưa vào ngà.", "Trám composite A2, kiểm tra khớp cắn.",
-     "Không ăn nhai mạnh bên trái trong 24 giờ."),
+     "Không ăn nhai mạnh bên trái trong 24 giờ.", {"teeth": {"36": {"state": "filled", "surfaces": "O"}}}),
     (None, "Khám định kỳ 6 tháng, cạo vôi", "Miếng trám 36 tốt. Cao răng độ 1.", "Cạo vôi, đánh bóng, bôi fluor.",
-     "Tái khám sau 6 tháng."),
+     "Tái khám sau 6 tháng.", {"teeth": {"41": {"state": "sound"}, "31": {"state": "sound"},
+                                          "37": {"state": "watch", "note": "Vết đen rãnh nhai"}}}),
 ]
 SKIN = [
     (21, "Chăm sóc da buổi 1", "Da hỗn hợp thiên dầu, mụn ẩn vùng trán và cằm, lỗ chân lông to vùng mũi.",
      "Làm sạch sâu, lấy nhân mụn, đắp mặt nạ đất sét, điện di vitamin C.",
-     "Tránh nắng, dùng sữa rửa mặt dịu nhẹ, không tự nặn mụn. Hẹn buổi 2 sau 2 tuần."),
+     "Tránh nắng, dùng sữa rửa mặt dịu nhẹ, không tự nặn mụn. Hẹn buổi 2 sau 2 tuần.",
+     {"skin_type": "combination", "fitzpatrick": 3, "concerns": {"acne": 4, "pores": 4, "dehydration": 2}}),
     (None, "Chăm sóc da buổi 2", "Mụn ẩn giảm khoảng một nửa, da bớt dầu.",
-     "Làm sạch, tẩy da chết enzyme, mặt nạ cấp ẩm.", "Tiếp tục chống nắng SPF 50. Buổi 3 sau 2 tuần."),
+     "Làm sạch, tẩy da chết enzyme, mặt nạ cấp ẩm.", "Tiếp tục chống nắng SPF 50. Buổi 3 sau 2 tuần.",
+     {"skin_type": "combination", "concerns": {"acne": 2, "pores": 3, "dehydration": 1}}),
+]
+THERAPY = [
+    (28, "Trị liệu cổ vai gáy buổi 1", "Căng cơ thang hai bên, đau khi xoay cổ sang phải. Ngồi máy tính 9 giờ/ngày.",
+     "Day ấn, kéo giãn cơ thang, chườm nóng.", "Nghỉ 5 phút mỗi giờ ngồi máy, bài tập xoay vai.",
+     {"pain_before": 7, "pain_after": 4, "areas": ["neck", "shoulders"], "pressure": "medium"}),
+    (21, "Trị liệu cổ vai gáy buổi 2", "Xoay cổ đỡ đau hơn, còn điểm đau vai phải.",
+     "Day ấn điểm đau, giác hơi vai phải.", "Tiếp tục bài tập, chườm ấm buổi tối.",
+     {"pain_before": 6, "pain_after": 3, "areas": ["neck", "shoulders", "upper_back"], "pressure": "firm"}),
+    (14, "Trị liệu cổ vai gáy buổi 3", "Đau giảm rõ, ngủ ngon hơn.", "Day ấn, kéo giãn, chườm nóng.",
+     "Giữ bài tập hằng ngày.", {"pain_before": 4, "pain_after": 2, "areas": ["neck", "shoulders"], "pressure": "medium"}),
+    (None, "Trị liệu cổ vai gáy buổi 4", "Còn mỏi nhẹ cuối ngày.", "Thư giãn cơ toàn vùng lưng trên.",
+     "Có thể giãn lịch 2 tuần/lần.", {"pain_before": 3, "pain_after": 1, "areas": ["shoulders", "upper_back"],
+                                      "pressure": "light"}),
 ]
 
 

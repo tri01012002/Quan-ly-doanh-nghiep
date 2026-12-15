@@ -1,6 +1,6 @@
 # Hướng dẫn chạy demo – Danama
 
-Tài liệu này dùng để trình diễn hệ thống trên một máy tính khác. Có 7 kịch bản:
+Tài liệu này dùng để trình diễn hệ thống trên một máy tính khác. Có 8 kịch bản:
 
 | | Kịch bản | Thời lượng |
 |---|---|---|
@@ -11,6 +11,7 @@ Tài liệu này dùng để trình diễn hệ thống trên một máy tính k
 | E | Kế toán: thu chi, hoa hồng, lương, lãi lỗ | 10 phút |
 | F | Tin nhắn nội bộ và tài liệu (kiểu Google Chat / Drive) | 5 phút |
 | G | Khách hàng: khách tiềm năng, dòng thời gian, hồ sơ dịch vụ, hiệu quả theo nguồn | 10 phút |
+| H | Phiếu theo ngành: sơ đồ răng, thang đau, tình trạng da, ảnh trước / sau | 7 phút |
 
 Toàn bộ là **dữ liệu giả**: khách, nhân viên, số tiền đều do script tạo ra. Không có tin nhắn hay SMS thật nào được gửi đi.
 
@@ -255,6 +256,27 @@ quen giới thiệu, đủ các giai đoạn.
 10. Khách chưa đồng ý lưu thông tin sức khỏe thì nút ghi hồ sơ bị chặn, kèm lời nhắc Nghị định 13/2023. Lễ tân bấm
     **Ghi nhận khách đã đồng ý** (sau khi khách ký phiếu) rồi kỹ thuật viên mới ghi được.
 
+## Kịch bản H – Phiếu theo ngành: sơ đồ răng, thang đau, tình trạng da
+
+Mỗi hồ sơ dịch vụ có thêm một phiếu riêng theo ngành, bấm chọn thay vì gõ chữ. Tab **Sơ đồ & biểu đồ** gom các phiếu
+của khách theo thời gian. Cùng quyền xem như hồ sơ dịch vụ và cũng được mã hóa.
+
+1. **Nha khoa** – `bacsi@spa.demo` (BS. Minh) → **Khách hàng** → **Võ Ngọc Hân** → **Sơ đồ & biểu đồ**: sơ đồ 32 răng
+   theo số FDI, mỗi răng tô màu và có chữ viết tắt (S sâu, T trám, CT chữa tủy, BS bọc sứ, N cần nhổ, ? theo dõi…), chữ
+   nhỏ là mặt răng (M gần, O nhai, D xa, B ngoài, L trong). Đây là tình trạng **mới nhất** của từng răng qua mọi lần
+   khám: răng 36 lần đầu "Sâu", lần sau "Đã trám". Bấm **Xem dạng bảng** để in hoặc đọc to.
+2. Tab **Hồ sơ dịch vụ** → **+ Ghi hồ sơ** → chọn một buổi nha khoa (VD "Lấy cao răng"): sơ đồ răng hiện ra, các răng đã
+   ghi lần trước hiện mờ. Bấm răng **47** → **Sâu** → mặt **O**, **D**, ghi chú "Ê buốt khi uống lạnh" → **Lưu hồ sơ**.
+   Quay lại **Sơ đồ & biểu đồ**: răng 47 đã đổi.
+3. **Trị liệu** – `mai@spa.demo` → Lịch hẹn → một lịch massage / trị liệu đã làm → **Hồ sơ khách** (dữ liệu demo:
+   **Đỗ Minh Thư** hoặc khách gần nhất của Mai, trị liệu cổ vai gáy 4 buổi) → **Sơ đồ & biểu đồ**: đường **mức đau trước
+   buổi** (cam) và **sau buổi** (tím) giảm dần qua 4 buổi; rê chuột vào từng buổi để xem số; dưới là các vùng hay làm.
+   Khi ghi hồ sơ trị liệu: bấm thang 0–10 cho đau trước / sau, chọn vùng (cổ, vai, lưng trên…) và lực.
+4. **Thẩm mỹ** – `hoa@spa.demo` → khách **Lê Hoàng Anh** → **Sơ đồ & biểu đồ**: bảng mức độ mụn, lỗ chân lông, thiếu nước
+   (1–5) qua từng buổi; loại da và thang Fitzpatrick. Phần **So sánh ảnh trước / sau**: chọn ảnh buổi 1 bên trái, buổi
+   2 bên phải để cho khách xem kết quả.
+5. Lễ tân (`letan@spa.demo`) mở cùng khách: **không có** tab Sơ đồ & biểu đồ (thông tin sức khỏe).
+
 ## Sự cố thường gặp
 
 | Hiện tượng | Cách xử lý |
@@ -272,7 +294,8 @@ quen giới thiệu, đủ các giai đoạn.
 - **SMS**: mã đăng nhập hiện trên màn hình. Bản thật cần hợp đồng dịch vụ SMS brandname.
 - **Không gửi tin thật**: Zalo, Messenger, ZNS trong demo là giả.
 - **Trợ lý AI chat** cần key Anthropic (chưa có): hộp thư chỉ có các đoạn chat mẫu.
-- **Hồ sơ dịch vụ**: mẫu chung cho cả 3 ngành (tình trạng, đã làm, dặn dò, ảnh). Chưa có sơ đồ răng, phiếu đồng ý ký điện tử.
+- **Hồ sơ dịch vụ**: có phiếu theo ngành (sơ đồ răng, thang đau, tình trạng da) và so sánh ảnh. Chưa có phiếu đồng ý
+  ký điện tử, chưa vẽ lên ảnh, chưa xem phim X-quang dạng DICOM (chỉ ảnh JPG/PNG xuất từ máy chụp).
 - **Tin nhắn nội bộ**: thông báo đẩy cần trình duyệt còn chạy (đóng tab được, tắt hẳn Chrome thì không) và cần Internet; chưa có gọi thoại/video, chưa soạn tài liệu cùng lúc như Google Docs (tệp Word/Excel tải về mở bằng ứng dụng trên máy).
 - **Thông báo nhân viên** hiện khi trang quản lý đang mở (có thể mở ở tab nền). Chưa có thông báo đẩy khi đã đóng trình duyệt.
 - **"Chia việc" hiện là chia lịch khách** (chốt người làm), cộng thêm xếp ca và duyệt nghỉ. Chưa có danh sách việc chung kiểu "dọn kho, kiểm hàng" giao cho nhân viên.

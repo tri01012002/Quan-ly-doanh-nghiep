@@ -800,8 +800,36 @@ khách từ lịch hẹn của mình (bảng chi tiết lịch → **Hồ sơ kh
   `GET /crm/record-files/{id}/content`, `GET /crm/reports/sources?start&end`. Migration `0023`.
 - Dữ liệu demo (`scripts/seed_crm.py`, `seed_demo.py` gọi luôn): 10 khách tiềm năng từ nhiều nguồn ở đủ giai đoạn, ghi
   chú cuộc gọi, tài khoản bác sĩ `bacsi@spa.demo` và hồ sơ dịch vụ nha khoa, chăm sóc da.
-- Chưa có: sơ đồ răng (odontogram) và phác đồ theo từng răng, mẫu khám riêng theo ngành, chữ ký điện tử trên phiếu đồng
-  ý, nhập khách hàng loạt từ Excel, gộp hai hồ sơ trùng, tự chia khách mới đều cho telesale.
+- Chưa có: chữ ký điện tử trên phiếu đồng ý, nhập khách hàng loạt từ Excel, gộp hai hồ sơ trùng, tự chia khách mới đều
+  cho telesale. (Sơ đồ răng và phiếu theo ngành: giai đoạn 13.)
+
+## Có gì trong giai đoạn 13: phiếu theo ngành (sơ đồ răng, thang đau, tình trạng da) và ảnh trước / sau
+
+Mỗi hồ sơ dịch vụ có thêm một **phiếu** theo ngành của nó, bấm chọn thay vì gõ chữ, để lần sau và người khác đọc được
+ngay và để thấy tiến triển qua các buổi. Phiếu là thông tin sức khỏe: lưu mã hóa cùng hồ sơ (cột `service_records.chart`,
+JSON, có trong `SECRET_COLUMNS`), cùng người đọc, cùng luật sửa 24 giờ như hồ sơ.
+
+- **Nha khoa – sơ đồ răng**: 32 răng vĩnh viễn theo số FDI (11–48) và 20 răng sữa (51–85). Mỗi răng: tình trạng (bình
+  thường, sâu, đã trám, đã chữa tủy, bọc sứ, mặt dán sứ, cầu răng, implant, mất răng, cần nhổ, theo dõi), các mặt răng
+  (M gần, O nhai, D xa, B ngoài, L trong) và ghi chú. Một lần khám chỉ ghi các răng có thay đổi; **sơ đồ hiện tại** của
+  khách là tình trạng mới nhất của từng răng qua mọi lần khám (kèm ngày ghi và số lần). Mỗi răng có màu **và** chữ viết
+  tắt nên đọc được khi in đen trắng hoặc với người mù màu; có thêm dạng bảng.
+- **Trị liệu – thang đau**: đau trước và sau buổi (0–10), vùng làm (đầu, cổ, vai, lưng trên, thắt lưng, tay, hông, đùi,
+  gối, bắp chân, bàn chân…), lực (nhẹ / vừa / mạnh). Tab **Sơ đồ & biểu đồ** vẽ đường đau trước / sau qua các buổi (một
+  trục 0–10, rê chuột xem từng buổi) và đếm vùng hay làm.
+- **Thẩm mỹ – tình trạng da**: loại da, thang Fitzpatrick (I–VI, dùng để chọn mức laser / peel), mức độ từng vấn đề 1–5
+  (mụn, nám / tàn nhang, nếp nhăn, lỗ chân lông, đỏ / kích ứng, sẹo, thiếu nước, chảy xệ); bảng so qua các lần.
+- **Ảnh trước / sau**: mọi ảnh trong các hồ sơ của khách, chọn hai ảnh đặt cạnh nhau.
+- Máy chủ kiểm tra phiếu theo đúng ngành của hồ sơ (`spa/services/charts.py`): số răng, tình trạng, mặt răng, thang
+  điểm, vùng, mức độ; phiếu sai báo `record_chart`. Danh sách lựa chọn lấy từ `GET /crm/chart-options` nên màn hình
+  và máy chủ dùng chung một danh sách.
+- API: `POST /crm/customers/{id}/records` và `PATCH /crm/records/{id}` nhận thêm `chart`;
+  `GET /crm/customers/{id}/charts` (sơ đồ răng hiện tại, các buổi trị liệu, các lần soi da, ảnh); `GET /crm/chart-options`.
+  Dòng thời gian trả thêm `record_category` cho từng lịch hẹn để màn hình ghi hồ sơ biết hiện phiếu nào. Migration `0024`.
+- Dữ liệu demo: BS. Minh có 3 lần khám răng có sơ đồ, Hoa có 2 buổi chăm sóc da có phiếu và ảnh trước / sau, Mai có 4
+  buổi trị liệu cổ vai gáy có thang đau. Kịch bản H trong `docs/HUONG_DAN_DEMO.md`.
+- Chưa có: phác đồ điều trị theo từng răng (nối với kế hoạch điều trị và báo giá), vẽ / ghi chú lên ảnh, xem phim X-quang
+  DICOM, sơ đồ cơ thể dạng hình vẽ, mẫu phiếu do spa tự tạo thêm.
 
 ## Phân quyền
 
@@ -1078,6 +1106,9 @@ Chi tiết từng việc:
    sĩ, kỹ thuật viên ghi thử hồ sơ một tuần để chỉnh mẫu theo ngành (sơ đồ răng cho nha khoa, thang đau cho trị liệu);
    chỉnh trọng số khách nóng / ấm / lạnh theo tỷ lệ chốt thật sau 1–2 tháng; nối form quảng cáo Facebook / TikTok để
    khách tiềm năng tự vào danh sách.
+12. Phiếu theo ngành (giai đoạn 13): nhờ bác sĩ và kỹ thuật viên dùng thử 1–2 tuần để chỉnh danh sách tình trạng răng,
+   vùng trị liệu, vấn đề da cho đúng cách gọi ở phòng khám; sau đó nối sơ đồ răng với kế hoạch điều trị (răng nào cần
+   làm gì, giá bao nhiêu) và cho khách xem sơ đồ răng, ảnh trước / sau của mình trong app khách hàng.
 #   Q u a n - l y - d o a n h - n g h i e p 
  
  

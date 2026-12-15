@@ -32,6 +32,7 @@ from spa.models import (
 from spa.models.booking import ACTIVE_STATUSES
 from spa.models.crm import LEAD_SOURCES, LEAD_STAGES, RECORD_CATEGORIES
 from spa.models.customer_app import CustomerAppAccount
+from spa.services import charts
 from spa.tenancy import TenantContext
 
 CRM_ROLES = ("owner", "manager", "receptionist", "telesale", "marketing", "doctor")
@@ -393,16 +394,17 @@ def timeline(session: Session, ctx: TenantContext, customer_id: str, *, limit: i
     staff = dict(session.execute(select(Employee.id, Employee.full_name).where(
         Employee.organization_id == ctx.organization_id)).all())
 
-    def service_name(sid):
+    def service(sid):
         if sid not in services:
             s = session.get(Service, sid)
-            services[sid] = s.name if s else ""
+            services[sid] = (s.name, CATEGORY_OF_SERVICE.get(s.category, "other")) if s else ("", "other")
         return services[sid]
 
     for b in session.execute(select(Booking).where(Booking.customer_id == customer.id,
                                                    Booking.status != "expired")).scalars():
+        name, record_category = service(b.service_id)
         items.append({"at": b.start_at, "kind": "booking", "status": b.status, "id": b.id,
-                      "title": service_name(b.service_id), "detail": staff.get(b.employee_id),
+                      "title": name, "record_category": record_category, "detail": staff.get(b.employee_id),
                       "channel": b.channel, "amount_vnd": b.charged_vnd if b.charged_vnd is not None else b.price_vnd})
     if full:
         for c in session.execute(select(Conversation).where(Conversation.customer_id == customer.id)).scalars():
@@ -452,7 +454,7 @@ def _record_out(session: Session, ctx: TenantContext, r: ServiceRecord, staff: d
     editable = r.author_user_id == ctx.user_id and timeutil.now() - _aware(r.created_at) < timedelta(hours=EDIT_HOURS)
     return {
         "id": r.id, "booking_id": r.booking_id, "category": r.category, "record_day": r.record_day, "title": r.title,
-        "findings": r.findings, "treatment": r.treatment, "advice": r.advice,
+        "findings": r.findings, "treatment": r.treatment, "advice": r.advice, "chart": charts.load(r.chart),
         "employee_id": r.employee_id, "employee_name": staff.get(r.employee_id),
         "author_name": names.get(r.author_user_id), "created_at": r.created_at, "updated_at": r.updated_at,
         "editable": editable,
@@ -473,6 +475,12 @@ def list_records(session: Session, ctx: TenantContext, customer_id: str) -> list
     return [_record_out(session, ctx, r, staff, names) for r in rows]
 
 
+def customer_charts(session: Session, ctx: TenantContext, customer_id: str) -> dict:
+    """Tooth chart, pain trend, skin trend and all photos of one customer, from their service records."""
+    records = list_records(session, ctx, customer_id)
+    return charts.summary(list(reversed(records)))
+
+
 def _clean(text: str | None, limit: int = 8000) -> str | None:
     text = (text or "").strip()
     if len(text) > limit:
@@ -482,7 +490,7 @@ def _clean(text: str | None, limit: int = 8000) -> str | None:
 
 def create_record(session: Session, ctx: TenantContext, customer_id: str, *, title: str, record_day: date | None = None,
                   booking_id: str | None = None, category: str | None = None, findings: str | None = None,
-                  treatment: str | None = None, advice: str | None = None) -> dict:
+                  treatment: str | None = None, advice: str | None = None, chart: dict | None = None) -> dict:
     customer, _ = _open(session, ctx, customer_id)
     if ctx.role not in RECORD_WRITERS or not _can_read_records(session, ctx, customer.id):
         raise Forbidden("Only doctors, technicians and the owner write service records", code="records_forbidden")
@@ -501,13 +509,14 @@ def create_record(session: Session, ctx: TenantContext, customer_id: str, *, tit
         category = CATEGORY_OF_SERVICE.get(service.category if service else "other", "other")
     if category not in RECORD_CATEGORIES:
         raise InvalidRequest("Unknown category", code="record_category")
+    stored_chart = charts.clean(category, chart)
     branch_id = booking.branch_id if booking else (ctx.branch_id or session.execute(
         select(Branch.id).where(Branch.organization_id == ctx.organization_id).order_by(Branch.created_at)).scalars().first())
     record = ServiceRecord(
         organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer.id,
         booking_id=booking.id if booking else None, category=category,
         record_day=record_day or (booking.start_at.date() if booking else timeutil.local_today(get_settings().DEFAULT_TIMEZONE)),
-        title=title, findings=_clean(findings), treatment=_clean(treatment), advice=_clean(advice),
+        title=title, findings=_clean(findings), treatment=_clean(treatment), advice=_clean(advice), chart=stored_chart,
         employee_id=booking.employee_id if booking else ctx.employee_id, author_user_id=ctx.user_id)
     session.add(record)
     session.commit()
@@ -537,6 +546,8 @@ def update_record(session: Session, ctx: TenantContext, record_id: str, **fields
     for key in ("findings", "treatment", "advice"):
         if key in fields:
             setattr(record, key, _clean(fields[key]))
+    if "chart" in fields:
+        record.chart = charts.clean(record.category, fields["chart"])
     record.updated_at = timeutil.now()
     session.commit()
     return _record_out(session, ctx, record, dict(session.execute(select(Employee.id, Employee.full_name)).all()),
