@@ -247,6 +247,9 @@ def main() -> None:
     from scripts.seed_roles import add_roles_demo
 
     add_roles_demo(session, owner, today)  # department heads, more staff logins, customer app on, payroll month
+    from scripts.seed_workspace import add_workspace_demo
+
+    add_workspace_demo(session, owner, today)  # staff chats and shared documents
     print(f"Demo data created for {today}. Log in as owner@spa.demo / {PASSWORD}")
 
 

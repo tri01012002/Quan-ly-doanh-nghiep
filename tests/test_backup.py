@@ -60,3 +60,23 @@ def test_prune_keeps_recent_and_foreign_files(tmp_path):
     removed = backup.prune(tmp_path, 30, now=datetime(2026, 12, 14, tzinfo=UTC))
     assert removed == ["spa-20261101-020000.json", "spa-20261101-020000.sqlite.enc"]
     assert sorted(p.name for p in tmp_path.iterdir()) == ["notes.txt", "spa-20261210-020000.sqlite.enc"]
+
+
+def test_documents_are_backed_up_once_and_restore(db_url, tmp_path, monkeypatch):
+    drive = tmp_path / "drive"
+    (drive / "org1").mkdir(parents=True)
+    (drive / "org1" / "file-a").write_bytes("Hợp đồng thuê mặt bằng".encode())
+    (drive / "org1" / "file-b.part").write_bytes(b"half written")
+    monkeypatch.setattr(backup.settings, "DRIVE_DIR", str(drive))
+    key, out = backup.new_key(), tmp_path / "backups"
+    first = backup.make_backup(url=db_url, out_dir=out, key=key, copy_dir=tmp_path / "copy", keep_days=30)
+    assert first["drive_files_added"] == 1
+    stored = out / "drive" / "org1" / "file-a.enc"
+    assert "Hợp đồng".encode() not in stored.read_bytes()
+    assert (tmp_path / "copy" / "drive" / "org1" / "file-a.enc").exists()
+    (drive / "org1" / "file-c").write_bytes(b"new")
+    assert backup.make_backup(url=db_url, out_dir=out, key=key, keep_days=30)["drive_files_added"] == 1
+    assert backup.restore_drive(out, tmp_path / "back", key=key) == 2
+    assert (tmp_path / "back" / "org1" / "file-a").read_text(encoding="utf-8") == "Hợp đồng thuê mặt bằng"
+    with pytest.raises(backup.BackupError):
+        backup.restore_drive(out, tmp_path / "again", key=backup.new_key())

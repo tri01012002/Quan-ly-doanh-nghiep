@@ -711,6 +711,40 @@ Tab **Lương** (chủ spa, kế toán; quản lý không thấy vì lương là
   nghỉ nửa ngày, quyết toán thuế năm, tờ khai BHXH (D02) và chuyển khoản lương hàng loạt. Các mức luật định nên được kế
   toán đối chiếu trước lần chốt lương đầu tiên.
 
+## Có gì trong giai đoạn 11: tin nhắn nội bộ và tài liệu
+
+Giống Google Chat và Google Drive nhưng nằm ngay trong hệ thống, dùng chung tài khoản và phân quyền. Hai nút **💬 Tin
+nhắn** và **📁 Tài liệu** ở thanh trên cùng, mọi tài khoản đều có.
+
+- **Tin nhắn**: nhắn riêng với bất kỳ ai có tài khoản, hoặc tạo nhóm (nhóm theo bộ phận, theo ca…). Gửi tệp đính kèm
+  (bấm 📎 hoặc kéo thả, tối đa 25 MB), thu hồi tin của mình, "Đã xem" trong trò chuyện riêng. Người tạo nhóm là quản trị:
+  đổi tên, thêm, mời ra, cho người khác làm quản trị; ai cũng rời nhóm được (người quản trị cuối rời thì nhóm tự chuyển
+  quyền cho người khác). Số tin chưa đọc hiện trên nút Tin nhắn; tin mới tự hiện sau vài giây.
+- **Chỉ người trong cuộc trò chuyện đọc được**, kể cả chủ spa cũng không có "cửa sau" xem chat của người khác: tin nhắn
+  nội bộ là dữ liệu cá nhân (Nghị định 13/2023). Tệp gửi trong chat chỉ thành viên tải được.
+- **Tài liệu chung**: thư mục cấp trên cùng do chủ spa, quản lý hoặc kế toán tạo; người tạo (và chủ spa) bấm **Ai được
+  xem** để chia sẻ cho mọi người, một vai trò, hoặc từng người, với quyền **Chỉ xem** hoặc **Xem và sửa**. Quyền áp dụng
+  cho mọi thư mục con và tệp bên trong. Chủ spa thấy và sửa mọi thư mục chung. Người không có quyền thì không thấy thư
+  mục đó tồn tại.
+- **Tài liệu của tôi**: chỉ chủ tài khoản thấy (chứng chỉ, giấy tờ cá nhân).
+- Tìm tệp theo tên trong mọi chỗ mình được xem; **Thùng rác** khôi phục được trong 30 ngày, sau đó tệp bị xóa hẳn khỏi
+  máy chủ. Xóa thư mục thì thư mục phải trống.
+- An toàn tệp: máy chủ tự xác định loại tệp theo tên (không tin trình duyệt gửi lên), từ chối tệp chạy được và trang web
+  (.exe, .bat, .ps1, .js, .html, .svg…), tải về luôn dưới dạng tệp đính kèm; chỉ ảnh, PDF và văn bản thường mới xem
+  trước được. Mỗi tệp tối đa `DRIVE_MAX_FILE_MB` (25), cả spa tối đa `DRIVE_QUOTA_MB` (5000).
+- Tệp lưu trong `DRIVE_DIR` (`storage/drive/<spa>/<mã tệp>`). **Sao lưu**: `scripts/backup.py` giờ mã hóa luôn từng tệp
+  tài liệu vào `BACKUP_DIR/drive/` (chỉ thêm tệp mới mỗi lần, cùng khóa `BACKUP_ENCRYPTION_KEY`, chép sang nơi thứ hai
+  nếu có); khôi phục bằng `python scripts/backup.py --restore-drive <thư mục>` rồi trỏ `DRIVE_DIR` vào đó.
+- API: `GET /chat/rooms`, `GET /chat/unread`, `GET /chat/people`, `POST /chat/direct/{user_id}`, `POST /chat/groups`,
+  `PATCH /chat/rooms/{id}`, `POST /chat/rooms/{id}/leave`, `GET|POST /chat/rooms/{id}/messages`,
+  `POST /chat/rooms/{id}/files?name=`, `DELETE /chat/messages/{id}`; `GET /drive?space=shared|mine&folder_id=`,
+  `GET /drive/search`, `GET /drive/usage`, `GET /drive/trash`, `POST /drive/folders`, `PATCH|DELETE /drive/folders/{id}`,
+  `GET|PUT /drive/folders/{id}/access`, `POST /drive/files?space&folder_id&name` (thân yêu cầu là tệp),
+  `GET /drive/files/{id}/content`, `PATCH|DELETE /drive/files/{id}`, `POST /drive/files/{id}/restore`. Migration `0021`.
+- Chưa có: soạn thảo tài liệu cùng lúc như Google Docs (mở tệp Word/Excel bằng ứng dụng trên máy), lịch sử phiên bản
+  tệp, gọi thoại / video, nhắc tên `@` trong nhóm, thông báo đẩy khi đã đóng trình duyệt (tin mới chỉ hiện khi trang
+  quản lý đang mở).
+
 ## Phân quyền
 
 Hệ thống có **một tài khoản chủ spa**: tài khoản tạo lúc cài đặt (`/setup/bootstrap`, chỉ chạy được khi cơ sở dữ liệu trống).
@@ -755,6 +789,8 @@ Muốn giao lại quyền chủ (bán spa, đổi người phụ trách): hiện
 | **Nghỉ phép** | Nhân viên: số ngày phép năm (được nghỉ, đã duyệt, đang chờ, còn lại), gửi đơn, xem trạng thái và lý do từ chối, rút đơn đang chờ. Quản lý: đơn chờ duyệt (kèm số phép còn lại trước đơn, ai tạo hộ), duyệt / từ chối, bảng ngày phép cả chi nhánh (phép năm, ốm, việc riêng, không lương), tất cả đơn trong năm, ghi đơn hộ, rút đơn đã duyệt chưa tới ngày. |
 | **Báo cáo** | Chọn 7 / 30 ngày qua, hôm nay, ngày mai, 7 ngày tới. **Lấp lịch**: tỷ lệ, giờ còn trống, khung giờ vắng nhất; thanh lấp lịch từng người và biểu đồ theo giờ (di chuột xem số, có dạng bảng). Chỉ tính người làm dịch vụ (có ít nhất một dịch vụ trong ma trận kỹ năng): ca của lễ tân, telesale không phải giờ trống để mời khách. Xem trước ngày mai / tuần tới để biết giờ nào cần ưu đãi hay telesale gọi mời. **KTV & bác sĩ** (hoàn thành, doanh thu, khách quay lại, không đến, hủy), **người đặt lịch** (lịch đặt, tỷ lệ khách đến, doanh thu), **nguồn khách** (lịch theo kênh, khách mới theo nguồn), **trợ lý AI chat** (hội thoại, thời gian phản hồi đầu, tỷ lệ chuyển nhân viên và lý do, tỷ lệ hội thoại thành lịch), **đánh giá của khách** (điểm trung bình, tỷ lệ trả lời, phân bố số sao, điểm từng người, góp ý gần đây, danh sách cần gọi lại và nút "Đã gọi lại"). Chủ, quản lý, marketing, kế toán. |
 | **Hoa hồng** | Theo tháng: tổng hoa hồng từng nhân viên (phần bác sĩ / KTV, phần phụ tá, phần CSKH / cộng tác viên), bấm vào xem từng lịch: khách, dịch vụ, số tiền khách trả (gạch giá niêm yết nếu có giảm), mức áp dụng và vì sao (riêng nhân viên / theo dịch vụ / mặc định). Cảnh báo lịch trong tháng chưa xử lý và dòng chưa có mức nào. **Chốt tháng** (chủ, quản lý, kế toán) khi tháng đã hết và mọi lịch đã hoàn thành / không đến / hủy: số liệu đóng băng, sửa mức hay sửa số tiền về sau không làm đổi; chỉ chủ **mở lại** được. Tải CSV. Kỹ thuật viên, bác sĩ, telesale, lễ tân chỉ thấy phần của mình. |
+| **💬 Tin nhắn** (mọi người) | Chat riêng và nhóm giữa các tài khoản, gửi tệp, thu hồi tin, số tin chưa đọc trên nút. Chỉ người trong cuộc trò chuyện đọc được. |
+| **📁 Tài liệu** (mọi người) | Thư mục chung theo bộ phận (chọn ai được xem / sửa), tài liệu riêng, tìm tệp, thùng rác 30 ngày. |
 | **Lương** (chủ, kế toán) | Bảng lương tháng: công, lương, phụ cấp, hoa hồng, thưởng, BHXH, thuế TNCN, tạm ứng, thực lĩnh; bấm từng người xem phiếu lương, thêm thưởng / khấu trừ / tạm ứng. Chốt bảng lương, ghi chi phí lương, tải CSV. Mức lương nhân viên và Cài đặt tính lương (mức trần bảo hiểm, giảm trừ gia cảnh, ngày lễ). Nhân viên khác có tab **Phiếu lương** xem phiếu của mình sau khi chốt. |
 | **Cấu hình** | **Spa & chi nhánh** (tên spa mà AI dùng để tự giới thiệu; địa chỉ, hotline từng chi nhánh để AI chỉ đường và cho số gọi; link đánh giá Google mời khách sau khi chấm; thêm chi nhánh; tắt chi nhánh khi tạm đóng, chỉ được khi không còn lịch hẹn sắp tới hay kênh chat đang bật; không đổi được múi giờ khi đã có ca hoặc lịch) · **Dịch vụ & bảng giá** (AI chỉ báo giá theo bảng này; lọc theo nhóm; cảnh báo dịch vụ cần loại phòng/máy mà chi nhánh chưa có) · **Gói dịch vụ** (gói nhiều buổi, combo, giá gói, hạn dùng) · **App khách hàng** (bật / tắt, giờ hủy-đổi tối đa trước hẹn, số lịch sắp tới mỗi khách, link và mã QR cho khách, số khách đã đăng ký) · **Phòng & máy** (thêm, tạm tắt khi sửa chữa) · **Nhân viên** (hồ sơ, dịch vụ được làm và trình độ, chứng chỉ hành nghề, tạo tài khoản) · **Phân việc theo hạng mục** (trưởng massage, trị liệu, nha khoa…: nhận lịch khách tự đặt "ai cũng được" để chốt người) · **Xếp ca** theo tuần (thêm một ca cho nhiều ngày, mẫu ca sáng/chiều, chép ca tuần trước, không hủy được ca đã kết thúc, đã chấm công hoặc còn lịch hẹn) · **Máy chấm công** (số serial, chỉ nhận từ IP, hướng dẫn cài trên máy, gán mã trên máy cho nhân viên, mã chưa gán kèm số lần chấm đang chờ) · **Tài khoản** (vai trò, giới hạn chi nhánh, khóa/mở, đặt lại mật khẩu, tắt xác thực hai lớp khi nhân viên mất điện thoại, lịch sử đăng nhập và mở khóa tạm; không tự sửa tài khoản mình; không tạo hay đổi được tài khoản thành chủ spa) · **Kênh chat & ZNS** (kết nối Messenger/Zalo/web chat, bật tắt AI từng kênh, mẫu ZNS nhắc lịch, hỏi đánh giá và cách điền tham số) · **Tri thức cho AI** · **Tổng đài** (kết nối Stringee / tổng đài khác, địa chỉ webhook, gán mã nhân viên, thời hạn giữ ghi âm, kịch bản chấm cuộc gọi) · **Nhắc tái khám** (quy tắc: chu kỳ, dịch vụ tính chu kỳ, dịch vụ mời làm, tự gửi ZNS trước / sau hạn) · **Hóa đơn & thuế** (thông tin công ty, ký hiệu, thuế suất mặc định theo nhóm, giá đã gồm thuế, thuế TNDN, gửi tay / giả lập, ngày bắt đầu, tải chứng thư số .p12 hoặc tạo chứng thư thử) · **Báo cáo hằng ngày** (giờ gửi, người nhận qua Zalo, xem trước, gửi thử, lịch sử) · **Hoa hồng** (mức cho bác sĩ / KTV, phụ tá, CSKH / cộng tác viên: mặc định, theo dịch vụ, riêng từng nhân viên; % số tiền khách trả hoặc số tiền cố định mỗi lần; chỉ chủ sửa) · **Nhật ký thay đổi** (ai đổi giá, dịch vụ, mức hoa hồng, chốt / mở lại tháng, nhân viên, kỹ năng, ca làm, tài khoản, kênh chat, tri thức AI, thông tin spa/chi nhánh, lúc nào, từ gì sang gì; lọc theo loại; ghi tự động ở tầng dữ liệu nên không màn hình hay script nào bỏ sót được; mật khẩu và token chỉ ghi là "đã đổi"; quản lý bị giới hạn chi nhánh chỉ thấy chi nhánh mình và phần dùng chung). |
 
@@ -976,6 +1012,9 @@ Chi tiết từng việc:
    đẩy khi đóng trình duyệt (Web Push) hoặc tin Zalo cho nhân viên. Giai đoạn C: mua gói và đặt cọc online (VNPay, MoMo), Zalo Mini App hoặc app trên kho ứng dụng.
 9. Lương (giai đoạn 10): nhờ kế toán đối chiếu các mức trong Cài đặt tính lương và tính thử một tháng song song với cách
    đang làm; sau đó thêm phụ cấp miễn thuế, tăng ca, xuất file chuyển khoản lương cho ngân hàng và tờ khai BHXH.
+10. Tin nhắn và tài liệu (giai đoạn 11): khi chạy thật, đặt `DRIVE_DIR` trên ổ được mã hóa và kiểm tra bản sao lưu
+   `BACKUP_DIR/drive/` khôi phục được; sau đó cân nhắc thông báo đẩy (Web Push) cho tin nhắn, nhắc tên `@`, và mở xem
+   Word / Excel ngay trên trình duyệt.
 #   Q u a n - l y - d o a n h - n g h i e p 
  
  

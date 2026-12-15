@@ -25,7 +25,9 @@ import PayrollPage, { PAYROLL_ROLES } from './features/payroll/PayrollPage.jsx'
 import MyPayslipsPage from './features/payroll/MyPayslipsPage.jsx'
 import NotificationBell from './features/work/NotificationBell.jsx'
 import WorkPage from './features/work/WorkPage.jsx'
-import { ErrorBanner } from './components/ui.jsx'
+import ChatPage from './features/workspace/ChatPage.jsx'
+import DrivePage from './features/workspace/DrivePage.jsx'
+import { ErrorBanner, usePolling } from './components/ui.jsx'
 
 const INBOX_ROLES = ['owner', 'manager', 'receptionist', 'telesale']
 
@@ -33,8 +35,8 @@ const INBOX_ROLES = ['owner', 'manager', 'receptionist', 'telesale']
 function useRoute() {
   const read = () => {
     const [path, query = ''] = window.location.hash.replace(/^#/, '').split('?')
-    const [, page = '', id = ''] = path.split('/')
-    return { page, id, params: Object.fromEntries(new URLSearchParams(query)) }
+    const [, page = '', id = '', sub = ''] = path.split('/')
+    return { page, id, sub, params: Object.fromEntries(new URLSearchParams(query)) }
   }
   const [route, setRoute] = useState(read)
   useEffect(() => {
@@ -126,6 +128,8 @@ export default function App() {
   const canPayslips = !canPayroll && Boolean(me.employee_id)
   const canWork = work.categories === null || work.categories.length > 0
   const page = route.page === 'account' ? 'account'
+    : route.page === 'chat' ? 'chat'
+    : route.page === 'drive' ? 'drive'
     : route.page === 'settings' && canSettings ? 'settings'
     : route.page === 'cashier' && canCashier ? 'cashier'
     : route.page === 'stock' && canStock ? 'stock'
@@ -191,6 +195,7 @@ export default function App() {
           ) : (
             <span className="text-slate-600">{branch?.name}</span>
           )}
+          <WorkspaceLinks page={page} />
           <NotificationBell />
           <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{ROLES[me.role] || me.role}</span>
           <a href="#/account" className={`${page === 'account' ? 'text-indigo-700' : 'text-slate-500'} hover:text-slate-800`}
@@ -204,6 +209,10 @@ export default function App() {
       <main className="min-h-0 flex-1">
         {page === 'account' ? (
           <AccountPage onLoggedOut={() => setSession(null)} onChanged={load} />
+        ) : page === 'chat' ? (
+          <ChatPage me={me} roomId={route.id || null} />
+        ) : page === 'drive' ? (
+          <DrivePage me={me} space={['shared', 'mine', 'trash'].includes(route.id) ? route.id : 'shared'} folderId={route.sub || null} />
         ) : !branch ? (
           <div className="p-8 text-sm text-slate-500">Chưa có chi nhánh nào.</div>
         ) : page === 'settings' ? (
@@ -244,4 +253,18 @@ export default function App() {
       </main>
     </div>
   )
+}
+
+/** Header shortcuts to the internal workspace, with the number of unread chat messages. */
+function WorkspaceLinks({ page }) {
+  const [data] = usePolling(() => api('/chat/unread'), 15000, [])
+  const unread = data?.unread || 0
+  const link = (key, label, icon, badge) => (
+    <a href={`#/${key}`} title={label}
+       className={`relative flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 ${page === key ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`}>
+      <span aria-hidden="true">{icon}</span><span>{label}</span>
+      {badge > 0 && <span className="ml-0.5 rounded-full bg-rose-500 px-1.5 text-[11px] font-semibold leading-4 text-white">{badge > 99 ? '99+' : badge}</span>}
+    </a>
+  )
+  return <>{link('chat', 'Tin nhắn', '💬', unread)}{link('drive', 'Tài liệu', '📁', 0)}</>
 }

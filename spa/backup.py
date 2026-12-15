@@ -6,7 +6,9 @@ A backup is two files in BACKUP_DIR:
   encrypted with Fernet (AES-128 + HMAC: a changed byte is detected, not silently restored) under
   BACKUP_ENCRYPTION_KEY, a key kept apart from the backups and from DATA_ENCRYPTION_KEYS;
 * ``spa-<time>.json``: what was in it (migration version, row counts, SHA-256 of the encrypted file), so a
-  restore can be checked against it. It holds no customer data.
+  restore can be checked against it. It holds no customer data;
+* ``drive/<organization>/<file id>.enc``: staff documents and chat files (DRIVE_DIR), each encrypted once with the
+  same key. Files never change after upload, so each backup only adds the new ones (``restore_drive`` puts them back).
 
 A restore check decrypts into a temporary place, never over the live database, and compares.
 """
@@ -137,6 +139,7 @@ def make_backup(*, url: str | None = None, out_dir: str | Path | None = None, ke
                 "sha256": hashlib.sha256(encrypted).hexdigest(), "size": len(encrypted), **contents}
     _write_private(out / f"{PREFIX}{stamp}.json", json.dumps(manifest, indent=2).encode())
     second = copy_dir if copy_dir is not None else settings.BACKUP_COPY_DIR
+    manifest["drive_files_added"] = backup_drive(out, fernet, second)
     if second:
         Path(second).mkdir(parents=True, exist_ok=True)
         for f in (name, f"{PREFIX}{stamp}.json"):
@@ -144,6 +147,43 @@ def make_backup(*, url: str | None = None, out_dir: str | Path | None = None, ke
         manifest["copied_to"] = str(second)
     manifest["pruned"] = prune(out, keep_days, now=now)
     return manifest
+
+
+def backup_drive(out: Path, fernet: Fernet, second: str | Path | None = None,
+                 drive_dir: str | Path | None = None) -> int:
+    """Encrypt each document not yet backed up into ``out/drive`` (and the second place). Returns how many."""
+    source = Path(drive_dir or settings.DRIVE_DIR)
+    if not source.is_dir():
+        return 0
+    added = 0
+    for path in source.glob("*/*"):
+        if not path.is_file() or path.suffix == ".part":
+            continue
+        rel = Path("drive") / path.parent.name / f"{path.name}.enc"
+        if (out / rel).exists():
+            continue
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        _write_private(out / rel, fernet.encrypt(path.read_bytes()))
+        if second:
+            (Path(second) / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(out / rel, Path(second) / rel)
+        added += 1
+    return added
+
+
+def restore_drive(backup_dir: str | Path, target: str | Path, *, key: str | None = None) -> int:
+    """Decrypt the backed-up documents into ``target`` (an empty or missing folder, then point DRIVE_DIR at it)."""
+    fernet, target = _fernet(key), Path(target)
+    restored = 0
+    for path in (Path(backup_dir) / "drive").glob("*/*.enc"):
+        dest = target / path.parent.name / path.name[:-4]
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            dest.write_bytes(fernet.decrypt(path.read_bytes()))
+        except InvalidToken as exc:
+            raise BackupError(f"Cannot decrypt {path.name}: wrong key or a damaged file") from exc
+        restored += 1
+    return restored
 
 
 def prune(out_dir: str | Path, keep_days: int | None = None, *, now: datetime | None = None) -> list[str]:

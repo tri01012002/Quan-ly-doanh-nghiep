@@ -58,6 +58,31 @@ const WEAK_PASSWORD = {
 
 const MESSAGES = {
   network: 'Không kết nối được máy chủ',
+  chat_not_found: 'Không tìm thấy cuộc trò chuyện, hoặc bạn không còn trong nhóm',
+  chat_self: 'Không nhắn cho chính mình được',
+  chat_group_name: 'Đặt tên nhóm (tối đa 100 ký tự)',
+  chat_group_empty: 'Chọn ít nhất một người vào nhóm',
+  chat_group_too_big: 'Nhóm tối đa 200 người',
+  chat_admin_only: 'Chỉ quản trị viên của nhóm mới sửa được nhóm',
+  chat_not_group: 'Đây là trò chuyện riêng, không phải nhóm',
+  chat_empty: 'Nhập nội dung hoặc đính kèm tệp',
+  chat_too_long: 'Tin nhắn quá dài (tối đa 4.000 ký tự)',
+  message_not_yours: 'Chỉ thu hồi được tin của chính mình',
+  person_not_found: 'Không tìm thấy người này, hoặc tài khoản đã bị khóa',
+  folder_not_found: 'Không tìm thấy thư mục, hoặc bạn không có quyền xem',
+  file_not_found: 'Không tìm thấy tệp, hoặc bạn không có quyền xem',
+  file_missing: 'Tệp không còn trên máy chủ',
+  folder_view_only: 'Bạn chỉ có quyền xem thư mục này',
+  file_view_only: 'Bạn không có quyền sửa hay xóa tệp này',
+  drive_top_forbidden: 'Chỉ chủ spa, quản lý và kế toán tạo được thư mục chung cấp trên cùng',
+  drive_access_forbidden: 'Chỉ chủ spa hoặc người tạo thư mục mới đổi được ai được xem',
+  drive_folder_required: 'Mở một thư mục chung rồi mới tải tệp lên',
+  drive_name: 'Tên cần từ 1 đến 200 ký tự',
+  folder_not_empty: 'Thư mục còn tệp hoặc thư mục con: xóa chúng trước',
+  file_type_blocked: (d) => `Không lưu được loại tệp ${d?.extension || 'này'} (tệp chạy được hoặc trang web có thể chứa mã độc)`,
+  file_too_large: (d) => `Tệp quá lớn, tối đa ${d?.max_mb ?? 25} MB`,
+  file_empty: 'Tệp rỗng',
+  drive_quota_full: 'Dung lượng lưu trữ của spa đã đầy: xóa bớt tệp hoặc tăng DRIVE_QUOTA_MB',
   too_many_attempts: (d) => `Nhập sai quá nhiều lần. Thử lại sau ${d?.minutes ?? 15} phút, hoặc nhờ chủ spa mở khóa`,
   weak_password: (d) => WEAK_PASSWORD[d?.reason] || 'Mật khẩu chưa đủ mạnh',
   wrong_password: 'Mật khẩu hiện tại không đúng',
@@ -310,6 +335,36 @@ export async function apiText(path) {
   }
   return res.text()
 }
+
+/** A file from the API (a document, a chat attachment) with the login token, as a Blob. */
+export async function apiBlob(path) {
+  const res = await fetch(new URL(`/api/v1${path}`, window.location.origin), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    throw new ApiError(res.status, data?.error?.code || `http_${res.status}`, data?.error?.message || res.statusText)
+  }
+  return res.blob()
+}
+
+/** Downloads a stored file under its own name (`preview`: open images and PDFs in a new tab instead). */
+export async function openFile(file, { preview = false } = {}) {
+  const blob = await apiBlob(`/drive/files/${file.id}/content`)
+  const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: file.content_type }))
+  if (preview) {
+    window.open(url, '_blank', 'noopener')
+  } else {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = file.name
+    link.click()
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
+export const fileSize = (bytes) => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB`
+  : bytes >= 1024 ? `${Math.round(bytes / 1024)} KB` : `${bytes} B`
 
 /** Saves text as a file in the browser's downloads. */
 export function saveText(text, name, type = 'application/xml') {

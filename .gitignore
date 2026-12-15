@@ -21,3 +21,6 @@ __pycache__/
 # Fresh demo data made by scripts/demo.ps1 on each machine
 #storage/demo_live.db*
 #storage/try_demo.db*
+# Staff documents and chat files (backed up encrypted by scripts/backup.py)
+storage/drive/
+storage/drive_*/

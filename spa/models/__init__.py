@@ -36,10 +36,17 @@ from spa.models.finance import (
 )
 from spa.models.hr import Attendance, Certification, Employee, EmployeeSkill, LeaveRequest, Shift
 from spa.models.payroll import EmployeePay, PayrollAdjustment, PayrollPeriod, PayrollSetting, PayrollSlip
+from spa.models.workspace import ChatMember, ChatMessage, ChatRoom, DriveAccess, DriveFile, DriveFolder
 from spa.models.package import ServicePackage, ServicePackageItem
 from spa.models.org import Branch, Membership, Organization, ScheduleLock, User
 
 __all__ = [
+    "ChatMember",
+    "ChatMessage",
+    "ChatRoom",
+    "DriveAccess",
+    "DriveFile",
+    "DriveFolder",
     "EmployeePay",
     "PayrollAdjustment",
     "PayrollPeriod",

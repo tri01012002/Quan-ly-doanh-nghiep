@@ -1,6 +1,6 @@
 # Hướng dẫn chạy demo – Danama
 
-Tài liệu này dùng để trình diễn hệ thống trên một máy tính khác. Có 5 kịch bản:
+Tài liệu này dùng để trình diễn hệ thống trên một máy tính khác. Có 6 kịch bản:
 
 | | Kịch bản | Thời lượng |
 |---|---|---|
@@ -9,6 +9,7 @@ Tài liệu này dùng để trình diễn hệ thống trên một máy tính k
 | C | Cấp 3 – Nhân viên | 5 phút |
 | D | Khách đặt lịch trên app → hệ thống cập nhật → trưởng nhóm chia việc | 10 phút |
 | E | Kế toán: thu chi, hoa hồng, lương, lãi lỗ | 10 phút |
+| F | Tin nhắn nội bộ và tài liệu (kiểu Google Chat / Drive) | 5 phút |
 
 Toàn bộ là **dữ liệu giả**: khách, nhân viên, số tiền đều do script tạo ra. Không có tin nhắn hay SMS thật nào được gửi đi.
 
@@ -192,6 +193,32 @@ Sau khi chốt, muốn demo lại từ đầu thì chạy `demo.ps1 -Reset`.
 
 ---
 
+## Kịch bản F – Tin nhắn nội bộ và tài liệu
+
+Hai nút **💬 Tin nhắn** và **📁 Tài liệu** nằm ở thanh trên cùng của mọi tài khoản. Dữ liệu demo có sẵn nhóm chat và
+thư mục theo bộ phận.
+
+**Tin nhắn** (dùng 2 cửa sổ: `hoa@spa.demo` và `quanly@spa.demo`):
+
+1. Hoa thấy nút Tin nhắn có số **1**: quản lý Hà hỏi làm thêm ca thứ 7. Mở ra, trả lời. Bên quản lý, tin hiện sau vài
+   giây, kèm chữ **Đã xem** khi Hoa đã đọc.
+2. Gửi tệp: bấm 📎 hoặc kéo thả một tệp (ảnh, PDF, Excel) vào khung chat. Người nhận bấm vào tệp để mở.
+3. Nhóm có sẵn: **Cả spa Danama** (mọi người), **Nhóm massage – trị liệu** (Ngọc, Hoa, Mai), **Quản lý** (chủ spa,
+   quản lý, kế toán). Bấm **+ Nhóm mới** để tạo nhóm, chọn người; trong nhóm bấm **Thành viên** để thêm, mời ra.
+4. Di chuột lên tin của mình → **Thu hồi**.
+5. Nhấn mạnh: **chủ spa cũng không đọc được** chat riêng của nhân viên. Đăng nhập `owner@spa.demo` → Tin nhắn: không có
+   cuộc trò chuyện giữa Hà và Hoa.
+
+**Tài liệu:**
+
+6. `hoa@spa.demo` → Tài liệu chung: chỉ thấy **Quy trình & biểu mẫu** và **Massage – trị liệu** (nhãn "Chỉ xem").
+   Không thấy thư mục Nhân sự và Kế toán. Mở phác đồ trị liệu.
+7. `ketoan@spa.demo` → thấy thêm **Kế toán** (do kế toán tạo, được sửa). Bấm **+ Thư mục** tạo "Hóa đơn nhà cung cấp",
+   mở thư mục → **Tải tệp lên** (hoặc kéo thả) → **Ai được xem** → thêm "Vai trò: Quản lý", chọn Chỉ xem → **Lưu**.
+8. Thử tải một tệp `.exe`: hệ thống từ chối (chặn tệp có thể chứa mã độc).
+9. **Tài liệu của tôi**: giấy tờ riêng, chỉ mình thấy. Xóa một tệp → **Thùng rác** → **Khôi phục**.
+10. `owner@spa.demo` → Tài liệu chung: chủ spa thấy và sửa được **mọi** thư mục chung.
+
 ## Sự cố thường gặp
 
 | Hiện tượng | Cách xử lý |
@@ -209,6 +236,7 @@ Sau khi chốt, muốn demo lại từ đầu thì chạy `demo.ps1 -Reset`.
 - **SMS**: mã đăng nhập hiện trên màn hình. Bản thật cần hợp đồng dịch vụ SMS brandname.
 - **Không gửi tin thật**: Zalo, Messenger, ZNS trong demo là giả.
 - **Trợ lý AI chat** cần key Anthropic (chưa có): hộp thư chỉ có các đoạn chat mẫu.
+- **Tin nhắn nội bộ**: chưa có gọi thoại/video, chưa soạn tài liệu cùng lúc như Google Docs (tệp Word/Excel tải về mở bằng ứng dụng trên máy).
 - **Thông báo nhân viên** hiện khi trang quản lý đang mở (có thể mở ở tab nền). Chưa có thông báo đẩy khi đã đóng trình duyệt.
 - **"Chia việc" hiện là chia lịch khách** (chốt người làm), cộng thêm xếp ca và duyệt nghỉ. Chưa có danh sách việc chung kiểu "dọn kho, kiểm hàng" giao cho nhân viên.
 - Chạy trên máy tính demo (`localhost`). Muốn khách thật dùng thì phải đưa lên máy chủ có tên miền và HTTPS.

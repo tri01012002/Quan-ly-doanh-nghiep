@@ -131,6 +131,10 @@ class Settings(BaseSettings):
 
     # Call centre (P2): recordings are downloaded here, then sent to speech-to-text and scored.
     CALL_RECORDINGS_DIR: str = "./storage/recordings"
+    # Staff documents and chat attachments (README: giai đoạn 11). Back this folder up with the database.
+    DRIVE_DIR: str = "./storage/drive"
+    DRIVE_MAX_FILE_MB: int = 25
+    DRIVE_QUOTA_MB: int = 5000
     CALL_RECORDING_MAX_BYTES: int = Field(default=50 * 1024 * 1024, ge=1024)
     # Speech-to-text for call recordings: none | fpt | openai_compatible
     #   fpt: FPT.AI speech-to-text (POST the audio file, header api_key).

@@ -3,6 +3,7 @@
     python scripts/backup.py --new-key          # print a new BACKUP_ENCRYPTION_KEY (put it in .env + password manager)
     python scripts/backup.py                    # one backup now into BACKUP_DIR, prune older than BACKUP_KEEP_DAYS
     python scripts/backup.py --daily-at 02:00   # keep running, one backup a day (docker-compose.prod.yml)
+    python scripts/backup.py --restore-drive storage/drive_restored   # documents back from BACKUP_DIR/drive
 
 Then once a month: python scripts/restore_check.py
 """
@@ -53,11 +54,17 @@ def main() -> int:
     parser.add_argument("--new-key", action="store_true", help="print a new BACKUP_ENCRYPTION_KEY and exit")
     parser.add_argument("--out", help="folder (default BACKUP_DIR)")
     parser.add_argument("--keep-days", type=int, help="default BACKUP_KEEP_DAYS")
+    parser.add_argument("--restore-drive", metavar="FOLDER",
+                        help="decrypt the backed-up documents into FOLDER, then point DRIVE_DIR at it")
     parser.add_argument("--daily-at", metavar="HH:MM", help="keep running and back up every day at this time")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.new_key:
         print(backup.new_key())
+        return 0
+    if args.restore_drive:
+        count = backup.restore_drive(args.out or backup.settings.BACKUP_DIR, args.restore_drive)
+        log.info("Restored %d document(s) into %s", count, args.restore_drive)
         return 0
     if not args.daily_at:
         return _once(args)

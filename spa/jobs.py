@@ -21,7 +21,7 @@ from spa import models  # noqa: F401  (registers tables)
 from spa.ai import runner
 from spa.db import SessionLocal
 from spa.models import Branch
-from spa.services import customer_app, bookings, notifications, calls, daily_report, feedback, outbox, recalls, reminders, signin
+from spa.services import customer_app, bookings, notifications, calls, daily_report, feedback, outbox, recalls, reminders, signin, workspace
 
 logger = logging.getLogger("spa.jobs")
 
@@ -36,6 +36,7 @@ def _prune_hourly(session: Session) -> None:
         signin.prune(session)
         customer_app.prune_codes(session)
         notifications.prune(session)
+        workspace.purge(session)
         _last_prune = time.monotonic()
 
 
