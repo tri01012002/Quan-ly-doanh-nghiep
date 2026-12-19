@@ -9,7 +9,7 @@ const TZ = 'Asia/Ho_Chi_Minh'
 const navigate = (hash) => { window.location.hash = hash }
 
 export const TABLE_LABELS = {
-  bookings: 'lịch hẹn', payments: 'phiếu thu / chi', treatment_plans: 'kế hoạch / báo giá', service_records: 'hồ sơ dịch vụ',
+  bookings: 'lịch hẹn', payments: 'phiếu thu / chi', treatment_plans: 'kế hoạch / báo giá', care_records: 'hồ sơ dịch vụ', service_records: 'phiếu khám',
   conversations: 'hội thoại', calls: 'cuộc gọi', invoices: 'hóa đơn', refund_requests: 'đề nghị hoàn tiền',
   feedback_requests: 'đánh giá', lab_orders: 'đơn labo', record_follow_ups: 'lịch tái khám', stock_movements: 'vật tư dùng',
   customer_activities: 'ghi chú chăm sóc',

@@ -24,8 +24,8 @@ ENTRY_KINDS = ("created", "visit", "note", "fields", "clinical", "status", "tran
 FOLLOW_UP_STATUSES = ("scheduled", "paused", "reminded", "done", "cancelled")
 
 
-class ServiceRecord(Base):
-    __tablename__ = "service_records"
+class CareRecord(Base):
+    __tablename__ = "care_records"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
@@ -46,11 +46,11 @@ class ServiceRecord(Base):
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     __table_args__ = (
-        CheckConstraint("model IN ('dental','aesthetic','therapy')", name="ck_service_records_model"),
-        CheckConstraint("status IN ('open','in_treatment','follow_up','closed')", name="ck_service_records_status"),
-        Index("ix_service_records_customer", "customer_id"),
-        Index("ix_service_records_branch", "branch_id", "status"),
-        Index("uq_service_records_code", "organization_id", "code", unique=True),
+        CheckConstraint("model IN ('dental','aesthetic','therapy')", name="ck_care_records_model"),
+        CheckConstraint("status IN ('open','in_treatment','follow_up','closed')", name="ck_care_records_status"),
+        Index("ix_care_records_customer", "customer_id"),
+        Index("ix_care_records_branch", "branch_id", "status"),
+        Index("uq_care_records_code", "organization_id", "code", unique=True),
     )
 
 
@@ -61,7 +61,7 @@ class ServiceRecordEntry(Base):
     __tablename__ = "service_record_entries"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    record_id: Mapped[str] = mapped_column(ForeignKey("service_records.id"), nullable=False)
+    record_id: Mapped[str] = mapped_column(ForeignKey("care_records.id"), nullable=False)
     # 1, 2, 3… within the record: the order of lines written in the same instant.
     seq: Mapped[int] = mapped_column(Integer, nullable=False)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -84,7 +84,7 @@ class ServiceRecordFile(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
-    record_id: Mapped[str] = mapped_column(ForeignKey("service_records.id"), nullable=False)
+    record_id: Mapped[str] = mapped_column(ForeignKey("care_records.id"), nullable=False)
     filename: Mapped[str] = mapped_column(String(200), nullable=False)
     content_type: Mapped[str] = mapped_column(String(100), nullable=False)
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -110,7 +110,7 @@ class RecordFollowUp(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
     branch_id: Mapped[str] = mapped_column(ForeignKey("branches.id"), nullable=False)
-    record_id: Mapped[str] = mapped_column(ForeignKey("service_records.id"), nullable=False)
+    record_id: Mapped[str] = mapped_column(ForeignKey("care_records.id"), nullable=False)
     customer_id: Mapped[str] = mapped_column(ForeignKey("customers.id"), nullable=False)
     due_on: Mapped[date] = mapped_column(Date, nullable=False)
     note: Mapped[str | None] = mapped_column(String(500))

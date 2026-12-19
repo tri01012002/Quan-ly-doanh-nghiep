@@ -28,6 +28,8 @@ const TYPES = {
   refund_request: 'Hoàn tiền',
   business_model: 'Mô hình kinh doanh',
   customer_merge: 'Gộp hồ sơ khách',
+  invoice_settings: 'Hóa đơn & thuế',
+  recall_rule: 'Nhắc tái khám',
 }
 const ACTIONS = {
   create: { label: 'Thêm', badge: 'bg-emerald-50 text-emerald-700' },
@@ -53,14 +55,21 @@ const FIELDS = {
   accepted_version: 'Bản được chốt', accepted_at: 'Lúc chốt', closed_at: 'Lúc đóng', cancel_reason: 'Lý do dừng',
   business_models: 'Mô hình kinh doanh', fields_json: 'Trường hồ sơ', model: 'Mô hình',
   code: 'Mã', deleted_at: 'Xóa (ẩn) lúc', delete_reason: 'Lý do xóa', merged_into_id: 'Gộp vào hồ sơ', keep_id: 'Hồ sơ giữ',
-  merge_id: 'Hồ sơ gộp', decision_note: 'Ghi chú duyệt', moved_json: 'Dữ liệu đã chuyển', books_locked_through: 'Khóa sổ đến hết',
+  merge_id: 'Hồ sơ gộp', moved_json: 'Dữ liệu đã chuyển', books_locked_through: 'Khóa sổ đến hết',
+  legal_name: 'Tên công ty', tax_code: 'Mã số thuế', bank_account: 'Số tài khoản', bank_name: 'Ngân hàng',
+  series_letters: 'Ký hiệu', prices_include_vat: 'Giá đã gồm thuế', vat_rate: 'Thuế GTGT', vat_dental: 'Thuế GTGT nha khoa',
+  vat_spa: 'Thuế GTGT spa', vat_aesthetic: 'Thuế GTGT thẩm mỹ', vat_other: 'Thuế GTGT khác', cit_rate: 'Thuế TNDN (%)',
+  interval_days: 'Chu kỳ (ngày)', suggest_service_id: 'Dịch vụ mời làm', auto_send: 'Tự gửi ZNS', days_before: 'Nhắc trước (ngày)',
+  follow_up_days: 'Nhắc lại sau (ngày)', gateway: 'Gửi cơ quan thuế', start_day: 'Bắt đầu lập hóa đơn', certificate_p12: 'Chứng thư số',
+  certificate_password: 'Mật khẩu chứng thư', certificate_subject: 'Chủ chứng thư', certificate_serial: 'Số chứng thư',
+  certificate_issuer: 'Nơi cấp chứng thư', certificate_not_after: 'Chứng thư hết hạn', certificate_is_test: 'Chứng thư thử',
 }
 // Internal links between records: not useful to read in the log.
 const HIDDEN = new Set(['employee_id', 'user_id', 'device_id', 'account_id', 'customer_id', 'plan_id', 'payment_id',
   'requested_by_user_id', 'decided_by_user_id', 'sent_by_user_id', 'created_by_user_id', 'doctor_employee_id', 'updated_by_user_id',
   'deleted_by_user_id', 'snapshot_json'])
 // Only the fact that these changed is logged, never the value.
-const SECRETS = new Set(['password', 'access_token'])
+const SECRETS = new Set(['password', 'access_token', 'certificate_p12', 'certificate_password'])
 const STATUS = { planned: 'Đã xếp', cancelled: 'Đã hủy', active: 'Đang hoạt động', disabled: 'Đã khóa' }
 const PAGE = 50
 

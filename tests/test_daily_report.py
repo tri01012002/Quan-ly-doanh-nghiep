@@ -175,7 +175,7 @@ def test_who_may_set_it_up(world, clock):
     second = setup.create_branch(w.session, w.owner, name="Quận 3", timezone="Asia/Ho_Chi_Minh", address=None,
                                  phone=None)
     user = setup.create_staff_account(w.session, w.owner, email="m3@spa.test", full_name="QL Q3",
-                                      password="password123", role="manager", branch_id=second.id, employee_id=None)
+                                      password="Spa-test-pass-26", role="manager", branch_id=second.id, employee_id=None)
     branch_manager = resolve_context(w.session, user.id, None)
     with pytest.raises(Forbidden) as err:
         daily_report.create_link_code(w.session, branch_manager)

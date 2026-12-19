@@ -5,7 +5,8 @@ Revenue is the work done in the period (completed bookings not part of a plan + 
 not the money collected: collected money is on the cashier page. Costs:
 - materials: what the standard usage (and manual use for a patient) took from stock for that work;
 - lab work received in the period;
-- commission of the bookings done (live rates);
+- commission of the bookings done (live rates), split by who earns it: the doctor or technician who did the
+  work, the assistant who helped, the customer care / collaborator who brought or looked after the customer;
 - operating expenses (not supplier payments: the goods are the cost), spread by day over the month they
   belong to, plus fixed monthly costs not paid yet (estimated);
 - stock losses: count shortages and write-offs.
@@ -38,9 +39,14 @@ from spa.models import (
     TreatmentPlan,
     TreatmentPlanItem,
 )
+from spa.models.commission import COMMISSION_ROLES
 from spa.models.feedback import BookingRating
 from spa.services import commissions, reports
 from spa.tenancy import TenantContext, load_branch
+
+# Commission lines in the per-service profit: price − materials − lab − each of these.
+COMMISSION_TEXT = {"performer": "hoa hồng bác sĩ / KTV", "assistant": "hoa hồng phụ tá",
+                   "seller": "hoa hồng CSKH / cộng tác viên"}
 
 VIEWERS = ("owner", "manager", "accountant")
 MAX_DAYS = 366
@@ -128,7 +134,7 @@ def _figures(session: Session, branch: Branch, start_day: date, end_day: date) -
     by_booking = {r["booking_id"]: r for r in rows if r["booking_id"]}
     by_item = {r["plan_item_id"]: r for r in rows if r["plan_item_id"]}
     for r in rows:
-        r.update(materials=0, lab=0, commission=0)
+        r.update(materials=0, lab=0, commission=0, **{f"commission_{role}": 0 for role in COMMISSION_ROLES})
 
     # Materials taken for the work (net of what was put back); manual use for nobody; stock losses.
     unallocated_materials, stock_loss = 0, 0
@@ -177,6 +183,7 @@ def _figures(session: Session, branch: Branch, start_day: date, end_day: date) -
         row = by_booking.get(line["booking_id"])
         if row is not None:
             row["commission"] += line["commission_vnd"]
+            row[f"commission_{line['role']}"] += line["commission_vnd"]
 
     # Operating expenses spread over their month, and fixed costs of those months not paid yet.
     expenses_by_category: dict[str, float] = defaultdict(float)
@@ -210,6 +217,7 @@ def _figures(session: Session, branch: Branch, start_day: date, end_day: date) -
     materials = sum(r["materials"] for r in rows) + unallocated_materials
     lab = sum(r["lab"] for r in rows) + unallocated_lab
     commission = sum(r["commission"] for r in rows)
+    commission_by_role = {f"commission_{role}_vnd": sum(r[f"commission_{role}"] for r in rows) for role in COMMISSION_ROLES}
     gross = revenue - materials - lab - commission
     opex = sum(expenses_by_category.values())
     net = gross - opex - stock_loss
@@ -225,7 +233,7 @@ def _figures(session: Session, branch: Branch, start_day: date, end_day: date) -
         "start_day": start_day, "end_day": end_day, "rows": rows, "by_key": by_key,
         "revenue_vnd": revenue, "list_vnd": sum(r["list"] for r in rows), "discount_vnd": sum(r["discount"] for r in rows),
         "materials_vnd": materials, "unallocated_materials_vnd": unallocated_materials, "lab_vnd": lab,
-        "unallocated_lab_vnd": unallocated_lab, "lab_waiting_vnd": lab_waiting, "commission_vnd": commission, "gross_profit_vnd": gross,
+        "unallocated_lab_vnd": unallocated_lab, "lab_waiting_vnd": lab_waiting, "commission_vnd": commission, **commission_by_role, "gross_profit_vnd": gross,
         "gross_margin_pct": _pct(gross, revenue), "expenses_vnd": opex, "expenses_by_category": expenses_by_category,
         "estimated_fixed": estimated, "stock_loss_vnd": stock_loss, "net_profit_vnd": net,
         "net_margin_pct": _pct(net, revenue), "jobs": len(rows), "collected_vnd": int(collected) - int(refunded),
@@ -244,6 +252,7 @@ def _summary(f: dict) -> dict:
 def _group(rows: list[dict], key: str) -> dict[str | None, dict]:
     out: dict[str | None, dict] = defaultdict(lambda: {"jobs": 0, "revenue_vnd": 0, "list_vnd": 0, "discount_vnd": 0,
                                                        "materials_vnd": 0, "lab_vnd": 0, "commission_vnd": 0,
+                                                       **{f"commission_{role}_vnd": 0 for role in COMMISSION_ROLES},
                                                        "customers": set()})
     for r in rows:
         g = out[r[key]]
@@ -254,6 +263,8 @@ def _group(rows: list[dict], key: str) -> dict[str | None, dict]:
         g["materials_vnd"] += r["materials"]
         g["lab_vnd"] += r["lab"]
         g["commission_vnd"] += r["commission"]
+        for role in COMMISSION_ROLES:
+            g[f"commission_{role}_vnd"] += r[f"commission_{role}"]
         g["customers"].add(r["customer_id"])
     for g in out.values():
         g["gross_profit_vnd"] = g["revenue_vnd"] - g["materials_vnd"] - g["lab_vnd"] - g["commission_vnd"]
@@ -372,6 +383,10 @@ def _vnd(n: float) -> str:
     return f"{round(n):,}".replace(",", ".") + "đ"
 
 
+def _upper_first(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
 def _p(value: float | None) -> str:
     """12.5 -> "12,5" (Vietnamese decimal comma)."""
     return f"{value:g}".replace(".", ",") if value is not None else "?"
@@ -383,7 +398,8 @@ def weak_spots(cur: dict, prev: dict, services: list[dict], people: list[dict], 
     revenue = cur["revenue_vnd"]
 
     if revenue and cur["net_profit_vnd"] < 0:
-        costs = {"Vật tư": cur["materials_vnd"], "Labo": cur["lab_vnd"], "Hoa hồng": cur["commission_vnd"],
+        costs = {"Vật tư": cur["materials_vnd"], "Labo": cur["lab_vnd"],
+                 **{_upper_first(COMMISSION_TEXT[role]): cur[f"commission_{role}_vnd"] for role in COMMISSION_ROLES},
                  "Chi phí vận hành": cur["expenses_vnd"], "Hao hụt kho": cur["stock_loss_vnd"]}
         top = sorted(costs.items(), key=lambda kv: -kv[1])[:3]
         found.append(_finding(
@@ -422,8 +438,9 @@ def weak_spots(cur: dict, prev: dict, services: list[dict], people: list[dict], 
     for s in services:
         if s["revenue_vnd"] <= 0 or s["margin_pct"] is None or s["margin_pct"] >= LOW_MARGIN_PCT:
             continue
-        parts = {"vật tư": s["materials_vnd"], "labo": s["lab_vnd"], "hoa hồng": s["commission_vnd"]}
-        causes = [f"{k.capitalize()} {_p(_pct(v, s['revenue_vnd']))}% giá thu" for k, v in sorted(parts.items(), key=lambda kv: -kv[1]) if v]
+        parts = {"vật tư": s["materials_vnd"], "labo": s["lab_vnd"],
+                 **{COMMISSION_TEXT[role]: s[f"commission_{role}_vnd"] for role in COMMISSION_ROLES}}
+        causes = [f"{_upper_first(k)} {_p(_pct(v, s['revenue_vnd']))}% giá thu" for k, v in sorted(parts.items(), key=lambda kv: -kv[1]) if v]
         if s["discount_pct"] and s["discount_pct"] >= DISCOUNT_PCT:
             causes.append(f"Giảm giá {_p(s['discount_pct'])}% so với giá niêm yết")
         found.append(_finding(
@@ -591,7 +608,8 @@ def report(session: Session, ctx: TenantContext, branch_id: str, start_day: date
     for k in set(people_groups) | {e for e, u in util_by.items() if u["bookings"]}:
         g = people_groups.get(k) or {
             "jobs": 0, "revenue_vnd": 0, "list_vnd": 0, "discount_vnd": 0, "materials_vnd": 0, "lab_vnd": 0,
-            "commission_vnd": 0, "customers": 0, "gross_profit_vnd": 0, "margin_pct": None, "discount_pct": None}
+            "commission_vnd": 0, **{f"commission_{role}_vnd": 0 for role in COMMISSION_ROLES},
+            "customers": 0, "gross_profit_vnd": 0, "margin_pct": None, "discount_pct": None}
         u = util_by.get(k, {})
         booked_hours = round((u.get("booked_minutes") or 0) / 60, 1)
         people.append({

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from spa import db, timeutil
+from spa import db, ratelimit, timeutil
 from spa.db import Base, make_engine
 from spa.models import Employee
 from spa.services import catalog, customers, employees, setup, shifts, webchat
@@ -38,6 +38,8 @@ class Clock:
 @pytest.fixture(autouse=True)
 def _fresh_webchat_limits():
     webchat.reset_start_limits()
+    ratelimit.invoice_lookup.reset()
+    ratelimit.feedback_lookup.reset()
     yield
 
 
@@ -86,7 +88,7 @@ class World:
         self._seq += 1
         user = setup.create_staff_account(
             self.session, self.owner, email=f"user{self._seq}@spa.test", full_name=f"User {self._seq}",
-            password="password123", role=role, branch_id=None, employee_id=employee.id if employee else None,
+            password="Spa-test-pass-26", role=role, branch_id=None, employee_id=employee.id if employee else None,
         )
         return resolve_context(self.session, user.id, None)
 
@@ -95,7 +97,7 @@ class World:
 def world(session, clock) -> World:
     ids = setup.bootstrap(
         session, organization_name="Spa Test", branch_name="Chi nhánh 1", timezone="Asia/Ho_Chi_Minh",
-        owner_email="owner@spa.test", owner_name="Chủ spa", owner_password="password123",
+        owner_email="owner@spa.test", owner_name="Chủ spa", owner_password="Spa-test-pass-26",
     )
     owner = resolve_context(session, ids["user_id"], None)
     w = World(session=session, org_id=ids["organization_id"], branch_id=ids["branch_id"], owner=owner)

@@ -11,6 +11,7 @@ export const CHANNELS = {
   tiktok: { label: 'TikTok', className: 'bg-pink-100 text-pink-700' },
   instagram: { label: 'Instagram', className: 'bg-fuchsia-100 text-fuchsia-700' },
   ai_agent: { label: 'AI', className: 'bg-indigo-100 text-indigo-700' },
+  app: { label: 'App khách', className: 'bg-teal-100 text-teal-700' },
   other: { label: 'Khác', className: 'bg-slate-100 text-slate-700' },
 }
 
@@ -70,7 +71,7 @@ export const can = (me, permission) => (me?.role === 'owner' && permission !== '
 
 export const DEPARTMENTS = {
   technician: 'KTV', doctor: 'Bác sĩ', reception: 'Lễ tân', telesale: 'Telesale', management: 'Quản lý',
-  marketing: 'Marketing', accounting: 'Kế toán',
+  marketing: 'Marketing', accounting: 'Kế toán', assistant: 'Phụ tá', collaborator: 'Cộng tác viên',
 }
 
 export const CUSTOMER_SOURCES = [
@@ -80,10 +81,22 @@ export const CUSTOMER_SOURCES = [
 ]
 export const sourceLabel = (s) => Object.fromEntries(CUSTOMER_SOURCES)[s] || CHANNELS[s]?.label || s
 
-export const SERVICE_CATEGORIES = { spa: 'Spa', aesthetic: 'Thẩm mỹ', dental: 'Nha khoa', other: 'Khác' }
+export const SERVICE_CATEGORIES = {
+  massage: 'Massage', therapy: 'Trị liệu', medical: 'Khám bệnh', spa: 'Chăm sóc da / Spa', aesthetic: 'Thẩm mỹ',
+  dental: 'Nha khoa', other: 'Khác',
+}
+
+/** Services grouped by category, in the order above, for <optgroup> lists. */
+export function servicesByCategory(services) {
+  return Object.entries(SERVICE_CATEGORIES)
+    .map(([key, label]) => [label, services.filter((s) => s.category === key)])
+    .concat([['Khác', services.filter((s) => !(s.category in SERVICE_CATEGORIES))]])
+    .filter(([, list]) => list.length)
+}
 
 export const RESOURCE_TYPES = {
-  room: 'Phòng', bed: 'Giường', dental_chair: 'Ghế nha', laser_machine: 'Máy laser',
+  room: 'Phòng', bed: 'Giường', massage_bed: 'Giường massage', treatment_room: 'Phòng trị liệu', exam_room: 'Phòng khám',
+  dental_chair: 'Ghế nha', laser_machine: 'Máy laser',
 }
 
 export const resourceTypeLabel = (t) => RESOURCE_TYPES[t] || t

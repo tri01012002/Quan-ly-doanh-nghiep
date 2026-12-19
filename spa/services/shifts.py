@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
-from spa.errors import Conflict, InvalidRequest, NotFound
-from spa.models import Attendance, Booking, Employee, Shift
+from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
+from spa.models import Attendance, Booking, Customer, Employee, Service, Shift
 from spa.models.booking import ACTIVE_STATUSES
 from spa.services import leave
 from spa.tenancy import EVERYONE, MANAGERS, TenantContext, load_branch
@@ -30,8 +30,11 @@ def _overlapping_shift(session: Session, employee_id: str, start: datetime, end:
 
 
 def create_shifts(session: Session, ctx: TenantContext, items: list[dict]) -> list[Shift]:
-    """Create several shifts atomically: all are saved or none are."""
-    ctx.require_settings_editor()
+    """Create several shifts atomically: all are saved or none are.
+
+    The owner and managers arrange shifts (a manager limited to a branch: only that branch's staff);
+    the rest of the settings stay the owner's."""
+    ctx.require(*MANAGERS)
     created: list[Shift] = []
     for index, item in enumerate(items):
         employee = session.get(Employee, item["employee_id"])
@@ -74,7 +77,7 @@ def cancel_shift(session: Session, ctx: TenantContext, shift_id: str) -> Shift:
     Refused while active bookings sit inside it (move them first), and once the shift
     has ended or someone checked in for it: it is then attendance history.
     """
-    ctx.require_settings_editor()
+    ctx.require(*MANAGERS)
     shift = session.get(Shift, shift_id)
     if shift is None or shift.organization_id != ctx.organization_id:
         raise NotFound("Shift not found")
@@ -126,3 +129,59 @@ def list_shifts(
     if employee_id:
         query = query.where(Shift.employee_id == employee_id)
     return list(session.execute(query.order_by(Shift.start_at)).scalars())
+
+
+def week_of(session: Session, ctx: TenantContext, *, start_day: date, days: int = 7,
+            employee_id: str | None = None) -> dict:
+    """One employee's working week: shifts, bookings and approved leave per day, with the hours.
+
+    Staff see their own; the owner and managers may pass ``employee_id`` to see anyone's in their branches.
+    """
+    ctx.require(*EVERYONE)
+    if employee_id is None or employee_id == ctx.employee_id:
+        if ctx.employee_id is None:
+            raise NotFound("Your account is not linked to an employee", code="no_employee")
+        employee_id = ctx.employee_id
+    elif not ctx.is_manager:
+        raise Forbidden("You can only see your own schedule", code="not_your_schedule")
+    employee = session.get(Employee, employee_id)
+    if employee is None or employee.organization_id != ctx.organization_id:
+        raise NotFound("Employee not found")
+    branch = load_branch(session, ctx, employee.branch_id)
+    end_day = start_day + timedelta(days=days - 1)
+    start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
+    tz = timeutil.zone(branch.timezone)
+    shift_rows = session.execute(select(Shift).where(
+        Shift.employee_id == employee.id, Shift.status == "planned", Shift.start_at < end, Shift.end_at > start,
+    ).order_by(Shift.start_at)).scalars().all()
+    booking_rows = session.execute(select(Booking).where(
+        Booking.employee_id == employee.id, Booking.start_at >= start, Booking.start_at < end,
+        Booking.status.in_((*ACTIVE_STATUSES, "completed")),
+    ).order_by(Booking.start_at)).scalars().all()
+    services = dict(session.execute(select(Service.id, Service.name).where(
+        Service.id.in_({b.service_id for b in booking_rows}))).all()) if booking_rows else {}
+    customers = dict(session.execute(select(Customer.id, Customer.full_name).where(
+        Customer.id.in_({b.customer_id for b in booking_rows}))).all()) if booking_rows else {}
+    off = leave.approved_days(session, branch.id, start_day, end_day).get(employee.id, {})
+    out_days = []
+    for n in range(days):
+        day = start_day + timedelta(days=n)
+        day_shifts = [s for s in shift_rows if s.start_at.astimezone(tz).date() == day]
+        day_bookings = [b for b in booking_rows if b.start_at.astimezone(tz).date() == day]
+        out_days.append({
+            "day": day,
+            "leave": off.get(day),
+            "shifts": [{"id": s.id, "start_at": s.start_at, "end_at": s.end_at, "note": s.note} for s in day_shifts],
+            "bookings": [{"id": b.id, "start_at": b.start_at, "end_at": b.end_at, "status": b.status,
+                          "service_name": services.get(b.service_id), "customer_name": customers.get(b.customer_id),
+                          "note": b.note, "channel": b.channel, "accepted_at": b.accepted_at}
+                         for b in day_bookings],
+            "shift_minutes": sum(int((s.end_at - s.start_at).total_seconds() // 60) for s in day_shifts),
+            "booked_minutes": sum(int((b.end_at - b.start_at).total_seconds() // 60) for b in day_bookings),
+        })
+    return {
+        "employee": {"id": employee.id, "full_name": employee.full_name, "department": employee.department},
+        "branch_id": branch.id, "start_day": start_day, "end_day": end_day, "days": out_days,
+        "shift_minutes": sum(d["shift_minutes"] for d in out_days),
+        "booked_minutes": sum(d["booked_minutes"] for d in out_days),
+    }

@@ -30,10 +30,10 @@ export function fillRates(data, day, tz) {
   return rates
 }
 
-export default function CalendarPage({ me, branch, branches = [], initialDay }) {
+export default function CalendarPage({ me, branch, branches = [], initialDay, initialBooking }) {
   const tz = branch.timezone
   const [day, setDay] = useState(initialDay || todayIn(tz))
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedId, setSelectedId] = useState(initialBooking || null)
   const [creating, setCreating] = useState(null)
   const [moving, setMoving] = useState(null)
   const [notice, setNotice] = useState(null)
@@ -47,6 +47,7 @@ export default function CalendarPage({ me, branch, branches = [], initialDay }) 
     () => api('/calendar/day', { params: { branch_id: branch.id, day } }), 30000, [branch.id, day])
 
   useEffect(() => { if (initialDay) setDay(initialDay) }, [initialDay])
+  useEffect(() => { if (initialBooking) setSelectedId(initialBooking) }, [initialBooking])
 
   const view = data && data.day === day ? data : null
   const rates = useMemo(() => (view ? fillRates(view, day, tz) : {}), [view, day, tz])
@@ -128,7 +129,7 @@ export default function CalendarPage({ me, branch, branches = [], initialDay }) 
         )}
         </div>
         {selected && (
-          <BookingPanel booking={selected} tz={tz} me={me} onClose={() => setSelectedId(null)} onChanged={reload}
+          <BookingPanel booking={selected} tz={tz} me={me} branchId={branch.id} onClose={() => setSelectedId(null)} onChanged={reload}
             onReschedule={() => setMoving({ booking: selected, initial: {} })} />
         )}
       </div>

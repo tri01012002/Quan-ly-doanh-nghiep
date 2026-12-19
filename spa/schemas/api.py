@@ -24,7 +24,7 @@ class BootstrapIn(_In):
     timezone: str = "Asia/Ho_Chi_Minh"
     owner_email: str = Field(min_length=3, max_length=254)
     owner_name: str = Field(min_length=1, max_length=200)
-    owner_password: str = Field(min_length=8, max_length=200)
+    owner_password: str = Field(min_length=1, max_length=200)
 
 
 class LoginIn(_In):
@@ -33,8 +33,52 @@ class LoginIn(_In):
 
 
 class TokenOut(BaseModel):
-    access_token: str
+    """Either a session (access_token), or step two still needed (mfa_required + mfa_token).
+
+    mfa_setup_required: the token only allows setting up two-step login (required for this role)."""
+    access_token: str | None = None
     token_type: str = "bearer"
+    mfa_required: bool = False
+    mfa_token: str | None = None
+    mfa_setup_required: bool = False
+
+
+class LoginCodeIn(_In):
+    code: str = Field(min_length=6, max_length=20)
+
+
+class PasswordChangeIn(_In):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=1, max_length=200)
+
+
+class MfaCodeIn(_In):
+    code: str = Field(min_length=6, max_length=20)
+
+
+class MfaDisableIn(_In):
+    password: str = Field(min_length=1, max_length=200)
+    code: str = Field(min_length=6, max_length=20)
+
+
+class MfaSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+    qr_svg: str
+
+
+class BackupCodesOut(BaseModel):
+    backup_codes: list[str]
+    access_token: str | None = None
+
+
+class AccountSecurityOut(BaseModel):
+    email: str
+    full_name: str
+    mfa_enabled: bool
+    mfa_required: bool
+    backup_codes_left: int
+    password_changed_at: datetime | None
 
 
 class MeOut(BaseModel):
@@ -44,6 +88,8 @@ class MeOut(BaseModel):
     branch_id: str | None
     employee_id: str | None
     permissions: list[str] = []
+    mfa_enabled: bool = False
+    mfa_setup_required: bool = False  # this sign-in may only set up two-step login
 
 
 class BranchIn(_In):
@@ -100,7 +146,7 @@ class BranchOut(_Out):
 class StaffAccountIn(_In):
     email: str
     full_name: str = Field(min_length=1, max_length=200)
-    password: str = Field(min_length=8, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
     role: str
     branch_id: str | None = None
     employee_id: str | None = None
@@ -110,7 +156,8 @@ class StaffAccountUpdate(_In):
     role: str | None = None
     branch_id: str | None = None
     active: bool | None = None
-    password: str | None = Field(default=None, min_length=8, max_length=200)
+    password: str | None = Field(default=None, min_length=1, max_length=200)
+    reset_mfa: bool = False  # turn off two-step login (lost phone); ends every session of the account
 
 
 class StaffAccountOut(BaseModel):
@@ -122,6 +169,7 @@ class StaffAccountOut(BaseModel):
     status: str
     employee_id: str | None
     employee_name: str | None
+    mfa_enabled: bool = False
 
 
 class UserOut(_Out):
@@ -423,11 +471,14 @@ class BookingOut(_Out):
     hold_expires_at: datetime | None
     channel: str
     sales_employee_id: str | None
+    assistant_employee_id: str | None = None
     price_vnd: int
     charged_vnd: int | None
     version: int
     note: str | None
     cancel_reason: str | None
+    needs_assignment: bool = False
+    accepted_at: datetime | None = None
     created_at: datetime
 
 
@@ -447,6 +498,16 @@ class SlotOut(BaseModel):
 class CompleteIn(_In):
     # What the customer actually paid, if not the list price (discounts, add-ons).
     charged_vnd: int | None = Field(default=None, ge=0)
+    # Assistant and customer care / collaborator credited (commission); left out: unchanged.
+    assistant_employee_id: str | None = None
+    sales_employee_id: str | None = None
+    # A session of the customer's package / plan line used up by this visit (sets the amount).
+    plan_item_id: str | None = None
+
+
+class BookingPeopleIn(_In):
+    assistant_employee_id: str | None = None
+    sales_employee_id: str | None = None
 
 
 class ChargedIn(_In):
@@ -598,6 +659,38 @@ class PlanIn(_In):
 class PlanUpdate(_In):
     title: str | None = Field(default=None, max_length=200)
     doctor_employee_id: str | None = None
+    note: str | None = Field(default=None, max_length=2000)
+    expires_on: date | None = None
+
+
+class PackageItemIn(_In):
+    service_id: str
+    sessions: int = Field(ge=1, le=50)
+
+
+class PackageIn(_In):
+    code: str = Field(min_length=1, max_length=32)
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    price_vnd: int = Field(ge=0, le=10_000_000_000)
+    valid_days: int | None = Field(default=None, ge=1, le=3650)
+    items: list[PackageItemIn] = Field(min_length=1, max_length=10)
+
+
+class PackageUpdate(_In):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=2000)
+    price_vnd: int | None = Field(default=None, ge=0, le=10_000_000_000)
+    valid_days: int | None = Field(default=None, ge=1, le=3650)
+    is_active: bool | None = None
+    items: list[PackageItemIn] | None = Field(default=None, min_length=1, max_length=10)
+
+
+class PackageSaleIn(_In):
+    branch_id: str
+    customer_id: str
+    package_id: str
+    price_vnd: int | None = Field(default=None, ge=0, le=10_000_000_000, description="Agreed price, if not the list price")
     note: str | None = Field(default=None, max_length=2000)
 
 
@@ -957,3 +1050,34 @@ class LeadIn(_In):
 class PeriodLockIn(_In):
     locked_through: date | None = None
     reason: str | None = Field(default=None, max_length=500)
+class RecallRuleIn(_In):
+    name: str = Field(min_length=1, max_length=200)
+    interval_days: int = Field(default=180, ge=7, le=1095)
+    service_ids: list[str] = Field(min_length=1, max_length=50)
+    suggest_service_id: str | None = None
+    auto_send: bool = False
+    days_before: int = Field(default=7, ge=0, le=60)
+    follow_up_days: int = Field(default=14, ge=0, le=90)
+
+
+class RecallRuleUpdate(_In):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    interval_days: int | None = Field(default=None, ge=7, le=1095)
+    service_ids: list[str] | None = Field(default=None, min_length=1, max_length=50)
+    suggest_service_id: str | None = None
+    auto_send: bool | None = None
+    days_before: int | None = Field(default=None, ge=0, le=60)
+    follow_up_days: int | None = Field(default=None, ge=0, le=90)
+    is_active: bool | None = None
+
+
+class RecallTargetIn(_In):
+    customer_id: str
+    rule_id: str
+
+
+class RecallContactIn(RecallTargetIn):
+    method: str = Field(pattern=r"^(call|desk)$")
+    result: str = Field(max_length=16)
+    note: str | None = Field(default=None, max_length=500)
+    call_back_day: date | None = None

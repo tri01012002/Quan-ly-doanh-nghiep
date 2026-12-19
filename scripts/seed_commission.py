@@ -19,7 +19,8 @@ from sqlalchemy import select  # noqa: E402
 
 from spa import timeutil  # noqa: E402
 from spa.db import SessionLocal  # noqa: E402
-from spa.models import Branch, CommissionRule, Customer, Employee, Membership, Service  # noqa: E402
+from spa.errors import Conflict  # noqa: E402
+from spa.models import Booking, Branch, CommissionRule, Customer, Employee, Membership, Service  # noqa: E402
 from spa.services import bookings, commissions, shifts  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
 
@@ -87,6 +88,43 @@ def add_commission_demo(session, owner, today: date) -> bool:
     return True
 
 
+def add_assistant_demo(session, owner, today: date) -> bool:
+    """A dental assistant and a collaborator with their rates, credited on recent dental visits.
+
+    Skipped if the assistant (code PT01) exists. Bookings in a closed commission month are left alone.
+    """
+    from spa.services import employees
+
+    org = owner.organization_id
+    staff = {e.code: e for e in session.execute(select(Employee).where(Employee.organization_id == org)).scalars()}
+    if "PT01" in staff or "BS01" not in staff:
+        return False
+    branch_id = staff["BS01"].branch_id
+    assistant = employees.create_employee(session, owner, branch_id=branch_id, code="PT01", full_name="Phụ tá Lan",
+                                          department="assistant")
+    collaborator = employees.create_employee(session, owner, branch_id=branch_id, code="CTV01",
+                                             full_name="CTV Khánh", department="collaborator")
+    commissions.set_rule(session, owner, role="assistant", kind="percent", percent=3)
+    commissions.set_rule(session, owner, role="seller", kind="percent", percent=10, employee_id=collaborator.id)
+    care = staff.get("LT01")
+    first = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+    start = datetime(first.year, first.month, first.day, tzinfo=UTC) - timedelta(days=1)
+    dental = session.execute(select(Booking).where(
+        Booking.organization_id == org, Booking.employee_id == staff["BS01"].id, Booking.status == "completed",
+        Booking.start_at >= start).order_by(Booking.start_at)).scalars().all()
+    for n, booking in enumerate(dental):
+        people = {"assistant_employee_id": assistant.id}
+        if booking.sales_employee_id is None and n % 3 == 0:
+            people["sales_employee_id"] = collaborator.id
+        elif booking.sales_employee_id is None and n % 3 == 1 and care is not None:
+            people["sales_employee_id"] = care.id
+        try:
+            bookings.set_people(session, owner, booking.id, **people)
+        except Conflict:
+            session.rollback()  # its month is closed
+    return True
+
+
 def main() -> None:
     session = SessionLocal()
     owner_membership = session.execute(select(Membership).where(Membership.role == "owner")).scalars().first()
@@ -99,6 +137,8 @@ def main() -> None:
         print("Commission rates and last month's bookings added.")
     else:
         print("Commission rates already exist; skipped.")
+    if add_assistant_demo(session, owner, today):
+        print("Assistant and collaborator added to recent dental visits.")
 
 
 if __name__ == "__main__":

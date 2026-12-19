@@ -11,6 +11,7 @@ from spa.schemas.api import (
     ClosingIn,
     DecisionIn,
     InstallmentsIn,
+    PackageSaleIn,
     ItemDone,
     PaymentIn,
     PeriodLockIn,
@@ -24,7 +25,8 @@ from spa.schemas.api import (
     VoidIn,
 )
 from spa.errors import InvalidRequest
-from spa.services import finance, periods, receivables
+from spa.services import finance, packages, periods, receivables
+from spa.tenancy import load_branch
 
 router = APIRouter(prefix="/finance", tags=["finance"])
 
@@ -231,3 +233,16 @@ def receivables_export(start: date, end: date, session: SessionDep, ctx: Context
     text = receivables.export_csv(session, ctx, start_day=start, end_day=end, branch_id=branch_id)
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="phai-thu-{start}-{end}.csv"'})
+@router.post("/packages/sell", status_code=status.HTTP_201_CREATED)
+def sell_package(body: PackageSaleIn, session: SessionDep, ctx: ContextDep) -> dict:
+    """Sell a service package to a customer: it becomes an accepted plan, one line per session."""
+    plan = packages.sell(session, ctx, **body.model_dump())
+    return _plan(session, ctx, plan.id)
+
+
+@router.get("/customers/{customer_id}/sessions")
+def sessions_left(customer_id: str, branch_id: str, session: SessionDep, ctx: ContextDep,
+                  service_id: str | None = None) -> list[dict]:
+    """Package sessions (and plan lines) the customer can still use, per service."""
+    branch = load_branch(session, ctx, branch_id)
+    return packages.sessions_left(session, ctx, customer_id, service_id=service_id, branch_timezone=branch.timezone)

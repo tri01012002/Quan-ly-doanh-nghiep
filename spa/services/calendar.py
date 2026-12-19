@@ -90,9 +90,13 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
                 "channel": b.channel,
                 "price_vnd": b.price_vnd,
                 "charged_vnd": b.charged_vnd,
+                "assistant_employee_id": b.assistant_employee_id,
+                "sales_employee_id": b.sales_employee_id,
                 "version": b.version,
                 "note": b.note,
                 "conversation_id": b.conversation_id,
+                "needs_assignment": b.needs_assignment,
+                "accepted_at": b.accepted_at,
             }
             for b in bookings
         ],

@@ -15,13 +15,14 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token)
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
 
-export async function api(path, { method = 'GET', body, params } = {}) {
+export async function api(path, { method = 'GET', body, params, token: explicitToken } = {}) {
   const url = new URL(`/api/v1${path}`, window.location.origin)
   for (const [key, value] of Object.entries(params || {})) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value)
   }
   const headers = {}
-  const token = getToken()
+  // explicitToken: the short-lived token between the password and the 2FA code (not a session)
+  const token = explicitToken || getToken()
   if (token) headers.Authorization = `Bearer ${token}`
   // A file (Blob) goes as it is, e.g. the attlog file copied off a time clock; anything else as JSON.
   const raw = body instanceof Blob
@@ -34,7 +35,7 @@ export async function api(path, { method = 'GET', body, params } = {}) {
     throw new ApiError(0, 'network', 'Không kết nối được máy chủ')
   }
   const data = res.status === 204 ? null : await res.json().catch(() => null)
-  if (res.status === 401 && token) {
+  if (res.status === 401 && token && !explicitToken) {
     clearToken()
     window.dispatchEvent(new Event('spa:logout'))
   }
@@ -46,8 +47,53 @@ export async function api(path, { method = 'GET', body, params } = {}) {
   return data
 }
 
+const WEAK_PASSWORD = {
+  too_short: 'Mật khẩu cần ít nhất 10 ký tự',
+  too_long: 'Mật khẩu quá dài (tối đa 200 ký tự)',
+  common: 'Mật khẩu này quá phổ biến, dễ bị đoán: chọn mật khẩu khác',
+  repetitive: 'Mật khẩu lặp lại cùng ký tự',
+  sequence: 'Mật khẩu là dãy số liên tiếp, dễ bị đoán',
+  personal: 'Mật khẩu quá giống tên hoặc email',
+}
+
 const MESSAGES = {
   network: 'Không kết nối được máy chủ',
+  chat_not_found: 'Không tìm thấy cuộc trò chuyện, hoặc bạn không còn trong nhóm',
+  chat_self: 'Không nhắn cho chính mình được',
+  chat_group_name: 'Đặt tên nhóm (tối đa 100 ký tự)',
+  chat_group_empty: 'Chọn ít nhất một người vào nhóm',
+  chat_group_too_big: 'Nhóm tối đa 200 người',
+  chat_admin_only: 'Chỉ quản trị viên của nhóm mới sửa được nhóm',
+  chat_not_group: 'Đây là trò chuyện riêng, không phải nhóm',
+  chat_empty: 'Nhập nội dung hoặc đính kèm tệp',
+  chat_too_long: 'Tin nhắn quá dài (tối đa 4.000 ký tự)',
+  message_not_yours: 'Chỉ thu hồi được tin của chính mình',
+  person_not_found: 'Không tìm thấy người này, hoặc tài khoản đã bị khóa',
+  folder_not_found: 'Không tìm thấy thư mục, hoặc bạn không có quyền xem',
+  file_not_found: 'Không tìm thấy tệp, hoặc bạn không có quyền xem',
+  file_missing: 'Tệp không còn trên máy chủ',
+  folder_view_only: 'Bạn chỉ có quyền xem thư mục này',
+  file_view_only: 'Bạn không có quyền sửa hay xóa tệp này',
+  drive_top_forbidden: 'Chỉ chủ spa, quản lý và kế toán tạo được thư mục chung cấp trên cùng',
+  drive_access_forbidden: 'Chỉ chủ spa hoặc người tạo thư mục mới đổi được ai được xem',
+  drive_folder_required: 'Mở một thư mục chung rồi mới tải tệp lên',
+  drive_name: 'Tên cần từ 1 đến 200 ký tự',
+  folder_not_empty: 'Thư mục còn tệp hoặc thư mục con: xóa chúng trước',
+  file_type_blocked: (d) => `Không lưu được loại tệp ${d?.extension || 'này'} (tệp chạy được hoặc trang web có thể chứa mã độc)`,
+  file_too_large: (d) => `Tệp quá lớn, tối đa ${d?.max_mb ?? 25} MB`,
+  file_empty: 'Tệp rỗng',
+  drive_quota_full: 'Dung lượng lưu trữ của spa đã đầy: xóa bớt tệp hoặc tăng DRIVE_QUOTA_MB',
+  too_many_attempts: (d) => `Nhập sai quá nhiều lần. Thử lại sau ${d?.minutes ?? 15} phút, hoặc nhờ chủ spa mở khóa`,
+  weak_password: (d) => WEAK_PASSWORD[d?.reason] || 'Mật khẩu chưa đủ mạnh',
+  wrong_password: 'Mật khẩu hiện tại không đúng',
+  same_password: 'Mật khẩu mới phải khác mật khẩu hiện tại',
+  invalid_mfa_code: 'Mã không đúng hoặc đã dùng. Xem mã mới trên ứng dụng (kiểm tra giờ điện thoại)',
+  mfa_setup_required: 'Cần bật xác thực hai lớp trước khi dùng hệ thống',
+  mfa_required: 'Vai trò của bạn bắt buộc dùng xác thực hai lớp, không tắt được',
+  mfa_already_enabled: 'Xác thực hai lớp đã bật',
+  mfa_not_started: 'Bấm bắt đầu cài đặt trước',
+  mfa_not_enabled: 'Xác thực hai lớp chưa bật',
+  session_ended: 'Phiên đăng nhập đã kết thúc (đổi mật khẩu hoặc đăng xuất mọi thiết bị). Đăng nhập lại',
   invalid_credentials: 'Sai email hoặc mật khẩu',
   role_forbidden: 'Tài khoản của bạn không có quyền làm việc này',
   branch_forbidden: 'Tài khoản của bạn thuộc chi nhánh khác',
@@ -109,7 +155,7 @@ const MESSAGES = {
   recurring_not_found: 'Không tìm thấy khoản chi cố định',
   expense_future: 'Không ghi khoản chi ở ngày tương lai',
   cash_expense_today: 'Tiền mặt chỉ chi trong ngày hôm nay (đã lệch két thì ghi lý do khi chốt)',
-  invalid_period: 'Tháng không hợp lệ',
+  invalid_period: 'Kỳ không hợp lệ (tháng 2026-12 hoặc quý 2026-Q4)',
   petty_cash_only: (d) => `Lễ tân chỉ chi tiền mặt việc nhỏ${d ? ` (tối đa ${Number(d.limit_vnd).toLocaleString('vi-VN')}đ)` : ''}; khoản khác nhờ chủ hoặc kế toán`,
   expense_not_found: 'Không tìm thấy phiếu chi',
   expense_voided: 'Phiếu chi đã hủy rồi',
@@ -171,6 +217,22 @@ const MESSAGES = {
   invalid_branch: 'Chi nhánh không tồn tại hoặc đang tắt',
   note_required: 'Hãy ghi nội dung',
   owner_permissions_fixed: 'Chủ spa luôn có mọi quyền, không sửa được',
+  not_category_lead: 'Bạn không phụ trách hạng mục này',
+  payroll_month_closed: 'Bảng lương tháng này đã chốt: chủ spa cần mở lại trước khi sửa',
+  payroll_month_open: 'Bảng lương tháng này chưa chốt',
+  commission_not_closed: 'Chốt hoa hồng tháng này trước khi chốt bảng lương',
+  pay_terms_missing: (d) => `Chưa nhập mức lương cho: ${(d.employees || []).join(', ')}`,
+  payroll_expense_recorded: (d) => `Đã ghi phiếu chi lương${d.voucher_no ? ` ${d.voucher_no}` : ''}: hủy phiếu chi đó trước`,
+  payroll_nothing_to_record: 'Không có khoản lương nào để ghi chi',
+  salary_required: 'Nhập lương tháng',
+  hourly_rate_required: 'Nhập lương một giờ',
+  invalid_workdays: 'Số công chuẩn từ 20 đến 27',
+  invalid_hours_per_day: 'Số giờ một ngày từ 1 đến 10',
+  invalid_holiday: 'Ngày lễ phải có dạng 2027-01-01',
+  invalid_dependents: 'Số người phụ thuộc từ 0 đến 20',
+  adjustment_note_required: 'Ghi rõ khoản này là gì',
+  employee_other_branch: 'Nhân viên thuộc chi nhánh khác',
+  lead_not_member: 'Tài khoản này không còn hoạt động trong spa',
   invalid_phone: 'Số điện thoại không hợp lệ',
   messaging_window_closed: 'Đã quá 24 giờ từ tin cuối của khách, Messenger không cho gửi. Hãy gọi điện cho khách.',
   ai_disabled: 'Kênh này đang tắt AI',
@@ -219,6 +281,7 @@ const MESSAGES = {
   branch_has_bookings: (d) => `Chi nhánh còn ${d.count ?? ''} lịch hẹn sắp tới: hãy chuyển hoặc hủy trước khi tắt`,
   branch_has_channels: (d) => `Chi nhánh còn ${d.count ?? ''} kênh chat đang bật: hãy tắt hoặc chuyển kênh sang chi nhánh khác trước`,
   charged_by_front_desk: 'Số tiền khách trả do lễ tân / quản lý nhập',
+  assistant_is_performer: 'Phụ tá phải là người khác với người làm dịch vụ',
   not_completed: 'Lịch chưa hoàn thành',
   invalid_amount: 'Số tiền không hợp lệ',
   invalid_percent: 'Phần trăm từ 0 đến 100, tối đa 2 số lẻ',
@@ -269,6 +332,70 @@ const MESSAGES = {
   follow_up_in_past: 'Ngày tái khám đã qua',
   follow_up_closed: 'Lịch tái khám này đã xong hoặc đã hủy',
   follow_up_not_found: 'Không tìm thấy lịch tái khám',
+  invoice_settings_missing: 'Chưa khai báo thông tin hóa đơn: vào Cấu hình → Hóa đơn & thuế',
+  invoice_seller_required: 'Cần tên công ty, mã số thuế và địa chỉ để lập hóa đơn',
+  invalid_tax_code: 'Mã số thuế gồm 10 số, 10 số-3 số (chi nhánh) hoặc 12 số',
+  invalid_series: 'Ký hiệu hóa đơn là 2 chữ in hoa, ví dụ AA',
+  invalid_gateway: 'Cách gửi cơ quan thuế không hợp lệ',
+  invalid_cit_rate: 'Thuế suất TNDN từ 0 đến 50%',
+  invalid_vat_rate: 'Thuế suất GTGT không hợp lệ',
+  invalid_vat_amount: 'Tiền thuế GTGT không được âm hay lớn hơn số tiền',
+  vat_on_receipt: 'Thuế GTGT của hàng nhập ghi ở phiếu nhập kho, không ghi lại khi trả tiền nhà cung cấp',
+  certificate_unreadable: 'Không đọc được chứng thư số: kiểm tra tệp .p12 / .pfx và mật khẩu',
+  certificate_expired: 'Chứng thư số đã hết hạn',
+  certificate_other_company: 'Chứng thư số không mang mã số thuế của công ty',
+  certificate_missing: 'Chưa có chứng thư số để ký: vào Cấu hình → Hóa đơn & thuế',
+  work_already_billed: 'Có dịch vụ đã nằm trong hóa đơn khác: tải lại rồi chọn lại',
+  invoice_no_work: 'Chọn ít nhất một dịch vụ để lập hóa đơn',
+  summary_nothing: 'Ngày này không còn dịch vụ nào chưa lập hóa đơn',
+  summary_future_day: 'Chưa đến ngày này',
+  summary_no_buyer: 'Hóa đơn tổng cuối ngày không ghi người mua',
+  invoice_not_draft: 'Hóa đơn đã ký, không sửa được: dùng Thay thế hoặc Điều chỉnh',
+  invoice_not_issued: 'Hóa đơn chưa ký',
+  invoice_already_issued: 'Hóa đơn đã ký rồi',
+  invoice_not_waiting: 'Hóa đơn không ở trạng thái chờ mã cơ quan thuế',
+  invoice_amount_fixed: 'Chỉ hóa đơn thay thế / điều chỉnh mới sửa được số tiền',
+  correction_pending: 'Đã có một bản thay thế / điều chỉnh đang soạn cho hóa đơn này',
+  correction_reason_required: 'Ghi lý do thay thế / điều chỉnh',
+  agreement_required: 'Người mua là doanh nghiệp: ghi văn bản thỏa thuận với người mua',
+  adjustment_not_replaceable: 'Hóa đơn điều chỉnh không thay thế được: lập điều chỉnh mới cho hóa đơn gốc',
+  invalid_adjustment_line: 'Mỗi dòng điều chỉnh cần nội dung và số tiền khác 0',
+  invalid_authority_code: 'Mã cơ quan thuế gồm 10-64 chữ in hoa, số hoặc gạch ngang',
+  buyer_company_required: 'Có mã số thuế người mua thì cần tên đơn vị',
+  buyer_address_required: 'Người mua là đơn vị thì cần địa chỉ',
+  invalid_id_number: 'Số CCCD gồm 12 số',
+  tax_whole_company_only: 'Thuế tính cho cả công ty: chỉ chủ spa, quản lý hoặc kế toán toàn hệ thống xem được',
+  recall_name_required: 'Đặt tên cho quy tắc nhắc',
+  invalid_recall_days: 'Số ngày không hợp lệ (chu kỳ 7-1095 ngày, nhắc trước 0-60, nhắc lại sau 0-90)',
+  recall_services_required: 'Chọn ít nhất một dịch vụ tính chu kỳ',
+  recall_rule_exists: 'Đã có quy tắc trùng tên',
+  recall_not_due: 'Khách này không còn trong danh sách đến hạn (có thể vừa quay lại)',
+  invalid_recall_result: 'Kết quả liên hệ không hợp lệ',
+  invalid_recall_method: 'Cách liên hệ không hợp lệ',
+  recall_no_consent: 'Khách chưa đồng ý nhận liên hệ: không gửi tin hay gọi mời được (Nghị định 91/2020). Hỏi khách khi họ đến hoặc nhắn tới',
+  recall_outside_hours: (d) => `Chỉ liên hệ từ ${d.hours?.[0] ?? 8}:00 đến ${d.hours?.[1] ?? 20}:00`,
+  recall_call_back_day: 'Chọn ngày gọi lại (từ hôm nay)',
+  recall_zns_not_configured: 'Chưa có mẫu ZNS "Nhắc tái khám": vào Cấu hình → Kênh chat & ZNS',
+  recall_scheduled: 'Khách đã có lịch hẹn sắp tới',
+  recall_stopped: 'Khách đã từ chối hoặc yêu cầu không liên hệ',
+  recall_message_limit: 'Đã gửi đủ 3 tin nhắc cho lần đến hạn này',
+  recall_sent_today: 'Hôm nay khách đã nhận một tin nhắc',
+  invalid_view: 'Chế độ xem không hợp lệ',
+  customer_not_found: 'Không tìm thấy khách, hoặc bạn không có quyền xem khách này',
+  lead_stage: 'Giai đoạn không hợp lệ',
+  lead_assignee: 'Người này không nhận được khách tiềm năng (chỉ lễ tân, telesale, marketing, quản lý, chủ)',
+  lost_reason_required: 'Ghi lý do khách không thành',
+  note_kind: 'Loại ghi chú không hợp lệ',
+  note_body: 'Nhập nội dung ghi chú (tối đa 4000 ký tự)',
+  records_forbidden: 'Chỉ bác sĩ, kỹ thuật viên đã làm cho khách và chủ được ghi hoặc xem hồ sơ dịch vụ',
+  health_consent_required: 'Khách chưa đồng ý lưu thông tin sức khỏe: ghi nhận đồng ý trước (Nghị định 13/2023)',
+  record_title: 'Nhập tiêu đề (tối đa 200 ký tự)',
+  record_category: 'Loại hồ sơ không hợp lệ',
+  record_too_long: 'Nội dung quá dài',
+  record_locked: 'Hồ sơ đã khóa (chỉ người ghi sửa được trong 24 giờ). Ghi hồ sơ mới để đính chính',
+  record_file_type: 'Chỉ nhận ảnh (JPG, PNG, WEBP, HEIC) hoặc PDF',
+  record_chart: 'Phiếu chưa hợp lệ: kiểm tra lại răng, thang đau hoặc mức độ đã chọn',
+  report_range: 'Chọn khoảng tối đa 1 năm, ngày bắt đầu trước ngày kết thúc',
   timezone_locked: 'Chi nhánh đã có ca làm hoặc lịch hẹn nên không đổi được múi giờ (giờ đã nhập sẽ bị lệch)',
 }
 
@@ -278,6 +405,58 @@ export function errorText(error) {
     return (typeof text === 'function' ? text(error.details || {}) : text) || error.message
   }
   return String(error?.message || error)
+}
+
+/** A text document from the API (signed XML, printable invoice page) with the login token. */
+export async function apiText(path) {
+  const res = await fetch(new URL(`/api/v1${path}`, window.location.origin), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    throw new ApiError(res.status, data?.error?.code || `http_${res.status}`, data?.error?.message || res.statusText)
+  }
+  return res.text()
+}
+
+/** A file from the API (a document, a chat attachment) with the login token, as a Blob. */
+export async function apiBlob(path) {
+  const res = await fetch(new URL(`/api/v1${path}`, window.location.origin), {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    throw new ApiError(res.status, data?.error?.code || `http_${res.status}`, data?.error?.message || res.statusText)
+  }
+  return res.blob()
+}
+
+/** Downloads a stored file under its own name (`preview`: open images and PDFs in a new tab instead). */
+export async function openFile(file, { preview = false } = {}) {
+  const blob = await apiBlob(`/drive/files/${file.id}/content`)
+  const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: file.content_type }))
+  if (preview) {
+    window.open(url, '_blank', 'noopener')
+  } else {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = file.name
+    link.click()
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
+export const fileSize = (bytes) => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB`
+  : bytes >= 1024 ? `${Math.round(bytes / 1024)} KB` : `${bytes} B`
+
+/** Saves text as a file in the browser's downloads. */
+export function saveText(text, name, type = 'application/xml') {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export const newIdempotencyKey = (prefix = 'ui') => `${prefix}-${crypto.randomUUID()}`

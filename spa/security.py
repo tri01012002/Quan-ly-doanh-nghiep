@@ -34,12 +34,17 @@ def verify_password(password: str, stored_hash: str) -> bool:
     return hmac.compare_digest(digest.hex(), hash_hex)
 
 
-def issue_token(user_id: str) -> str:
+def issue_token(user_id: str, *, version: int = 0, purpose: str = "access", minutes: int | None = None) -> str:
+    """A signed token. ``ver`` must match the user's token_version (raised to end every session); ``purpose``
+    is "access" (normal use), "mfa" (password checked, waiting for the 2FA code) or "mfa_setup" (may only set
+    up two-step login)."""
     now = datetime.now(UTC)
     payload = {
         "sub": user_id,
         "iat": now,
-        "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        "exp": now + timedelta(minutes=minutes or settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+        "ver": version,
+        "purpose": purpose,
     }
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 

@@ -9,13 +9,14 @@ import {
   CASHIER_ROLES, dmy, ITEM_STATUS, MANAGER_ROLES, METHODS, MoneyInput, PLAN_STATUS, PLANNER_ROLES, Tile,
 } from './common.jsx'
 import { PaymentDialog, ReceiptDialog, VoidDialog } from './PaymentDialogs.jsx'
-import { InstallmentsDialog, ItemDoneDialog, PlanDialog } from './PlanDialogs.jsx'
+import { InstallmentsDialog, ItemDoneDialog, PlanDialog, SellPackageDialog } from './PlanDialogs.jsx'
 import { QUOTE_STATE, QuoteVersionDialog, Quotes, SendQuoteDialog } from './QuoteViews.jsx'
 import { RECEIVABLE_ROLES, Receivables } from './Receivables.jsx'
 import { PERIOD_ROLES, PeriodLock } from './PeriodLock.jsx'
 import { RefundRequestTable, Refunds, useRefundDecision } from './RefundViews.jsx'
 import { ExpenseDialog } from '../stock/ExpenseDialog.jsx'
 import { LabOrderDialog } from '../stock/StockDialogs.jsx'
+import { CustomerInvoiceDialog } from '../invoices/InvoiceDialogs.jsx'
 import { LAB_STATUS, qty } from '../stock/common.js'
 
 const VIEWS = [
@@ -442,7 +443,9 @@ function Account({ me, branch, customerId, onReceipt }) {
         <div className="flex flex-wrap gap-2">
           {cashier && <Button variant="primary" onClick={() => setDialog({ type: 'pay' })}>Thu tiền</Button>}
           {cashier && data.paid_vnd > 0 && <Button variant="danger" onClick={() => setDialog({ type: 'refund' })}>Đề nghị hoàn tiền</Button>}
+          {['owner', 'manager', 'receptionist'].includes(me.role) && <Button onClick={() => setDialog({ type: 'package' })}>+ Bán gói</Button>}
           {planner && <Button onClick={() => setDialog({ type: 'plan' })}>+ Kế hoạch điều trị</Button>}
+          {cashier && <Button onClick={() => setDialog({ type: 'invoice' })}>Xuất hóa đơn</Button>}
         </div>
       </Card>
       <ErrorBanner error={actError} />
@@ -465,7 +468,8 @@ function Account({ me, branch, customerId, onReceipt }) {
                   onPay={() => setDialog({ type: 'pay', planId: p.id })}
                   onDone={(item) => setDialog({ type: 'done', item })}
                   onCancelItem={(item) => act(`/finance/plan-items/${item.id}/cancel`)}
-                  onUndo={(item) => act(`/finance/plan-items/${item.id}/undo`)} />
+                  onUndo={(item) => act(`/finance/plan-items/${item.id}/undo`)}
+                  onExtend={() => setDialog({ type: 'expiry', plan: p })} />
       ))}
 
       <ClinicalExtras branch={branch} customer={c} planner={planner} />
@@ -511,7 +515,11 @@ function Account({ me, branch, customerId, onReceipt }) {
       {dialog?.type === 'refund' && <PaymentDialog refund branch={branch} customer={c} plans={data.plans} onClose={close} onSaved={saved} />}
       {dialog?.type === 'send' && <SendQuoteDialog plan={dialog.plan} tz={tz} onClose={close} onSaved={saved} />}
       {dialog?.type === 'version' && <QuoteVersionDialog planId={dialog.plan.id} version={dialog.version} tz={tz} onClose={close} />}
+      {dialog?.type === 'invoice' && <CustomerInvoiceDialog branch={branch} customer={c} onClose={close}
+                                                           onSaved={(inv) => { window.location.hash = `#/invoices/${inv.id}` }} />}
       {dialog?.type === 'plan' && <PlanDialog branch={branch} customer={c} me={me} onClose={close} onSaved={saved} />}
+      {dialog?.type === 'package' && <SellPackageDialog branch={branch} customer={c} me={me} onClose={close} onSaved={saved} />}
+      {dialog?.type === 'expiry' && <ExpiryDialog plan={dialog.plan} onClose={close} onSaved={saved} />}
       {dialog?.type === 'schedule' && <InstallmentsDialog plan={dialog.plan} today={todayIn(tz)} onClose={close} onSaved={saved} />}
       {dialog?.type === 'done' && <ItemDoneDialog item={dialog.item} visits={visits} branch={branch} onClose={close} onSaved={saved} />}
       {dialog?.type === 'cancel' && <CancelPlan plan={dialog.plan} onClose={close} onSaved={saved} />}
@@ -519,17 +527,35 @@ function Account({ me, branch, customerId, onReceipt }) {
   )
 }
 
-function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onSend, onVersion, onCancel, onSchedule, onPay, onDone, onCancelItem, onUndo }) {
+/** Sessions of a package per service: how many are left out of how many. */
+function packageSessions(items) {
+  const by = new Map()
+  for (const i of items) {
+    if (i.status === 'cancelled') continue
+    const row = by.get(i.service_id) || { name: i.service_name, total: 0, done: 0 }
+    row.total += 1
+    if (i.status === 'done') row.done += 1
+    by.set(i.service_id, row)
+  }
+  return [...by.values()]
+}
+
+function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onSend, onVersion, onCancel, onSchedule, onPay, onDone, onCancelItem, onUndo, onExtend }) {
   const status = p.status === 'draft' || p.quote_state === 'declined' ? QUOTE_STATE[p.quote_state] : PLAN_STATUS[p.status]
   const open = ['draft', 'accepted'].includes(p.status)
   const today = todayIn(tz)
+  const isPackage = Boolean(p.package_id)
+  const expired = p.expires_on && p.expires_on < today && p.status === 'accepted'
+  const [showLines, setShowLines] = useState(!isPackage)
   return (
     <Card>
       <div className="flex flex-wrap items-start gap-3 border-b border-slate-100 px-4 py-3">
         <div className="mr-auto">
           <div className="flex items-center gap-2">
             <h3 className="font-medium text-slate-900">{p.title}</h3>
-            <Badge className={status.badge}>{status.label}</Badge>
+            {isPackage && <Badge className="bg-amber-50 text-amber-800">Gói</Badge>}
+            <Badge className={status.badge}>{isPackage && p.status === 'accepted' ? 'Đang dùng' : status.label}</Badge>
+            {expired && <Badge className="bg-rose-50 text-rose-700">Hết hạn</Badge>}
           </div>
           <div className="text-xs text-slate-500">
             {p.doctor_name && `Phụ trách ${p.doctor_name} · `}Lập {fmtDateTime(p.created_at, tz)}
@@ -538,6 +564,7 @@ function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onSend, on
             {p.valid_until && p.status === 'draft' && p.sent_at && ` · hiệu lực đến ${dmy(p.valid_until)}`}
             {p.accepted_version && ` · chốt theo bản ${p.accepted_version}`}
             {p.cancel_reason && ` · ${p.quote_state === 'declined' ? 'Lý do' : 'Dừng'}: ${p.cancel_reason}`}
+            {p.expires_on && ` · Hạn dùng đến ${dmy(p.expires_on)}`}
           </div>
           {p.versions.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1 text-xs">
@@ -555,6 +582,7 @@ function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onSend, on
           {p.status === 'draft' && planner && !p.sent_at && <Button variant="primary" onClick={onSend}>{p.version > 1 ? `Gửi lại bản ${p.version}` : 'Gửi báo giá'}</Button>}
           {p.status === 'draft' && planner && <Button variant="success" onClick={onAccept}>Khách đồng ý</Button>}
           {['accepted', 'completed'].includes(p.status) && cashier && p.remaining_vnd > 0 && <Button variant="primary" onClick={onPay}>Thu cho kế hoạch</Button>}
+          {isPackage && p.expires_on && p.status === 'accepted' && manager && <Button onClick={onExtend}>Gia hạn</Button>}
           {open && (planner || cashier) && <Button onClick={onSchedule}>{p.installments.length ? 'Sửa lịch trả góp' : 'Lịch trả góp'}</Button>}
           {open && (p.status === 'draft' ? planner : manager) && <Button variant="danger" onClick={onCancel}>{p.status === 'draft' ? 'Khách không làm' : 'Dừng điều trị'}</Button>}
         </div>
@@ -567,7 +595,19 @@ function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onSend, on
         <Fig label="Quá hạn" value={p.overdue_vnd ? vnd(p.overdue_vnd) : '–'} tone={p.overdue_vnd ? 'text-rose-700' : ''} />
       </div>
       {p.schedule_mismatch && <p className="px-4 pb-2 text-xs text-amber-700">Lịch trả góp không còn khớp giá trị kế hoạch (đã thêm / bớt dòng): sửa lại lịch.</p>}
-      <div className="overflow-x-auto">
+      {isPackage && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-4 py-3 text-sm">
+          {packageSessions(p.items).map((r) => (
+            <span key={r.name} className="rounded-md bg-slate-50 px-2 py-1 ring-1 ring-slate-200">
+              {r.name}: <span className="font-semibold">còn {r.total - r.done}</span>/{r.total} buổi
+            </span>
+          ))}
+          <button type="button" className="ml-auto text-xs text-indigo-600 hover:underline" onClick={() => setShowLines(!showLines)}>
+            {showLines ? 'Ẩn từng buổi' : 'Xem từng buổi'}
+          </button>
+        </div>
+      )}
+      {showLines && <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr><Th>Dịch vụ</Th><Th>Răng</Th><Th className="text-right">SL</Th><Th className="text-right">Đơn giá</Th><Th className="text-right">Giảm</Th><Th className="text-right">Thành tiền</Th><Th>Trạng thái</Th><Th /></tr></thead>
           <tbody className="divide-y divide-slate-100">
@@ -592,7 +632,7 @@ function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onSend, on
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
       {p.installments.length > 0 && (
         <div className="border-t border-slate-100 px-4 py-3">
           <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">Lịch trả góp</div>
@@ -617,6 +657,25 @@ function Fig({ label, value, tone = '' }) {
       <div className="text-xs text-slate-500">{label}</div>
       <div className={`font-medium tabular-nums ${tone || 'text-slate-900'}`}>{value}</div>
     </div>
+  )
+}
+
+function ExpiryDialog({ plan, onClose, onSaved }) {
+  const [day, setDay] = useState(plan.expires_on || '')
+  const { busy, error, run } = useAction()
+  const save = () => run(async () => {
+    await api(`/finance/plans/${plan.id}`, { method: 'PATCH', body: { expires_on: day || null } })
+    onSaved()
+  })
+  return (
+    <Modal title={`Gia hạn gói · ${plan.title}`} onClose={onClose}
+           footer={<><Button variant="ghost" onClick={onClose}>Thôi</Button>
+             <Button variant="primary" disabled={busy} onClick={save}>Lưu</Button></>}>
+      <Field label="Dùng được đến hết ngày" hint="Để trống: không hạn">
+        <input type="date" className={inputClass} value={day} onChange={(e) => setDay(e.target.value)} />
+      </Field>
+      <ErrorBanner error={error} />
+    </Modal>
   )
 }
 

@@ -28,12 +28,20 @@ const FOLLOW_UP_FIELDS = {
   customer_name: 'Tên khách', record_title: 'Tên hồ sơ (liệu trình)', due_date: 'Ngày tái khám (16/12/2026)',
   branch_name: 'Tên chi nhánh', branch_address: 'Địa chỉ chi nhánh', branch_phone: 'Số điện thoại chi nhánh', record_code: 'Mã hồ sơ',
 }
+const RECALL_FIELDS = {
+  customer_name: 'Tên khách', last_service: 'Dịch vụ lần trước', last_visit_date: 'Ngày làm lần trước', due_date: 'Ngày đến hạn',
+  suggest_service: 'Dịch vụ mời làm', branch_name: 'Tên chi nhánh', branch_phone: 'Hotline chi nhánh', branch_address: 'Địa chỉ chi nhánh',
+}
 // ZNS templates the spa registers with Zalo, and what each parameter can be filled with.
 const TEMPLATES = {
+  recall: {
+    label: 'Nhắc tái khám', fields: RECALL_FIELDS,
+    hint: 'Chỉ gửi cho khách đã đồng ý nhận tin, từ 8:00 đến 20:00. Đây là tin mời quay lại nên mẫu cần có cách từ chối nhận tin (ví dụ "nhắn TUCHOI để ngừng nhận"). Để trống thì không gửi.',
+  },
   day_before: { label: 'Nhắc trước 1 ngày', fields: BOOKING_FIELDS, hint: 'Để trống thì không gửi nhắc lịch này.' },
   two_hours: { label: 'Nhắc trước 2 giờ', fields: BOOKING_FIELDS, hint: 'Để trống thì không gửi nhắc lịch này.' },
   follow_up: {
-    label: 'Nhắc tái khám', fields: FOLLOW_UP_FIELDS,
+    label: 'Nhắc lịch tái khám (Hồ sơ)', fields: FOLLOW_UP_FIELDS,
     hint: 'Gửi trước ngày tái khám 1 ngày (hẹn ở Hồ sơ → Tái khám), một lần mỗi ngày hẹn; đổi ngày thì nhắc lại, tạm dừng thì không nhắc. Để trống thì không nhắc.',
   },
   feedback: {
@@ -170,7 +178,7 @@ function NewChannelDialog({ branch, onClose, onSaved }) {
         </select>
       </Field>
       <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">{kind.help}</p>
-      <Field label="Tên hiển thị"><input className={inputClass} value={form.display_name} onChange={set('display_name')} placeholder="VD: Fanpage Spa Hoa Mộc" /></Field>
+      <Field label="Tên hiển thị"><input className={inputClass} value={form.display_name} onChange={set('display_name')} placeholder="VD: Fanpage Danama" /></Field>
       {kind.idLabel && <Field label={kind.idLabel}><input className={inputClass} value={form.external_id} onChange={set('external_id')} /></Field>}
       {kind.tokenLabel && (
         <Field label={kind.tokenLabel} hint="Lưu trên máy chủ, không hiển thị lại. Có thể nhập sau.">

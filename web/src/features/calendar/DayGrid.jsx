@@ -188,12 +188,16 @@ export default function DayGrid({ data, day, tz, rates, showCancelled, selectedI
                     className={`absolute left-1 right-1 overflow-hidden rounded-md text-left ${b.status === 'cancelled' ? 'z-0 opacity-70' : 'z-[1]'} ${selectedId === b.id ? 'ring-2 ring-indigo-500 ring-offset-1' : ''} ${movable ? 'cursor-grab touch-none active:cursor-grabbing' : ''} ${dragging ? 'opacity-40' : ''}`}
                     style={{ top, height: main + Math.max(0, y(be) - y(e)) }}
                     title={movable ? 'Bấm để xem, kéo để đổi giờ / đổi người' : undefined}
-                    aria-label={`${hhmm(s)} ${b.customer_name}, ${b.service_name}, ${status.label}`}
+                    aria-label={`${hhmm(s)} ${b.customer_name}, ${b.service_name}, ${status.label}${b.needs_assignment ? ', chờ chốt người' : ''}${b.accepted_at ? ', đã nhận việc' : ''}`}
                   >
                     <div className={`border-l-4 px-1.5 py-1 text-[11px] leading-tight ${status.block}`} style={{ height: main }}>
                       <div className="flex items-center justify-between gap-1 font-semibold">
                         <span>{hhmm(s)}–{hhmm(e)}</span>
-                        {b.conversation_id && <span className="rounded bg-indigo-600 px-1 text-[9px] font-bold text-white">AI</span>}
+                        <span className="flex gap-0.5">
+                          {b.needs_assignment && <span className="rounded bg-violet-600 px-1 text-[9px] font-bold text-white" title="Chờ trưởng hạng mục chốt người">Chờ chốt</span>}
+                          {b.accepted_at && ['confirmed', 'checked_in'].includes(b.status) && <span className="text-emerald-700" title="Người làm đã nhận việc">✓</span>}
+                          {b.conversation_id && <span className="rounded bg-indigo-600 px-1 text-[9px] font-bold text-white">AI</span>}
+                        </span>
                       </div>
                       <div className="truncate font-medium">{b.customer_name}</div>
                       {main > 40 && <div className="truncate opacity-80">{b.service_name}</div>}

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Response, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.models import Booking
-from spa.schemas.api import BookingIn, BookingOut, CancelIn, ChargedIn, CompleteIn, RescheduleIn, SlotOut, VersionIn
+from spa.schemas.api import BookingIn, BookingOut, BookingPeopleIn, CancelIn, ChargedIn, CompleteIn, RescheduleIn, SlotOut, VersionIn
 from spa.services import bookings
 
 router = APIRouter(tags=["bookings"])
@@ -86,7 +86,15 @@ def check_in(booking_id: str, session: SessionDep, ctx: ContextDep):
 @router.post("/bookings/{booking_id}/complete", response_model=BookingOut)
 def complete(booking_id: str, session: SessionDep, ctx: ContextDep, body: CompleteIn | None = None):
     """Service done. Send ``charged_vnd`` when the customer paid something other than the list price."""
-    return _out(bookings.complete(session, ctx, booking_id, charged_vnd=body.charged_vnd if body else None))
+    people = body.model_dump(include={"assistant_employee_id", "sales_employee_id"} & body.model_fields_set) if body else {}
+    return _out(bookings.complete(session, ctx, booking_id, charged_vnd=body.charged_vnd if body else None,
+                                  plan_item_id=body.plan_item_id if body else None, **people))
+
+
+@router.post("/bookings/{booking_id}/people", response_model=BookingOut)
+def set_people(booking_id: str, body: BookingPeopleIn, session: SessionDep, ctx: ContextDep):
+    """Record the assistant and the customer care / collaborator credited on a booking (commission)."""
+    return _out(bookings.set_people(session, ctx, booking_id, **body.model_dump(exclude_unset=True)))
 
 
 @router.post("/bookings/{booking_id}/charged", response_model=BookingOut)

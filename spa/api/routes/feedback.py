@@ -5,10 +5,12 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, Response
 
-from spa.api.deps import ContextDep, SessionDep
+from spa import ratelimit
+from spa.api.deps import ContextDep, SessionDep, client_ip
+from spa.errors import NotFound
 from spa.schemas.api import FeedbackIn, FollowUpIn
 from spa.services import feedback
 
@@ -25,13 +27,24 @@ HEADERS = {"Content-Security-Policy": CSP, "Cache-Control": "no-store", "Referre
 
 
 @router.get("/public/feedback/{token}")
-def public_view(token: str, session: SessionDep) -> dict:
-    return feedback.public_view(session, token)
+def public_view(token: str, session: SessionDep, request: Request) -> dict:
+    return _guarded(request, lambda: feedback.public_view(session, token))
 
 
 @router.post("/public/feedback/{token}")
-def submit(token: str, body: FeedbackIn, session: SessionDep) -> dict:
-    return feedback.submit(session, token, [r.model_dump() for r in body.ratings])
+def submit(token: str, body: FeedbackIn, session: SessionDep, request: Request) -> dict:
+    return _guarded(request, lambda: feedback.submit(session, token, [r.model_dump() for r in body.ratings]))
+
+
+def _guarded(request: Request, call):
+    """Unknown tokens count against the visitor's address (429 after too many)."""
+    ip = client_ip(request)
+    ratelimit.feedback_lookup.check(ip)
+    try:
+        return call()
+    except NotFound:
+        ratelimit.feedback_lookup.miss(ip)
+        raise
 
 
 @router.get("/feedback/summary")

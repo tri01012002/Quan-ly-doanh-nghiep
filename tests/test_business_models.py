@@ -11,7 +11,7 @@ from spa.errors import DomainError
 from spa.models import Booking
 from spa.services import bookings, business_models, catalog, employees, records, setup, shifts
 from tests.conftest import vn
-from tests.test_crm import API, client, spa  # noqa: F401  (fixtures)
+from tests.test_crm_classification import API, client, spa  # noqa: F401  (fixtures)
 
 
 def _code(fn):

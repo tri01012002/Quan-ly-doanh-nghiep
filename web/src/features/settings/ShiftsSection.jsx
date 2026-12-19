@@ -33,7 +33,8 @@ function isoAt(day, minutes, tz) {
 const fmtDate = (day) => day.slice(8, 10) + '/' + day.slice(5, 7)
 
 export default function ShiftsSection({ me, branch }) {
-  const canEdit = canEditSettings(me)
+  // Shifts are the one settings screen managers change too (their branch's staff).
+  const canEdit = canEditSettings(me) || me.role === 'manager'
   const tz = branch.timezone
   const [week, setWeek] = useState(() => mondayOf(todayIn(tz)))
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week])

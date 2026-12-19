@@ -60,18 +60,22 @@ def main() -> None:
 
     svc = {
         "facial": catalog.create_service(session, owner, code="FACIAL", name="Chăm sóc da chuyên sâu", category="spa",
+                                         description="Làm sạch sâu, tẩy tế bào chết, đắp mặt nạ và massage mặt, giúp da sáng mịn.",
                                          duration_minutes=60, buffer_minutes=15, price_vnd=500_000,
                                          resource_types=["room"]),
         "laser": catalog.create_service(session, owner, code="LASER", name="Triệt lông laser nách",
-                                        category="aesthetic", duration_minutes=30, price_vnd=1_200_000,
+                                        category="aesthetic", description="Công nghệ laser Diode, nhẹ nhàng, hạn chế lông mọc lại.",
+                                        duration_minutes=30, price_vnd=1_200_000,
                                         resource_types=["room", "laser_machine"]),
         "massage": catalog.create_service(session, owner, code="MASSAGE", name="Massage body thảo dược",
-                                          category="spa", duration_minutes=90, buffer_minutes=15, price_vnd=650_000,
+                                          category="massage", description="Massage toàn thân với túi thảo dược ấm, giảm mỏi cơ.", duration_minutes=90, buffer_minutes=15, price_vnd=650_000,
                                           resource_types=["room"]),
         "whitening": catalog.create_service(session, owner, code="WHITEN", name="Tẩy trắng răng", category="dental",
+                                            description="Tẩy trắng tại phòng khám bằng đèn chuyên dụng, răng trắng sáng sau một buổi.",
                                             duration_minutes=60, buffer_minutes=15, price_vnd=2_500_000,
                                             resource_types=["dental_chair"]),
         "scaling": catalog.create_service(session, owner, code="SCALE", name="Lấy cao răng", category="dental",
+                                          description="Lấy sạch cao răng, đánh bóng, giúp nướu khỏe và hơi thở thơm mát.",
                                           duration_minutes=30, buffer_minutes=10, price_vnd=300_000,
                                           resource_types=["dental_chair"]),
     }
@@ -98,11 +102,8 @@ def main() -> None:
         ("quanly@spa.demo", "Quản lý Hà", "manager", branch, None),
         ("letan@spa.demo", "Thảo", "receptionist", branch, "Thảo"),
         ("hoa@spa.demo", "Hoa", "technician", branch, "Hoa"),
-        ("mai@spa.demo", "Mai", "technician", branch, "Mai"),
-        ("ngoc@spa.demo", "Ngọc (trưởng massage)", "technician", branch, "Ngọc"),
         ("bacsi@spa.demo", "BS. Minh", "doctor", branch, "BS. Minh"),
-        ("ketoan@spa.demo", "Phương (kế toán trưởng)", "accountant", None, None),
-    ]:
+    ]:  # mai@, ngoc@ and ketoan@ come with their employees and payroll in scripts/seed_roles.py
         accounts[email] = setup.create_staff_account(
             session, owner, email=email, full_name=full_name, password=PASSWORD, role=role, branch_id=branch_id,
             employee_id=staff[employee].id if employee else None)
@@ -246,6 +247,21 @@ def main() -> None:
     from scripts.seed_invoices import add_invoice_demo
 
     add_invoice_demo(session, owner, today)  # invoice settings, a test certificate, the last days' invoices
+    from scripts.seed_recalls import add_recall_demo
+
+    add_recall_demo(session, owner, today)  # recall rules, customers due for their 6-month check-up
+    from scripts.seed_commission import add_assistant_demo
+
+    add_assistant_demo(session, owner, today)  # dental assistant and collaborator on recent dental visits
+    from scripts.seed_roles import add_roles_demo
+
+    add_roles_demo(session, owner, today)  # department heads, more staff logins, customer app on, payroll month
+    from scripts.seed_workspace import add_workspace_demo
+
+    add_workspace_demo(session, owner, today)  # staff chats and shared documents
+    from scripts.seed_crm import add_crm_demo
+
+    add_crm_demo(session, owner, today)  # leads at every stage, notes, a dentist login, service records
     from scripts.seed_records import add_records_demo
 
     add_records_demo(session, owner, today)  # service records per business model, follow-ups (Hồ sơ tab)
@@ -259,7 +275,7 @@ def main() -> None:
         ("Phan Thị Kim Ngân", "0901234571", "facebook", "Massage cổ vai gáy", "new", "normal", None, None),
         ("Lý Văn Tài", "0901234572", "tiktok", "Tẩy trắng răng", "contacted", "potential", reception_id, None),
         ("Mai Thanh Hương", "0901234573", "zalo", "Triệt lông nách", "follow_up", "potential", reception_id, 0),
-        ("Đặng Quốc Việt", "0901234574", "google", "Lấy cao răng", "declined", "normal", None, None),
+        ("Đỗ Quốc Việt", "0901234574", "google", "Lấy cao răng", "declined", "normal", None, None),
         ("Trương Bảo Ngọc", "0901234575", "referral", "Gói massage VIP", "follow_up", "vip", reception_id, 2),
     ]
     for name, phone, source, interest, status, tier, assignee, follow_days in leads:

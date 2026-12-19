@@ -1,0 +1,83 @@
+# Production: docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+# Only Caddy publishes ports (80, 443). PostgreSQL is on a network with no route to the Internet at all; the API
+# and jobs publish no port (they still reach Zalo, Meta, the LLM and the call centre outbound).
+# Fill .env first (see .env.example: SECRET_KEY, DATA_ENCRYPTION_KEYS, POSTGRES_PASSWORD, BACKUP_ENCRYPTION_KEY,
+# SPA_DOMAIN, ALLOWED_ORIGINS, PUBLIC_BASE_URL).
+
+x-app: &app
+  build: .
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    ENVIRONMENT: production
+    DATABASE_URL: postgresql+psycopg://spa:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/spa
+  volumes:
+    - spa_storage:/app/storage
+  networks: [backend, app]
+  depends_on:
+    postgres:
+      condition: service_healthy
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+services:
+  caddy:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SPA_DOMAIN: ${SPA_DOMAIN:?set SPA_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [app]
+    depends_on: [api]
+
+  api:
+    <<: *app
+
+  jobs:
+    <<: *app
+    command: ["python", "-m", "spa.jobs"]
+
+  backup:
+    <<: *app
+    # Nightly encrypted dump at 02:00 (server time), kept BACKUP_KEEP_DAYS; copy BACKUP_COPY_DIR off this server.
+    command: ["python", "scripts/backup.py", "--daily-at", "02:00"]
+    volumes:
+      - spa_storage:/app/storage:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: spa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: spa
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - spa_pg:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spa -d spa"]
+      interval: 10s
+      retries: 6
+
+networks:
+  backend:
+    internal: true   # database only: no route to or from the Internet
+  app: {}            # Caddy -> API, and the API's outbound calls; no published ports except Caddy's
+
+volumes:
+  spa_pg:
+  spa_storage:
+  caddy_data:
+  caddy_config:

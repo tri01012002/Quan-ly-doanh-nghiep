@@ -23,14 +23,14 @@ from sqlalchemy import select  # noqa: E402
 
 from spa import timeutil  # noqa: E402
 from spa.db import SessionLocal  # noqa: E402
-from spa.models import Branch, Customer, Employee, Membership, ServiceRecord, User  # noqa: E402
+from spa.models import Branch, Customer, Employee, Membership, CareRecord, User  # noqa: E402
 from spa.services import records  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
 
 
 def add_records_demo(session, owner, today: date) -> bool:
     org = owner.organization_id
-    if session.execute(select(ServiceRecord.id).where(ServiceRecord.organization_id == org)).first():
+    if session.execute(select(CareRecord.id).where(CareRecord.organization_id == org)).first():
         return False
     branch = session.execute(select(Branch).where(Branch.organization_id == org).order_by(Branch.created_at)).scalars().first()
     tz = timeutil.zone(branch.timezone)

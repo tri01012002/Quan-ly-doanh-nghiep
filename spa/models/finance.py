@@ -49,6 +49,11 @@ class TreatmentPlan(Base):
     sent_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     valid_until: Mapped[date | None] = mapped_column(Date)
     accepted_version: Mapped[int | None] = mapped_column(Integer)
+    # Set when the plan is a sold service package (gói dịch vụ). No database foreign key, like
+    # shifts.leave_request_id: adding one means rebuilding a table others point at on SQLite.
+    package_id: Mapped[str | None] = mapped_column(String(36))
+    # Last day its sessions can be used (packages with a validity); None: no limit.
+    expires_on: Mapped[date | None] = mapped_column(Date)
 
     __table_args__ = (
         CheckConstraint("status IN ('draft','accepted','completed','cancelled')", name="ck_treatment_plans_status"),

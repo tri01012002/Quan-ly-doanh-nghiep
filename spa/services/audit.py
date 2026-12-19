@@ -22,10 +22,12 @@ from sqlalchemy.orm import Session
 from spa.db import new_id
 from spa.models import (
     AttendanceDevice,
+    ServicePackage,
     Branch,
     CallAccount,
     CallAgent,
     CallScript,
+    CategoryLead,
     Certification,
     ChannelAccount,
     CommissionPeriod,
@@ -37,6 +39,9 @@ from spa.models import (
     RefundRequest,
     BusinessModelConfig,
     TreatmentPlan,
+    EmployeePay,
+    PayrollPeriod,
+    PayrollSetting,
     ReportRecipient,
     Employee,
     KnowledgeArticle,
@@ -45,19 +50,23 @@ from spa.models import (
     Resource,
     RolePermission,
     InvoiceSetting,
+    RecallRule,
     Service,
     Shift,
     User,
 )
+from spa.models.catalog import CATEGORY_LABELS
 from spa.tenancy import MANAGERS, TenantContext
 
 _ACTOR = "audit_actor"
 # Bookkeeping a device updates on every request: not a configuration change.
 DEVICE_STATUS = {"last_seen_at", "last_seen_ip", "rejected_count", "last_rejected_ip", "attlog_stamp"}
-SKIP = {"id", "organization_id", "created_at", "updated_at", "scope_key", "last_activity_at"} | DEVICE_STATUS
+# Login bookkeeping changed by the user themself on every sign-in: not a configuration change.
+LOGIN_STATUS = {"mfa_last_step", "token_version", "password_changed_at"}
+SKIP = {"id", "organization_id", "created_at", "updated_at", "scope_key", "last_activity_at"} | DEVICE_STATUS | LOGIN_STATUS
 SECRET = {"password_hash": "password", "access_token": "access_token", "signing_secret": "signing_secret",
           "api_key_secret": "api_key_secret", "webhook_key": "webhook_key", "certificate_p12": "certificate",
-          "certificate_password": "certificate_password"}
+          "certificate_password": "certificate_password", "mfa_secret": "mfa_secret"}
 CHANGED = "(đã đổi)"
 
 # entity type shown in the log -> model
@@ -65,6 +74,7 @@ TRACKED: dict[type, str] = {
     Organization: "organization",
     Branch: "branch",
     Service: "service",
+    ServicePackage: "service_package",
     Resource: "resource",
     Employee: "employee",
     Certification: "certification",
@@ -88,9 +98,16 @@ TRACKED: dict[type, str] = {
     RefundRequest: "refund_request",
     BusinessModelConfig: "business_model",
     TreatmentPlan: "quote",
+    RecallRule: "recall_rule",
+    CategoryLead: "category_lead",
+    EmployeePay: "employee_pay",
+    PayrollSetting: "payroll_settings",
+    PayrollPeriod: "payroll_month",
 }
+# Pay is confidential: only the owner sees these changes in the log.
+OWNER_ONLY_TYPES = ("employee_pay", "payroll_settings", "payroll_month")
 # Changes a branch-limited manager may see besides their own branch's: shared by all branches.
-SHARED_TYPES = ("organization", "service", "knowledge", "invoice_settings", "permission")
+SHARED_TYPES = ("organization", "service", "service_package", "knowledge", "invoice_settings", "recall_rule", "permission")
 
 
 def set_actor(session: Session, ctx: TenantContext) -> None:
@@ -153,6 +170,11 @@ def _label(session: Session, obj) -> str:
     if isinstance(obj, DeviceUser):
         employee = session.get(Employee, obj.employee_id)
         return f"Mã máy chấm công {obj.pin} · {employee.full_name if employee else '?'}"
+    if isinstance(obj, CategoryLead):
+        user = session.get(User, obj.user_id)
+        return f"Trưởng hạng mục {CATEGORY_LABELS.get(obj.category, obj.category)} · {user.full_name if user else '?'}"
+    if isinstance(obj, RecallRule):
+        return f"Nhắc tái khám · {obj.name}"
     if isinstance(obj, InvoiceSetting):
         return f"Hóa đơn & thuế · {obj.legal_name}"
     if isinstance(obj, RolePermission):
@@ -172,6 +194,14 @@ def _label(session: Session, obj) -> str:
     if isinstance(obj, TreatmentPlan):
         customer = session.get(Customer, obj.customer_id)
         return f"Báo giá «{obj.title}» · {customer.full_name if customer else '?'}"
+    if isinstance(obj, EmployeePay):
+        employee = session.get(Employee, obj.employee_id)
+        return f"Lương · {employee.full_name if employee else '?'}"
+    if isinstance(obj, PayrollSetting):
+        return "Cài đặt tính lương"
+    if isinstance(obj, PayrollPeriod):
+        year, month = obj.month.split("-")
+        return f"Bảng lương tháng {month}/{year}"
     if isinstance(obj, CommissionPeriod):
         year, month = obj.month.split("-")
         return f"Hoa hồng tháng {month}/{year}"
@@ -288,6 +318,8 @@ def list_changes(session: Session, ctx: TenantContext, *, entity_type: str | Non
     query = select(ConfigChange).where(ConfigChange.organization_id == ctx.organization_id)
     if ctx.branch_id:
         query = query.where((ConfigChange.branch_id == ctx.branch_id) | ConfigChange.entity_type.in_(SHARED_TYPES))
+    if ctx.role != "owner":
+        query = query.where(ConfigChange.entity_type.not_in(OWNER_ONLY_TYPES))
     if entity_type:
         query = query.where(ConfigChange.entity_type == entity_type)
     if entity_id:

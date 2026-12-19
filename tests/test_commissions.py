@@ -177,7 +177,7 @@ def test_rate_validation_and_who_may_change_rates(world):
     second = setup.create_branch(w.session, w.owner, name="Quận 3", timezone="Asia/Ho_Chi_Minh", address=None,
                                  phone=None)
     user = setup.create_staff_account(w.session, w.owner, email="m3@spa.test", full_name="QL Q3",
-                                      password="password123", role="manager", branch_id=second.id,
+                                      password="Spa-test-pass-26", role="manager", branch_id=second.id,
                                       employee_id=None)
     branch_manager = resolve_context(w.session, user.id, None)
     with pytest.raises(Forbidden):
@@ -222,3 +222,61 @@ def test_commission_over_http(world, clock):
         bookings.check_in(w.session, w.owner, other.id)
         res = client.post(f"{API}/bookings/{other.id}/complete", headers=owner)
         assert res.status_code == 200 and res.json()["charged_vnd"] is None
+        # Assistant and customer care / collaborator credited on the booking.
+        mai, tuan = w.employees["Mai"].id, w.employees["Tuấn"].id
+        res = client.post(f"{API}/bookings/{booking.id}/people", headers=owner,
+                          json={"assistant_employee_id": tuan, "sales_employee_id": tuan})
+        assert res.status_code == 200 and res.json()["assistant_employee_id"] == tuan, res.text
+        res = client.post(f"{API}/bookings/{booking.id}/people", headers=owner, json={"assistant_employee_id": None})
+        assert res.json()["assistant_employee_id"] is None and res.json()["sales_employee_id"] == tuan  # left out: kept
+        res = client.post(f"{API}/bookings/{other.id}/people", headers=owner, json={"assistant_employee_id": mai})
+        assert res.status_code == 422 and res.json()["error"]["code"] == "assistant_is_performer"
+
+
+def test_assistant_and_customer_care_earn_and_come_off_the_service_profit(world, clock):
+    from spa.services import profit
+
+    w = world
+    s, o = w.session, w.owner
+    commissions.set_rule(s, o, role="performer", kind="percent", percent=10)
+    commissions.set_rule(s, o, role="assistant", kind="percent", percent=3)
+    commissions.set_rule(s, o, role="seller", kind="fixed", amount_vnd=20_000)
+    hoa, mai, lan, tuan = (w.employees[n] for n in ("Hoa", "Mai", "Lan", "Tuấn"))
+    tech = w.ctx_for("technician", hoa)
+    reception = w.ctx_for("receptionist", lan)
+    first = _book(w, vn(9), 0, employee_id=hoa.id)
+    second = _book(w, vn(11), 1, employee_id=hoa.id)
+    clock.set(vn(12, 30))
+    bookings.check_in(s, o, first.id)
+    bookings.check_in(s, o, second.id)
+    with pytest.raises(InvalidRequest) as err:
+        bookings.complete(s, reception, first.id, assistant_employee_id=hoa.id)  # the performer is not their own assistant
+    assert err.value.code == "assistant_is_performer"
+    s.rollback()
+    bookings.complete(s, reception, first.id, charged_vnd=400_000, assistant_employee_id=mai.id,
+                      sales_employee_id=tuan.id)
+    # The performer completing their own booking cannot credit others: the front desk records it afterwards.
+    bookings.complete(s, tech, second.id, assistant_employee_id=mai.id)
+    assert second.assistant_employee_id is None
+    bookings.set_people(s, reception, second.id, assistant_employee_id=mai.id)
+    with pytest.raises(Forbidden):
+        bookings.set_people(s, tech, second.id, sales_employee_id=tuan.id)
+    events = [e.event_type for e in s.execute(select(BookingEvent).where(BookingEvent.booking_id == second.id)).scalars()]
+    assert "people" in events
+
+    report = commissions.statement(s, o, branch_id=w.branch_id, month=MONTH)
+    people = {e["full_name"]: e for e in report["employees"]}
+    assert people["Mai"]["assistant_vnd"] == 12_000 + 15_000 and people["Mai"]["assisted"] == 2  # 3% of 400k and 500k
+    assert people["Tuấn"]["seller_vnd"] == 20_000
+    assert people["Hoa"]["performer_vnd"] == 40_000 + 50_000
+    assert report["total_vnd"] == 90_000 + 27_000 + 20_000
+
+    # Real profit of the service = price − materials − lab − doctor/technician − assistant − customer care.
+    result = profit.report(s, o, w.branch_id, vn(9).date(), vn(9).date())
+    facial = next(r for r in result["services"] if r["service_id"] == w.facial.id)
+    assert (facial["commission_performer_vnd"], facial["commission_assistant_vnd"],
+            facial["commission_seller_vnd"]) == (90_000, 27_000, 20_000)
+    assert facial["gross_profit_vnd"] == (facial["revenue_vnd"] - facial["materials_vnd"] - facial["lab_vnd"]
+                                          - 90_000 - 27_000 - 20_000)
+    assert (result["commission_performer_vnd"], result["commission_assistant_vnd"],
+            result["commission_seller_vnd"]) == (90_000, 27_000, 20_000)

@@ -1,4 +1,4 @@
-import { CUSTOMER_SOURCES } from '../../lib/labels.js'
+import { CUSTOMER_SOURCES, servicesByCategory } from '../../lib/labels.js'
 import { useEffect, useRef, useState } from 'react'
 
 import { api, ApiError, errorText, newIdempotencyKey } from '../../lib/api.js'
@@ -142,6 +142,14 @@ export default function NewBookingDialog({ data, day, tz, branch, initial, onClo
       .then(setSlots).catch(() => setSlots([]))
   }, [serviceId, day, branch.id, customer?.id])
 
+  const [sessions, setSessions] = useState([])
+  useEffect(() => {
+    setSessions([])
+    if (!serviceId || !customer?.id) return
+    api(`/finance/customers/${customer.id}/sessions`, { params: { branch_id: branch.id, service_id: serviceId } })
+      .then(setSessions).catch(() => setSessions([]))
+  }, [serviceId, customer?.id, branch.id])
+
   const service = services.find((s) => s.id === serviceId)
   const suggestions = (slots || []).filter((s) => !employeeId || s.employees.some((e) => e.id === employeeId))
 
@@ -179,12 +187,27 @@ export default function NewBookingDialog({ data, day, tz, branch, initial, onClo
       <Field label="Dịch vụ">
         <select className={inputClass} value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
           <option value="">— Chọn dịch vụ —</option>
-          {services.map((s) => (
-            <option key={s.id} value={s.id}>{s.name} · {s.duration_minutes} phút · {vnd(s.price_vnd)}</option>
+          {servicesByCategory(services).map(([label, list]) => (
+            <optgroup key={label} label={label}>
+              {list.map((s) => (
+                <option key={s.id} value={s.id}>{s.name} · {s.duration_minutes} phút · {vnd(s.price_vnd)}</option>
+              ))}
+            </optgroup>
           ))}
         </select>
       </Field>
       <Field label="Khách hàng"><CustomerPicker value={customer} onChange={setCustomer} /></Field>
+      {sessions.length > 0 && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {sessions.map((s) => (
+            <div key={s.plan_id}>
+              Khách còn <span className="font-semibold">{s.left}/{s.total} buổi</span> trong {s.is_package ? 'gói' : 'kế hoạch'} “{s.title}”
+              {s.expires_on && <span className={s.expired ? 'text-rose-700' : ''}> · {s.expired ? 'đã hết hạn' : 'hạn'} {s.expires_on.split('-').reverse().join('/')}</span>}
+            </div>
+          ))}
+          <div className="text-xs">Khi hoàn thành lịch sẽ trừ một buổi, khách không trả thêm.</div>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Giờ bắt đầu">
           <input type="time" step={900} className={inputClass} value={time} onChange={(e) => setTime(e.target.value)} />

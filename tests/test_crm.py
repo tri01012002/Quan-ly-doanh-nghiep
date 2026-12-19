@@ -1,269 +1,185 @@
-"""CRM acceptance group 1 (test case sheet, Điều 2.2–2.3): duplicate branches, customer validation,
-classification and hand-over with care history, role permissions (view / edit / assign / contact / export),
-branch scope, locked accounts and moving an account to another branch."""
+"""Customer 360 and leads: stages move with bookings, who sees what, service records under consent, sources report."""
 
 from __future__ import annotations
 
-import pytest
-from fastapi.testclient import TestClient
+from datetime import date, timedelta
 
-from spa.main import create_app
+import pytest
+from sqlalchemy import text
+
+from spa.config import get_settings
+from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
+from spa.services import bookings, crm, finance
 from tests.conftest import vn
 
-API = "/api/v1"
+
+@pytest.fixture(autouse=True)
+def _drive_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "DRIVE_DIR", str(tmp_path / "drive"))
 
 
-@pytest.fixture
-def client(engine, clock):
-    with TestClient(create_app()) as client:
-        yield client
+def _book(w, customer, employee=None, hour=10):
+    booking, _ = bookings.create_booking(
+        w.session, w.owner, branch_id=w.branch_id, customer_id=customer.id, service_id=w.facial.id,
+        start_at=vn(hour), idempotency_key=w.key(), employee_id=employee.id if employee else None)
+    return booking
 
 
-def auth(token: str) -> dict:
-    return {"Authorization": f"Bearer {token}"}
+def test_lead_stages_follow_contacts_and_bookings(world, clock):
+    s, owner = world.session, world.owner
+    sale = world.ctx_for("telesale", world.employees["Tuấn"])
+    lead = world.customers[0]
+    assert crm.profile(s, sale, lead.id)["stage"] == "new"
+
+    # A logged call moves a new lead to "contacted" and records when.
+    out = crm.add_note(s, sale, lead.id, kind="call", body="Khách hỏi giá triệt lông, hẹn gọi lại",
+                       follow_up_at=vn(9, day=15))
+    assert out["stage"] == "contacted" and out["last_activity_at"] is not None
+    assert crm.pipeline(s, sale)["stages"]["contacted"] == 1
+    crm.update_lead(s, sale, lead.id, assigned_user_id=sale.user_id, interest="Triệt lông nách", stage="consulting")
+    mine = crm.list_customers(s, sale, assigned="me")
+    assert [r["id"] for r in mine["items"]] == [lead.id]
+
+    # Due call-backs: not yet today, then on the day.
+    assert crm.list_customers(s, sale, follow_up="due")["total"] == 0
+    clock.advance(days=1)
+    assert crm.list_customers(s, sale, follow_up="due")["items"][0]["follow_up_due"] is True
+
+    # Lost needs a reason; a booking brings the lead back; finishing the visit makes them a customer.
+    with pytest.raises(InvalidRequest):
+        crm.update_lead(s, sale, lead.id, stage="lost")
+    crm.update_lead(s, sale, lead.id, stage="lost", lost_reason="Giá cao")
+    assert crm.profile(s, sale, lead.id)["lost_reason"] == "Giá cao"
+    clock.set(vn(7))
+    booking = _book(world, lead)
+    assert crm.profile(s, sale, lead.id)["stage"] == "booked"
+    assert crm.profile(s, sale, lead.id)["temperature"] == "hot"         # an upcoming booking
+    bookings.check_in(s, owner, booking.id)
+    bookings.complete(s, owner, booking.id)
+    profile = crm.profile(s, sale, lead.id)
+    assert profile["stage"] == "customer" and profile["visits"] == 1 and profile["temperature"] is None
+
+    # The timeline tells the story, newest first, with who did what.
+    kinds = [i["kind"] for i in crm.timeline(s, sale, lead.id)]
+    assert "booking" in kinds and kinds.count("note") >= 4
+    texts = [i["detail"] for i in crm.timeline(s, sale, lead.id) if i["kind"] == "note"]
+    assert any("Không thành" in t and "Giá cao" in t for t in texts)
+
+    # Only people who work leads can be given one.
+    hoa = world.ctx_for("technician", world.employees["Hoa"])
+    with pytest.raises(InvalidRequest):
+        crm.update_lead(s, sale, lead.id, assigned_user_id=hoa.user_id)
 
 
-def login(client, email: str, password: str = "password123") -> dict:
-    res = client.post(f"{API}/auth/login", json={"email": email, "password": password})
-    assert res.status_code == 200, res.text
-    return auth(res.json()["access_token"])
+def test_temperature_explains_itself(world):
+    s, owner = world.session, world.owner
+    warm = world.customers[1]
+    crm.update_lead(s, owner, warm.id, stage="consulting", interest="Niềng răng")
+    row = crm.profile(s, owner, warm.id)
+    assert row["temperature"] == "warm" and "Đang được tư vấn" in row["reasons"]
+    cold = crm.profile(s, owner, world.customers[2].id)
+    assert cold["temperature"] == "cold"
+    assert crm.list_customers(s, owner, temperature="warm")["items"][0]["id"] == warm.id
 
 
-@pytest.fixture
-def spa(client):
-    res = client.post(f"{API}/setup/bootstrap", json={
-        "organization_name": "Danama", "branch_name": "Hải Châu", "owner_email": "owner@spa.test",
-        "owner_name": "Chủ spa", "owner_password": "password123"})
-    branch1 = res.json()["branch_id"]
-    owner = login(client, "owner@spa.test")
-    client.patch(f"{API}/branches/{branch1}", headers=owner, json={"address": "274 đường 2 tháng 9, Đà Nẵng"})
-    branch2 = client.post(f"{API}/branches", headers=owner, json={"name": "Sơn Trà", "address": "12 Ngô Quyền"}).json()["id"]
+def test_who_sees_customers(world):
+    s, owner = world.session, world.owner
+    customer = world.customers[0]
+    hoa = world.ctx_for("technician", world.employees["Hoa"])
+    mai = world.ctx_for("technician", world.employees["Mai"])
+    accountant = world.ctx_for("accountant")
+    receptionist = world.ctx_for("receptionist", world.employees["Lan"])
 
-    def account(email, name, role, branch_id=None):
-        res = client.post(f"{API}/staff-accounts", headers=owner, json={
-            "email": email, "full_name": name, "password": "password123", "role": role, "branch_id": branch_id})
-        assert res.status_code == 201, res.text
-        return res.json()["id"], login(client, email)
+    for ctx in (hoa, accountant):
+        with pytest.raises(Forbidden):
+            crm.list_customers(s, ctx)
+    with pytest.raises(NotFound):
+        crm.profile(s, hoa, customer.id)
 
-    s = {"owner": owner, "b1": branch1, "b2": branch2}
-    s["manager_id"], s["manager"] = account("ql@spa.test", "Quản lý Hà", "manager")
-    s["reception_id"], s["reception"] = account("letan@spa.test", "Thảo", "receptionist", branch1)
-    s["reception2_id"], s["reception2"] = account("letan2@spa.test", "Vy", "receptionist", branch2)
-    s["telesale_id"], s["telesale"] = account("ts@spa.test", "Tuấn", "telesale")
-    s["tech_id"], s["tech"] = account("ktv@spa.test", "Hoa", "technician", branch1)
-    s["marketing_id"], s["marketing"] = account("mkt@spa.test", "Linh", "marketing")
-    s["assistant_id"], s["assistant"] = account("phuta@spa.test", "Nam", "assistant", branch1)
-    return s
-
-
-def new_customer(client, headers, **fields):
-    body = {"full_name": "Nguyễn Thị Ngọc", "phone": "0912345678", "source": "facebook", **fields}
-    res = client.post(f"{API}/customers", headers=headers, json=body)
-    assert res.status_code == 201, res.text
-    return res.json()
+    _book(world, customer, world.employees["Hoa"])
+    seen = crm.profile(s, hoa, customer.id)                       # served them: a limited view
+    assert seen["full_view"] is False and "****" in seen["phone"] and seen["notes"] is None
+    assert all(i["kind"] in ("booking", "rating", "note", "record") for i in crm.timeline(s, hoa, customer.id))
+    with pytest.raises(Forbidden):
+        crm.update_lead(s, hoa, customer.id, stage="consulting")
+    with pytest.raises(NotFound):
+        crm.profile(s, mai, customer.id)
+    assert crm.profile(s, receptionist, customer.id)["phone"] == customer.phone
+    with pytest.raises(NotFound):
+        crm.profile(s, owner, "missing")
 
 
-# ---- TC-002-02 / TC-002-12: duplicate branch name or address
-def test_duplicate_branch_name_or_address_is_refused(client, spa):
-    owner = spa["owner"]
-    for body, code in [({"name": "hai chau"}, "branch_name_exists"),
-                       ({"name": "CN mới", "address": "274 Đường 2 Tháng 9 - Đà Nẵng"}, "branch_address_exists")]:
-        res = client.post(f"{API}/branches", headers=owner, json=body)
-        assert res.status_code == 409 and res.json()["error"]["code"] == code, res.text
-        assert res.json()["error"]["details"]["name"] == "Hải Châu"
-    res = client.patch(f"{API}/branches/{spa['b2']}", headers=owner, json={"name": "HẢI CHÂU"})
-    assert res.json()["error"]["code"] == "branch_name_exists"
-    # Saving a branch with its own name again is fine.
-    assert client.patch(f"{API}/branches/{spa['b2']}", headers=owner, json={"name": "Sơn Trà"}).status_code == 200
-    assert len(client.get(f"{API}/branches", headers=owner).json()) == 2
+def test_service_records_need_consent_and_clinical_staff(world, clock, engine):
+    s, owner = world.session, world.owner
+    customer = world.customers[0]
+    hoa = world.ctx_for("technician", world.employees["Hoa"])
+    receptionist = world.ctx_for("receptionist", world.employees["Lan"])
+    booking = _book(world, customer, world.employees["Hoa"])
+
+    with pytest.raises(Conflict) as err:
+        crm.create_record(s, hoa, customer.id, title="Chăm sóc da lần 1", booking_id=booking.id)
+    assert err.value.code == "health_consent_required"
+    with pytest.raises(Forbidden):
+        crm.update_lead(s, world.ctx_for("telesale"), customer.id, health_consent=True)
+    crm.update_lead(s, receptionist, customer.id, health_consent=True)
+
+    record = crm.create_record(s, hoa, customer.id, title="Chăm sóc da lần 1", booking_id=booking.id,
+                               findings="Da dầu, mụn ẩn vùng trán", treatment="Làm sạch sâu, đắp mặt nạ",
+                               advice="Tránh nắng 3 ngày")
+    assert record["category"] == "aesthetic" and record["employee_name"] == "Hoa" and record["editable"]
+    # Health data is encrypted in the database.
+    with engine.connect() as conn:
+        raw = conn.execute(text("SELECT findings FROM service_records")).scalar()
+    assert raw.startswith("enc1:") and "mụn" not in raw
+
+    with pytest.raises(Forbidden):
+        crm.list_records(s, receptionist, customer.id)
+    assert crm.profile(s, receptionist, customer.id)["can_read_records"] is False
+    assert crm.list_records(s, owner, customer.id)[0]["findings"] == "Da dầu, mụn ẩn vùng trán"
+    with pytest.raises(Forbidden):
+        crm.create_record(s, world.ctx_for("manager"), customer.id, title="Ghi thêm")
+
+    # Photos and PDFs only; read back through the record's access check.
+    f = crm.add_record_file(s, hoa, record["id"], name="truoc-khi-lam.jpg", data=b"\xff\xd8\xff fake jpeg")
+    assert f["content_type"] == "image/jpeg"
+    with pytest.raises(InvalidRequest):
+        crm.add_record_file(s, hoa, record["id"], name="x.html", data=b"<script>")
+    path, _ = crm.record_file(s, owner, f["id"])
+    assert path.read_bytes().startswith(b"\xff\xd8")
+    with pytest.raises(NotFound):
+        crm.record_file(s, receptionist, f["id"])
+
+    # Only the author, only for a day; then corrections are new records.
+    with pytest.raises(Forbidden):
+        crm.update_record(s, owner, record["id"], advice="Khác")
+    crm.update_record(s, hoa, record["id"], advice="Tránh nắng 5 ngày")
+    clock.advance(hours=25)
+    with pytest.raises(Forbidden):
+        crm.update_record(s, hoa, record["id"], advice="Sửa lại")
+    with pytest.raises(Forbidden):
+        crm.add_record_file(s, hoa, record["id"], name="sau.jpg", data=b"\xff\xd8\xff")
+    assert any(i["kind"] == "record" for i in crm.timeline(s, owner, customer.id))
 
 
-# ---- TC-002-16: format checks
-@pytest.mark.parametrize("fields,code", [
-    ({"phone": "09123"}, "invalid_phone"),
-    ({"email": "ngoc@"}, "invalid_email"),
-    ({"date_of_birth": "2999-01-01"}, "invalid_date_of_birth"),
-    ({"full_name": "   "}, "name_required"),
-    ({"lead_status": "hot"}, "invalid_lead_status"),
-])
-def test_customer_fields_are_validated(client, spa, fields, code):
-    body = {"full_name": "Ngọc", "phone": "0912345678", **fields}
-    res = client.post(f"{API}/customers", headers=spa["reception"], json=body)
-    assert res.status_code == 422 and res.json()["error"]["code"] == code, res.text
-    assert client.get(f"{API}/customers", headers=spa["owner"]).json() == []
+def test_sources_report(world, clock):
+    s, owner = world.session, world.owner
+    zalo = world.customers[0]
+    zalo.source = "zalo"
+    s.commit()
+    booking = _book(world, zalo)
+    bookings.check_in(s, owner, booking.id)
+    bookings.complete(s, owner, booking.id)
+    finance.record_payment(s, owner, branch_id=world.branch_id, customer_id=zalo.id, amount_vnd=500_000, method="cash")
+    crm.update_lead(s, owner, world.customers[1].id, stage="lost", lost_reason="Ở xa")
 
-
-# ---- TC-002-04: duplicate customer warning carries who it is
-def test_duplicate_phone_reports_existing_customer(client, spa):
-    first = new_customer(client, spa["reception"])
-    res = client.post(f"{API}/customers", headers=spa["telesale"],
-                      json={"full_name": "Ngọc", "phone": "+84 912 345 678"})
-    error = res.json()["error"]
-    assert res.status_code == 409 and error["code"] == "customer_exists"
-    assert error["details"]["customer_id"] == first["id"]
-    assert error["details"]["full_name"] == "Nguyễn Thị Ngọc"
-    assert error["details"]["phone"] == "091****678"
-
-
-# ---- TC-002-05 / TC-002-17: classification, hand-over, care history, edit history
-def test_classify_assign_and_history(client, spa):
-    customer = new_customer(client, spa["telesale"], interest="Massage cổ vai gáy", notes="Khách hỏi giá qua fanpage")
-    assert customer["lead_status"] == "new" and customer["branch_id"] is None
-    cid = customer["id"]
-    # Telesale calls: the status moves to "contacted" and a call-back date is set.
-    res = client.post(f"{API}/customers/{cid}/activities", headers=spa["telesale"], json={
-        "kind": "call", "body": "Khách hẹn cuối tuần gọi lại", "lead_status": "follow_up",
-        "next_follow_up_on": "2026-12-14"})
-    assert res.status_code == 201, res.text
-    # Telesale cannot hand the customer to someone else (needs customers.assign)...
-    res = client.patch(f"{API}/customers/{cid}", headers=spa["telesale"], json={"assigned_user_id": spa["reception_id"]})
-    assert res.status_code == 403 and res.json()["error"]["code"] == "permission_denied"
-    # ...the receptionist can, and can set a tier and branch.
-    res = client.patch(f"{API}/customers/{cid}", headers=spa["manager"], json={
-        "assigned_user_id": spa["telesale_id"], "tier": "vip", "branch_id": spa["b1"], "phone": "0987654321"})
-    assert res.status_code == 200, res.text
-    body = res.json()
-    assert (body["assigned_name"], body["tier"], body["branch_name"]) == ("Tuấn", "vip", "Hải Châu")
-
-    history = client.get(f"{API}/customers/{cid}/activities", headers=spa["telesale"]).json()
-    texts = [(h["kind"], h["body"], h["actor_name"]) for h in history]
-    assert ("note", "Khách hỏi giá qua fanpage", "Tuấn") in texts  # the note typed at creation is shown
-    assert ("call", "Khách hẹn cuối tuần gọi lại", "Tuấn") in texts
-    assert ("status", "Trạng thái: Mới → Cần gọi lại", "Tuấn") in texts
-    assert ("assign", "Người phụ trách: chưa có → Tuấn", "Quản lý Hà") in texts
-    assert ("tier", "Phân loại: Thường → VIP", "Quản lý Hà") in texts
-
-    changes = client.get(f"{API}/customers/{cid}/changes", headers=spa["manager"]).json()
-    phone_change = next(f for c in changes for f in c["fields"] if f["field"] == "phone")
-    assert (phone_change["before"], phone_change["after"]) == ("0912345678", "0987654321")
-    assert changes[0]["actor_name"] == "Quản lý Hà"
-
-    # Filters: by status, by owner, and "due a call back" (follow-up date is today).
-    assert [c["id"] for c in client.get(f"{API}/customers", headers=spa["telesale"],
-                                        params={"lead_status": "follow_up"}).json()] == [cid]
-    assert [c["id"] for c in client.get(f"{API}/customers", headers=spa["telesale"],
-                                        params={"assigned": "me"}).json()] == [cid]
-    summary = client.get(f"{API}/customers/summary", headers=spa["telesale"]).json()
-    assert summary["by_status"]["follow_up"] == 1 and summary["follow_up_due"] == 1
-
-
-def test_booking_moves_the_customer_forward(client, spa, session):
-    from spa.services import bookings, catalog, customers, employees, shifts
-    from spa.tenancy import resolve_context
-    from spa.models import User
-
-    owner_user = session.query(User).filter_by(email="owner@spa.test").one()
-    owner = resolve_context(session, owner_user.id, None)
-    service = catalog.create_service(session, owner, code="MS", name="Massage", category="spa",
-                                     duration_minutes=60, buffer_minutes=0, price_vnd=300_000, resource_types=[])
-    emp = employees.create_employee(session, owner, branch_id=spa["b2"], code="K1", full_name="Mai",
-                                    department="technician")
-    employees.set_skills(session, owner, emp.id, [(service.id, 2)])
-    shifts.create_shifts(session, owner, [{"employee_id": emp.id, "start_at": vn(9), "end_at": vn(17)}])
-    customer = customers.create_customer(session, owner, full_name="Khách A", phone="0900000001")
-    booking, _ = bookings.create_booking(session, owner, branch_id=spa["b2"], service_id=service.id,
-                                         customer_id=customer.id, start_at=vn(10), idempotency_key="k-1")
-    session.refresh(customer)
-    assert (customer.lead_status, customer.branch_id) == ("booked", spa["b2"])
-    bookings.check_in(session, owner, booking.id)
-    bookings.complete(session, owner, booking.id)
-    session.refresh(customer)
-    assert customer.lead_status == "customer"
-
-
-# ---- TC-002-18: search with or without accents, part of a name or phone
-def test_search_ignores_accents(client, spa):
-    new_customer(client, spa["reception"])
-    new_customer(client, spa["reception"], full_name="Trần Văn Đức", phone="0911222333")
-    for q, expected in [("ngoc", ["Nguyễn Thị Ngọc"]), ("Ngọc", ["Nguyễn Thị Ngọc"]), ("duc", ["Trần Văn Đức"]),
-                        ("thi ng", ["Nguyễn Thị Ngọc"]), ("222", ["Trần Văn Đức"]), ("0912345678", ["Nguyễn Thị Ngọc"])]:
-        names = [c["full_name"] for c in client.get(f"{API}/customers", headers=spa["owner"], params={"q": q}).json()]
-        assert names == expected, q
-
-
-# ---- TC-002-03 / TC-002-15 / TC-002-20: permissions and branch scope, enforced by the API
-def test_roles_contact_masking_and_export(client, spa):
-    cid = new_customer(client, spa["reception"], email="ngoc@example.com", notes="Dị ứng tinh dầu")["id"]
-    # Technician: can see the record, but not contact details, and cannot edit.
-    seen = client.get(f"{API}/customers/{cid}", headers=spa["tech"]).json()
-    assert seen["phone"] == "091****678" and seen["email"] is None and seen["notes"] is None and seen["contact_hidden"]
-    listed = client.get(f"{API}/customers", headers=spa["tech"]).json()
-    assert listed[0]["phone"] == "091****678"
-    notes = client.get(f"{API}/customers/{cid}/activities", headers=spa["tech"]).json()
-    assert "Dị ứng" not in notes[0]["body"]
-    res = client.patch(f"{API}/customers/{cid}", headers=spa["tech"], json={"full_name": "x"})
-    assert res.status_code == 403 and res.json()["error"]["code"] == "permission_denied"
-
-    # Export: manager yes, marketing no, even calling the URL directly.
-    res = client.get(f"{API}/customers/export", headers=spa["manager"])
-    assert res.status_code == 200 and res.headers["content-type"].startswith("text/csv")
-    assert "0912345678" in res.content.decode("utf-8-sig")
-    assert client.get(f"{API}/customers/export", headers=spa["marketing"]).status_code == 403
-    assert client.get(f"{API}/customers/export").status_code == 401
-
-    # The owner withdraws export from managers and gives contact details to technicians.
-    res = client.put(f"{API}/permissions", headers=spa["owner"], json=[
-        {"permission": "customers.export", "role": "manager", "allowed": False},
-        {"permission": "customers.contact", "role": "technician", "allowed": True}])
-    assert res.status_code == 200, res.text
-    assert client.get(f"{API}/customers/export", headers=spa["manager"]).status_code == 403
-    assert client.get(f"{API}/customers/{cid}", headers=spa["tech"]).json()["phone"] == "0912345678"
-    assert "customers.contact" in client.get(f"{API}/auth/me", headers=spa["tech"]).json()["permissions"]
-    # Managers see the matrix but cannot change it; the owner's own permissions are fixed.
-    assert client.get(f"{API}/permissions", headers=spa["manager"]).status_code == 200
-    assert client.put(f"{API}/permissions", headers=spa["manager"], json=[]).status_code == 403
-    res = client.put(f"{API}/permissions", headers=spa["owner"],
-                     json=[{"permission": "customers.view", "role": "owner", "allowed": False}])
-    assert res.json()["error"]["code"] == "owner_permissions_fixed"
-    # Every change is in the change log.
-    log = client.get(f"{API}/config-changes", headers=spa["owner"], params={"entity_type": "permission"}).json()
-    assert len(log) == 2
-    matrix = client.post(f"{API}/permissions/reset", headers=spa["owner"]).json()
-    export = next(p for p in matrix["permissions"] if p["key"] == "customers.export")
-    assert export["roles"]["manager"] is True
-
-
-def test_branch_limited_accounts_do_not_see_other_branches(client, spa):
-    mine = new_customer(client, spa["reception"])  # created by a branch-1 account: branch 1
-    assert mine["branch_id"] == spa["b1"]
-    other = new_customer(client, spa["reception2"], full_name="Lê Văn Bình", phone="0933444555")
-    assert other["branch_id"] == spa["b2"]
-
-    names = [c["full_name"] for c in client.get(f"{API}/customers", headers=spa["reception"]).json()]
-    assert names == ["Nguyễn Thị Ngọc"]
-    # Opening, editing or reading the history of the other branch's customer: not found, nothing leaks.
-    for method, url, body in [("get", f"/customers/{other['id']}", None),
-                              ("patch", f"/customers/{other['id']}", {"full_name": "x"}),
-                              ("get", f"/customers/{other['id']}/activities", None)]:
-        res = client.request(method, f"{API}{url}", headers=spa["reception"], json=body)
-        assert res.status_code == 404, (url, res.text)
-    # A returning customer of the other branch can still be found by their full phone number, masked.
-    found = client.get(f"{API}/customers", headers=spa["reception"], params={"q": "0933444555"}).json()
-    assert [(c["full_name"], c["phone"]) for c in found] == [("Lê Văn Bình", "093****555")]
-    # Accounts not limited to a branch see both.
-    assert len(client.get(f"{API}/customers", headers=spa["manager"]).json()) == 2
-
-
-# ---- TC-002-13 / TC-002-14: moving an account, locking an account
-def test_branch_move_and_lock_take_effect_immediately(client, spa):
-    other = new_customer(client, spa["reception2"], full_name="Lê Văn Bình", phone="0933444555")
-    token = spa["reception"]
-    assert client.get(f"{API}/customers/{other['id']}", headers=token).status_code == 404
-    res = client.patch(f"{API}/staff-accounts/{spa['reception_id']}", headers=spa["owner"], json={"branch_id": spa["b2"]})
-    assert res.status_code == 200, res.text
-    # Same token, next request: the new branch applies and the old one is gone.
-    assert client.get(f"{API}/customers/{other['id']}", headers=token).status_code == 200
-    assert client.get(f"{API}/auth/me", headers=token).json()["branch_id"] == spa["b2"]
-
-    client.patch(f"{API}/staff-accounts/{spa['reception_id']}", headers=spa["owner"], json={"active": False})
-    assert client.get(f"{API}/customers", headers=token).status_code in (401, 403)  # open session stops working
-    assert client.post(f"{API}/auth/login", json={"email": "letan@spa.test", "password": "password123"}).status_code \
-        in (401, 403)
-    # The account's history stays.
-    assert client.get(f"{API}/customers/{other['id']}", headers=spa["owner"]).status_code == 200
-
-
-def test_assistant_role_exists(client, spa):
-    me = client.get(f"{API}/auth/me", headers=spa["assistant"]).json()
-    assert me["role"] == "assistant" and "customers.view" in me["permissions"]
-    assert "customers.edit" not in me["permissions"]
+    report = crm.source_report(s, owner, start_day=date(2026, 12, 1), end_day=date(2026, 12, 31))
+    by = {r["source"]: r for r in report["sources"]}
+    assert by["zalo"] == {**by["zalo"], "new": 1, "booked": 1, "came": 1, "revenue_vnd": 500_000, "came_pct": 100}
+    assert by["facebook"]["new"] == 4 and by["facebook"]["lost"] == 1 and by["facebook"]["open"] == 3
+    assert report["totals"]["new"] == 5 and report["lost_reasons"] == [{"reason": "Ở xa", "count": 1}]
+    assert report["sources"][0]["source"] == "zalo"                    # most revenue first
+    with pytest.raises(InvalidRequest):
+        crm.source_report(s, owner, start_day=date(2026, 12, 31), end_day=date(2026, 12, 1))
+    with pytest.raises(Forbidden):
+        crm.source_report(s, world.ctx_for("accountant"), start_day=date(2026, 12, 1),
+                          end_day=date(2026, 12, 1) + timedelta(days=5))

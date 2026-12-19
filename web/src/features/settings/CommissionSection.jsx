@@ -5,7 +5,7 @@ import { vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
 import { Card, SectionHeader, Td, Th, canEditSettings, useAction, useLoad } from './common.jsx'
 
-export const COMMISSION_ROLES = { performer: 'Người làm', seller: 'Người bán' }
+export const COMMISSION_ROLES = { performer: 'Bác sĩ / KTV làm', assistant: 'Phụ tá', seller: 'CSKH / cộng tác viên' }
 const key = (role, serviceId, employeeId) => `${role}:${serviceId || '*'}:${employeeId || '*'}`
 export const rateText = (r) => (r.kind === 'percent' ? `${String(r.percent).replace('.', ',')}%` : vnd(r.amount_vnd))
 
@@ -46,7 +46,7 @@ export default function CommissionSection({ me, branch }) {
     <>
       <SectionHeader
         title="Hoa hồng"
-        description="Người làm: kỹ thuật viên / bác sĩ thực hiện dịch vụ. Người bán: nhân viên được ghi nhận đã đưa khách tới (telesale, lễ tân). Chỉ tính trên lịch đã hoàn thành, theo số tiền khách thực trả. Mức riêng của nhân viên được ưu tiên trước mức của dịch vụ, rồi tới mức mặc định."
+        description="Bác sĩ / KTV làm: người thực hiện dịch vụ. Phụ tá: người phụ bác sĩ / KTV trong lượt đó. CSKH / cộng tác viên: người chăm sóc hoặc đưa khách tới (telesale, lễ tân, cộng tác viên). Phụ tá và CSKH được ghi khi bấm Hoàn thành ở lịch hẹn. Lãi thật mỗi dịch vụ ở Lãi lỗ = giá thu − vật tư − labo − ba khoản hoa hồng này. Chỉ tính trên lịch đã hoàn thành, theo số tiền khách thực trả. Mức riêng của nhân viên được ưu tiên trước mức của dịch vụ, rồi tới mức mặc định."
       />
       <ErrorBanner error={error} />
       {!shared && (
@@ -60,18 +60,20 @@ export default function CommissionSection({ me, branch }) {
           <Card className="overflow-hidden">
             <table className="w-full text-sm">
               <thead className="border-b border-slate-200 bg-slate-50">
-                <tr><Th>Dịch vụ</Th><Th className="text-right">Người làm</Th><Th className="text-right">Người bán</Th></tr>
+                <tr><Th>Dịch vụ</Th><Th className="text-right">Bác sĩ / KTV</Th><Th className="text-right">Phụ tá</Th><Th className="text-right">CSKH / CTV</Th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 <tr className="bg-indigo-50/40">
                   <Td className="font-medium text-slate-900">Mặc định (mọi dịch vụ)</Td>
                   <Cell role="performer" serviceId={null} />
+                  <Cell role="assistant" serviceId={null} />
                   <Cell role="seller" serviceId={null} />
                 </tr>
                 {data.services.map((s) => (
                   <tr key={s.id}>
                     <Td>{s.name} <span className="text-slate-400">· {vnd(s.price_vnd)}</span></Td>
                     <Cell role="performer" serviceId={s.id} />
+                    <Cell role="assistant" serviceId={s.id} />
                     <Cell role="seller" serviceId={s.id} />
                   </tr>
                 ))}

@@ -14,7 +14,7 @@ export function ExpenseDialog({ me, branch, suppliers = [], preset = {}, onClose
   const [form, setForm] = useState({
     category: preset.category || (petty ? 'supplies' : 'other'), description: preset.description || '',
     amount_vnd: preset.amount_vnd || 0, method: petty ? 'cash' : (preset.method || 'bank_transfer'),
-    supplier_id: preset.supplier_id || '', paid_on: '', reference: '',
+    supplier_id: preset.supplier_id || '', paid_on: '', reference: '', vat_vnd: 0,
   })
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const { busy, error, run } = useAction()
@@ -26,7 +26,7 @@ export function ExpenseDialog({ me, branch, suppliers = [], preset = {}, onClose
       method: 'POST',
       body: {
         branch_id: branch.id, category: form.category, description: form.description.trim(),
-        amount_vnd: form.amount_vnd, method: form.method, supplier_id: form.supplier_id || null,
+        amount_vnd: form.amount_vnd, vat_vnd: supplierNeeded ? 0 : form.vat_vnd, method: form.method, supplier_id: form.supplier_id || null,
         recurring_id: preset.recurring_id || null, period: preset.period || null,
         paid_on: form.method === 'cash' ? null : (form.paid_on || null), reference: form.reference.trim() || null,
       },
@@ -68,6 +68,11 @@ export function ExpenseDialog({ me, branch, suppliers = [], preset = {}, onClose
                placeholder="Ví dụ: Tiền điện tháng 12" />
       </Field>
       <Field label="Số tiền"><MoneyInput value={form.amount_vnd} onChange={(v) => setForm((f) => ({ ...f, amount_vnd: v }))} id="expense-amount" /></Field>
+      {!petty && !supplierNeeded && (
+        <Field label="Tiền thuế GTGT trên hóa đơn đầu vào" hint="Đã gồm trong số tiền; ví dụ hóa đơn tiền điện, sửa máy. Không có hóa đơn GTGT thì để 0">
+          <MoneyInput value={form.vat_vnd} onChange={(v) => setForm((f) => ({ ...f, vat_vnd: v }))} id="expense-vat" />
+        </Field>
+      )}
       {!petty && !preset.cashOnly && (
         <Field label="Hình thức">
           <div className="flex flex-wrap gap-3 text-sm">

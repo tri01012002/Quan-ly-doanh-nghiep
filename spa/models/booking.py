@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from spa import timeutil
@@ -13,7 +13,7 @@ from spa.db import Base, UTCDateTime, new_id
 BOOKING_STATUSES = ("held", "confirmed", "checked_in", "completed", "cancelled", "no_show", "expired")
 # Statuses whose reservations block the calendar.
 ACTIVE_STATUSES = ("held", "confirmed", "checked_in")
-BOOKING_CHANNELS = ("phone", "messenger", "zalo", "webchat", "instagram", "tiktok", "website", "walk_in", "ai_agent", "other")
+BOOKING_CHANNELS = ("phone", "messenger", "zalo", "webchat", "instagram", "tiktok", "website", "walk_in", "ai_agent", "app", "other")
 
 
 class Booking(Base):
@@ -32,8 +32,10 @@ class Booking(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     hold_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     channel: Mapped[str] = mapped_column(String(16), nullable=False, default="other")
-    # Employee credited for bringing the customer in (telesale KPI / commission).
+    # Employee credited for bringing or caring for the customer (telesale, customer care, collaborator).
     sales_employee_id: Mapped[str | None] = mapped_column(ForeignKey("employees.id"))
+    # Assistant (phụ tá) who helped the doctor or technician; earns the assistant commission.
+    assistant_employee_id: Mapped[str | None] = mapped_column(ForeignKey("employees.id"))
     price_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     # What the customer actually paid (after discounts), entered at completion; commission is
     # calculated on it. None: the list price above was charged.
@@ -43,6 +45,11 @@ class Booking(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     note: Mapped[str | None] = mapped_column(Text)
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
+    # The customer booked "anyone" themselves (app, AI chat): the system picked the person and the
+    # category lead should check it (keep or change). Cleared once a lead has done so.
+    needs_assignment: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # When the performer tapped "Đã nhận việc"; cleared when the time or the person changes.
+    accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     # Set when the chat assistant made the booking (AI KPI).
     conversation_id: Mapped[str | None] = mapped_column(

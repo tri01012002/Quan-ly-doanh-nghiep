@@ -39,7 +39,7 @@ from spa.models import (
     OutboundMessage,
     RecordFollowUp,
     Service,
-    ServiceRecord,
+    CareRecord,
     ServiceRecordEntry,
     ServiceRecordFile,
     TreatmentPlan,
@@ -67,7 +67,7 @@ def schema(session: Session, ctx: TenantContext) -> dict:
     return business_models.schema(session, ctx.organization_id)
 
 
-def _field_defs(session: Session, record: ServiceRecord) -> dict[str, dict]:
+def _field_defs(session: Session, record: CareRecord) -> dict[str, dict]:
     return {f["key"]: f for f in business_models.fields(session, record.organization_id, record.model)}
 
 
@@ -80,7 +80,7 @@ def _actor(session: Session, ctx: TenantContext) -> str | None:
     return user.full_name if user else None
 
 
-def _entry(session: Session, ctx: TenantContext, record: ServiceRecord, kind: str, body: str | None = None, *,
+def _entry(session: Session, ctx: TenantContext, record: CareRecord, kind: str, body: str | None = None, *,
            changes: list | None = None, booking_id: str | None = None) -> ServiceRecordEntry:
     seq = (session.execute(select(func.max(ServiceRecordEntry.seq)).where(
         ServiceRecordEntry.record_id == record.id)).scalar() or 0) + 1  # autoflush includes lines not yet saved
@@ -106,9 +106,9 @@ def _employee(session: Session, ctx: TenantContext, employee_id: str | None) -> 
     return employee
 
 
-def _record(session: Session, ctx: TenantContext, record_id: str) -> ServiceRecord:
+def _record(session: Session, ctx: TenantContext, record_id: str) -> CareRecord:
     permissions.require(session, ctx, "records.view")
-    record = session.get(ServiceRecord, record_id)
+    record = session.get(CareRecord, record_id)
     if record is None or record.organization_id != ctx.organization_id or (
             ctx.branch_id is not None and ctx.branch_id != record.branch_id):
         raise NotFound("Record not found", code="record_not_found")  # out of scope looks the same as missing
@@ -160,7 +160,7 @@ def _validate_fields(defs: dict[str, dict], raw: dict) -> dict:
     return out
 
 
-def _apply_fields(session: Session, ctx: TenantContext, record: ServiceRecord, raw: dict) -> None:
+def _apply_fields(session: Session, ctx: TenantContext, record: CareRecord, raw: dict) -> None:
     """Write fields, one history line for ordinary fields and one signed line for clinical ones."""
     defs = _field_defs(session, record)
     values = _validate_fields(defs, raw)
@@ -184,7 +184,7 @@ def _apply_fields(session: Session, ctx: TenantContext, record: ServiceRecord, r
         _entry(session, ctx, record, "clinical", changes=clinical)
 
 
-def _open(record: ServiceRecord) -> None:
+def _open(record: CareRecord) -> None:
     if record.status == "closed":
         raise Conflict("The record is closed; reopen it first", code="record_closed")
 
@@ -194,7 +194,7 @@ def _open(record: ServiceRecord) -> None:
 
 def create_record(session: Session, ctx: TenantContext, *, customer_id: str, branch_id: str, title: str | None = None,
                   model: str | None = None, booking_id: str | None = None, plan_id: str | None = None,
-                  owner_employee_id: str | None = None, fields: dict | None = None) -> ServiceRecord:
+                  owner_employee_id: str | None = None, fields: dict | None = None) -> CareRecord:
     permissions.require(session, ctx, "records.edit")
     branch = load_branch(session, ctx, branch_id)
     customer = customer_records.get_customer(session, ctx, customer_id)
@@ -222,7 +222,7 @@ def create_record(session: Session, ctx: TenantContext, *, customer_id: str, bra
     from spa.services.finance import _next_number  # noqa: PLC0415  (shared document numbering)
 
     year = timeutil.now().astimezone(timeutil.zone(branch.timezone)).year
-    record = ServiceRecord(organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer.id,
+    record = CareRecord(organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer.id,
                            model=model, code=_next_number(session, ctx.organization_id, "HS", year), title=title,
                            status="open", owner_employee_id=owner_employee_id, booking_id=booking_id, plan_id=plan_id,
                            fields_json="{}", created_by_user_id=_user(ctx))
@@ -237,7 +237,7 @@ def create_record(session: Session, ctx: TenantContext, *, customer_id: str, bra
 
 def update_record(session: Session, ctx: TenantContext, record_id: str, *, title: str | None = None,
                   status: str | None = None, owner_employee_id: str | None = None, transfer_note: str | None = None,
-                  fields: dict | None = None, set_owner: bool = False) -> ServiceRecord:
+                  fields: dict | None = None, set_owner: bool = False) -> CareRecord:
     permissions.require(session, ctx, "records.edit")
     record = _record(session, ctx, record_id)
     if status is not None and status != record.status:
@@ -315,7 +315,7 @@ def _customer_out(session: Session, ctx: TenantContext, customer: Customer) -> d
             "phone": customer.phone if contact else customer_records.mask_phone(customer.phone)}
 
 
-def record_summary(session: Session, ctx: TenantContext, records: list[ServiceRecord]) -> list[dict]:
+def record_summary(session: Session, ctx: TenantContext, records: list[CareRecord]) -> list[dict]:
     customers = {c.id: c for c in session.execute(select(Customer).where(
         Customer.id.in_({r.customer_id for r in records}))).scalars()} if records else {}
     employees = _names(session, Employee, {r.owner_employee_id for r in records})
@@ -341,28 +341,28 @@ def list_records(session: Session, ctx: TenantContext, *, branch_id: str | None 
                  status: str | None = None, model: str | None = None, q: str | None = None,
                  limit: int = 200) -> list[dict]:
     permissions.require(session, ctx, "records.view")
-    query = select(ServiceRecord).where(ServiceRecord.organization_id == ctx.organization_id)
+    query = select(CareRecord).where(CareRecord.organization_id == ctx.organization_id)
     if ctx.branch_id:
-        query = query.where(ServiceRecord.branch_id == ctx.branch_id)
+        query = query.where(CareRecord.branch_id == ctx.branch_id)
     limited = business_models.ctx_models(session, ctx)
     if limited is not None:
-        query = query.where(ServiceRecord.model.in_(limited))
+        query = query.where(CareRecord.model.in_(limited))
     if branch_id:
-        query = query.where(ServiceRecord.branch_id == branch_id)
+        query = query.where(CareRecord.branch_id == branch_id)
     if customer_id:
-        query = query.where(ServiceRecord.customer_id == customer_id)
+        query = query.where(CareRecord.customer_id == customer_id)
     if status == "active":
-        query = query.where(ServiceRecord.status != "closed")
+        query = query.where(CareRecord.status != "closed")
     elif status:
-        query = query.where(ServiceRecord.status == status)
+        query = query.where(CareRecord.status == status)
     if model:
-        query = query.where(ServiceRecord.model == model)
+        query = query.where(CareRecord.model == model)
     if q:
         needle = f"%{q.strip()}%"
-        query = query.join(Customer, Customer.id == ServiceRecord.customer_id).where(or_(
-            ServiceRecord.code.ilike(needle), ServiceRecord.title.ilike(needle), Customer.full_name.ilike(needle),
+        query = query.join(Customer, Customer.id == CareRecord.customer_id).where(or_(
+            CareRecord.code.ilike(needle), CareRecord.title.ilike(needle), Customer.full_name.ilike(needle),
             Customer.phone.like(needle)))
-    rows = session.execute(query.order_by(ServiceRecord.updated_at.desc()).limit(min(limit, 500))).scalars().all()
+    rows = session.execute(query.order_by(CareRecord.updated_at.desc()).limit(min(limit, 500))).scalars().all()
     return record_summary(session, ctx, rows)
 
 
@@ -438,7 +438,7 @@ def upload_file(session: Session, ctx: TenantContext, record_id: str, *, filenam
     return row
 
 
-def _file(session: Session, ctx: TenantContext, file_id: str) -> tuple[ServiceRecordFile, ServiceRecord]:
+def _file(session: Session, ctx: TenantContext, file_id: str) -> tuple[ServiceRecordFile, CareRecord]:
     permissions.require(session, ctx, "records.files")
     row = session.get(ServiceRecordFile, file_id)
     if row is None or row.organization_id != ctx.organization_id or row.removed_at is not None:
@@ -552,8 +552,8 @@ def due_follow_ups(session: Session, ctx: TenantContext, branch_id: str, days: i
         RecordFollowUp.branch_id == branch_id, RecordFollowUp.status.in_(("scheduled", "paused", "reminded")),
         RecordFollowUp.due_on <= today + timedelta(days=max(0, min(days, 60))))
         .order_by(RecordFollowUp.due_on)).scalars().all()
-    records = {r.id: r for r in session.execute(select(ServiceRecord).where(
-        ServiceRecord.id.in_({f.record_id for f in rows}))).scalars()} if rows else {}
+    records = {r.id: r for r in session.execute(select(CareRecord).where(
+        CareRecord.id.in_({f.record_id for f in rows}))).scalars()} if rows else {}
     summaries = {s["id"]: s for s in record_summary(session, ctx, list(records.values()))}
     return [{**follow_up_out(f), "days_left": (f.due_on - today).days, "record": summaries[f.record_id]} for f in rows]
 
@@ -587,7 +587,7 @@ def enqueue_follow_up_reminders(session: Session, now: datetime | None = None) -
             counts["skipped"] += 1
             continue
         customer = session.get(Customer, f.customer_id)
-        record = session.get(ServiceRecord, f.record_id)
+        record = session.get(CareRecord, f.record_id)
         template = account_config(account).get("templates", {}).get("follow_up") or {}
         skip = "do_not_contact" if customer.do_not_contact else None if template.get("template_id") else "zns_not_configured"
         payload: dict = {"kind": "follow_up"}

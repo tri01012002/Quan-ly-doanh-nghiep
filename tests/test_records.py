@@ -11,7 +11,7 @@ from spa.config import settings
 from spa.models import OutboundMessage
 from spa.services import channels, records
 from tests.conftest import vn
-from tests.test_crm import API, client, login, new_customer, spa  # noqa: F401  (fixtures)
+from tests.test_crm_classification import API, client, login, new_customer, spa  # noqa: F401  (fixtures)
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 PDF = b"%PDF-1.4\n%test\n"
@@ -25,7 +25,7 @@ def files_dir(tmp_path, monkeypatch):
 
 def _account(client, spa, email, name, role, branch_id=None):
     res = client.post(f"{API}/staff-accounts", headers=spa["owner"], json={
-        "email": email, "full_name": name, "password": "password123", "role": role, "branch_id": branch_id})
+        "email": email, "full_name": name, "password": "Spa-test-pass-26", "role": role, "branch_id": branch_id})
     assert res.status_code == 201, res.text
     return login(client, email)
 

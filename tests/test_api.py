@@ -23,7 +23,7 @@ def auth(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-def login(client, email: str, password: str = "password123") -> str:
+def login(client, email: str, password: str = "Spa-test-pass-26") -> str:
     res = client.post(f"{API}/auth/login", json={"email": email, "password": password})
     assert res.status_code == 200, res.text
     return res.json()["access_token"]
@@ -32,12 +32,12 @@ def login(client, email: str, password: str = "password123") -> str:
 def test_full_front_desk_flow(client):
     res = client.post(f"{API}/setup/bootstrap", json={
         "organization_name": "Spa Demo", "branch_name": "Quận 1", "owner_email": "owner@spa.test",
-        "owner_name": "Chủ spa", "owner_password": "password123"})
+        "owner_name": "Chủ spa", "owner_password": "Spa-test-pass-26"})
     assert res.status_code == 201, res.text
     branch_id = res.json()["branch_id"]
     assert client.post(f"{API}/setup/bootstrap", json={
         "organization_name": "x", "branch_name": "x", "owner_email": "x@x.vn", "owner_name": "x",
-        "owner_password": "password123"}).status_code == 409
+        "owner_password": "Spa-test-pass-26"}).status_code == 409
     owner = auth(login(client, "owner@spa.test"))
     assert client.get(f"{API}/auth/me").status_code == 401
 
@@ -56,7 +56,7 @@ def test_full_front_desk_flow(client):
         {"employee_id": doctor["id"], "start_at": vn(8).isoformat(), "end_at": vn(12).isoformat()}]})
     assert res.status_code == 201, res.text
     client.post(f"{API}/staff-accounts", headers=owner, json={
-        "email": "tuan@spa.test", "full_name": "Tuấn", "password": "password123", "role": "telesale",
+        "email": "tuan@spa.test", "full_name": "Tuấn", "password": "Spa-test-pass-26", "role": "telesale",
         "employee_id": telesale_emp["id"]})
     telesale = auth(login(client, "tuan@spa.test"))
 
@@ -100,7 +100,7 @@ def test_full_front_desk_flow(client):
 def test_other_organization_cannot_see_data(client, session):
     client.post(f"{API}/setup/bootstrap", json={
         "organization_name": "Spa A", "branch_name": "A1", "owner_email": "a@spa.test",
-        "owner_name": "A", "owner_password": "password123"})
+        "owner_name": "A", "owner_password": "Spa-test-pass-26"})
     owner_a = auth(login(client, "a@spa.test"))
     customer = client.post(f"{API}/customers", headers=owner_a,
                            json={"full_name": "Khách A", "phone": "0987654321"}).json()
@@ -109,7 +109,7 @@ def test_other_organization_cannot_see_data(client, session):
     session.add(org_b)
     session.flush()
     branch_b = Branch(organization_id=org_b.id, name="B1")
-    user_b = User(email="b@spa.test", full_name="B", password_hash=hash_password("password123"))
+    user_b = User(email="b@spa.test", full_name="B", password_hash=hash_password("Spa-test-pass-26"))
     session.add_all([branch_b, user_b])
     session.flush()
     session.add_all([ScheduleLock(branch_id=branch_b.id), Membership(organization_id=org_b.id, user_id=user_b.id, role="owner")])
@@ -124,7 +124,7 @@ def test_other_organization_cannot_see_data(client, session):
 def test_spa_and_branch_settings_over_http(client):
     res = client.post(f"{API}/setup/bootstrap", json={
         "organization_name": "Spa Demo", "branch_name": "Quận 1", "owner_email": "owner@spa.test",
-        "owner_name": "Chủ spa", "owner_password": "password123"})
+        "owner_name": "Chủ spa", "owner_password": "Spa-test-pass-26"})
     branch_id = res.json()["branch_id"]
     owner = auth(login(client, "owner@spa.test"))
     res = client.patch(f"{API}/organization", headers=owner, json={"name": "Spa Hoa Mộc"})
@@ -144,13 +144,13 @@ def test_spa_and_branch_settings_over_http(client):
 def test_config_changes_are_attributed_to_the_signed_in_user(client):
     res = client.post(f"{API}/setup/bootstrap", json={
         "organization_name": "Spa Demo", "branch_name": "Quận 1", "owner_email": "owner@spa.test",
-        "owner_name": "Chủ spa", "owner_password": "password123"})
+        "owner_name": "Chủ spa", "owner_password": "Spa-test-pass-26"})
     owner = auth(login(client, "owner@spa.test"))
     service = client.post(f"{API}/services", headers=owner, json={
         "code": "FACIAL", "name": "Chăm sóc da", "category": "spa", "duration_minutes": 60,
         "price_vnd": 500000, "resource_types": []}).json()
     client.post(f"{API}/staff-accounts", headers=owner, json={
-        "email": "ql@spa.test", "full_name": "Quản lý Hà", "password": "password123", "role": "manager"})
+        "email": "ql@spa.test", "full_name": "Quản lý Hà", "password": "Spa-test-pass-26", "role": "manager"})
     manager = auth(login(client, "ql@spa.test"))
     res = client.patch(f"{API}/services/{service['id']}", headers=manager, json={"price_vnd": 1})
     assert res.status_code == 403 and res.json()["error"]["code"] == "settings_owner_only"  # settings: owner only

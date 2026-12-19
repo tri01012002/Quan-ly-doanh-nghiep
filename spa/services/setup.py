@@ -23,8 +23,9 @@ from spa.models import (
     User,
 )
 from spa.models.org import ROLES
-from spa.security import hash_password, issue_token, verify_password
+from spa.security import hash_password
 from spa.services import business_models as business_models_service
+from spa.services import signin
 from spa.tenancy import MANAGERS, TenantContext
 
 
@@ -35,9 +36,8 @@ def _normalize_email(email: str) -> str:
     return value
 
 
-def _check_password(password: str) -> None:
-    if len(password) < 8:
-        raise InvalidRequest("Password must have at least 8 characters", code="weak_password")
+def _check_password(password: str, *, email: str | None = None, name: str | None = None) -> None:
+    signin.check_password_strength(password, email=email, name=name)
 
 
 def _new_branch(session: Session, organization_id: str, name: str, timezone: str, **extra) -> Branch:
@@ -65,7 +65,7 @@ def bootstrap(
     """Create the first organization, branch and owner. Only allowed on an empty database."""
     if session.execute(select(func.count()).select_from(Organization)).scalar_one() > 0:
         raise Conflict("The system is already set up", code="already_bootstrapped")
-    _check_password(owner_password)
+    _check_password(owner_password, email=owner_email, name=owner_name)
     organization = Organization(name=organization_name)
     session.add(organization)
     session.flush()
@@ -79,16 +79,11 @@ def bootstrap(
 
 
 def login(session: Session, email: str, password: str) -> str:
-    user = session.execute(select(User).where(User.email == email.strip().lower())).scalar_one_or_none()
-    if user is None or not user.is_active or not verify_password(password, user.password_hash):
-        raise Unauthorized("Invalid email or password")
-    # A locked account (every membership disabled) gets the same answer as a wrong password: no token,
-    # and no hint that the address exists.
-    active = session.execute(select(Membership.id).where(
-        Membership.user_id == user.id, Membership.status == "active").limit(1)).first()
-    if active is None:
-        raise Unauthorized("Invalid email or password")
-    return issue_token(user.id)
+    """Password-only sign-in returning the token (scripts and tests); the API uses ``signin.login``."""
+    result = signin.login(session, email, password)
+    if "access_token" not in result:
+        raise Unauthorized("This account uses two-step login", code="mfa_required")
+    return result["access_token"]
 
 
 def _clean(value: str | None, limit: int) -> str | None:
@@ -260,7 +255,7 @@ def create_staff_account(
         raise InvalidRequest(f"Unknown role: {role}")
     if role == "owner":
         raise InvalidRequest("The spa has one owner account: the one that set the system up", code="single_owner")
-    _check_password(password)
+    _check_password(password, email=email, name=full_name)
     if branch_id is not None:
         branch = session.get(Branch, branch_id)
         if branch is None or branch.organization_id != ctx.organization_id:
@@ -304,7 +299,8 @@ def list_staff_accounts(session: Session, ctx: TenantContext) -> list[dict]:
     return [
         {"user_id": user.id, "email": user.email, "full_name": user.full_name, "role": membership.role,
          "branch_id": membership.branch_id, "status": membership.status,
-         "employee_id": employee.id if employee else None, "employee_name": employee.full_name if employee else None}
+         "employee_id": employee.id if employee else None, "employee_name": employee.full_name if employee else None,
+         "mfa_enabled": user.mfa_enabled_at is not None}
         for membership, user, employee in session.execute(query).all()
     ]
 
@@ -321,8 +317,10 @@ def update_staff_account(
     branch_id=_UNSET,
     active: bool | None = None,
     password: str | None = None,
+    reset_mfa: bool = False,
 ) -> dict:
-    """Change role or branch limit, lock/unlock a login, or set a new password.
+    """Change role or branch limit, lock/unlock a login, set a new password, or turn off two-step login
+    (lost phone). A new password, a lock or a 2FA reset ends every session of that account.
 
     Only the owner changes accounts (settings are owner-only); nobody changes their own account
     here (no accidental lock-out), and nobody else can be made an owner.
@@ -357,10 +355,16 @@ def update_staff_account(
                 raise NotFound("Branch not found")
             ctx.check_branch(branch_id)
         membership.branch_id = branch_id
+    user = session.get(User, user_id)
     if active is not None:
         membership.status = "active" if active else "disabled"
+        if not active:
+            signin.end_all_sessions(user)
     if password is not None:
-        _check_password(password)
-        session.get(User, user_id).password_hash = hash_password(password)
+        _check_password(password, email=user.email, name=user.full_name)
+        signin.set_password(user, password)
+    if reset_mfa and user.mfa_enabled_at is not None:
+        signin.clear_mfa(session, user)
+        signin.end_all_sessions(user)
     session.commit()
     return next(row for row in list_staff_accounts(session, ctx) if row["user_id"] == user_id)

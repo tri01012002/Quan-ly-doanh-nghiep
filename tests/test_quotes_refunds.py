@@ -11,7 +11,7 @@ from spa.errors import Conflict, Forbidden, InvalidRequest
 from spa.models import ConfigChange, CustomerActivity
 from spa.services import bookings, catalog, finance, receivables, setup, shifts
 from tests.conftest import vn
-from tests.test_crm import API, client, new_customer, spa  # noqa: F401  (fixtures)
+from tests.test_crm_classification import API, client, new_customer, spa  # noqa: F401  (fixtures)
 
 DAY = date(2026, 12, 14)
 

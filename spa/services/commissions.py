@@ -1,4 +1,4 @@
-"""Commission for performers (did the service) and sellers (brought the customer in).
+"""Commission for performers (did the service), assistants (helped) and sellers (customer care or collaborator).
 
 Only completed bookings earn commission, on the amount actually charged (``charged_vnd``, or the
 list price when nothing else was entered), counted in the month of the service date in the
@@ -213,6 +213,8 @@ def _live_lines(session: Session, organization_id: str, bookings: list[Booking])
     for b in bookings:
         base = b.charged_vnd if b.charged_vnd is not None else b.price_vnd
         earners = [("performer", b.employee_id)]
+        if b.assistant_employee_id:
+            earners.append(("assistant", b.assistant_employee_id))
         if b.sales_employee_id:
             earners.append(("seller", b.sales_employee_id))
         for role, employee_id in earners:
@@ -273,7 +275,8 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
     names = {e.id: e for e in session.execute(select(Employee).where(
         Employee.id.in_({l["employee_id"] for l in lines}))).scalars()} if lines else {}
 
-    totals: dict[str, dict] = defaultdict(lambda: {"performer_vnd": 0, "seller_vnd": 0, "services": 0, "sold": 0,
+    totals: dict[str, dict] = defaultdict(lambda: {"performer_vnd": 0, "assistant_vnd": 0, "seller_vnd": 0,
+                                                   "services": 0, "assisted": 0, "sold": 0,
                                                    "base_vnd": 0, "missing_rate": 0})
     out_lines = []
     for line in lines:
@@ -281,7 +284,7 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
         employee = names.get(line["employee_id"])
         row = totals[line["employee_id"]]
         row[f"{line['role']}_vnd"] += line["commission_vnd"]
-        row["services" if line["role"] == "performer" else "sold"] += 1
+        row[{"performer": "services", "assistant": "assisted"}.get(line["role"], "sold")] += 1
         row["base_vnd"] += line["base_vnd"]
         row["missing_rate"] += line["rule_scope"] is None
         out_lines.append({**line, **detail, "employee_name": employee.full_name if employee else "?",
@@ -292,7 +295,7 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
         employee = names.get(emp_id)
         employees.append({"employee_id": emp_id, "full_name": employee.full_name if employee else "?",
                           "department": employee.department if employee else None,
-                          **row, "total_vnd": row["performer_vnd"] + row["seller_vnd"]})
+                          **row, "total_vnd": row["performer_vnd"] + row["assistant_vnd"] + row["seller_vnd"]})
     employees.sort(key=lambda r: (-r["total_vnd"], r["full_name"]))
 
     first, last = parse_month(month)

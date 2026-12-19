@@ -31,7 +31,7 @@ from spa.models import (
     Employee,
     RecordFollowUp,
     Service,
-    ServiceRecord,
+    CareRecord,
 )
 from spa.tenancy import TenantContext
 
@@ -326,16 +326,16 @@ def overview(session: Session, ctx: TenantContext, days: int = 30) -> dict:
                            .where(Booking.branch_id.in_(branch_ids), Booking.status == "completed",
                                   Booking.start_at >= since)
                            .group_by(Service.category, Booking.branch_id)).all() if branch_ids else []
-    records = dict(session.execute(select(ServiceRecord.model, func.count(ServiceRecord.id)).where(
-        ServiceRecord.branch_id.in_(branch_ids), ServiceRecord.status != "closed")
-        .group_by(ServiceRecord.model)).all()) if branch_ids else {}
+    records = dict(session.execute(select(CareRecord.model, func.count(CareRecord.id)).where(
+        CareRecord.branch_id.in_(branch_ids), CareRecord.status != "closed")
+        .group_by(CareRecord.model)).all()) if branch_ids else {}
     today = timeutil.local_today(branches[0].timezone) if branches else None
-    due = dict(session.execute(select(ServiceRecord.model, func.count(RecordFollowUp.id))
-                               .join(ServiceRecord, ServiceRecord.id == RecordFollowUp.record_id)
+    due = dict(session.execute(select(CareRecord.model, func.count(RecordFollowUp.id))
+                               .join(CareRecord, CareRecord.id == RecordFollowUp.record_id)
                                .where(RecordFollowUp.branch_id.in_(branch_ids),
                                       RecordFollowUp.status.in_(("scheduled", "paused", "reminded")),
                                       RecordFollowUp.due_on <= today + timedelta(days=7))
-                               .group_by(ServiceRecord.model)).all()) if branch_ids else {}
+                               .group_by(CareRecord.model)).all()) if branch_ids else {}
     out = []
     for model in MODELS:
         at = [b for b in branches if model in branch_models(b)]

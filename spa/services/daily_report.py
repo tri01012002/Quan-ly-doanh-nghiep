@@ -44,7 +44,8 @@ from spa.models import (
     ReportRecipient,
     User,
 )
-from spa.services import attendance, calls, employees, expenses, finance, inventory, invoices, leave, profit, reports
+from spa.services import (attendance, calls, employees, expenses, finance, inventory, invoices, leave, profit, recalls,
+                          reports, signin)
 from spa.services.textsearch import fold
 from spa.tenancy import MANAGERS, TenantContext
 
@@ -185,6 +186,7 @@ def _branch_facts(session: Session, ctx: TenantContext, branch: Branch, day: dat
         "costs": {**expenses.report_facts(session, branch, day), **inventory.report_facts(session, branch, day)},
         "profit": profit.report_facts(session, branch, day),
         "invoices": invoices.report_facts(session, branch, day),
+        "recalls": recalls.report_facts(session, branch.organization_id, branch.id, day),
     }
 
 
@@ -209,6 +211,7 @@ def build_facts(session: Session, organization_id: str, day: date) -> dict:
         "expiring_certifications": [
             {"employee": e.full_name, "name": c.name, "expires_on": c.expires_on.isoformat(),
              "expired": c.expires_on < day} for c, e in certs],
+        "security": signin.report_facts(session, organization_id, start, end),
     }
 
 
@@ -323,6 +326,9 @@ def figures_text(facts: dict) -> str:
             todo.append(f"- {bills['invoices_waiting']} hóa đơn đã ký chờ mã cơ quan thuế{where}")
         if bills.get("invoices_rejected"):
             todo.append(f"- {bills['invoices_rejected']} hóa đơn bị cơ quan thuế từ chối, cần sửa và gửi lại{where}")
+        recall = b.get("recalls") or {}
+        if recall.get("to_contact"):
+            todo.append(f"- {recall['to_contact']} khách đến hạn tái khám (trong 7 ngày tới hoặc đã quá hạn) chưa được liên hệ{where}")
         if b.get("leave_pending"):
             todo.append(f"- {b['leave_pending']} đơn nghỉ phép chờ duyệt{where}")
         if b["unmarked_past_bookings"]:
@@ -330,6 +336,12 @@ def figures_text(facts: dict) -> str:
     for c in facts["expiring_certifications"]:
         todo.append(f"- {c['employee']}: {c['name']} {'đã hết hạn' if c['expired'] else 'hết hạn'} "
                     f"{_d(c['expires_on'])}")
+    security = facts.get("security") or {}
+    if security.get("locked_accounts"):
+        todo.append(f"- Tài khoản bị khóa tạm vì nhập sai nhiều lần: {', '.join(security['locked_accounts'])} "
+                    "(nếu không phải chính người đó thử, đổi mật khẩu và bật xác thực hai lớp)")
+    elif security.get("failed_logins", 0) >= 10:
+        todo.append(f"- {security['failed_logins']} lần đăng nhập sai trong ngày: xem Cấu hình → Tài khoản → Lịch sử đăng nhập")
     if todo:
         lines += ["", "Cần xử lý:", *todo]
     return "\n".join(lines)

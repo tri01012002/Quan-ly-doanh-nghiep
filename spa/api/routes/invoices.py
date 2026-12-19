@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import HTMLResponse
 
-from spa.api.deps import ContextDep, SessionDep
+from spa import ratelimit
+from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.errors import NotFound
 from spa.schemas.api import (
     AdjustmentIn,
@@ -151,10 +152,13 @@ def income(year: int, session: SessionDep, ctx: ContextDep) -> dict:
 
 
 @page_router.get("/{code}", response_class=HTMLResponse)
-def lookup_page(code: str, session: SessionDep) -> HTMLResponse:
+def lookup_page(code: str, session: SessionDep, request: Request) -> HTMLResponse:
+    ip = client_ip(request)
+    ratelimit.invoice_lookup.check(ip)
     try:
         invoice = invoices.lookup(session, code)
     except NotFound:
+        ratelimit.invoice_lookup.miss(ip)
         return HTMLResponse("<!DOCTYPE html><meta charset='utf-8'><title>Không tìm thấy</title>"
                             "<p style='font-family:Arial'>Không tìm thấy hóa đơn với mã tra cứu này.</p>",
                             status_code=404, headers=PAGE_HEADERS)
@@ -162,7 +166,13 @@ def lookup_page(code: str, session: SessionDep) -> HTMLResponse:
 
 
 @page_router.get("/{code}/xml")
-def lookup_xml(code: str, session: SessionDep) -> Response:
-    invoice = invoices.lookup(session, code)
+def lookup_xml(code: str, session: SessionDep, request: Request) -> Response:
+    ip = client_ip(request)
+    ratelimit.invoice_lookup.check(ip)
+    try:
+        invoice = invoices.lookup(session, code)
+    except NotFound:
+        ratelimit.invoice_lookup.miss(ip)
+        raise
     return Response(invoice.xml, media_type="application/xml; charset=utf-8", headers={
         **PAGE_HEADERS, "Content-Disposition": f'attachment; filename="{invoice.symbol}-{invoice.number:08d}.xml"'})
