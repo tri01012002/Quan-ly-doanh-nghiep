@@ -6,7 +6,8 @@ digital signature with the company's own certificate, the PDF-like view, the cus
 corrections and the tax figures. The single step that legally goes outside is sending the signed XML to the
 tax authority (to get its code, "có mã"): a business that issues fewer than the threshold for direct
 connection must do it through a licensed transmission service (T-VAN). That step sits behind a gateway
-setting ("manual": download the XML and send it yourself; "demo": a simulated code for trying things out).
+setting ("manual": download the XML and send it yourself; "demo": a simulated code for trying things out;
+"sandbox": a test provider that checks the data and refuses what a real one would, with its error code).
 
 Since 1 June 2025 an issued invoice is never cancelled: a mistake is fixed by a replacement invoice (thay
 thế) or an adjustment invoice (điều chỉnh). Only a draft (no number yet) can be deleted.
@@ -27,7 +28,7 @@ from spa.db import Base, UTCDateTime, new_id
 VAT_RATES = ("KCT", "KKKNT", "0", "5", "8", "10")
 INVOICE_STATUSES = ("draft", "signed", "sent", "coded", "rejected", "replaced")
 INVOICE_KINDS = ("normal", "summary", "replacement", "adjustment")
-GATEWAYS = ("manual", "demo")
+GATEWAYS = ("manual", "demo", "sandbox")
 
 
 class InvoiceSetting(Base):
@@ -67,7 +68,7 @@ class InvoiceSetting(Base):
     certificate_is_test: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 
-    __table_args__ = (CheckConstraint("gateway IN ('manual', 'demo')", name="ck_invoice_settings_gateway"),)
+    __table_args__ = (CheckConstraint("gateway IN ('manual', 'demo', 'sandbox')", name="ck_invoice_settings_gateway"),)
 
 
 class InvoiceSeries(Base):
@@ -120,6 +121,7 @@ class Invoice(Base):
     is_test: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     authority_code: Mapped[str | None] = mapped_column(String(64))
     gateway_message: Mapped[str | None] = mapped_column(String(500))
+    gateway_error_code: Mapped[str | None] = mapped_column(String(48))  # the provider's code when it refused
     lookup_code: Mapped[str] = mapped_column(String(16), nullable=False, unique=True)
     created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)

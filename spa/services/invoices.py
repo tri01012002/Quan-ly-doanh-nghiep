@@ -28,6 +28,7 @@ from spa.models import (
     Customer,
     Invoice,
     InvoiceLine,
+    InvoiceSendAttempt,
     InvoiceSeries,
     InvoiceSetting,
     Service,
@@ -94,6 +95,9 @@ def settings_out(setting: InvoiceSetting | None, today: date | None = None) -> d
         warnings.append("Đang dùng chứng thư THỬ: hóa đơn ký ra không có giá trị pháp lý.")
     if setting.gateway == "demo":
         warnings.append("Đang gửi giả lập: mã cơ quan thuế là mã thử, hóa đơn chưa được gửi thật.")
+    elif setting.gateway == "sandbox":
+        warnings.append("Đang gửi nhà cung cấp hóa đơn THỬ (sandbox): kiểm tra dữ liệu và từ chối như thật, "
+                        "nhưng mã cấp ra là mã thử, hóa đơn chưa được gửi cơ quan thuế.")
     elif setting.gateway == "manual":
         warnings.append("Gửi thủ công: tải XML đã ký và gửi qua dịch vụ truyền nhận (T-VAN), rồi ghi lại mã cơ quan thuế.")
     return {
@@ -642,15 +646,70 @@ def _xml_input(session: Session, invoice: Invoice, setting: InvoiceSetting, line
     }
 
 
-def _send(invoice: Invoice, setting: InvoiceSetting) -> None:
-    """Hand the signed XML to the tax authority. Only the simulation is built in; with "manual" the XML is
-    downloaded and sent through the company's transmission service, and the code typed back in."""
+def tax_code_valid(code: str) -> bool:
+    """Check digit of a Vietnamese tax code (10 digits, optionally -NNN for a branch); 12-digit codes (personal
+    identification numbers used as tax codes) have no check digit here."""
+    digits = code.split("-")[0]
+    if len(digits) == 12:
+        return digits.isdigit()
+    if len(digits) != 10 or not digits.isdigit():
+        return False
+    weights = (31, 29, 23, 19, 17, 13, 7, 5, 3)
+    check = 10 - sum(int(d) * w for d, w in zip(digits[:9], weights)) % 11
+    return check < 10 and check == int(digits[9])
+
+
+def sandbox_check(invoice: Invoice, lines: list[InvoiceLine]) -> tuple[str, str] | None:
+    """What the test provider refuses, as a real one would: (error code, reason), or None when accepted."""
+    if invoice.buyer_tax_code and not tax_code_valid(invoice.buyer_tax_code):
+        return ("ERR_BUYER_TAX_CODE", f"Mã số thuế người mua {invoice.buyer_tax_code} không hợp lệ (sai chữ số kiểm tra) "
+                                      "hoặc không có trong danh bạ cơ quan thuế")
+    if invoice.buyer_tax_code and not (invoice.buyer_company or "").strip():
+        return ("ERR_BUYER_NAME", "Có mã số thuế người mua nhưng thiếu tên đơn vị mua")
+    if sum(ln.net_vnd + ln.tax_vnd for ln in lines) != invoice.total_vnd:
+        return ("ERR_TOTAL_MISMATCH", "Tổng tiền thanh toán khác tổng các dòng hàng")
+    if any(not (ln.name or "").strip() for ln in lines):
+        return ("ERR_LINE_NAME", "Có dòng hàng không có tên hàng hóa, dịch vụ")
+    return None
+
+
+def _attempt(session: Session, invoice: Invoice, user_id: str | None, gateway: str, outcome: str, *,
+             error_code: str | None = None, message: str | None = None, authority_code: str | None = None) -> None:
+    n = session.execute(select(func.count()).select_from(InvoiceSendAttempt).where(
+        InvoiceSendAttempt.invoice_id == invoice.id)).scalar_one()
+    session.add(InvoiceSendAttempt(invoice_id=invoice.id, attempt=n + 1, at=timeutil.now(), user_id=user_id,
+                                   gateway=gateway, outcome=outcome, error_code=error_code,
+                                   message=_clean(message, 500), authority_code=authority_code))
+
+
+def _send(session: Session, invoice: Invoice, setting: InvoiceSetting, lines: list[InvoiceLine], user_id: str) -> None:
+    """Hand the signed XML on. "demo" codes it at once; "sandbox" checks it like a provider and may refuse it with
+    its error code (the invoice keeps its number, so sending again after a fix never issues a second invoice);
+    with "manual" the XML is downloaded and sent through the company's transmission service, and the code typed
+    back in. Every try is kept (send history)."""
     invoice.gateway = setting.gateway
-    if setting.gateway == "demo":
+    invoice.gateway_error_code = None
+    if setting.gateway in ("demo", "sandbox"):
+        accepted = session.execute(select(InvoiceSendAttempt).where(
+            InvoiceSendAttempt.invoice_id == invoice.id,
+            InvoiceSendAttempt.outcome.in_(("accepted", "already_accepted")))).scalars().first()
+        refusal = sandbox_check(invoice, lines) if setting.gateway == "sandbox" and accepted is None else None
+        if refusal is not None:
+            invoice.status = "rejected"
+            invoice.sent_at = timeutil.now()
+            invoice.gateway_error_code, invoice.gateway_message = refusal[0], f"{refusal[0]}: {refusal[1]}"[:500]
+            _attempt(session, invoice, user_id, setting.gateway, "rejected", error_code=refusal[0], message=refusal[1])
+            return
         invoice.sent_at = invoice.coded_at = timeutil.now()
         invoice.status = "coded"
+        if accepted is not None:  # the provider already has it: same code, nothing issued twice
+            invoice.authority_code = accepted.authority_code
+            _attempt(session, invoice, user_id, setting.gateway, "already_accepted", authority_code=accepted.authority_code,
+                     message="Nhà cung cấp đã nhận hóa đơn này trước đó: trả lại mã cũ, không phát hành lại")
+            return
         invoice.authority_code = "THU-" + secrets.token_hex(14).upper()
         invoice.gateway_message = "Mã giả lập: hóa đơn chưa được gửi cơ quan thuế."
+        _attempt(session, invoice, user_id, setting.gateway, "accepted", authority_code=invoice.authority_code)
 
 
 def issue(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
@@ -688,8 +747,8 @@ def issue(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
     invoice.signed_at = timeutil.now()
     invoice.signed_by_user_id = ctx.user_id
     invoice.gateway_message = None
-    _send(invoice, setting)
-    if invoice.kind == "replacement":
+    _send(session, invoice, setting, lines, ctx.user_id)
+    if invoice.kind == "replacement" and invoice.status != "rejected":
         session.get(Invoice, invoice.related_invoice_id).status = "replaced"
     session.commit()
     return invoice
@@ -705,6 +764,7 @@ def record_authority(session: Session, ctx: TenantContext, invoice_id: str, *, c
     if rejected_reason:
         invoice.status = "rejected"
         invoice.gateway_message = _clean(rejected_reason, 500)
+        _attempt(session, invoice, ctx.user_id, "manual", "rejected", message=rejected_reason)
         if invoice.kind == "replacement":
             original = session.get(Invoice, invoice.related_invoice_id)
             original.status = "coded" if original.authority_code else "signed"
@@ -714,6 +774,7 @@ def record_authority(session: Session, ctx: TenantContext, invoice_id: str, *, c
             raise InvalidRequest("The code from the tax authority, letters and digits", code="invalid_authority_code")
         invoice.authority_code = code
         invoice.status = "coded"
+        _attempt(session, invoice, ctx.user_id, "manual", "accepted", authority_code=code)
         invoice.coded_at = timeutil.now()
         invoice.sent_at = invoice.sent_at or invoice.coded_at
     session.commit()
@@ -729,7 +790,7 @@ def invoice_out(session: Session, invoice: Invoice, *, with_lines: bool = True) 
         "template", "symbol", "number", "issue_day", "customer_id", "buyer_name", "buyer_company", "buyer_tax_code",
         "buyer_id_number", "buyer_address", "buyer_email", "buyer_phone", "payment_method", "note", "subtotal_vnd",
         "vat_vnd", "total_vnd", "gateway", "is_test", "authority_code", "gateway_message", "lookup_code", "created_at",
-        "signed_at", "coded_at")}
+        "signed_at", "coded_at", "gateway_error_code")}
     out["status_text"] = STATUS_TEXT[invoice.status]
     out["kind_text"] = KIND_TEXT[invoice.kind]
     out["number_text"] = f"{invoice.template}{invoice.symbol}-{invoice.number:08d}" if invoice.number else None
@@ -744,6 +805,10 @@ def invoice_out(session: Session, invoice: Invoice, *, with_lines: bool = True) 
             out["related"] = invoice_out(session, r, with_lines=False)
         out["corrections"] = [invoice_out(session, c, with_lines=False) for c in session.execute(
             select(Invoice).where(Invoice.related_invoice_id == invoice.id).order_by(Invoice.created_at)).scalars()]
+        out["send_history"] = [{k: getattr(a, k) for k in ("attempt", "at", "gateway", "outcome", "error_code", "message",
+                                                           "authority_code")} for a in session.execute(
+            select(InvoiceSendAttempt).where(InvoiceSendAttempt.invoice_id == invoice.id)
+            .order_by(InvoiceSendAttempt.attempt)).scalars()]
     return out
 
 

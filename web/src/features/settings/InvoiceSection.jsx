@@ -126,6 +126,11 @@ export default function InvoiceSection({ me, branch }) {
                 <input type="radio" className="mt-1" checked={form.gateway === 'demo'} onChange={() => setForm((f) => ({ ...f, gateway: 'demo' }))} />
                 <span><b>Giả lập</b>: cấp mã thử ngay để chạy thử quy trình. Hóa đơn không được gửi thật.</span>
               </label>
+              <label className="flex items-start gap-2">
+                <input type="radio" className="mt-1" checked={form.gateway === 'sandbox'} onChange={() => setForm((f) => ({ ...f, gateway: 'sandbox' }))} />
+                <span><b>Nhà cung cấp thử (sandbox)</b>: kiểm tra dữ liệu như nhà cung cấp thật (mã số thuế người mua, tổng tiền…),
+                  từ chối kèm mã lỗi để sửa và gửi lại. Mã cấp ra là mã thử.</span>
+              </label>
             </fieldset>
             {editable && (
               <div className="flex justify-end">

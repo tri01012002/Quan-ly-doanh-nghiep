@@ -1081,3 +1081,28 @@ class RecallContactIn(RecallTargetIn):
     result: str = Field(max_length=16)
     note: str | None = Field(default=None, max_length=500)
     call_back_day: date | None = None
+
+
+class AccountingConnectionIn(_In):
+    enabled: bool | None = None
+    start_day: date | None = None
+    simulate_outage: bool | None = None
+
+
+class MappingRow(_In):
+    source: str = Field(max_length=40)
+    target: str = Field(max_length=40)
+    required: bool = False
+
+
+class AccountingMappingIn(_In):
+    mapping: dict[str, list[MappingRow]]
+
+
+class SandboxEditIn(_In):
+    field: str = Field(max_length=40)
+    value: int | str | None = None
+
+
+class TaxReopenIn(_In):
+    reason: str | None = Field(default=None, max_length=500)

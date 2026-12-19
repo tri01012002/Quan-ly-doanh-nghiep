@@ -1,5 +1,14 @@
 """All ORM models; importing this module registers every table on Base.metadata."""
 
+from spa.models.accounting import (
+    AccountingConnection,
+    InvoiceSendAttempt,
+    LedgerRecord,
+    SyncAttempt,
+    SyncItem,
+    TaxPeriod,
+    TaxPeriodEvent,
+)
 from spa.models.assignment import CategoryLead, StaffNotification
 from spa.models.audit import ConfigChange
 from spa.models.booking import Booking, BookingEvent, BookingReservation
@@ -45,6 +54,13 @@ from spa.models.org import Branch, Membership, Organization, PeriodLockEvent, Ro
 from spa.models.records import BusinessModelConfig, CareRecord, RecordFollowUp, ServiceRecordEntry, ServiceRecordFile
 
 __all__ = [
+    "AccountingConnection",
+    "InvoiceSendAttempt",
+    "LedgerRecord",
+    "SyncAttempt",
+    "SyncItem",
+    "TaxPeriod",
+    "TaxPeriodEvent",
     "ChatMember",
     "ChatMessage",
     "ChatRoom",

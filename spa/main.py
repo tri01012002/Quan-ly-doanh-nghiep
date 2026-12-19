@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from spa import crypto, middleware, models  # noqa: F401  (models registers tables)
 from spa.api.routes import (
+    accounting,
     audit,
     auth,
     bookings,
@@ -88,7 +89,7 @@ def create_app() -> FastAPI:
     for module in (auth, calendar, catalog, employees, customers, schedule, bookings, reports, channels, inbox, knowledge,
                    webchat, audit, commissions, daily_report, calls, devices, leave, feedback, finance,
                    stock, profit, invoices, recalls, customer_app, work, payroll, workspace, crm, records,
-                   business_models):
+                   business_models, accounting):
         app.include_router(module.router, prefix=settings.API_PREFIX)
     # Time clocks call /iclock/* at the server root (their firmware fixes the path).
     app.include_router(devices.iclock_router)

@@ -13,6 +13,7 @@ import StockPage from './features/stock/StockPage.jsx'
 import { canSeeStock, STOCK_ROLES } from './features/stock/common.js'
 import ProfitPage, { PROFIT_ROLES } from './features/profit/ProfitPage.jsx'
 import InvoicesPage, { INVOICE_ROLES } from './features/invoices/InvoicesPage.jsx'
+import AccountingPage, { canSeeAccounting } from './features/accounting/AccountingPage.jsx'
 import RecallsPage, { RECALL_ROLES } from './features/recalls/RecallsPage.jsx'
 import Customer360Page, { CRM_ROLES } from './features/customers/Customer360Page.jsx'
 import { CASHIER_ROLES, canSeeCashier } from './features/cashier/common.jsx'
@@ -123,6 +124,7 @@ export default function App() {
   const canStock = canSeeStock(me)
   const canProfit = PROFIT_ROLES.includes(me.role)
   const canInvoices = INVOICE_ROLES.includes(me.role)
+  const canAccounting = canSeeAccounting(me)
   const canRecalls = RECALL_ROLES.includes(me.role)
   const canCrm = CRM_ROLES.includes(me.role)
   const canCustomers = canSeeCustomers(me)
@@ -147,6 +149,7 @@ export default function App() {
     : route.page === 'stock' && canStock ? 'stock'
     : route.page === 'profit' && canProfit ? 'profit'
     : route.page === 'invoices' && canInvoices ? 'invoices'
+    : route.page === 'accounting' && canAccounting ? 'accounting'
     : route.page === 'recalls' && canRecalls ? 'recalls'
     : route.page === 'calls' && canCalls ? 'calls'
     : route.page === 'attendance' && canAttendance ? 'attendance'
@@ -188,6 +191,7 @@ export default function App() {
           {canStock && tab('stock', STOCK_ROLES.includes(me.role) ? 'Kho & chi' : 'Kho & labo')}
           {canRecalls && tab('recalls', 'Tái khám')}
           {canInvoices && tab('invoices', 'Hóa đơn')}
+          {canAccounting && tab('accounting', 'Kế toán')}
           {canProfit && tab('profit', 'Lãi lỗ')}
           {canCalls && tab('calls', 'Cuộc gọi')}
           {canAttendance && tab('attendance', 'Chấm công')}
@@ -245,6 +249,8 @@ export default function App() {
           <RecallsPage key={branch.id} me={me} branch={branch} />
         ) : page === 'invoices' ? (
           <InvoicesPage key={branch.id} me={me} branch={branch} invoiceId={route.id || null} view={route.params.view} />
+        ) : page === 'accounting' ? (
+          <AccountingPage key={branch.id} me={me} branch={branch} view={route.params.view} entryId={route.id || null} />
         ) : page === 'profit' ? (
           <ProfitPage key={branch.id} branch={branch} />
         ) : page === 'my-week' ? (

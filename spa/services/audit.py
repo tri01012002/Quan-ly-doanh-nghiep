@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from spa.db import new_id
 from spa.models import (
+    AccountingConnection,
     AttendanceDevice,
     ServicePackage,
     Branch,
@@ -63,7 +64,9 @@ _ACTOR = "audit_actor"
 DEVICE_STATUS = {"last_seen_at", "last_seen_ip", "rejected_count", "last_rejected_ip", "attlog_stamp"}
 # Login bookkeeping changed by the user themself on every sign-in: not a configuration change.
 LOGIN_STATUS = {"mfa_last_step", "token_version", "password_changed_at"}
-SKIP = {"id", "organization_id", "created_at", "updated_at", "scope_key", "last_activity_at"} | DEVICE_STATUS | LOGIN_STATUS
+# Bookkeeping of the accounting sync run, not a configuration change.
+SYNC_STATUS = {"sync_lock_until", "last_run_at"}
+SKIP = {"id", "organization_id", "created_at", "updated_at", "scope_key", "last_activity_at"} | DEVICE_STATUS | LOGIN_STATUS | SYNC_STATUS
 SECRET = {"password_hash": "password", "access_token": "access_token", "signing_secret": "signing_secret",
           "api_key_secret": "api_key_secret", "webhook_key": "webhook_key", "certificate_p12": "certificate",
           "certificate_password": "certificate_password", "mfa_secret": "mfa_secret"}
@@ -93,6 +96,7 @@ TRACKED: dict[type, str] = {
     DeviceUser: "attendance_device_user",
     InvoiceSetting: "invoice_settings",
     RolePermission: "permission",
+    AccountingConnection: "accounting_connection",
     Customer: "customer",
     CustomerMergeRequest: "customer_merge",
     RefundRequest: "refund_request",
@@ -107,7 +111,8 @@ TRACKED: dict[type, str] = {
 # Pay is confidential: only the owner sees these changes in the log.
 OWNER_ONLY_TYPES = ("employee_pay", "payroll_settings", "payroll_month")
 # Changes a branch-limited manager may see besides their own branch's: shared by all branches.
-SHARED_TYPES = ("organization", "service", "service_package", "knowledge", "invoice_settings", "recall_rule", "permission")
+SHARED_TYPES = ("organization", "service", "service_package", "knowledge", "invoice_settings", "recall_rule", "permission",
+                "accounting_connection")
 
 
 def set_actor(session: Session, ctx: TenantContext) -> None:
@@ -177,6 +182,8 @@ def _label(session: Session, obj) -> str:
         return f"Nhắc tái khám · {obj.name}"
     if isinstance(obj, InvoiceSetting):
         return f"Hóa đơn & thuế · {obj.legal_name}"
+    if isinstance(obj, AccountingConnection):
+        return "Kết nối phần mềm kế toán"
     if isinstance(obj, RolePermission):
         return f"Quyền {obj.permission} · vai trò {obj.role}"
     if isinstance(obj, Customer):

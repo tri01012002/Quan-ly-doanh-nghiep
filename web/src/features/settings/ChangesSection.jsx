@@ -28,6 +28,7 @@ const TYPES = {
   refund_request: 'Hoàn tiền',
   business_model: 'Mô hình kinh doanh',
   customer_merge: 'Gộp hồ sơ khách',
+  accounting_connection: 'Kết nối kế toán',
   invoice_settings: 'Hóa đơn & thuế',
   recall_rule: 'Nhắc tái khám',
 }
@@ -56,6 +57,7 @@ const FIELDS = {
   business_models: 'Mô hình kinh doanh', fields_json: 'Trường hồ sơ', model: 'Mô hình',
   code: 'Mã', deleted_at: 'Xóa (ẩn) lúc', delete_reason: 'Lý do xóa', merged_into_id: 'Gộp vào hồ sơ', keep_id: 'Hồ sơ giữ',
   merge_id: 'Hồ sơ gộp', moved_json: 'Dữ liệu đã chuyển', books_locked_through: 'Khóa sổ đến hết',
+  simulate_outage: 'Mô phỏng mất kết nối', field_map_json: 'Ánh xạ trường kế toán', enabled: 'Bật đồng bộ',
   legal_name: 'Tên công ty', tax_code: 'Mã số thuế', bank_account: 'Số tài khoản', bank_name: 'Ngân hàng',
   series_letters: 'Ký hiệu', prices_include_vat: 'Giá đã gồm thuế', vat_rate: 'Thuế GTGT', vat_dental: 'Thuế GTGT nha khoa',
   vat_spa: 'Thuế GTGT spa', vat_aesthetic: 'Thuế GTGT thẩm mỹ', vat_other: 'Thuế GTGT khác', cit_rate: 'Thuế TNDN (%)',

@@ -303,6 +303,9 @@ def main() -> None:
     typo = customers.create_customer(session, owner, full_name="Khách thử nhập nhầm", phone="0901234599",
                                      source="other", branch_id=branch)
     customer_lifecycle.hide(session, owner, typo.id, "Nhập nhầm khi tập huấn lễ tân")
+    from scripts.seed_accounting import add_accounting_demo
+
+    add_accounting_demo(session, owner, today)  # accounting sync, a hand-changed entry, a refused e-invoice, VAT to approve
 
     print(f"Demo data created for {today}. Log in as owner@spa.demo / {PASSWORD}")
 

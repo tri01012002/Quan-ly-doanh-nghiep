@@ -635,6 +635,43 @@ API: `/invoice-settings` (GET, PUT), `/invoice-settings/certificate` (PUT, DELET
 DELETE), `/invoices/{id}/issue|authority|replace|adjust` (POST), `/invoices/{id}/xml|verify|html` (GET),
 `/tax/vat?period=2026-12|2026-Q4`, `/tax/income?year=2026`; trang công khai `/tra-cuu/{mã}` và `/tra-cuu/{mã}/xml`.
 
+## Có gì trong tích hợp kế toán (test nghiệm thu Điều 3: TC-003-01 đến TC-003-09)
+
+Tab **Kế toán** (chủ, quản lý, kế toán của cả công ty; chủ và kế toán thao tác) đẩy dữ liệu CRM sang phần mềm kế toán.
+Hiện có **phần mềm kế toán thử (sandbox)** chạy ngay trong hệ thống, để chạy thử và nghiệm thu toàn bộ quy trình. Nối
+MISA / Fast… thật về sau là thêm một nhà cung cấp mới vào `spa/services/accounting.py` (`_post`), phần còn lại giữ nguyên.
+
+- **Đồng bộ** khách hàng, dịch vụ, phiếu thu / chi (kèm bút toán Nợ 1111 / 1121, Có 131) và hóa đơn đã có mã (Nợ 131,
+  Có 5113 / 33311) từ ngày bắt đầu. Chạy bằng nút "Đồng bộ ngay" hoặc cùng job nền (`python -m spa.jobs`).
+- **Không ghi trùng**: mỗi bản ghi có mã định danh CRM, mỗi lần đổi là một **bản (revision)** mới, có khóa duy nhất. Chạy
+  lại khi không có gì đổi thì không gửi gì; chứng từ sửa hay hủy sau khi gửi thì gửi bản mới đè lên bút toán cũ. Hai giao
+  dịch cùng lúc vẫn giữ mã riêng; một lần đồng bộ chạy tại một thời điểm (khóa trong DB).
+- **Mất kết nối**: bản ghi ở lại hàng đợi, mỗi lần thử ghi nhật ký (giờ, mã lỗi, nội dung), thử lại sau 1, 2, 4… tối đa
+  60 phút; gửi được thì chỉ ghi một lần. Nút "Mô phỏng mất kết nối" (chủ) để thử.
+- **Ánh xạ trường**: đổi tên trường bên kế toán, đánh dấu bắt buộc, xem thử với bản ghi thật. Thiếu trường bắt buộc hay
+  sai định dạng (email, MST, số tiền…) thì bản ghi **bị giữ lại** kèm lý do; dữ liệu gốc trong CRM không bị đổi.
+- **Đối soát** theo khoảng ngày: chưa đồng bộ, đang chờ, lỗi, bị giữ, lệch số (tổng tiền, tiền thuế, chiết khấu, trạng
+  thái; cho biết bên nào đổi), bút toán mồ côi, trùng. Chỉ báo cáo, **không tự sửa**; tải **báo cáo ngoại lệ CSV**.
+- **Truy xuất**: từ một bút toán (ví dụ `BT000004`) xem bản bên kế toán, giao dịch gốc trong CRM (có link mở), lịch sử
+  đồng bộ từng bản kèm các lần thử, và các điều chỉnh (phiếu hủy, hóa đơn thay thế / điều chỉnh, sửa tay bên kế toán).
+- **Khóa số liệu thuế GTGT** theo tháng hoặc quý: **lập → kiểm tra → duyệt**, ba người khác nhau (không tự kiểm tra,
+  không tự duyệt). Số đã duyệt được giữ nguyên: sửa chứng từ của kỳ đã duyệt thì bản mới bị giữ lại, không đè lên sổ kế
+  toán; lập lại bị từ chối và ghi nhật ký. Chỉ chủ mở lại kỳ, phải ghi lý do. Mọi bước ghi người, giờ, lý do. **Hệ thống
+  không ký số và không gửi tờ khai thuế**: kế toán kê khai bằng HTKK / thuế điện tử với chữ ký số của công ty.
+- **Hóa đơn bị nhà cung cấp từ chối**: cổng `sandbox` ở Cấu hình → Hóa đơn & thuế kiểm tra như nhà cung cấp thật (MST
+  người mua sai chữ số kiểm tra, thiếu tên, tổng tiền lệch…). Hóa đơn bị từ chối hiện **mã lỗi và lý do**, sửa rồi "Ký &
+  gửi lại" giữ nguyên số hóa đơn, **không phát hành hai lần**; mọi lần gửi được lưu ở "Lịch sử gửi".
+
+Dữ liệu mẫu (`scripts/seed_accounting.py`, `seed_demo.py` tự gọi): đã đồng bộ một lần, một hóa đơn bị sửa tiền thuế bên
+kế toán (đối soát thấy lệch), một hóa đơn bị từ chối vì MST sai, thuế tháng này do `ketoanvien@spa.demo` lập và
+`ketoan@spa.demo` kiểm tra, chờ chủ duyệt.
+
+API: `/accounting/connection` (GET, PUT), `/accounting/mapping` (PUT), `/accounting/mapping/reset`, `/accounting/preview`,
+`/accounting/sync` (POST), `/accounting/queue`, `/accounting/queue/{id}`, `/accounting/queue/{id}/resend` (POST),
+`/accounting/reconciliation`, `/accounting/reconciliation/export`, `/accounting/ledger`, `/accounting/ledger/{mã}`,
+`/accounting/ledger/{mã}/sandbox-edit` (POST, chỉ chủ, chỉ bản thử), `/tax/periods/{kỳ}` (GET) và
+`/tax/periods/{kỳ}/prepare|check|approve|reopen` (POST).
+
 ## Có gì trong giai đoạn 5: nhắc tái khám
 
 Tab **Tái khám** (chủ, quản lý, lễ tân, telesale) là danh sách khách đến hạn quay lại, dùng cho nguồn doanh thu lặp lại

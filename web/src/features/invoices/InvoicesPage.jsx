@@ -54,6 +54,8 @@ function Warnings({ settings, me }) {
   )
 }
 
+const SEND_OUTCOME = { accepted: 'Được nhận, có mã', rejected: 'Bị từ chối', already_accepted: 'Đã nhận trước đó, không phát hành lại' }
+
 const StatusBadge = ({ status }) => <Badge className={STATUS[status]?.badge}>{STATUS[status]?.label || status}</Badge>
 
 function List({ me, branch }) {
@@ -164,6 +166,20 @@ function Detail({ me, branch, invoiceId }) {
           </dl>
           {inv.gateway_message && (
             <p className={`rounded-lg px-3 py-2 ${inv.status === 'rejected' ? 'bg-rose-50 text-rose-800' : 'bg-slate-50 text-slate-600'}`}>{inv.gateway_message}</p>
+          )}
+          {inv.send_history?.length > 0 && (
+            <div>
+              <div className="text-slate-500">Lịch sử gửi</div>
+              <ol className="space-y-0.5 text-xs">
+                {inv.send_history.map((h) => (
+                  <li key={h.attempt} className={h.outcome === 'rejected' ? 'text-rose-700' : 'text-emerald-700'}>
+                    Lần {h.attempt} · {fmtDateTime(h.at, tz)} · {SEND_OUTCOME[h.outcome] || h.outcome}
+                    {h.error_code && <> · mã lỗi <span className="font-mono">{h.error_code}</span></>}
+                    {h.message && <span className="text-slate-600"> · {h.message}</span>}
+                  </li>
+                ))}
+              </ol>
+            </div>
           )}
           {inv.related && (
             <p>{inv.kind === 'replacement' ? 'Thay thế cho' : 'Điều chỉnh cho'}{' '}
