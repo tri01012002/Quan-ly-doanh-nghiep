@@ -22,6 +22,12 @@ const TYPES = {
   attendance_device_user: 'Mã máy chấm công',
   branch: 'Chi nhánh',
   organization: 'Tên spa',
+  permission: 'Phân quyền',
+  customer: 'Hồ sơ khách',
+  quote: 'Báo giá / kế hoạch',
+  refund_request: 'Hoàn tiền',
+  business_model: 'Mô hình kinh doanh',
+  customer_merge: 'Gộp hồ sơ khách',
 }
 const ACTIONS = {
   create: { label: 'Thêm', badge: 'bg-emerald-50 text-emerald-700' },
@@ -38,9 +44,21 @@ const FIELDS = {
   display_name: 'Tên hiển thị', access_token: 'Token', config_json: 'Cài đặt', ai_enabled: 'AI trả lời',
   title: 'Tiêu đề', body: 'Nội dung', tags: 'Thẻ', address: 'Địa chỉ', google_review_url: 'Link đánh giá Google', timezone: 'Múi giờ',
   serial_number: 'Số serial', allowed_ips: 'Chỉ nhận từ IP', pin: 'Mã trên máy', agent_ref: 'Mã trên tổng đài',
+  permission: 'Quyền', allowed: 'Được phép', lead_status: 'Trạng thái khách', tier: 'Phân loại', interest: 'Nhu cầu',
+  assigned_user_id: 'Người phụ trách', next_follow_up_on: 'Ngày gọi lại', source: 'Nguồn', gender: 'Giới tính',
+  date_of_birth: 'Ngày sinh', marketing_consent: 'Đồng ý nhận tin', do_not_contact: 'Không liên hệ', notes: 'Ghi chú',
+  consent_updated_at: 'Lúc đổi đồng ý',
+  amount_vnd: 'Số tiền', method: 'Hình thức', reason: 'Lý do', decision_note: 'Ghi chú duyệt', reference: 'Mã giao dịch',
+  requested_at: 'Lúc đề nghị', decided_at: 'Lúc xử lý', version: 'Bản', sent_at: 'Lúc gửi', valid_until: 'Hiệu lực đến',
+  accepted_version: 'Bản được chốt', accepted_at: 'Lúc chốt', closed_at: 'Lúc đóng', cancel_reason: 'Lý do dừng',
+  business_models: 'Mô hình kinh doanh', fields_json: 'Trường hồ sơ', model: 'Mô hình',
+  code: 'Mã', deleted_at: 'Xóa (ẩn) lúc', delete_reason: 'Lý do xóa', merged_into_id: 'Gộp vào hồ sơ', keep_id: 'Hồ sơ giữ',
+  merge_id: 'Hồ sơ gộp', decision_note: 'Ghi chú duyệt', moved_json: 'Dữ liệu đã chuyển', books_locked_through: 'Khóa sổ đến hết',
 }
 // Internal links between records: not useful to read in the log.
-const HIDDEN = new Set(['employee_id', 'user_id', 'device_id', 'account_id'])
+const HIDDEN = new Set(['employee_id', 'user_id', 'device_id', 'account_id', 'customer_id', 'plan_id', 'payment_id',
+  'requested_by_user_id', 'decided_by_user_id', 'sent_by_user_id', 'created_by_user_id', 'doctor_employee_id', 'updated_by_user_id',
+  'deleted_by_user_id', 'snapshot_json'])
 // Only the fact that these changed is logged, never the value.
 const SECRETS = new Set(['password', 'access_token'])
 const STATUS = { planned: 'Đã xếp', cancelled: 'Đã hủy', active: 'Đang hoạt động', disabled: 'Đã khóa' }

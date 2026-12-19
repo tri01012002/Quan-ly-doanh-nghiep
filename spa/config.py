@@ -94,6 +94,9 @@ class Settings(BaseSettings):
 
     # Call centre (P2): recordings are downloaded here, then sent to speech-to-text and scored.
     CALL_RECORDINGS_DIR: str = "./storage/recordings"
+    # Files attached to service records (X-rays, photos, signed consents): served only through the API.
+    RECORD_FILES_DIR: str = "./storage/record_files"
+    RECORD_FILE_MAX_BYTES: int = Field(default=15 * 1024 * 1024, ge=1024)
     CALL_RECORDING_MAX_BYTES: int = Field(default=50 * 1024 * 1024, ge=1024)
     # Speech-to-text for call recordings: none | fpt | openai_compatible
     #   fpt: FPT.AI speech-to-text (POST the audio file, header api_key).

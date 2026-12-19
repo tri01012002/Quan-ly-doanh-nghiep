@@ -1,0 +1,361 @@
+import { useCallback, useEffect, useState } from 'react'
+
+import { api, errorText } from '../../lib/api.js'
+import { ACTIVITY_KINDS, can, CUSTOMER_SOURCES, LEAD_STATUS, TIERS } from '../../lib/labels.js'
+import { fmtDateTime } from '../../lib/time.js'
+import { Badge, Button, ErrorBanner, Field, inputClass } from '../../components/ui.jsx'
+import { customerFieldErrors, FieldError } from './NewCustomerDialog.jsx'
+import { canSeeCashier, PLAN_STATUS } from '../cashier/common.jsx'
+import { QUOTE_STATE } from '../cashier/QuoteViews.jsx'
+import { dmy, MODEL_BADGE, RECORD_STATUS } from '../records/common.js'
+import { DeleteCustomerButton, DuplicatesCard } from './CustomerLifecycle.jsx'
+
+const TZ = 'Asia/Ho_Chi_Minh'
+const KIND_STYLE = {
+  note: 'bg-slate-100 text-slate-700', call: 'bg-indigo-100 text-indigo-800', message: 'bg-sky-100 text-sky-800',
+  visit: 'bg-emerald-100 text-emerald-800', status: 'bg-amber-100 text-amber-800', assign: 'bg-violet-100 text-violet-800',
+  tier: 'bg-teal-100 text-teal-800', branch: 'bg-slate-100 text-slate-700', merge: 'bg-slate-100 text-slate-700',
+}
+
+function Card({ title, children, actions }) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white">
+      <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+        <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
+        {actions}
+      </div>
+      <div className="space-y-3 p-4">{children}</div>
+    </section>
+  )
+}
+
+/** The customer's quotes and plans with where each stands; made and sent from the cashier screen. */
+function RecordsCard({ me, customerId }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    if (!can(me, 'records.view')) return undefined
+    let live = true
+    api('/records', { params: { customer_id: customerId } }).then((r) => live && setRows(r)).catch(() => live && setRows([]))
+    return () => { live = false }
+  }, [me, customerId])
+  if (rows === null) return null
+  return (
+    <Card title="Hồ sơ dịch vụ" actions={<a className="text-sm text-indigo-600 hover:underline" href="#/records">Mở trang hồ sơ →</a>}>
+      {rows.length === 0 ? <p className="text-sm text-slate-500">Chưa có hồ sơ nào.</p> : (
+        <ul className="divide-y divide-slate-100 text-sm">
+          {rows.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-2 py-2">
+              <a className="mr-auto text-indigo-700 hover:underline" href={`#/records/${r.id}`}>{r.title}</a>
+              <Badge className={MODEL_BADGE[r.model]}>{r.model_label}</Badge>
+              <Badge className={RECORD_STATUS[r.status].badge}>{RECORD_STATUS[r.status].label}</Badge>
+              {r.next_follow_up_on && <span className="text-xs text-indigo-700">Tái khám {dmy(r.next_follow_up_on)}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+function QuotesCard({ me, customerId }) {
+  const [plans, setPlans] = useState(null)
+  const [balance, setBalance] = useState(null)
+  useEffect(() => {
+    let live = true
+    api(`/finance/customers/${customerId}`).then((a) => { if (live) { setPlans(a.plans); setBalance(a.balance_vnd) } })
+      .catch(() => live && setPlans([]))
+    return () => { live = false }
+  }, [customerId])
+  if (!canSeeCashier(me) || plans === null) return null
+  const money = (n) => `${Number(n || 0).toLocaleString('vi-VN')}đ`
+  return (
+    <Card title="Báo giá & công nợ"
+          actions={<a className="text-sm text-indigo-600 hover:underline" href={`#/cashier/${customerId}`}>Lập / gửi báo giá, thu tiền →</a>}>
+      {balance !== null && balance !== 0 && (
+        <p className={`text-sm ${balance > 0 ? 'text-rose-700' : 'text-slate-600'}`}>{balance > 0 ? 'Còn nợ' : 'Trả trước'} {money(Math.abs(balance))}</p>
+      )}
+      {plans.length === 0 ? <p className="text-sm text-slate-500">Chưa có báo giá nào.</p> : (
+        <ul className="divide-y divide-slate-100 text-sm">
+          {plans.map((p) => {
+            const st = p.status === 'draft' || p.quote_state === 'declined' ? QUOTE_STATE[p.quote_state] : PLAN_STATUS[p.status]
+            return (
+              <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="mr-auto">{p.title} <span className="text-xs text-slate-500">bản {p.version}</span></span>
+                <Badge className={st.badge}>{st.label}</Badge>
+                <span className="w-28 text-right font-medium tabular-nums">{money(p.value_vnd)}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+const pick = (c) => ({
+  full_name: c.full_name, phone: c.phone, email: c.email || '', gender: c.gender || '', date_of_birth: c.date_of_birth || '',
+  source: c.source, interest: c.interest || '', lead_status: c.lead_status, tier: c.tier,
+  assigned_user_id: c.assigned_user_id || '', branch_id: c.branch_id || '', next_follow_up_on: c.next_follow_up_on || '',
+  marketing_consent: c.marketing_consent, do_not_contact: c.do_not_contact,
+})
+
+export default function CustomerDetail({ me, branches, customerId, assignees, onChanged }) {
+  const [customer, setCustomer] = useState(null)
+  const [form, setForm] = useState(null)
+  const [history, setHistory] = useState([])
+  const [changes, setChanges] = useState(null)
+  const [showChanges, setShowChanges] = useState(false)
+  const [note, setNote] = useState({ kind: 'call', body: '', lead_status: '', next_follow_up_on: '' })
+  const [error, setError] = useState(null)
+  const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const canEdit = can(me, 'customers.edit')
+  const canAssign = can(me, 'customers.assign')
+
+  const load = useCallback(async () => {
+    try {
+      const [c, h] = await Promise.all([api(`/customers/${customerId}`), api(`/customers/${customerId}/activities`)])
+      setCustomer(c)
+      setForm(pick(c))
+      setHistory(h)
+      setError(null)
+    } catch (err) {
+      setError(err.status === 404 ? 'Không tìm thấy khách, hoặc khách thuộc chi nhánh khác.' : errorText(err))
+    }
+  }, [customerId])
+
+  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    if (showChanges) api(`/customers/${customerId}/changes`).then(setChanges).catch((err) => setError(errorText(err)))
+  }, [showChanges, customerId, customer])
+
+  if (error && !customer) return <div className="p-6"><ErrorBanner error={error} /></div>
+  if (!customer || !form) return <div className="p-6 text-sm text-slate-500">Đang tải…</div>
+
+  const set = (key) => (e) => { setSaved(false); setForm({ ...form, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }) }
+  const original = pick(customer)
+  const dirty = Object.keys(form).filter((k) => form[k] !== original[k])
+  const contactLocked = customer.contact_hidden
+  const fieldErrors = contactLocked ? {} : customerFieldErrors(form)
+  if (!dirty.includes('phone')) delete fieldErrors.phone
+
+  const save = async () => {
+    if (Object.keys(fieldErrors).length) return
+    setBusy(true)
+    setError(null)
+    try {
+      const body = {}
+      for (const k of dirty) body[k] = form[k] === '' ? null : form[k]
+      await api(`/customers/${customerId}`, { method: 'PATCH', body })
+      setSaved(true)
+      await load()
+      onChanged()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const addNote = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api(`/customers/${customerId}/activities`, { method: 'POST', body: {
+        kind: note.kind, body: note.body, lead_status: note.lead_status || null, next_follow_up_on: note.next_follow_up_on || null,
+      } })
+      setNote({ kind: note.kind, body: '', lead_status: '', next_follow_up_on: '' })
+      await load()
+      onChanged()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const assigneeOptions = assignees.filter((a) => canAssign || a.user_id === me.user_id || a.user_id === customer.assigned_user_id)
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-4 p-6">
+      <header className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-semibold text-slate-900">{customer.full_name}</h1>
+        {customer.code && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">{customer.code}</span>}
+        <Badge className={LEAD_STATUS[customer.lead_status]?.badge}>{LEAD_STATUS[customer.lead_status]?.label}</Badge>
+        <Badge className={TIERS[customer.tier]?.badge}>{TIERS[customer.tier]?.label}</Badge>
+        {customer.do_not_contact && <Badge className="bg-rose-100 text-rose-800">Không liên hệ</Badge>}
+        <span className="ml-auto text-sm text-slate-500">
+          {customer.phone}{customer.branch_name && ` · ${customer.branch_name}`}
+        </span>
+        {can(me, 'customers.delete') && (
+          <DeleteCustomerButton customer={customer} onDone={() => { onChanged(); window.location.hash = '#/customers' }} />
+        )}
+      </header>
+      <DuplicatesCard me={me} customer={customer} onChanged={onChanged} />
+      {contactLocked && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Vai trò của bạn không xem được số điện thoại, email, ngày sinh và ghi chú của khách.
+        </p>
+      )}
+      {error && <ErrorBanner error={error} onClose={() => setError(null)} />}
+
+      <Card
+        title="Phân loại & người phụ trách"
+        actions={canEdit && (
+          <div className="flex items-center gap-2">
+            {saved && !dirty.length && <span className="text-xs text-emerald-700">Đã lưu</span>}
+            <Button variant="primary" onClick={save} disabled={busy || !dirty.length || Object.keys(fieldErrors).length > 0}>Lưu thay đổi</Button>
+          </div>
+        )}
+      >
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Trạng thái">
+            <select className={inputClass} value={form.lead_status} onChange={set('lead_status')} disabled={!canEdit}>
+              {Object.entries(LEAD_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Phân loại">
+            <select className={inputClass} value={form.tier} onChange={set('tier')} disabled={!canEdit}>
+              {Object.entries(TIERS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+          </Field>
+          <Field label="Ngày gọi lại">
+            <input type="date" className={inputClass} value={form.next_follow_up_on} onChange={set('next_follow_up_on')} disabled={!canEdit} />
+          </Field>
+          <Field label="Người phụ trách">
+            <select className={inputClass} value={form.assigned_user_id} onChange={set('assigned_user_id')} disabled={!canEdit}>
+              <option value="">Chưa giao</option>
+              {assigneeOptions.map((a) => <option key={a.user_id} value={a.user_id}>{a.full_name}</option>)}
+            </select>
+          </Field>
+          <Field label="Chi nhánh">
+            <select className={inputClass} value={form.branch_id} onChange={set('branch_id')} disabled={!canEdit || !canAssign}>
+              <option value="">Chưa có</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Nhu cầu">
+            <input className={inputClass} value={form.interest} onChange={set('interest')} disabled={!canEdit} maxLength={200} />
+          </Field>
+        </div>
+      </Card>
+
+      <Card title="Thông tin khách">
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Họ tên">
+            <input className={inputClass} value={form.full_name} onChange={set('full_name')} disabled={!canEdit} maxLength={200} />
+            <FieldError>{fieldErrors.full_name}</FieldError>
+          </Field>
+          <Field label="Số điện thoại">
+            <input className={inputClass} value={form.phone} onChange={set('phone')} disabled={!canEdit || contactLocked} inputMode="tel" />
+            <FieldError>{fieldErrors.phone}</FieldError>
+          </Field>
+          <Field label="Email">
+            <input className={inputClass} value={form.email} onChange={set('email')} disabled={!canEdit || contactLocked} />
+            <FieldError>{fieldErrors.email}</FieldError>
+          </Field>
+          <Field label="Ngày sinh">
+            <input type="date" className={inputClass} value={form.date_of_birth} onChange={set('date_of_birth')} disabled={!canEdit || contactLocked} />
+            <FieldError>{fieldErrors.date_of_birth}</FieldError>
+          </Field>
+          <Field label="Giới tính">
+            <select className={inputClass} value={form.gender} onChange={set('gender')} disabled={!canEdit}>
+              <option value="">Không ghi</option><option value="female">Nữ</option><option value="male">Nam</option><option value="other">Khác</option>
+            </select>
+          </Field>
+          <Field label="Nguồn">
+            <select className={inputClass} value={form.source} onChange={set('source')} disabled={!canEdit}>
+              {CUSTOMER_SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </Field>
+        </div>
+        <div className="flex flex-wrap gap-6 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={form.marketing_consent} onChange={set('marketing_consent')} disabled={!canEdit} />
+            Đồng ý nhận tin ưu đãi, chăm sóc
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={form.do_not_contact} onChange={set('do_not_contact')} disabled={!canEdit} />
+            Khách yêu cầu không liên hệ
+          </label>
+        </div>
+        <p className="text-xs text-slate-500">
+          Tạo lúc {fmtDateTime(customer.created_at, TZ)}{customer.consent_updated_at && ` · đổi đồng ý nhận tin lúc ${fmtDateTime(customer.consent_updated_at, TZ)}`}
+        </p>
+      </Card>
+
+      <RecordsCard me={me} customerId={customerId} />
+      <QuotesCard me={me} customerId={customerId} />
+
+      <Card title="Lịch sử chăm sóc">
+        {canEdit && (
+          <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <div className="flex flex-wrap gap-2">
+              <select className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={note.kind}
+                      onChange={(e) => setNote({ ...note, kind: e.target.value })} aria-label="Loại">
+                {['call', 'message', 'visit', 'note'].map((k) => <option key={k} value={k}>{ACTIVITY_KINDS[k]}</option>)}
+              </select>
+              <select className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={note.lead_status}
+                      onChange={(e) => setNote({ ...note, lead_status: e.target.value })} aria-label="Chuyển trạng thái">
+                <option value="">Giữ trạng thái</option>
+                {Object.entries(LEAD_STATUS).map(([k, v]) => <option key={k} value={k}>→ {v.label}</option>)}
+              </select>
+              {(note.lead_status === 'follow_up' || note.next_follow_up_on) && (
+                <input type="date" className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={note.next_follow_up_on}
+                       onChange={(e) => setNote({ ...note, next_follow_up_on: e.target.value })} aria-label="Ngày gọi lại" />
+              )}
+            </div>
+            <textarea className={inputClass} rows={2} placeholder="Nội dung trao đổi, kết quả cuộc gọi…" value={note.body}
+                      onChange={(e) => setNote({ ...note, body: e.target.value })} aria-label="Nội dung" />
+            <div className="flex justify-end">
+              <Button variant="primary" onClick={addNote} disabled={busy || !note.body.trim()}>Lưu vào lịch sử</Button>
+            </div>
+          </div>
+        )}
+        {history.length === 0 && <p className="text-sm text-slate-500">Chưa có ghi chú hay thay đổi nào.</p>}
+        <ol className="space-y-2">
+          {history.map((h) => (
+            <li key={h.id} className="flex gap-3 text-sm">
+              <Badge className={`h-fit shrink-0 ${KIND_STYLE[h.kind] || KIND_STYLE.note}`}>{ACTIVITY_KINDS[h.kind] || h.kind}</Badge>
+              <div className="min-w-0 flex-1">
+                <p className="whitespace-pre-wrap text-slate-800">{h.body}</p>
+                <p className="text-xs text-slate-500">{h.actor_name || 'Hệ thống'} · {fmtDateTime(h.created_at, TZ)}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </Card>
+
+      <Card
+        title="Lịch sử sửa hồ sơ"
+        actions={<Button variant="ghost" onClick={() => setShowChanges((v) => !v)}>{showChanges ? 'Ẩn' : 'Xem'}</Button>}
+      >
+        {!showChanges ? (
+          <p className="text-sm text-slate-500">Ai sửa trường nào, lúc nào, từ giá trị gì sang giá trị gì.</p>
+        ) : changes === null ? (
+          <p className="text-sm text-slate-500">Đang tải…</p>
+        ) : changes.length === 0 ? (
+          <p className="text-sm text-slate-500">Chưa có lần sửa nào.</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {changes.map((c) => (
+              <li key={c.id}>
+                <p className="text-xs text-slate-500">
+                  {c.actor_name || 'Hệ thống'} · {fmtDateTime(c.created_at, TZ)} · {c.action === 'create' ? 'tạo hồ sơ' : 'sửa'}
+                </p>
+                <ul className="ml-3 list-disc text-slate-700">
+                  {c.fields.map((f) => (
+                    <li key={f.field}>
+                      {f.label}: {c.action === 'create' ? <b>{String(f.after ?? '—')}</b> : <>{String(f.before ?? '—')} → <b>{String(f.after ?? '—')}</b></>}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  )
+}

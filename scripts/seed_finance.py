@@ -79,11 +79,13 @@ def add_finance_demo(session, owner, today: date) -> bool:
 
     plans: dict[str, object] = {}
 
-    def plan(key, days, hour, customer, title, items, *, accept=True, schedule=None, cancel=None):
+    def plan(key, days, hour, customer, title, items, *, accept=True, schedule=None, cancel=None, send=False):
         def make():
             p = finance.create_plan(session, front, branch_id=branch.id, customer_id=customer.id, title=title,
                                     doctor_employee_id=doctor.id if doctor else None, items=items)
             plans[key] = p
+            if send:
+                finance.send_quote(session, front, p.id)
             if accept:
                 finance.accept_plan(session, front, p.id)
             if schedule:
@@ -127,20 +129,32 @@ def add_finance_demo(session, owner, today: date) -> bool:
     pay(-60, 10, "braces", 10_000_000, "bank_transfer", b)
     done(-60, 11, "braces", 0)
     pay(-30, 17, "braces", 5_000_000, "bank_transfer", b)
-    # A quote waiting for the customer to decide, and one they declined.
+    # A quote waiting for the customer to decide (sent, then a better price sent as version 2), and one
+    # they declined after it was sent.
     plan("crowns", -3, 16, c, "Bọc sứ 4 răng cửa", [
         {"service_id": svc["CROWN"].id, "tooth": "11, 12, 21, 22", "quantity": 4, "discount_vnd": 1_800_000}],
-        accept=False)
+        accept=False, send=True)
+
+    def better_price():
+        item = finance.get_plan(session, owner, plans["crowns"].id)["items"][0]
+        finance.update_item(session, owner, item["id"], discount_vnd=2_700_000)
+        finance.send_quote(session, front, plans["crowns"].id, valid_until=today + timedelta(days=7))
+    events.append((at(-2, 11), better_price))
     plan("declined", -7, 14, d, "Trám 3 răng + tẩy trắng", [
-        {"service_id": svc["FILLING"].id, "tooth": "16, 26, 46", "quantity": 3}], accept=False,
+        {"service_id": svc["FILLING"].id, "tooth": "16, 26, 46", "quantity": 3}], accept=False, send=True,
         cancel="Thấy giá cao, để suy nghĩ thêm")
     # Small plan done and paid the same day.
     plan("fillings", -5, 9, e, "Trám 2 răng sâu", [
         {"service_id": svc["FILLING"].id, "tooth": "37, 47", "quantity": 2}])
     done(-5, 10, "fillings", 0)
     pay(-5, 10, "fillings", 800_000, "cash", e)
+    pay(-5, 11, "fillings", 200_000, "bank_transfer", e)  # transferred too much: refunded today
     # Today: the braces installment, by transfer (not yet seen on the statement).
     pay(0, 9, "braces", 5_000_000, "bank_transfer", b)
+    # A refund asked by the front desk, waiting for the owner, a manager or the accountant to approve.
+    events.append((at(0, 10), lambda: finance.request_refund(
+        session, front, branch_id=branch.id, customer_id=e.id, plan_id=plans["fillings"].id, amount_vnd=200_000,
+        method="bank_transfer", reason="Khách chuyển khoản dư 200.000đ hôm trám răng, hoàn lại vào tài khoản")))
 
     events.sort(key=lambda ev: ev[0])
     closing_days = sorted({when.astimezone(tz).date() for when, _ in events

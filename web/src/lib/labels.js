@@ -39,8 +39,34 @@ export const BOOKING_STATUS = {
 
 export const ROLES = {
   owner: 'Chủ spa', manager: 'Quản lý', receptionist: 'Lễ tân', telesale: 'Telesale', technician: 'Kỹ thuật viên',
-  doctor: 'Bác sĩ', marketing: 'Marketing', accountant: 'Kế toán',
+  doctor: 'Bác sĩ', marketing: 'Marketing', accountant: 'Kế toán', assistant: 'Phụ tá',
 }
+
+export const LEAD_STATUS = {
+  new: { label: 'Mới', badge: 'bg-sky-100 text-sky-800' },
+  contacted: { label: 'Đã liên hệ', badge: 'bg-indigo-100 text-indigo-800' },
+  follow_up: { label: 'Cần gọi lại', badge: 'bg-amber-100 text-amber-800' },
+  booked: { label: 'Đã hẹn', badge: 'bg-violet-100 text-violet-800' },
+  customer: { label: 'Đã sử dụng dịch vụ', badge: 'bg-emerald-100 text-emerald-800' },
+  declined: { label: 'Từ chối', badge: 'bg-slate-200 text-slate-600' },
+}
+
+export const TIERS = {
+  normal: { label: 'Thường', badge: 'bg-slate-100 text-slate-600' },
+  potential: { label: 'Tiềm năng', badge: 'bg-teal-100 text-teal-800' },
+  vip: { label: 'VIP', badge: 'bg-amber-100 text-amber-900' },
+}
+
+export const ACTIVITY_KINDS = {
+  note: 'Ghi chú', call: 'Cuộc gọi', message: 'Nhắn tin', visit: 'Khách đến', status: 'Trạng thái',
+  assign: 'Người phụ trách', tier: 'Phân loại', branch: 'Chi nhánh', merge: 'Gộp hồ sơ', quote: 'Báo giá',
+}
+
+/** The signed-in account has this permission (owner-editable, see Cấu hình > Phân quyền). */
+// The owner has every permission except professional decisions (records.clinical), which the server lists in
+// me.permissions only when the owner's account is a doctor's.
+export const can = (me, permission) => (me?.role === 'owner' && permission !== 'records.clinical')
+  || (me?.permissions || []).includes(permission)
 
 export const DEPARTMENTS = {
   technician: 'KTV', doctor: 'Bác sĩ', reception: 'Lễ tân', telesale: 'Telesale', management: 'Quản lý',
@@ -61,3 +87,12 @@ export const RESOURCE_TYPES = {
 }
 
 export const resourceTypeLabel = (t) => RESOURCE_TYPES[t] || t
+
+// Business models (TC-002-01): which a branch runs, which a person works in, which a service belongs to.
+export const BUSINESS_MODELS = { dental: 'Nha khoa', aesthetic: 'Thẩm mỹ', therapy: 'Massage / Vật lý trị liệu' }
+export const CATEGORY_MODEL = { dental: 'dental', aesthetic: 'aesthetic', spa: 'therapy', other: 'therapy' }
+export const branchModels = (branch) => (branch?.business_models || 'dental,aesthetic,therapy').split(',').filter(Boolean)
+export const employeeModels = (employee, branch) => {
+  const own = (employee?.business_models || '').split(',').filter(Boolean)
+  return branchModels(branch).filter((m) => !own.length || own.includes(m))
+}

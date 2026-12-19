@@ -32,14 +32,14 @@ from spa.tenancy import resolve_context  # noqa: E402
 VN = ZoneInfo("Asia/Ho_Chi_Minh")
 DEMO_MODEL = "mẫu demo (không phải AI)"
 
-GOOD = ("Dạ em chào chị, em là Tuấn bên Spa Hoa Mộc, cuộc gọi được ghi âm để nâng cao chất lượng dịch vụ ạ. "
+GOOD = ("Dạ em chào chị, em là Tuấn bên Danama, cuộc gọi được ghi âm để nâng cao chất lượng dịch vụ ạ. "
         "Hôm trước chị có nhắn hỏi về chăm sóc da, chị đang gặp vấn đề gì ạ? Da chị dạo này khô với sạm lắm em. "
         "Dạ với da khô sạm bên em có gói chăm sóc da chuyên sâu giá 550.000đ, làm khoảng 75 phút, có cấp ẩm và "
         "làm sáng. Có đau không em? Dạ không đau chị ạ, chủ yếu là làm sạch, đắp mặt nạ và massage. Chị muốn làm "
         "sáng thứ bảy lúc 9 giờ hay chiều 3 giờ ạ? Thôi 9 giờ sáng thứ bảy đi em. Dạ em đặt cho chị 9 giờ sáng thứ "
         "bảy, chăm sóc da chuyên sâu, em sẽ nhắn Zalo nhắc lịch trước một ngày. Em cảm ơn chị, chúc chị buổi tối vui ạ.")
 GOOD_REVIEW = {
-    "greeting": ("met", "em là Tuấn bên Spa Hoa Mộc", "Chào và giới thiệu đầy đủ."),
+    "greeting": ("met", "em là Tuấn bên Danama", "Chào và giới thiệu đầy đủ."),
     "recording_notice": ("met", "cuộc gọi được ghi âm để nâng cao chất lượng dịch vụ", "Báo ghi âm ngay đầu."),
     "needs": ("met", "chị đang gặp vấn đề gì ạ", "Hỏi vấn đề trước khi giới thiệu."),
     "advice": ("met", "gói chăm sóc da chuyên sâu giá 550.000đ, làm khoảng 75 phút", "Đúng dịch vụ, đúng giá, có thời gian."),
@@ -61,11 +61,11 @@ WEAK_REVIEW = {
     "no_overpromise": ("missed", None, "Hứa 'hết vĩnh viễn'."),
     "closing": ("partly", "Dạ vâng ạ", "Kết thúc cụt, không hẹn gọi lại."),
 }
-MID = ("Dạ em chào anh, em là Tuấn bên Spa Hoa Mộc ạ. Anh quan tâm massage đúng không ạ? Đúng rồi em, vai gáy anh hay "
+MID = ("Dạ em chào anh, em là Tuấn bên Danama ạ. Anh quan tâm massage đúng không ạ? Đúng rồi em, vai gáy anh hay "
        "mỏi. Dạ massage body thảo dược bên em 650.000đ, 90 phút anh nhé. Hơi đắt em. Dạ giá này đã gồm xông thảo dược "
        "rồi anh. Anh xem lịch rồi báo em nhé. Dạ em cảm ơn anh ạ.")
 MID_REVIEW = {
-    "greeting": ("met", "em là Tuấn bên Spa Hoa Mộc ạ", "Chào và giới thiệu."),
+    "greeting": ("met", "em là Tuấn bên Danama ạ", "Chào và giới thiệu."),
     "recording_notice": ("missed", None, "Không báo ghi âm."),
     "needs": ("partly", "Anh quan tâm massage đúng không ạ", "Có hỏi, nhưng chưa hỏi sâu về vấn đề vai gáy."),
     "advice": ("met", "massage body thảo dược bên em 650.000đ, 90 phút", "Đúng giá, có thời gian."),

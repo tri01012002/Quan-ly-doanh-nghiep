@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { api, ApiError, errorText, newIdempotencyKey } from '../../lib/api.js'
 import { fmtTime, hhmm, vnd, zonedIso } from '../../lib/time.js'
-import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { Button, ConfirmDialog, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 
 const CHANNEL_OPTIONS = [
   ['phone', 'Điện thoại'], ['walk_in', 'Khách vãng lai'], ['messenger', 'Messenger'], ['zalo', 'Zalo'],
@@ -17,6 +17,7 @@ export function CustomerPicker({ value, onChange }) {
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState({ full_name: '', phone: '', source: 'phone' })
   const [error, setError] = useState(null)
+  const [existing, setExisting] = useState(null) // phone already belongs to this customer: ask before using it
 
   useEffect(() => {
     if (value || creating || q.trim().length < 2) { setResults([]); return }
@@ -41,16 +42,38 @@ export function CustomerPicker({ value, onChange }) {
       onChange(await api('/customers', { method: 'POST', body: form }))
     } catch (err) {
       if (err instanceof ApiError && err.code === 'customer_exists') {
-        onChange(await api(`/customers/${err.details.customer_id}`))
+        setExisting(err.details)
       } else {
         setError(errorText(err))
       }
     }
   }
 
+  const useExisting = async () => {
+    // Name and masked phone come with the warning: enough to book without opening a record this account may not see.
+    // A removed (hidden) record is restored, with this contact noted as a new lead, instead of a second record.
+    if (existing.hidden) {
+      try {
+        await api(`/customers/${existing.customer_id}/lead`, { method: 'POST', body: { full_name: form.full_name || null, source: form.source || null } })
+      } catch (err) {
+        setError(errorText(err))
+        return
+      }
+    }
+    onChange({ id: existing.customer_id, full_name: existing.full_name, phone: existing.phone })
+    setExisting(null)
+    setCreating(false)
+  }
+
   if (creating) {
     return (
       <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+        {existing && (
+          <ConfirmDialog title="Khách cũ" confirmLabel="Dùng hồ sơ này" cancelLabel="Sửa số điện thoại"
+                         onConfirm={useExisting} onCancel={() => setExisting(null)}>
+            Số điện thoại này đã có hồ sơ khách <b>{existing.full_name}</b> ({existing.phone}). Đặt lịch cho khách này?
+          </ConfirmDialog>
+        )}
         <input className={inputClass} placeholder="Họ tên" value={form.full_name} aria-label="Họ tên khách"
                onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
         <input className={inputClass} placeholder="Số điện thoại" value={form.phone} inputMode="tel" aria-label="Số điện thoại"
@@ -107,8 +130,10 @@ export default function NewBookingDialog({ data, day, tz, branch, initial, onClo
   const lastAttempt = useRef({ payload: null, key: null })
 
   useEffect(() => {
-    api('/services').then((list) => setServices(list.filter((s) => s.is_active))).catch((err) => setError(errorText(err)))
-  }, [])
+    // Only what this branch sells (its business models).
+    api('/services', { params: { branch_id: branch.id } }).then((list) => setServices(list.filter((s) => s.is_active)))
+      .catch((err) => setError(errorText(err)))
+  }, [branch.id])
 
   useEffect(() => {
     setSlots(null)

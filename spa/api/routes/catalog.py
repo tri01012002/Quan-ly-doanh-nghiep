@@ -6,7 +6,8 @@ from fastapi import APIRouter, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import ResourceIn, ResourceOut, ServiceIn, ServiceOut, ServiceUpdate
-from spa.services import catalog
+from spa.services import business_models, catalog
+from spa.tenancy import load_branch
 
 router = APIRouter(tags=["catalog"])
 
@@ -18,8 +19,12 @@ def _service_out(session, service) -> ServiceOut:
 
 
 @router.get("/services", response_model=list[ServiceOut])
-def list_services(session: SessionDep, ctx: ContextDep, include_inactive: bool = False):
-    return [_service_out(session, s) for s in catalog.list_services(session, ctx, include_inactive=include_inactive)]
+def list_services(session: SessionDep, ctx: ContextDep, include_inactive: bool = False, branch_id: str | None = None):
+    """With branch_id: only the services of the business models that branch runs."""
+    services = catalog.list_services(session, ctx, include_inactive=include_inactive)
+    if branch_id:
+        services = business_models.services_for_branch(services, load_branch(session, ctx, branch_id))
+    return [_service_out(session, s) for s in services]
 
 
 @router.post("/services", response_model=ServiceOut, status_code=status.HTTP_201_CREATED)

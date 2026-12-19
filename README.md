@@ -25,8 +25,9 @@ npm run dev
 ```
 
 Mở http://localhost:5173. Muốn có dữ liệu để xem thử, trên **cơ sở dữ liệu trống** chạy
-`.\.venv\Scripts\python scripts/seed_demo.py` rồi đăng nhập `owner@spa.demo` / `demo12345` (lễ tân:
-`letan@spa.demo`, kỹ thuật viên: `hoa@spa.demo`). Dữ liệu mẫu có sẵn mức hoa hồng và cả tháng trước đã làm xong để
+`.\.venv\Scripts\python scripts/seed_demo.py` rồi đăng nhập `owner@spa.demo` / `Demo-spa-2026`. Các tài khoản khác
+khớp bảng test nghiệm thu, cùng mật khẩu: `quanly@` (quản lý), `letan@` (lễ tân), `hoa@`, `mai@`, `ngoc@` (kỹ thuật viên),
+`bacsi@` (bác sĩ), `ketoan@` (kế toán, toàn hệ thống), đuôi `@spa.demo`. Dữ liệu mẫu có sẵn mức hoa hồng và cả tháng trước đã làm xong để
 thử chốt tháng; với cơ sở dữ liệu demo tạo trước đó, chạy thêm `.\.venv\Scripts\python scripts/seed_commission.py`. Lên production: `npm run build` rồi phục vụ `web/dist` cùng domain
 với API (ví dụ nginx chuyển `/api` sang uvicorn).
 
@@ -345,8 +346,8 @@ Mục tiêu: biết chính xác mỗi ngày thu bao nhiêu, bằng gì, ai thu; 
 - **Lịch trả góp**: đặt cọc + các kỳ, tổng phải bằng giá trị kế hoạch ("Chia đều" tự chia). Đến hạn mà chưa đủ là
   **quá hạn**. Kế hoạch không có lịch thì khách trả theo phần đã làm.
 - **Phiếu thu** đánh số liên tục theo năm (`PT2026-00001`), **phiếu hoàn tiền** riêng (`PC2026-00001`). Hình thức: tiền
-  mặt, chuyển khoản, quẹt thẻ, ví điện tử (kèm mã giao dịch). Lễ tân, kế toán, quản lý thu; chỉ chủ và quản lý hoàn tiền,
-  không hoàn quá số khách đã trả.
+  mặt, chuyển khoản, quẹt thẻ, ví điện tử (kèm mã giao dịch). Lễ tân, kế toán, quản lý thu. Hoàn tiền phải qua đề nghị và
+  duyệt (bên dưới), không hoàn quá số khách đã trả.
 - **Không xóa phiếu**: nhập nhầm thì chủ / quản lý **hủy** (bắt buộc ghi lý do; số phiếu vẫn giữ, đánh dấu đã hủy); két đã
   chốt thì không hủy được nữa, phải làm phiếu hoàn tiền.
 - **Biên nhận** in cho khách: số tiền bằng số và bằng chữ, kế hoạch đã trả / còn lại, khách còn nợ. Ghi rõ không phải hóa
@@ -359,7 +360,28 @@ Mục tiêu: biết chính xác mỗi ngày thu bao nhiêu, bằng gì, ai thu; 
 - Chưa có (giai đoạn sau): nhắc khách đến kỳ trả góp qua ZNS; trả góp qua công ty tài chính. Sổ chi, kho, labo: giai
   đoạn 2 bên dưới.
 
-API: `/finance/plans` (POST, GET, PATCH, `/accept`, `/cancel`, `/items`, PUT `/installments`), `/finance/plan-items/{id}`
+### Báo giá có phiên bản, hoàn tiền có duyệt, báo cáo phải thu (test nghiệm thu 2.5, 2.7–2.9)
+
+- **Gửi báo giá** (TC-002-07, 002-25): bấm "Gửi báo giá", chọn ngày hết hiệu lực (mặc định 14 ngày). Hệ thống lưu một
+  **bản** (bản 1, bản 2…) đúng giá và dòng lúc gửi, in lại được. Đổi bảng giá sau đó không ảnh hưởng (giá nằm trên dòng
+  báo giá). Sửa báo giá đã gửi (giá, giảm, thêm / bỏ dòng, tên) thì thành bản mới, phải gửi lại; bản cũ vẫn xem được.
+  "Khách đồng ý" ghi bản được chốt (chốt tại quầy chưa gửi thì lưu bản lúc chốt).
+- **Theo dõi trong CRM**: gửi báo giá → khách "Cần gọi lại", hẹn gọi đúng ngày hết hạn; chốt → "Đã hẹn"; không làm →
+  "Từ chối" (kèm lý do). Mỗi bước ghi vào lịch sử chăm sóc. Tab **Thu ngân → Báo giá**: báo giá đang chờ khách (đã chờ bao
+  nhiêu ngày), quá hạn, cần gửi lại, nháp, đã chốt, từ chối. Hồ sơ khách (tab Khách hàng) có thẻ "Báo giá & công nợ".
+- **Hoàn tiền có duyệt** (TC-002-30): lễ tân, kế toán, quản lý gửi **đề nghị** kèm lý do; chủ spa, quản lý hoặc kế toán
+  **người khác** duyệt (chủ được tự duyệt). Duyệt mới ra phiếu chi `PC…` do người duyệt ký và trừ vào tiền khách đã trả;
+  chưa duyệt thì công nợ, két, báo cáo không đổi, nhưng không đề nghị chồng quá số còn hoàn được. Từ chối phải ghi lý
+  do; người gửi rút được. Đề nghị và quyết định ghi vào Nhật ký thay đổi. `POST /finance/payments` không nhận `refund`
+  nữa (`refund_needs_approval`).
+- **Phải thu / đã thu / còn phải thu** (TC-002-09, 002-29): tab **Thu ngân → Phải thu** (chủ, quản lý, kế toán) theo kỳ:
+  đầu kỳ còn phải thu, phát sinh (dịch vụ đã làm), đã thu (thu − hoàn đã duyệt), cuối kỳ; theo cơ sở, theo người làm, theo
+  người thu, theo hình thức. Bảng chi tiết từng dòng cộng ra đúng các số trên; tải CSV (quyền "Tải báo cáo ra file").
+  Phiếu đã hủy không tính. Tổng cuối kỳ mọi cơ sở bằng tổng số khách còn nợ.
+
+API: `/finance/plans` (POST, GET, PATCH, `/accept`, `/cancel`, `/send`, `/versions/{n}`, `/items`, PUT `/installments`),
+`/finance/quotes`, `/finance/refund-requests` (GET, POST, `/{id}/approve`, `/{id}/reject`), `/finance/receivables`
+(`?start&end&branch_id`, `/export`), `/finance/plan-items/{id}`
 (PATCH, `/cancel`, `/done`, `/undo`), `/finance/payments` (POST; `/{id}/receipt`, `/void`, `/confirm`),
 `/finance/customers/{id}`, `/finance/debts`, `/finance/day`, `/finance/drawer` (GET, POST `/close`), `/finance/closings`.
 
@@ -436,6 +458,137 @@ này, tháng trước, 90 ngày hoặc khoảng tự chọn (tối đa 1 năm), 
 
 API: `/profit?branch_id&start&end` (GET), `/profit/trend?branch_id&months=6` (GET, tối đa 24 tháng).
 
+## Có gì trong CRM: phân loại và chuyển giao khách (nhóm 1 test nghiệm thu, Điều 2.2–2.3)
+
+Tab **Khách hàng** (ai có quyền xem khách):
+
+- **Danh sách và bộ lọc**: tìm theo tên có dấu hoặc không dấu, một phần tên hay số điện thoại; lọc theo trạng thái (đếm
+  từng trạng thái), phân loại, nguồn, người phụ trách ("khách của tôi", "chưa có người phụ trách") và **đến hạn gọi lại**.
+- **Trạng thái** (Mới, Đã liên hệ, Cần gọi lại, Đã hẹn, Đã sử dụng dịch vụ, Từ chối), **phân loại** (Thường, Tiềm năng,
+  VIP), **nhu cầu**, **người phụ trách**, **chi nhánh**, **ngày gọi lại**. Đặt lịch tự chuyển khách sang "Đã hẹn", làm xong
+  thì "Đã sử dụng dịch vụ" (không bao giờ lùi lại); lần đặt lịch đầu tiên gán chi nhánh cho khách chưa có.
+- **Lịch sử chăm sóc**: ghi cuộc gọi, tin nhắn, lần khách đến, ghi chú, kèm đổi trạng thái và ngày gọi lại. Đổi trạng
+  thái, người phụ trách, phân loại, chi nhánh tự ghi vào lịch sử. Không sửa, không xóa được. Ghi chú gõ lúc tạo khách
+  (và ghi chú cũ trước bản này) cũng nằm trong lịch sử.
+- **Lịch sử sửa hồ sơ**: từng trường, giá trị trước và sau, ai sửa, lúc nào (ghi tự động ở tầng dữ liệu như Nhật ký thay đổi).
+- **Kiểm tra dữ liệu**: số điện thoại Việt Nam (0…/+84…), email, ngày sinh (không ở tương lai), tên bắt buộc; báo ngay
+  dưới ô và kiểm tra lại ở máy chủ. Số đã có khách: hộp xác nhận "Khách cũ" (tên, số đã che) để mở hồ sơ đó hoặc sửa
+  số, cả ở hộp đặt lịch.
+- **Tải CSV** (người có quyền), cùng bộ lọc, cùng phạm vi chi nhánh và che số như trên màn hình.
+- **Chi nhánh trùng**: tạo hoặc đổi tên/địa chỉ trùng chi nhánh khác (không phân biệt hoa thường, dấu, khoảng trắng,
+  dấu câu; tính cả chi nhánh đang tắt) bị chặn, báo tên chi nhánh đã có (`branch_name_exists`, `branch_address_exists`).
+
+API: `/customers` (GET lọc: `q, lead_status, tier, source, assigned, branch_id, follow_up_due`; POST),
+`/customers/summary`, `/customers/export`, `/customers/assignees`, `/customers/{id}` (GET, PATCH),
+`/customers/{id}/activities` (GET, POST), `/customers/{id}/changes`, `/permissions` (GET, PUT), `/permissions/reset`.
+
+## Có gì trong 3 mô hình kinh doanh (test nghiệm thu 2.1: TC-002-01)
+
+Nha khoa, thẩm mỹ, massage / vật lý trị liệu chạy chung một hệ thống. Khách, lịch hẹn, thu tiền, công nợ dùng chung
+(một khách vừa làm răng ở APEC vừa massage ở Danama có một hồ sơ khách, một tài khoản tiền). Mỗi mô hình có cấu hình
+riêng, chủ spa quản trị tập trung ở **Cấu hình → Mô hình kinh doanh**.
+
+- **Chi nhánh chạy mô hình nào** (bảng chi nhánh × mô hình, chỉ chủ sửa). Demo: **Danama** có cả nha khoa, thẩm mỹ,
+  massage; **APEC** chỉ nha khoa. Dịch vụ thuộc mô hình theo nhóm (nha khoa → Nha khoa, thẩm mỹ → Thẩm mỹ, spa/khác →
+  Massage). Chi nhánh chỉ hiện và chỉ nhận đặt lịch, lập kế hoạch điều trị, mở hồ sơ của mô hình mình có, kể cả AI chat
+  (APEC không tư vấn massage). Gọi thẳng API cũng bị chặn (`service_not_offered_at_branch`, `model_not_at_branch`). Không
+  tắt được mô hình còn lịch hẹn sắp tới (`business_model_in_use`).
+- **Nhân viên làm mô hình nào** (Cấu hình → Nhân viên → Làm mô hình; để trống là mọi mô hình của chi nhánh). Bác sĩ,
+  KTV chỉ được giao dịch vụ và chỉ thấy hồ sơ của mô hình mình (hồ sơ mô hình khác trả 404). Demo: BS. Minh chỉ nha khoa,
+  Ngọc chỉ massage, Hoa và Mai thẩm mỹ + massage; BS. An ở APEC. Lễ tân, quản lý thấy mọi mô hình của chi nhánh.
+- **Trường hồ sơ theo mô hình**: đổi tên, sắp xếp, ẩn, đánh dấu bắt buộc (phải điền trước khi đóng hồ sơ) hay chuyên môn
+  (chỉ người có quyền quyết định chuyên môn ghi); thêm trường riêng (đoạn văn, một dòng, có/không, số có giới hạn, chọn
+  một). Trường có sẵn không xóa được; trường riêng bỏ đi thì ẩn để giữ giá trị cũ. "Về mặc định" bỏ mọi tùy chỉnh. Mỗi
+  lần lưu ghi vào Nhật ký thay đổi.
+- **Tổng quan tập trung** (chủ, quản lý, kế toán; quản lý chi nhánh chỉ thấy chi nhánh mình): mỗi mô hình doanh thu và
+  lượt đã làm 7/30/90 ngày, % doanh thu, theo từng chi nhánh; số dịch vụ, bác sĩ/KTV, hồ sơ đang theo dõi, tái khám 7
+  ngày tới.
+
+Tài khoản demo thêm: `bacsi.apec@spa.demo` (bác sĩ APEC), `letan.apec@spa.demo` (lễ tân APEC), cùng mật khẩu
+(`scripts/seed_branches.py`, `seed_demo.py` gọi sẵn).
+
+API: `/business-models` (GET `days`), `/business-models/{model}/fields` (GET, PUT `{fields: [...]}`),
+`/business-models/{model}/fields/reset`, `/branches/{id}` (PATCH `business_models: [...]`), `/employees/{id}` (PATCH
+`business_models: [...]`), `/services?branch_id=` (chỉ dịch vụ chi nhánh bán).
+
+## Có gì trong hồ sơ dịch vụ (test nghiệm thu 2.6: TC-002-08, TC-002-27, TC-002-28)
+
+Tab **Hồ sơ** (ai có quyền `records.view`): mỗi liệu trình / đợt điều trị của khách là một hồ sơ (mã HS2026-00001), kèm
+thẻ "Hồ sơ dịch vụ" trong trang khách hàng.
+
+- **Trường theo mô hình**: **Nha khoa** (lý do đến khám, răng liên quan, tiền sử, khám lâm sàng, đã chụp phim, chẩn đoán,
+  chỉ định, gây tê), **Thẩm mỹ** (vấn đề, vùng điều trị, loại da Fitzpatrick, dị ứng, chống chỉ định, chỉ định và thông số máy,
+  ảnh trước, cam kết đã ký), **Massage / Vật lý trị liệu** (vị trí đau mỏi, mức đau 0–10, lực ưa thích, tiền sử, chống chỉ
+  định, đánh giá, phác đồ). Hồ sơ mở từ lịch hẹn lấy mô hình theo nhóm dịch vụ. Máy chủ từ chối trường của mô hình khác
+  và giá trị sai (`unknown_record_field`, `invalid_record_field`). Danh sách trường: `GET /records/schema`.
+- **Quyết định chuyên môn do người có thẩm quyền**: trường đánh dấu *Chuyên môn* (chẩn đoán, chỉ định, chống chỉ định,
+  phác đồ…), đóng và mở lại hồ sơ cần quyền `records.clinical`: mặc định chỉ **bác sĩ**. **Chủ spa cũng không có** quyền
+  này, trừ khi tài khoản chủ gắn với nhân viên thuộc bộ phận bác sĩ. Mỗi lần ghi là một dòng lịch sử "Chuyên môn · đã ký"
+  với tên, vai trò người ghi và giá trị trước → sau.
+- **Trạng thái**: Mới mở → Đang điều trị (tự chuyển ở buổi làm đầu tiên) → Chờ tái khám (khi hẹn tái khám) → Đã đóng.
+  Hồ sơ đã đóng không ghi thêm được (`record_closed`).
+- **Lịch sử, bàn giao**: mở hồ sơ, buổi làm / lần khám, ghi chú, sửa thông tin, trạng thái, chuyển người phụ trách (kèm
+  nội dung bàn giao), tệp, tái khám. Chỉ thêm, không sửa hay xóa được.
+- **Tệp đính kèm** (phim X-quang, ảnh trước/sau, cam kết, đơn thuốc): JPEG, PNG, WebP, PDF đến 15 MB; máy chủ kiểm tra
+  nội dung đúng loại tệp. Lưu ở `RECORD_FILES_DIR` (mặc định `./storage/record_files`, đã ignore trong git) dưới tên ngẫu
+  nhiên, **không có đường dẫn công khai**: chỉ mở qua `GET /records/files/{id}` với token. Máy chủ kiểm tra quyền
+  `records.files` (mặc định: quản lý, KTV, bác sĩ, phụ tá; lễ tân không có) và chi nhánh của hồ sơ ở mọi lần mở. Không
+  token: 401; vai trò không có quyền: 403; chi nhánh khác: 404. Phản hồi gắn `Cache-Control: private, no-store`. Gỡ tệp
+  phải ghi lý do; tệp không mở được nữa, lịch sử vẫn ghi.
+- **Tái khám**: hẹn ngày kèm ghi chú, bật/tắt nhắc. Danh sách "Tái khám 7 ngày tới" có số ngày còn lại, ca trễ tô đỏ.
+  Có thể đổi ngày, tạm dừng / tiếp tục nhắc, đánh dấu khách đã đến, hủy (quyền `records.edit`; mỗi thao tác ghi lịch sử).
+  Tiến trình nền (`spa/jobs.py`) gửi mẫu ZNS **"Nhắc tái khám"** trước 1 ngày (Cấu hình → Kênh chat & ZNS; tham số: tên
+  khách, tên hồ sơ, ngày tái khám, chi nhánh, địa chỉ, số điện thoại, mã hồ sơ). Mỗi ngày hẹn chỉ gửi một tin; đổi ngày
+  thì nhắc lại theo ngày mới. Tạm dừng, khách từ chối liên lạc hoặc chưa đăng ký mẫu thì không gửi.
+
+Dữ liệu demo (`scripts/seed_records.py`, `seed_demo.py` gọi sẵn): hồ sơ điều trị tủy (bác sĩ ký chẩn đoán, tái khám sau
+2 ngày), laser trị nám (tái khám đang tạm dừng nhắc), trị liệu cổ vai gáy (chuyển từ Hoa sang Ngọc, tái khám đã trễ),
+một hồ sơ đã đóng. Không có tệp mẫu: tệp là dữ liệu khách.
+
+API: `/records` (GET lọc `branch_id, customer_id, status (active = chưa đóng), model, q`; POST), `/records/schema`,
+`/records/{id}` (GET, PATCH: `title, status, owner_employee_id + transfer_note, fields`), `/records/{id}/entries`,
+`/records/{id}/files` (POST thân là tệp, `Content-Type` là loại tệp, `?filename=&category=&note=`),
+`/records/files/{id}` (GET, DELETE kèm `reason`), `/records/{id}/follow-ups` (POST), `/records/follow-ups` (GET
+`branch_id, days`), `/records/follow-ups/{id}` (PATCH `due_on, note, status, remind`).
+
+## Có gì trong vòng đời hồ sơ khách, đổi lịch khác chi nhánh, khóa sổ (test nghiệm thu Điều 2: TC-002-04, 19, 22, 26, 31)
+
+- **Mã khách** (TC-002-04): mỗi khách có mã KH000001, KH000002… duy nhất trong spa, không dùng lại, tìm được bằng mã
+  trong ô tìm kiếm. Khách cũ được cấp mã theo thứ tự tạo khi nâng cấp (migration 0018).
+- **Phát hiện trùng**: số điện thoại vốn không trùng được; hồ sơ thứ hai của cùng một người được nhận ra khi trùng email,
+  trùng tên (không dấu, không phân biệt hoa thường) và ngày sinh, hoặc trùng tên và số điện thoại chỉ khác một chữ số.
+  Hồ sơ khách hiện thẻ "Có thể trùng hồ sơ"; quản lý xem tất cả ở Khách hàng → **Gộp / Đã xóa** → Nghi trùng.
+- **Gộp có duyệt**: người sửa được khách gửi đề nghị (giữ hồ sơ nào, lý do). Người có quyền `customers.merge` (mặc định
+  quản lý; chủ spa luôn có) duyệt; không tự duyệt đề nghị của mình (trừ chủ spa). Khi duyệt: mọi lịch hẹn, phiếu thu,
+  kế hoạch, hồ sơ dịch vụ, hội thoại, cuộc gọi, hóa đơn, ghi chú… chuyển sang hồ sơ giữ; thông tin còn trống được lấy
+  từ hồ sơ gộp; hồ sơ gộp bị ẩn (không xóa) kèm liên kết tới hồ sơ giữ; số điện thoại cũ tìm ra hồ sơ giữ. Ảnh chụp cả
+  hai hồ sơ trước khi gộp và số dòng đã chuyển được lưu trên đề nghị; nhật ký thay đổi và lịch sử chăm sóc của cả hai
+  ghi lại việc gộp.
+- **Lead của khách đã có** (TC-002-26): thêm khách với số đã có → hộp "Khách cũ" dạng bảng (mã, tên, số che, trạng thái)
+  thay cho thông báo cũ; nút **Ghi nhận lead vào hồ sơ này** ghi lead (tên xưng, nguồn, nhu cầu, ghi chú) vào lịch sử
+  chăm sóc của hồ sơ đó, không tạo hồ sơ thứ hai; nguồn ban đầu được giữ. Chat AI để lại số trùng cũng ghi như vậy.
+  Hồ sơ đang bị xóa được phục hồi luôn.
+- **Xóa mềm và phục hồi** (TC-002-19): quyền `customers.delete` (mặc định quản lý). Không bao giờ xóa hẳn: hồ sơ (có hay
+  chưa có giao dịch) được ẩn với lý do, người xóa, thời điểm; dữ liệu liên quan giữ nguyên. Không xóa được khi còn lịch hẹn
+  sắp tới hoặc còn nợ / còn tiền gửi. Hồ sơ ẩn không hiện trong danh sách, tìm kiếm, không đặt lịch / thu tiền / gắn hội
+  thoại mới được. Khách hàng → Gộp / Đã xóa → Đã xóa: xem lý do, dữ liệu còn giữ, **Phục hồi** (hồ sơ đã gộp không phục
+  hồi riêng, chỉ mở hồ sơ giữ).
+- **Đổi lịch sang chi nhánh / người khác** (TC-002-22): hộp Đổi lịch có thêm Chi nhánh và Lý do. Nơi mới được kiểm như đặt
+  lịch mới: dịch vụ có thuộc mô hình của chi nhánh đó, người làm có ca và tay nghề, phòng / máy trống, khách không trùng
+  lịch; bị từ chối thì lịch giữ nguyên. Bảng chi tiết lịch hẹn có **Lịch sử lịch hẹn**: từ giờ / người / chi nhánh nào sang
+  đâu, ai đổi, lý do (`GET /bookings/{id}/history`).
+- **Khóa sổ** (TC-002-31): Thu ngân → **Khóa sổ** (chủ spa sửa; quản lý, kế toán xem). Ngày đã khóa: không ai, kể cả chủ spa,
+  hủy phiếu thu, ghi / hủy phiếu chi, hủy phiếu nhập kho, sửa thành tiền lượt dịch vụ, bỏ đánh dấu đã làm của những ngày đó
+  (`period_locked`). Điều chỉnh đi qua quy trình có duyệt, ghi ngày hôm nay: đề nghị hoàn tiền được quản lý duyệt, hóa đơn
+  điều chỉnh / thay thế, kiểm kho lệch. Chỉ khóa đến hết hôm qua; mở lại cần lý do; mỗi lần khóa / mở đều được lưu.
+
+Dữ liệu mẫu: một cặp hồ sơ "Trần Quốc Bảo" / "Tran Quoc Bao" (số khác một chữ số) có đề nghị gộp của lễ tân chờ quản lý
+duyệt, và một hồ sơ nhập nhầm đã bị xóa mềm.
+
+Giới hạn: phát hiện trùng so từng cặp trong bộ nhớ (đủ cho vài chục nghìn khách; nhiều hơn cần chỉ mục tên không dấu).
+Gộp không hoàn tác tự động: ảnh chụp trước khi gộp có trong đề nghị để đối chiếu. Khóa sổ áp cho cả spa (mọi chi nhánh),
+chưa khóa riêng từng chi nhánh; hóa đơn điện tử theo quy trình riêng của nó (thay thế / điều chỉnh).
+
 ## Phân quyền
 
 Hệ thống có **một tài khoản chủ spa**: tài khoản tạo lúc cài đặt (`/setup/bootstrap`, chỉ chạy được khi cơ sở dữ liệu trống).
@@ -453,11 +606,23 @@ máy, gán mã), giờ gửi và gửi thử báo cáo hằng ngày. Quản lý 
 | Quản lý | Hộp thư, lịch hẹn, khách hàng, thu tiền, chấm công (kể cả chấm hộ, trang Chấm công, tải file từ máy chấm công), duyệt nghỉ phép, báo cáo, xem cuộc gọi của chi nhánh và bấm "Chấm lại", chốt tháng hoa hồng, xem lãi lỗ, nhận báo cáo hằng ngày qua Zalo (quản lý toàn hệ thống); **xem** Cấu hình. Quản lý gắn một chi nhánh chỉ thấy chi nhánh đó |
 | Lễ tân | Hộp thư, lịch hẹn, khách hàng, thu tiền, lập kế hoạch điều trị, chốt két, công nợ; nhập hàng, xuất dùng, gửi labo, chi tiền mặt việc nhỏ từ két; cuộc gọi, hoa hồng và đơn nghỉ phép của mình |
 | Telesale | Hộp thư, lịch hẹn, khách hàng; cuộc gọi, hoa hồng và đơn nghỉ phép của mình |
-| Kỹ thuật viên, bác sĩ | Cột lịch, hoa hồng và đơn nghỉ phép của mình; lập kế hoạch điều trị, đánh dấu đã làm và chọn seri implant (không thu tiền); xem kho, định mức, gửi và nhận labo; không thấy số điện thoại khách |
+| Kỹ thuật viên, bác sĩ, phụ tá | Cột lịch, hoa hồng và đơn nghỉ phép của mình; lập kế hoạch điều trị, đánh dấu đã làm và chọn seri implant (không thu tiền); xem kho, định mức, gửi và nhận labo; không thấy số điện thoại khách |
 | Kế toán | Báo cáo, thu tiền, chốt két, công nợ, hoa hồng của mọi người (xem, chốt tháng); sổ chi, chi cố định, nhà cung cấp, nhập kho, kiểm kê, hủy hàng; lãi lỗ |
 | Marketing | Báo cáo (gồm đánh giá của khách, không thấy SĐT khách cần gọi lại). Trước đây được sửa Tri thức cho AI; nay phần đó cũng chỉ chủ sửa |
 
 Muốn giao lại quyền chủ (bán spa, đổi người phụ trách): hiện chưa có trên giao diện, làm bằng script có kiểm soát.
+
+**Phân quyền chỉnh được** (Cấu hình → Phân quyền, chủ sửa, quản lý xem): bảng vai trò × quyền cho khách hàng (xem, thêm/sửa,
+giao khách và đổi chi nhánh của khách, xem SĐT/email/ngày sinh/ghi chú, tải CSV, thấy khách mọi chi nhánh) và tải báo cáo ra
+file, hồ sơ dịch vụ (xem, ghi, quyết định chuyên môn, tệp đính kèm). Mặc định như bảng trên; chỉ phần khác mặc định được lưu (`role_permissions`) và ghi vào Nhật ký thay đổi. Máy chủ
+kiểm tra ở mọi request, kể cả gọi thẳng `/customers/export` (mã lỗi `permission_denied`); `/auth/me` trả danh sách quyền để
+giao diện ẩn nút. Vai trò **Phụ tá** (`assistant`) mặc định chỉ xem khách.
+
+- **Phạm vi chi nhánh**: tài khoản gắn một chi nhánh chỉ thấy khách của chi nhánh đó, khách chưa có chi nhánh và khách
+  được giao cho mình; khách chi nhánh khác trả 404 như không tồn tại. Tìm đúng cả số điện thoại vẫn ra khách chi nhánh khác
+  (khách cũ đặt lịch ở chi nhánh mới) nhưng số bị che.
+- **Đổi chi nhánh, khóa tài khoản** có hiệu lực ngay ở request tiếp theo với cùng token (vai trò, chi nhánh đọc lại mỗi
+  request). Tài khoản bị khóa không đăng nhập được, nhận cùng thông báo như sai mật khẩu; lịch sử thao tác giữ nguyên.
 
 ## Giao diện quản lý
 
@@ -465,7 +630,8 @@ Muốn giao lại quyền chủ (bán spa, đổi người phụ trách): hiện
 |---|---|
 | **Hộp thư** | Hội thoại Messenger / Zalo / web chat; tab "Cần xử lý" (kèm số đếm) gom các ca AI chuyển người, có lý do (y khoa, khiếu nại, khách muốn gặp người…). Xem hội thoại, xem **AI đã làm gì** ở từng câu (tra giá, tìm giờ, giữ chỗ, bị guardrail chặn), nhận xử lý / trả lời / trả lại cho AI / đóng, xem lịch AI đã đặt. Tự cập nhật mỗi vài giây. |
 | **Lịch hẹn** | Lưới theo ngày, mỗi cột một KTV/bác sĩ: ca làm (nền trắng) và ngoài ca (gạch chéo), lịch hẹn theo màu trạng thái, thời gian dọn phòng, vạch giờ hiện tại, **% lấp lịch** từng người, tổng lịch / đã đến / doanh thu dự kiến trong ngày. Bấm giờ trống để đặt lịch (gợi ý giờ còn trống, tìm hoặc tạo khách); bấm lịch để xác nhận, check-in, hoàn thành, báo không đến, hủy. **Kéo lịch** sang giờ khác hoặc cột người khác để đổi lịch (khung xanh/đỏ báo trước có trong ca và có được giao dịch vụ không; hỏi lại trước khi lưu, máy chủ kiểm lại phòng/máy, lịch khác của khách và việc người khác vừa sửa), hoặc nút **Đổi lịch** để chuyển sang ngày khác. Tin nhắc ZNS đã xếp hàng theo giờ cũ sẽ không gửi; tin mới gửi theo giờ mới. Lịch do AI đặt có nhãn **AI** và link sang hội thoại. |
-| **Thu ngân** | **Hôm nay**: tiền thu thực tế theo hình thức, dịch vụ đã làm trong ngày và chênh lệch (khách trả trước / còn nợ), danh sách phiếu (in lại, đối soát, hủy). **Chốt két**: két phải có, nhập số đếm được và để lại, lịch sử các lần chốt kèm lệch. **Công nợ**: khách còn nợ, quá hạn, kỳ tới, lần trả gần nhất; khách trả trước. **Khách & kế hoạch**: tài khoản từng khách (còn nợ, kế hoạch, lịch trả góp, lịch sử tiền), thu tiền, hoàn tiền, lập báo giá. Từ lịch hẹn bấm sang tài khoản khách. Bác sĩ, KTV thấy tab này dưới tên "Kế hoạch điều trị". Tài khoản khách có thêm implant đã cắm (seri) và đơn labo. |
+| **Thu ngân** | **Hôm nay**: tiền thu thực tế theo hình thức, dịch vụ đã làm trong ngày và chênh lệch (khách trả trước / còn nợ), danh sách phiếu (in lại, đối soát, hủy). **Chốt két**: két phải có, nhập số đếm được và để lại, lịch sử các lần chốt kèm lệch. **Công nợ**: khách còn nợ, quá hạn, kỳ tới, lần trả gần nhất; khách trả trước. **Báo giá**: báo giá chờ khách, quá hạn, cần gửi lại, đã chốt, từ chối. **Hoàn tiền**: đề nghị chờ duyệt, duyệt / từ chối. **Phải thu** (chủ, quản lý, kế toán): đầu kỳ, phát sinh, đã thu, cuối kỳ theo cơ sở, người làm, người thu, kèm chi tiết và CSV. **Khách & kế hoạch**: tài khoản từng khách (còn nợ, kế hoạch, lịch trả góp, lịch sử tiền), thu tiền, hoàn tiền, lập báo giá. Từ lịch hẹn bấm sang tài khoản khách. Bác sĩ, KTV thấy tab này dưới tên "Kế hoạch điều trị". Tài khoản khách có thêm implant đã cắm (seri) và đơn labo. |
+| **Hồ sơ** | Hồ sơ dịch vụ theo mô hình nha khoa / thẩm mỹ / vật lý trị liệu: thông tin theo mô hình (trường chuyên môn chỉ bác sĩ ghi), lịch sử có ký tên, chuyển người phụ trách, tệp đính kèm (chỉ người có quyền mở), hẹn tái khám và danh sách tái khám 7 ngày tới. |
 | **Kho & chi** | **Tồn kho**: giá trị tồn, sắp hết, âm kho, lô hết hạn; từng vật tư: tồn, dùng 30 ngày, đủ dùng bao nhiêu ngày, các lô (truy xuất, hủy hàng); xuất dùng, kiểm kê; xuất nhập gần đây. **Nhập hàng**: phiếu nhập theo tháng, hủy phiếu chưa dùng. **Định mức**: vật tư mỗi dịch vụ, giá vốn vật tư và % giá bán (chủ sửa). **Labo**: đơn đang ở labo, đã về chờ lắp, trễ hẹn; làm lại. **Sổ chi**: chi phí, trả nhà cung cấp, theo khoản; chi cố định tháng này; danh sách phiếu chi. **Nhà cung cấp**: đã mua, đã trả, còn nợ, chi tiết, trả tiền. Bác sĩ, KTV thấy "Kho & labo" (tồn kho, định mức, labo). Màn Chốt két có nút "Chi tiền mặt từ két". |
 | **Lãi lỗ** | Chủ, quản lý, kế toán: doanh thu (việc đã làm), lãi gộp, chi phí, lãi ròng so với kỳ trước; thẻ "Cần xem lại" với nguyên nhân và việc nên làm; báo cáo lãi lỗ; biểu đồ 6 tháng; bảng theo dịch vụ, người làm, nguồn khách, báo giá, giờ trong ngày. |
 | **Cuộc gọi** | Telesale theo nhân viên (gọi ra, nghe máy, gọi đến, thời gian nói, lịch đặt từ cuộc gọi, khách đến, điểm trung bình; bấm một dòng để lọc), danh sách cuộc gọi 1 ngày / 7 ngày / 30 ngày, lọc theo kết quả; bấm xem ghi âm, bản ghi lời nói, kiểm tra tự động và điểm từng tiêu chí kèm câu trích; quản lý bấm "Chấm lại". Telesale và lễ tân chỉ thấy cuộc gọi của mình. |
@@ -473,7 +639,7 @@ Muốn giao lại quyền chủ (bán spa, đổi người phụ trách): hiện
 | **Nghỉ phép** | Nhân viên: số ngày phép năm (được nghỉ, đã duyệt, đang chờ, còn lại), gửi đơn, xem trạng thái và lý do từ chối, rút đơn đang chờ. Quản lý: đơn chờ duyệt (kèm số phép còn lại trước đơn, ai tạo hộ), duyệt / từ chối, bảng ngày phép cả chi nhánh (phép năm, ốm, việc riêng, không lương), tất cả đơn trong năm, ghi đơn hộ, rút đơn đã duyệt chưa tới ngày. |
 | **Báo cáo** | Chọn 7 / 30 ngày qua, hôm nay, ngày mai, 7 ngày tới. **Lấp lịch**: tỷ lệ, giờ còn trống, khung giờ vắng nhất; thanh lấp lịch từng người và biểu đồ theo giờ (di chuột xem số, có dạng bảng). Chỉ tính người làm dịch vụ (có ít nhất một dịch vụ trong ma trận kỹ năng): ca của lễ tân, telesale không phải giờ trống để mời khách. Xem trước ngày mai / tuần tới để biết giờ nào cần ưu đãi hay telesale gọi mời. **KTV & bác sĩ** (hoàn thành, doanh thu, khách quay lại, không đến, hủy), **người đặt lịch** (lịch đặt, tỷ lệ khách đến, doanh thu), **nguồn khách** (lịch theo kênh, khách mới theo nguồn), **trợ lý AI chat** (hội thoại, thời gian phản hồi đầu, tỷ lệ chuyển nhân viên và lý do, tỷ lệ hội thoại thành lịch), **đánh giá của khách** (điểm trung bình, tỷ lệ trả lời, phân bố số sao, điểm từng người, góp ý gần đây, danh sách cần gọi lại và nút "Đã gọi lại"). Chủ, quản lý, marketing, kế toán. |
 | **Hoa hồng** | Theo tháng: tổng hoa hồng từng nhân viên (phần người làm, phần người bán), bấm vào xem từng lịch: khách, dịch vụ, số tiền khách trả (gạch giá niêm yết nếu có giảm), mức áp dụng và vì sao (riêng nhân viên / theo dịch vụ / mặc định). Cảnh báo lịch trong tháng chưa xử lý và dòng chưa có mức nào. **Chốt tháng** (chủ, quản lý, kế toán) khi tháng đã hết và mọi lịch đã hoàn thành / không đến / hủy: số liệu đóng băng, sửa mức hay sửa số tiền về sau không làm đổi; chỉ chủ **mở lại** được. Tải CSV. Kỹ thuật viên, bác sĩ, telesale, lễ tân chỉ thấy phần của mình. |
-| **Cấu hình** | **Spa & chi nhánh** (tên spa mà AI dùng để tự giới thiệu; địa chỉ, hotline từng chi nhánh để AI chỉ đường và cho số gọi; link đánh giá Google mời khách sau khi chấm; thêm chi nhánh; tắt chi nhánh khi tạm đóng, chỉ được khi không còn lịch hẹn sắp tới hay kênh chat đang bật; không đổi được múi giờ khi đã có ca hoặc lịch) · **Dịch vụ & bảng giá** (AI chỉ báo giá theo bảng này; cảnh báo dịch vụ cần loại phòng/máy mà chi nhánh chưa có) · **Phòng & máy** (thêm, tạm tắt khi sửa chữa) · **Nhân viên** (hồ sơ, dịch vụ được làm và trình độ, chứng chỉ hành nghề, tạo tài khoản) · **Xếp ca** theo tuần (thêm một ca cho nhiều ngày, mẫu ca sáng/chiều, chép ca tuần trước, không hủy được ca đã kết thúc, đã chấm công hoặc còn lịch hẹn) · **Máy chấm công** (số serial, chỉ nhận từ IP, hướng dẫn cài trên máy, gán mã trên máy cho nhân viên, mã chưa gán kèm số lần chấm đang chờ) · **Tài khoản** (vai trò, giới hạn chi nhánh, khóa/mở, đặt lại mật khẩu; không tự sửa tài khoản mình; không tạo hay đổi được tài khoản thành chủ spa) · **Kênh chat & ZNS** (kết nối Messenger/Zalo/web chat, bật tắt AI từng kênh, mẫu ZNS nhắc lịch, hỏi đánh giá và cách điền tham số) · **Tri thức cho AI** · **Tổng đài** (kết nối Stringee / tổng đài khác, địa chỉ webhook, gán mã nhân viên, thời hạn giữ ghi âm, kịch bản chấm cuộc gọi) · **Báo cáo hằng ngày** (giờ gửi, người nhận qua Zalo, xem trước, gửi thử, lịch sử) · **Hoa hồng** (mức mặc định, theo dịch vụ, riêng từng nhân viên; % số tiền khách trả hoặc số tiền cố định mỗi lần; chỉ chủ sửa) · **Nhật ký thay đổi** (ai đổi giá, dịch vụ, mức hoa hồng, chốt / mở lại tháng, nhân viên, kỹ năng, ca làm, tài khoản, kênh chat, tri thức AI, thông tin spa/chi nhánh, lúc nào, từ gì sang gì; lọc theo loại; ghi tự động ở tầng dữ liệu nên không màn hình hay script nào bỏ sót được; mật khẩu và token chỉ ghi là "đã đổi"; quản lý bị giới hạn chi nhánh chỉ thấy chi nhánh mình và phần dùng chung). |
+| **Cấu hình** | **Mô hình kinh doanh** (chi nhánh chạy mô hình nào, trường hồ sơ từng mô hình, doanh thu từng mô hình) · **Spa & chi nhánh** (tên spa mà AI dùng để tự giới thiệu; địa chỉ, hotline từng chi nhánh để AI chỉ đường và cho số gọi; link đánh giá Google mời khách sau khi chấm; thêm chi nhánh; tắt chi nhánh khi tạm đóng, chỉ được khi không còn lịch hẹn sắp tới hay kênh chat đang bật; không đổi được múi giờ khi đã có ca hoặc lịch) · **Dịch vụ & bảng giá** (AI chỉ báo giá theo bảng này; cảnh báo dịch vụ cần loại phòng/máy mà chi nhánh chưa có) · **Phòng & máy** (thêm, tạm tắt khi sửa chữa) · **Nhân viên** (hồ sơ, dịch vụ được làm và trình độ, chứng chỉ hành nghề, tạo tài khoản) · **Xếp ca** theo tuần (thêm một ca cho nhiều ngày, mẫu ca sáng/chiều, chép ca tuần trước, không hủy được ca đã kết thúc, đã chấm công hoặc còn lịch hẹn) · **Máy chấm công** (số serial, chỉ nhận từ IP, hướng dẫn cài trên máy, gán mã trên máy cho nhân viên, mã chưa gán kèm số lần chấm đang chờ) · **Tài khoản** (vai trò, giới hạn chi nhánh, khóa/mở, đặt lại mật khẩu; không tự sửa tài khoản mình; không tạo hay đổi được tài khoản thành chủ spa) · **Kênh chat & ZNS** (kết nối Messenger/Zalo/web chat, bật tắt AI từng kênh, mẫu ZNS nhắc lịch, hỏi đánh giá và cách điền tham số) · **Tri thức cho AI** · **Tổng đài** (kết nối Stringee / tổng đài khác, địa chỉ webhook, gán mã nhân viên, thời hạn giữ ghi âm, kịch bản chấm cuộc gọi) · **Báo cáo hằng ngày** (giờ gửi, người nhận qua Zalo, xem trước, gửi thử, lịch sử) · **Hoa hồng** (mức mặc định, theo dịch vụ, riêng từng nhân viên; % số tiền khách trả hoặc số tiền cố định mỗi lần; chỉ chủ sửa) · **Nhật ký thay đổi** (ai đổi giá, dịch vụ, mức hoa hồng, chốt / mở lại tháng, nhân viên, kỹ năng, ca làm, tài khoản, kênh chat, tri thức AI, thông tin spa/chi nhánh, lúc nào, từ gì sang gì; lọc theo loại; ghi tự động ở tầng dữ liệu nên không màn hình hay script nào bỏ sót được; mật khẩu và token chỉ ghi là "đã đổi"; quản lý bị giới hạn chi nhánh chỉ thấy chi nhánh mình và phần dùng chung). |
 
 Lễ tân, telesale, quản lý, chủ thấy Hộp thư và Lịch hẹn; chủ và quản lý mở được Cấu hình, nhưng **chỉ chủ spa sửa được**
 (xem mục "Phân quyền" bên dưới). Token kênh chỉ nhập, được mã hóa trong DB, không
@@ -564,5 +730,6 @@ evals/         chat_agent: bộ hội thoại + chấm điểm trợ lý AI (pyt
    giao thức PUSH mới (`/iclock/registry`) thì bổ sung.
 4. Kế toán giai đoạn 4: hóa đơn điện tử qua nhà cung cấp được cấp phép và câu hỏi thuế; cần biết spa là hộ kinh doanh
    hay công ty và đang dùng nhà cung cấp hóa đơn nào.
-#   Q u a n - l y - d o a n h - n g h i e p  
+#   Q u a n - l y - d o a n h - n g h i e p 
+ 
  

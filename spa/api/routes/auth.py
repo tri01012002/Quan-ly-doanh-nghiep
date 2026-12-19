@@ -14,13 +14,14 @@ from spa.schemas.api import (
     MeOut,
     OrganizationIn,
     OrganizationOut,
+    PermissionChange,
     StaffAccountIn,
     StaffAccountOut,
     StaffAccountUpdate,
     TokenOut,
     UserOut,
 )
-from spa.services import setup
+from spa.services import permissions, setup
 
 router = APIRouter(tags=["auth & setup"])
 
@@ -37,9 +38,28 @@ def login(body: LoginIn, session: SessionDep) -> TokenOut:
 
 
 @router.get("/auth/me", response_model=MeOut)
-def me(ctx: ContextDep) -> MeOut:
+def me(session: SessionDep, ctx: ContextDep) -> MeOut:
     return MeOut(user_id=ctx.user_id, organization_id=ctx.organization_id, role=ctx.role,
-                 branch_id=ctx.branch_id, employee_id=ctx.employee_id)
+                 branch_id=ctx.branch_id, employee_id=ctx.employee_id,
+                 permissions=sorted(p for p in permissions.PERMISSIONS if permissions.has(session, ctx, p)))
+
+
+@router.get("/permissions")
+def get_permissions(session: SessionDep, ctx: ContextDep) -> dict:
+    """Which role has which permission (owner and managers may look)."""
+    return permissions.matrix(session, ctx)
+
+
+@router.put("/permissions")
+def set_permissions(body: list[PermissionChange], session: SessionDep, ctx: ContextDep) -> dict:
+    """Grant or withdraw permissions per role (owner only). The owner always has everything."""
+    return permissions.set_matrix(session, ctx, [c.model_dump() for c in body])
+
+
+@router.post("/permissions/reset")
+def reset_permissions(session: SessionDep, ctx: ContextDep) -> dict:
+    """Back to the default permissions (owner only)."""
+    return permissions.reset(session, ctx)
 
 
 @router.get("/organization", response_model=OrganizationOut)

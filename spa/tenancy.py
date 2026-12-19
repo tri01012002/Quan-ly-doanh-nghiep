@@ -12,7 +12,8 @@ from spa.models import Branch, Employee, Membership, Organization, User
 
 MANAGERS = ("owner", "manager")
 FRONT_DESK = ("owner", "manager", "receptionist", "telesale")
-EVERYONE = ("owner", "manager", "receptionist", "telesale", "technician", "doctor", "marketing", "accountant")
+EVERYONE = ("owner", "manager", "receptionist", "telesale", "technician", "doctor", "marketing", "accountant",
+            "assistant")
 # Who may change anything under Cấu hình (prices, services, rooms, staff, shifts, accounts, channels,
 # call centre, AI knowledge, commission rates, daily report settings). Managers can still view it.
 SETTINGS_EDITORS = ("owner",)

@@ -99,3 +99,21 @@ export function usePolling(load, ms, deps) {
   }, [...deps, tick])
   return [data, error, () => setTick((t) => t + 1), setData]
 }
+
+/** A standard yes / no question in a dialog (instead of window.confirm or an inline note). */
+export function ConfirmDialog({ title, children, confirmLabel = 'Đồng ý', cancelLabel = 'Thôi', variant = 'primary', busy = false, onConfirm, onCancel }) {
+  return (
+    <Modal
+      title={title}
+      onClose={onCancel}
+      footer={(
+        <>
+          <Button variant="ghost" onClick={onCancel} disabled={busy}>{cancelLabel}</Button>
+          <Button variant={variant} onClick={onConfirm} disabled={busy}>{confirmLabel}</Button>
+        </>
+      )}
+    >
+      <div className="text-sm text-slate-700">{children}</div>
+    </Modal>
+  )
+}

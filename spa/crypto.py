@@ -16,7 +16,7 @@ import hashlib
 from functools import lru_cache
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
-from sqlalchemy import Text, bindparam, text
+from sqlalchemy import Text, bindparam, inspect, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.types import TypeDecorator
 
@@ -33,6 +33,13 @@ SECRET_COLUMNS = (
     ("invoice_settings", "certificate_p12"),
     ("invoice_settings", "certificate_password"),
 )
+
+
+def _present_columns(connection: Connection) -> list[tuple[str, str]]:
+    """SECRET_COLUMNS whose table exists. Migration 0008 runs this before later migrations have created
+    their tables (invoice_settings comes in 0013): on a new database those are simply skipped."""
+    tables = set(inspect(connection).get_table_names())
+    return [(table, column) for table, column in SECRET_COLUMNS if table in tables]
 
 
 class SecretUnreadable(RuntimeError):
@@ -104,7 +111,7 @@ def reencrypt_all(connection: Connection, *, rotate: bool = True) -> dict[str, i
     """Encrypt plain values and (rotate=True) re-encrypt the rest with the first key. Returns rows changed."""
     fernet = _current()
     changed: dict[str, int] = {}
-    for table, column in SECRET_COLUMNS:
+    for table, column in _present_columns(connection):
         rows = connection.execute(text(f"SELECT id, {column} FROM {table} WHERE {column} IS NOT NULL")).all()
         update = text(f"UPDATE {table} SET {column} = :value WHERE id = :id").bindparams(
             bindparam("value"), bindparam("id"))
@@ -128,7 +135,7 @@ def reencrypt_all(connection: Connection, *, rotate: bool = True) -> dict[str, i
 def decrypt_all(connection: Connection) -> dict[str, int]:
     """Back to plain text (migration downgrade only)."""
     changed: dict[str, int] = {}
-    for table, column in SECRET_COLUMNS:
+    for table, column in _present_columns(connection):
         rows = connection.execute(text(f"SELECT id, {column} FROM {table} WHERE {column} IS NOT NULL")).all()
         count = 0
         for row_id, stored in rows:

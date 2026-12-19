@@ -30,7 +30,7 @@ export function fillRates(data, day, tz) {
   return rates
 }
 
-export default function CalendarPage({ me, branch, initialDay }) {
+export default function CalendarPage({ me, branch, branches = [], initialDay }) {
   const tz = branch.timezone
   const [day, setDay] = useState(initialDay || todayIn(tz))
   const [selectedId, setSelectedId] = useState(null)
@@ -137,10 +137,16 @@ export default function CalendarPage({ me, branch, initialDay }) {
           booking={moving.booking}
           data={view}
           branch={branch}
+          branches={branches}
           tz={tz}
           initial={moving.initial}
           onClose={() => { setMoving(null); reload() }}
-          onDone={(booking, newDay) => { setMoving(null); setDay(newDay); setSelectedId(booking.id); reload() }}
+          onDone={(booking, newDay) => {
+            setMoving(null)
+            setDay(newDay)
+            setSelectedId(booking.branch_id === branch.id ? booking.id : null)
+            reload()
+          }}
         />
       )}
       {creating && view && (

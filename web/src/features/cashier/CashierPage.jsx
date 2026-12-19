@@ -10,18 +10,23 @@ import {
 } from './common.jsx'
 import { PaymentDialog, ReceiptDialog, VoidDialog } from './PaymentDialogs.jsx'
 import { InstallmentsDialog, ItemDoneDialog, PlanDialog } from './PlanDialogs.jsx'
+import { QUOTE_STATE, QuoteVersionDialog, Quotes, SendQuoteDialog } from './QuoteViews.jsx'
+import { RECEIVABLE_ROLES, Receivables } from './Receivables.jsx'
+import { PERIOD_ROLES, PeriodLock } from './PeriodLock.jsx'
+import { RefundRequestTable, Refunds, useRefundDecision } from './RefundViews.jsx'
 import { ExpenseDialog } from '../stock/ExpenseDialog.jsx'
 import { LabOrderDialog } from '../stock/StockDialogs.jsx'
 import { LAB_STATUS, qty } from '../stock/common.js'
 
 const VIEWS = [
-  ['today', 'Hôm nay'], ['drawer', 'Chốt két'], ['debts', 'Công nợ'], ['customer', 'Khách & kế hoạch'],
+  ['today', 'Hôm nay'], ['drawer', 'Chốt két'], ['debts', 'Công nợ'], ['quotes', 'Báo giá'], ['refunds', 'Hoàn tiền'],
+  ['receivables', 'Phải thu', RECEIVABLE_ROLES], ['customer', 'Khách & kế hoạch'], ['period', 'Khóa sổ', PERIOD_ROLES],
 ]
 const go = (view, customerId) => {
   window.location.hash = customerId ? `#/cashier/${customerId}` : `#/cashier?view=${view}`
 }
 
-export default function CashierPage({ me, branch, customerId, view: routeView }) {
+export default function CashierPage({ me, branch, branches = [], customerId, view: routeView }) {
   const cashier = CASHIER_ROLES.includes(me.role)
   const view = customerId || !cashier ? 'customer' : (routeView || 'today')
   const [paying, setPaying] = useState(false)
@@ -36,7 +41,7 @@ export default function CashierPage({ me, branch, customerId, view: routeView })
           <h1 className="mr-auto text-lg font-semibold text-slate-900">{cashier ? 'Thu ngân' : 'Kế hoạch điều trị'}</h1>
           {cashier && (
             <nav className="flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" aria-label="Phần thu ngân">
-              {VIEWS.map(([key, label]) => (
+              {VIEWS.filter(([, , roles]) => !roles || roles.includes(me.role)).map(([key, label]) => (
                 <button key={key} type="button" onClick={() => go(key)} aria-current={view === key ? 'page' : undefined}
                         className={`rounded-md px-3 py-1 ${view === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
                   {label}
@@ -49,6 +54,10 @@ export default function CashierPage({ me, branch, customerId, view: routeView })
         {view === 'today' && <Today key={tick} me={me} branch={branch} onReceipt={setReceipt} />}
         {view === 'drawer' && <Drawer key={tick} me={me} branch={branch} onReceipt={setReceipt} />}
         {view === 'debts' && <Debts key={tick} branch={branch} />}
+        {view === 'quotes' && <Quotes key={tick} branch={branch} />}
+        {view === 'refunds' && <Refunds key={tick} branch={branch} onReceipt={setReceipt} />}
+        {view === 'receivables' && RECEIVABLE_ROLES.includes(me.role) && <Receivables key={tick} me={me} branch={branch} branches={branches} />}
+        {view === 'period' && PERIOD_ROLES.includes(me.role) && <PeriodLock me={me} />}
         {view === 'customer' && <CustomerView key={`${customerId}-${tick}`} me={me} branch={branch} customerId={customerId}
                                               onReceipt={setReceipt} />}
       </div>
@@ -410,6 +419,7 @@ function Account({ me, branch, customerId, onReceipt }) {
   const saved = () => { setDialog(null); reload() }
   const act = (path, body) => run(async () => { await api(path, { method: 'POST', body }); reload() })
   const paid = (r) => { setDialog(null); onReceipt(r); reload() }
+  const decision = useRefundDecision({ onApproved: (r) => { reload(); onReceipt(r) }, onChanged: reload })
 
   if (error) return <ErrorBanner error={error} />
   if (!data) return null
@@ -431,15 +441,25 @@ function Account({ me, branch, customerId, onReceipt }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {cashier && <Button variant="primary" onClick={() => setDialog({ type: 'pay' })}>Thu tiền</Button>}
-          {manager && data.paid_vnd > 0 && <Button variant="danger" onClick={() => setDialog({ type: 'refund' })}>Hoàn tiền</Button>}
+          {cashier && data.paid_vnd > 0 && <Button variant="danger" onClick={() => setDialog({ type: 'refund' })}>Đề nghị hoàn tiền</Button>}
           {planner && <Button onClick={() => setDialog({ type: 'plan' })}>+ Kế hoạch điều trị</Button>}
         </div>
       </Card>
       <ErrorBanner error={actError} />
+      {data.refund_requests.length > 0 && (
+        <Card className="overflow-x-auto border-amber-200">
+          <div className="px-4 py-2 text-sm font-medium text-amber-800">Đề nghị hoàn tiền đang chờ duyệt</div>
+          <RefundRequestTable rows={data.refund_requests} tz={tz} showCustomer={false}
+                              onApprove={decision.startApprove} onReject={decision.startReject} />
+        </Card>
+      )}
+      {decision.dialogs}
 
       {data.plans.map((p) => (
         <PlanCard key={p.id} plan={p} tz={tz} me={me} cashier={cashier} planner={planner} manager={manager}
                   onAccept={() => act(`/finance/plans/${p.id}/accept`)}
+                  onSend={() => setDialog({ type: 'send', plan: p })}
+                  onVersion={(v) => setDialog({ type: 'version', plan: p, version: v })}
                   onCancel={() => setDialog({ type: 'cancel', plan: p })}
                   onSchedule={() => setDialog({ type: 'schedule', plan: p })}
                   onPay={() => setDialog({ type: 'pay', planId: p.id })}
@@ -488,7 +508,9 @@ function Account({ me, branch, customerId, onReceipt }) {
 
       {dialog?.type === 'pay' && <PaymentDialog branch={branch} customer={c} plans={data.plans} defaultPlanId={dialog.planId}
                                                 onClose={close} onSaved={paid} />}
-      {dialog?.type === 'refund' && <PaymentDialog refund branch={branch} customer={c} plans={data.plans} onClose={close} onSaved={paid} />}
+      {dialog?.type === 'refund' && <PaymentDialog refund branch={branch} customer={c} plans={data.plans} onClose={close} onSaved={saved} />}
+      {dialog?.type === 'send' && <SendQuoteDialog plan={dialog.plan} tz={tz} onClose={close} onSaved={saved} />}
+      {dialog?.type === 'version' && <QuoteVersionDialog planId={dialog.plan.id} version={dialog.version} tz={tz} onClose={close} />}
       {dialog?.type === 'plan' && <PlanDialog branch={branch} customer={c} me={me} onClose={close} onSaved={saved} />}
       {dialog?.type === 'schedule' && <InstallmentsDialog plan={dialog.plan} today={todayIn(tz)} onClose={close} onSaved={saved} />}
       {dialog?.type === 'done' && <ItemDoneDialog item={dialog.item} visits={visits} branch={branch} onClose={close} onSaved={saved} />}
@@ -497,8 +519,8 @@ function Account({ me, branch, customerId, onReceipt }) {
   )
 }
 
-function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onCancel, onSchedule, onPay, onDone, onCancelItem, onUndo }) {
-  const status = PLAN_STATUS[p.status]
+function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onSend, onVersion, onCancel, onSchedule, onPay, onDone, onCancelItem, onUndo }) {
+  const status = p.status === 'draft' || p.quote_state === 'declined' ? QUOTE_STATE[p.quote_state] : PLAN_STATUS[p.status]
   const open = ['draft', 'accepted'].includes(p.status)
   const today = todayIn(tz)
   return (
@@ -511,10 +533,26 @@ function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onCancel, 
           </div>
           <div className="text-xs text-slate-500">
             {p.doctor_name && `Phụ trách ${p.doctor_name} · `}Lập {fmtDateTime(p.created_at, tz)}
-            {p.cancel_reason && ` · Dừng: ${p.cancel_reason}`}
+            {p.status === 'draft' && ` · bản ${p.version}`}
+            {p.sent_at && ` · gửi ${fmtDateTime(p.sent_at, tz)}`}
+            {p.valid_until && p.status === 'draft' && p.sent_at && ` · hiệu lực đến ${dmy(p.valid_until)}`}
+            {p.accepted_version && ` · chốt theo bản ${p.accepted_version}`}
+            {p.cancel_reason && ` · ${p.quote_state === 'declined' ? 'Lý do' : 'Dừng'}: ${p.cancel_reason}`}
           </div>
+          {p.versions.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1 text-xs">
+              <span className="text-slate-500">Bản đã gửi/chốt:</span>
+              {p.versions.map((v) => (
+                <button key={v.version} type="button" onClick={() => onVersion(v.version)}
+                        className="rounded border border-slate-200 px-1.5 text-indigo-700 hover:bg-indigo-50">
+                  Bản {v.version} · {vnd(v.total_vnd)}{v.reason === 'accepted' ? ' (chốt)' : ''}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-1.5">
+          {p.status === 'draft' && planner && !p.sent_at && <Button variant="primary" onClick={onSend}>{p.version > 1 ? `Gửi lại bản ${p.version}` : 'Gửi báo giá'}</Button>}
           {p.status === 'draft' && planner && <Button variant="success" onClick={onAccept}>Khách đồng ý</Button>}
           {['accepted', 'completed'].includes(p.status) && cashier && p.remaining_vnd > 0 && <Button variant="primary" onClick={onPay}>Thu cho kế hoạch</Button>}
           {open && (planner || cashier) && <Button onClick={onSchedule}>{p.installments.length ? 'Sửa lịch trả góp' : 'Lịch trả góp'}</Button>}

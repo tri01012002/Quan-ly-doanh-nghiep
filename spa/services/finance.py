@@ -7,8 +7,9 @@ price) + plan items marked done − payments + refunds. Negative means they paid
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -26,13 +27,17 @@ from spa.models import (
     Organization,
     Payment,
     PlanInstallment,
+    RefundRequest,
     Service,
     TreatmentPlan,
     TreatmentPlanItem,
+    TreatmentPlanVersion,
     User,
 )
 from spa.models.finance import PAYMENT_METHODS
-from spa.services import commissions
+from spa.services import business_models
+from spa.services import commissions, periods
+from spa.services import customers as customer_records
 from spa.services.bookings import _event
 from spa.tenancy import MANAGERS, TenantContext, load_branch
 
@@ -77,7 +82,7 @@ def _item(session: Session, ctx: TenantContext, item_id: str) -> tuple[Treatment
 
 def _customer(session: Session, ctx: TenantContext, customer_id: str) -> Customer:
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
+    if customer is None or customer.organization_id != ctx.organization_id or customer.deleted_at is not None:
         raise NotFound("Customer not found")
     return customer
 
@@ -229,17 +234,25 @@ def _plans_for(session: Session, plans: list[TreatmentPlan], today: date) -> dic
                                  .order_by(PlanInstallment.due_day)).scalars():
             inst[i.plan_id].append(i)
     paid = _plan_paid(session, ids)
-    return {p.id: {"items": items[p.id], "installments": inst[p.id],
+    versions: dict[str, list] = defaultdict(list)
+    if ids:
+        for v in session.execute(select(TreatmentPlanVersion).where(TreatmentPlanVersion.plan_id.in_(ids))
+                                 .order_by(TreatmentPlanVersion.version)).scalars():
+            versions[v.plan_id].append({"version": v.version, "reason": v.reason, "total_vnd": v.total_vnd,
+                                        "created_at": v.created_at, "valid_until": v.valid_until})
+    return {p.id: {"items": items[p.id], "installments": inst[p.id], "versions": versions[p.id],
+                   "quote_state": quote_state(p, today),
                    "figures": plan_figures(p, items[p.id], inst[p.id], paid[p.id], today)} for p in plans}
 
 
 # ------------------------------------------------------------------ treatment plans
 
 
-def _new_item(session: Session, ctx: TenantContext, raw: dict, order: int) -> TreatmentPlanItem:
+def _new_item(session: Session, ctx: TenantContext, raw: dict, order: int, branch_id: str) -> TreatmentPlanItem:
     service = session.get(Service, raw.get("service_id"))
     if service is None or service.organization_id != ctx.organization_id:
         raise NotFound("Service not found")
+    business_models.check_service_at_branch(session.get(Branch, branch_id), service)
     item = TreatmentPlanItem(service_id=service.id, sort_order=order, added_by_user_id=ctx.user_id, status="planned",
                              quantity=1, discount_vnd=0)
     _set_item_fields(ctx, item, {"unit_price_vnd": service.price_vnd, **{k: v for k, v in raw.items() if v is not None}})
@@ -285,7 +298,7 @@ def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, custome
     session.add(plan)
     session.flush()
     for order, raw in enumerate(items):
-        item = _new_item(session, ctx, raw, order)
+        item = _new_item(session, ctx, raw, order, branch_id)
         item.plan_id = plan.id
         session.add(item)
     session.commit()
@@ -307,6 +320,8 @@ def update_plan(session: Session, ctx: TenantContext, plan_id: str, **fields) ->
         plan.doctor_employee_id = fields["doctor_employee_id"]
     if "note" in fields:
         plan.note = _clean(fields["note"], 2000)
+    if session.is_modified(plan):
+        _revise(plan)
     session.commit()
     return plan
 
@@ -320,9 +335,10 @@ def add_item(session: Session, ctx: TenantContext, plan_id: str, raw: dict) -> T
                             .where(TreatmentPlanItem.plan_id == plan.id)).scalar_one()
     if count >= MAX_ITEMS:
         raise InvalidRequest("A plan has at most 50 lines", code="plan_items")
-    item = _new_item(session, ctx, raw, count)
+    item = _new_item(session, ctx, raw, count, plan.branch_id)
     item.plan_id = plan.id
     session.add(item)
+    _revise(plan)
     session.commit()
     return item
 
@@ -333,6 +349,8 @@ def update_item(session: Session, ctx: TenantContext, item_id: str, **fields) ->
     if item.status != "planned":
         raise Conflict("Only a planned line can be changed", code="plan_item_locked")
     _set_item_fields(ctx, item, {k: v for k, v in fields.items() if v is not None or k in ("tooth", "description")})
+    if session.is_modified(item):
+        _revise(plan)
     session.commit()
     return item
 
@@ -343,6 +361,7 @@ def cancel_item(session: Session, ctx: TenantContext, item_id: str) -> Treatment
     if item.status != "planned":
         raise Conflict("Only a planned line can be cancelled", code="plan_item_locked")
     item.status = "cancelled"
+    _revise(plan)
     _refresh_status(session, plan)
     session.commit()
     return item
@@ -359,6 +378,14 @@ def accept_plan(session: Session, ctx: TenantContext, plan_id: str) -> Treatment
         raise InvalidRequest("The plan has no line to do", code="plan_items")
     plan.status = "accepted"
     plan.accepted_at = timeutil.now()
+    session.flush()
+    version = _version_row(session, plan.id, plan.version) or _snapshot(session, ctx, plan, "accepted")
+    plan.accepted_version = plan.version
+    customer = session.get(Customer, plan.customer_id)
+    customer_records.add_activity(session, ctx, customer, "quote",
+                                  f"Khách chốt báo giá «{plan.title}» bản {plan.version}: {_vnd(version.total_vnd)}")
+    customer_records.move_lead_status(session, ctx, customer, "booked",
+                                      only_from=("new", "contacted", "follow_up", "declined"), why="chốt báo giá")
     session.commit()
     return plan
 
@@ -377,11 +404,161 @@ def cancel_plan(session: Session, ctx: TenantContext, plan_id: str, reason: str 
     for item in items:
         if item.status == "planned":
             item.status = "cancelled"
+    declined = plan.status == "draft"
     plan.status = "completed" if any(i.status == "done" for i in items) else "cancelled"
     plan.cancel_reason = reason
     plan.closed_at = timeutil.now()
+    if declined:
+        customer = session.get(Customer, plan.customer_id)
+        customer_records.add_activity(session, ctx, customer, "quote",
+                                      f"Khách không làm theo báo giá «{plan.title}»" + (f": {reason}" if reason else ""))
+        customer_records.move_lead_status(session, ctx, customer, "declined",
+                                          only_from=("new", "contacted", "follow_up"), why="từ chối báo giá")
     session.commit()
     return plan
+
+
+# ------------------------------------------------------------------ quotes: sending and versions
+
+QUOTE_VALID_DAYS = 14
+
+
+def _vnd(amount: int) -> str:
+    return f"{amount:,}".replace(",", ".") + " đ"
+
+
+def _revise(plan: TreatmentPlan) -> None:
+    """A sent quote is being changed: what was sent stays as it was (its copy), the change becomes the next
+    version, which has to be sent again. Quotes not sent yet, and plans already accepted, keep their version."""
+    if plan.status == "draft" and plan.sent_at is not None:
+        plan.version += 1
+        plan.sent_at = None
+        plan.sent_by_user_id = None
+
+
+def _version_row(session: Session, plan_id: str, version: int) -> TreatmentPlanVersion | None:
+    return session.execute(select(TreatmentPlanVersion).where(TreatmentPlanVersion.plan_id == plan_id,
+                                                              TreatmentPlanVersion.version == version)).scalar_one_or_none()
+
+
+def _snapshot(session: Session, ctx: TenantContext, plan: TreatmentPlan, reason: str) -> TreatmentPlanVersion:
+    items = session.execute(select(TreatmentPlanItem).where(TreatmentPlanItem.plan_id == plan.id,
+                                                            TreatmentPlanItem.status != "cancelled")
+                            .order_by(TreatmentPlanItem.sort_order)).scalars().all()
+    services = dict(session.execute(select(Service.id, Service.name).where(
+        Service.id.in_({i.service_id for i in items}))).all()) if items else {}
+    lines = [{"service_id": i.service_id, "service_name": services.get(i.service_id), "description": i.description,
+              "tooth": i.tooth, "quantity": i.quantity, "unit_price_vnd": i.unit_price_vnd,
+              "discount_vnd": i.discount_vnd, "amount_vnd": i.amount_vnd} for i in items]
+    total = sum(line["amount_vnd"] for line in lines)
+    row = TreatmentPlanVersion(organization_id=plan.organization_id, plan_id=plan.id, version=plan.version,
+                               reason=reason, total_vnd=total, valid_until=plan.valid_until,
+                               created_by_user_id=ctx.user_id if ctx.user_id not in (None, "system") else None,
+                               snapshot=json.dumps({"title": plan.title, "note": plan.note, "lines": lines,
+                                                    "total_vnd": total}, ensure_ascii=False))
+    session.add(row)
+    session.flush()
+    return row
+
+
+def send_quote(session: Session, ctx: TenantContext, plan_id: str, *, valid_until: date | None = None) -> TreatmentPlan:
+    """The quote goes to the customer (printed, sent by chat): its lines and prices are kept as they are now.
+    The customer moves to "Cần gọi lại" with a call-back on the valid-until day (14 days by default)."""
+    ctx.require(*PLANNERS)
+    plan = _plan(session, ctx, plan_id)
+    if plan.status != "draft":
+        raise Conflict("Only a quote can be sent", code="plan_not_draft")
+    if plan.sent_at is not None:
+        raise Conflict("This version was already sent", code="quote_already_sent")
+    if not session.execute(select(TreatmentPlanItem.id).where(TreatmentPlanItem.plan_id == plan.id,
+                                                              TreatmentPlanItem.status == "planned")).first():
+        raise InvalidRequest("The quote has no line", code="plan_items")
+    today = timeutil.local_today(session.get(Branch, plan.branch_id).timezone)
+    valid_until = valid_until or today + timedelta(days=QUOTE_VALID_DAYS)
+    if valid_until < today:
+        raise InvalidRequest("The valid-until day is in the past", code="invalid_valid_until")
+    plan.valid_until = valid_until
+    plan.sent_at = timeutil.now()
+    plan.sent_by_user_id = ctx.user_id if ctx.user_id not in (None, "system") else None
+    version = _snapshot(session, ctx, plan, "sent")
+    customer = session.get(Customer, plan.customer_id)
+    customer_records.add_activity(
+        session, ctx, customer, "quote",
+        f"Gửi báo giá «{plan.title}» bản {plan.version}: {_vnd(version.total_vnd)}, hiệu lực đến "
+        f"{valid_until.strftime('%d/%m/%Y')}")
+    customer_records.move_lead_status(session, ctx, customer, "follow_up", only_from=("new", "contacted"),
+                                      why="đã gửi báo giá")
+    if customer.lead_status in ("new", "contacted", "follow_up") and (
+            customer.next_follow_up_on is None or customer.next_follow_up_on > valid_until):
+        customer.next_follow_up_on = valid_until
+    session.commit()
+    return plan
+
+
+def plan_version(session: Session, ctx: TenantContext, plan_id: str, version: int) -> dict:
+    """A version as it was sent or accepted: to reprint it, or compare it with the current one."""
+    ctx.require(*VIEWERS)
+    plan = _plan(session, ctx, plan_id)
+    row = _version_row(session, plan.id, version)
+    if row is None:
+        raise NotFound("No such version", code="version_not_found")
+    branch = session.get(Branch, plan.branch_id)
+    customer = session.get(Customer, plan.customer_id)
+    org = session.get(Organization, plan.organization_id)
+    return {"plan_id": plan.id, "version": row.version, "reason": row.reason, "created_at": row.created_at,
+            "created_by": _user_names(session, {row.created_by_user_id}).get(row.created_by_user_id),
+            "valid_until": row.valid_until, "total_vnd": row.total_vnd, **json.loads(row.snapshot),
+            "customer_name": customer.full_name,
+            "customer_phone": None if ctx.role in PERFORMERS else customer.phone,
+            "spa_name": org.name, "branch_name": branch.name, "branch_address": branch.address,
+            "branch_phone": branch.phone, "current_version": plan.version, "plan_status": plan.status}
+
+
+def quote_state(plan: TreatmentPlan, today: date) -> str:
+    """draft (not sent yet), revised (changed after sending, to send again), waiting (sent, customer has
+    not decided), expired (sent, past its valid-until day), accepted, declined (customer did not take it)."""
+    if plan.status == "draft":
+        if plan.sent_at is None:
+            return "revised" if plan.version > 1 else "draft"
+        return "expired" if plan.valid_until and plan.valid_until < today else "waiting"
+    if plan.status == "cancelled" and plan.accepted_at is None:
+        return "declined"
+    return "accepted"
+
+
+def quotes(session: Session, ctx: TenantContext, branch_id: str, state: str | None = None, days: int = 90) -> list[dict]:
+    """Quotes of a branch for follow-up: those waiting for the customer first, oldest sent first."""
+    ctx.require(*VIEWERS)
+    branch = load_branch(session, ctx, branch_id)
+    today = timeutil.local_today(branch.timezone)
+    since = timeutil.now() - timedelta(days=days)
+    plans = session.execute(select(TreatmentPlan).where(
+        TreatmentPlan.branch_id == branch_id,
+        (TreatmentPlan.status == "draft") | (TreatmentPlan.created_at >= since))).scalars().all()
+    data = _plans_for(session, plans, today)
+    customers = {c.id: c for c in session.execute(select(Customer).where(
+        Customer.id.in_({p.customer_id for p in plans}))).scalars()} if plans else {}
+    users = _user_names(session, {p.sent_by_user_id for p in plans} | {p.created_by_user_id for p in plans})
+    order = {"expired": 0, "waiting": 1, "revised": 2, "draft": 3, "accepted": 4, "declined": 5}
+    rows = []
+    for p in plans:
+        st = quote_state(p, today)
+        if state and st != state:
+            continue
+        c = customers[p.customer_id]
+        rows.append({
+            "id": p.id, "title": p.title, "state": st, "status": p.status, "version": p.version,
+            "customer_id": c.id, "customer_name": c.full_name,
+            "customer_phone": customer_records.mask_phone(c.phone) if ctx.role in PERFORMERS else c.phone,
+            # A declined quote has its lines cancelled: show what the customer was quoted (the last copy).
+            "value_vnd": data[p.id]["versions"][-1]["total_vnd"] if st == "declined" and data[p.id]["versions"]
+            else data[p.id]["figures"]["value_vnd"], "created_at": p.created_at,
+            "created_by": users.get(p.created_by_user_id), "sent_at": p.sent_at, "sent_by": users.get(p.sent_by_user_id),
+            "valid_until": p.valid_until, "accepted_at": p.accepted_at, "cancel_reason": p.cancel_reason,
+            "days_waiting": (today - p.sent_at.astimezone(timeutil.zone(branch.timezone)).date()).days if p.sent_at and st in ("waiting", "expired") else None,
+        })
+    rows.sort(key=lambda r: (order[r["state"]], r["sent_at"] or r["created_at"]))
+    return rows
 
 
 def _refresh_status(session: Session, plan: TreatmentPlan) -> None:
@@ -453,6 +630,7 @@ def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPl
     item, plan = _item(session, ctx, item_id)
     if item.status != "done":
         raise Conflict("This line is not done", code="plan_item_not_done")
+    periods.ensure_open_at(session, plan.branch_id, item.done_at, "plan_item")
     if item.booking_id is not None:
         booking = session.get(Booking, item.booking_id)
         current = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
@@ -517,6 +695,9 @@ def plan_out(session: Session, plan: TreatmentPlan, data: dict) -> dict:
         "status": plan.status, "note": plan.note, "doctor_employee_id": plan.doctor_employee_id,
         "doctor_name": names.get(plan.doctor_employee_id), "created_at": plan.created_at,
         "accepted_at": plan.accepted_at, "closed_at": plan.closed_at, "cancel_reason": plan.cancel_reason,
+        "version": plan.version, "sent_at": plan.sent_at, "valid_until": plan.valid_until,
+        "accepted_version": plan.accepted_version, "quote_state": data.get("quote_state"),
+        "versions": data.get("versions", []),
         "items": [{
             "id": i.id, "service_id": i.service_id, "service_name": services.get(i.service_id),
             "description": i.description, "tooth": i.tooth, "quantity": i.quantity,
@@ -550,10 +731,11 @@ def get_plan(session: Session, ctx: TenantContext, plan_id: str) -> dict:
 
 def record_payment(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, amount_vnd: int,
                    method: str, kind: str = "payment", plan_id: str | None = None, booking_id: str | None = None,
-                   reference: str | None = None, note: str | None = None) -> Payment:
-    """Money in (``payment``: front desk, accountant, managers) or back out (``refund``: owner or manager).
+                   reference: str | None = None, note: str | None = None, _approved: bool = False) -> Payment:
+    """Money in (``payment``: front desk, accountant, managers) or back out (``refund``). Refunds come from
+    an approved RefundRequest (``_approved``); called directly only the owner or a manager may refund.
     A refund cannot exceed what the customer (or the plan) has paid."""
-    ctx.require(*(CASHIERS if kind == "payment" else MANAGERS))
+    ctx.require(*(CASHIERS if kind == "payment" else REFUND_APPROVERS if _approved else MANAGERS))
     if kind not in ("payment", "refund"):
         raise InvalidRequest("Unknown kind", code="invalid_kind")
     if method not in PAYMENT_METHODS:
@@ -608,6 +790,7 @@ def void_payment(session: Session, ctx: TenantContext, payment_id: str, reason: 
         raise InvalidRequest("Say why the receipt is cancelled", code="void_reason_required")
     if payment.voided_at is not None:
         raise Conflict("This receipt is already cancelled", code="payment_voided")
+    periods.ensure_open_at(session, payment.branch_id, payment.received_at, "payment")
     if payment.cash_closing_id is not None:
         raise Conflict("The drawer with this receipt is closed: make a refund instead", code="payment_in_closed_drawer")
     payment.voided_at = timeutil.now()
@@ -713,6 +896,135 @@ def receipt(session: Session, ctx: TenantContext, payment_id: str) -> dict:
             "customer_phone": customer.phone, "plan": plan, "balance_after_vnd": balance}
 
 
+# ------------------------------------------------------------------ refunds with approval
+
+REFUND_REQUESTERS = ("owner", "manager", "receptionist", "accountant")
+REFUND_APPROVERS = ("owner", "manager", "accountant")
+
+
+def _refundable(session: Session, ctx: TenantContext, customer_id: str, plan_id: str | None,
+                skip_request: str | None = None) -> int:
+    """What can still be given back: paid (or paid for the plan), minus refunds already waiting for approval."""
+    paid = balances(session, ctx.organization_id, [customer_id]).get(customer_id, {"paid": 0})["paid"]
+    if plan_id is not None:
+        paid = min(paid, _plan_paid(session, [plan_id])[plan_id])
+    pending = session.execute(select(func.coalesce(func.sum(RefundRequest.amount_vnd), 0)).where(
+        RefundRequest.customer_id == customer_id, RefundRequest.status == "pending",
+        RefundRequest.id != (skip_request or ""))).scalar_one()
+    return max(0, paid - int(pending))
+
+
+def request_refund(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, amount_vnd: int,
+                   method: str, reason: str | None, plan_id: str | None = None,
+                   reference: str | None = None) -> RefundRequest:
+    """Ask to give money back. Nothing moves until someone approves (see approve_refund)."""
+    ctx.require(*REFUND_REQUESTERS)
+    if method not in PAYMENT_METHODS:
+        raise InvalidRequest("Unknown payment method", code="invalid_method")
+    _money(amount_vnd)
+    load_branch(session, ctx, branch_id)
+    _customer(session, ctx, customer_id)
+    reason = _clean(reason, 500)
+    if not reason:
+        raise InvalidRequest("Say why the money is given back", code="refund_reason_required")
+    if plan_id is not None:
+        plan = _plan(session, ctx, plan_id)
+        if plan.customer_id != customer_id:
+            raise InvalidRequest("That plan belongs to another customer", code="plan_other_customer")
+    refundable = _refundable(session, ctx, customer_id, plan_id)
+    if amount_vnd > refundable:
+        raise Conflict("Cannot refund more than was paid", code="refund_exceeds_paid",
+                       details={"paid_vnd": refundable})
+    request = RefundRequest(organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer_id,
+                            plan_id=plan_id, method=method, amount_vnd=amount_vnd, reason=reason,
+                            reference=_clean(reference, 100), status="pending", requested_at=timeutil.now(),
+                            requested_by_user_id=ctx.user_id)
+    session.add(request)
+    session.commit()
+    return request
+
+
+def _refund_request(session: Session, ctx: TenantContext, request_id: str) -> RefundRequest:
+    request = session.get(RefundRequest, request_id)
+    if request is None or request.organization_id != ctx.organization_id:
+        raise NotFound("Refund request not found", code="refund_request_not_found")
+    ctx.check_branch(request.branch_id)
+    if request.status != "pending":
+        raise Conflict("This request was already decided", code="refund_already_decided")
+    return request
+
+
+def approve_refund(session: Session, ctx: TenantContext, request_id: str, note: str | None = None) -> Payment:
+    """Approve: the refund receipt (PC…) is made now, by the approver. Someone else than the person who
+    asked, except the owner."""
+    ctx.require(*REFUND_APPROVERS)
+    request = _refund_request(session, ctx, request_id)
+    if request.requested_by_user_id == ctx.user_id and ctx.role != "owner":
+        raise Forbidden("Someone else has to approve your own request", code="refund_self_approval")
+    payment = record_payment(session, ctx, branch_id=request.branch_id, customer_id=request.customer_id,
+                             amount_vnd=request.amount_vnd, method=request.method, kind="refund",
+                             plan_id=request.plan_id, reference=request.reference, note=request.reason,
+                             _approved=True)
+    request.status = "approved"
+    request.decided_at = timeutil.now()
+    request.decided_by_user_id = ctx.user_id
+    request.decision_note = _clean(note, 500)
+    request.payment_id = payment.id
+    session.commit()
+    return payment
+
+
+def reject_refund(session: Session, ctx: TenantContext, request_id: str, note: str | None) -> RefundRequest:
+    """Refuse (approvers, with a reason) or withdraw (the person who asked)."""
+    request = _refund_request(session, ctx, request_id)
+    own = request.requested_by_user_id == ctx.user_id
+    if not own:
+        ctx.require(*REFUND_APPROVERS)
+    note = _clean(note, 500)
+    if not own and not note:
+        raise InvalidRequest("Say why the refund is refused", code="refund_reject_reason_required")
+    request.status = "cancelled" if own else "rejected"
+    request.decided_at = timeutil.now()
+    request.decided_by_user_id = ctx.user_id
+    request.decision_note = note
+    session.commit()
+    return request
+
+
+def refund_requests(session: Session, ctx: TenantContext, branch_id: str, status: str | None = "pending",
+                    customer_id: str | None = None) -> list[dict]:
+    ctx.require(*REFUND_REQUESTERS)
+    load_branch(session, ctx, branch_id)
+    q = select(RefundRequest).where(RefundRequest.branch_id == branch_id)
+    if status:
+        q = q.where(RefundRequest.status == status)
+    if customer_id:
+        q = q.where(RefundRequest.customer_id == customer_id)
+    rows = session.execute(q.order_by(RefundRequest.requested_at.desc()).limit(200)).scalars().all()
+    return refund_requests_out(session, ctx, rows)
+
+
+def refund_requests_out(session: Session, ctx: TenantContext, rows: list[RefundRequest]) -> list[dict]:
+    customers = dict(session.execute(select(Customer.id, Customer.full_name).where(
+        Customer.id.in_({r.customer_id for r in rows}))).all()) if rows else {}
+    plans = dict(session.execute(select(TreatmentPlan.id, TreatmentPlan.title).where(
+        TreatmentPlan.id.in_({r.plan_id for r in rows if r.plan_id}))).all()) if rows else {}
+    receipts = dict(session.execute(select(Payment.id, Payment.receipt_no).where(
+        Payment.id.in_({r.payment_id for r in rows if r.payment_id}))).all()) if rows else {}
+    users = _user_names(session, {u for r in rows for u in (r.requested_by_user_id, r.decided_by_user_id)})
+    return [{
+        "id": r.id, "status": r.status, "customer_id": r.customer_id, "customer_name": customers.get(r.customer_id),
+        "plan_id": r.plan_id, "plan_title": plans.get(r.plan_id), "method": r.method, "amount_vnd": r.amount_vnd,
+        "reason": r.reason, "reference": r.reference, "requested_at": r.requested_at,
+        "requested_by": users.get(r.requested_by_user_id), "decided_at": r.decided_at,
+        "decided_by": users.get(r.decided_by_user_id), "decision_note": r.decision_note,
+        "payment_id": r.payment_id, "receipt_no": receipts.get(r.payment_id),
+        "can_approve": r.status == "pending" and ctx.role in REFUND_APPROVERS
+                       and (r.requested_by_user_id != ctx.user_id or ctx.role == "owner"),
+        "own": r.requested_by_user_id == ctx.user_id,
+    } for r in rows]
+
+
 # ------------------------------------------------------------------ customer account and debts
 
 
@@ -760,6 +1072,9 @@ def customer_account(session: Session, ctx: TenantContext, customer_id: str) -> 
         "charged_vnd": figures["charged"], "paid_vnd": figures["paid"], "balance_vnd": figures["balance"],
         "overdue_vnd": overdue,
         "plans": [plan_out(session, p, data[p.id]) for p in plans],
+        "refund_requests": refund_requests_out(session, ctx, session.execute(
+            select(RefundRequest).where(RefundRequest.customer_id == customer.id, RefundRequest.status == "pending")
+            .order_by(RefundRequest.requested_at)).scalars().all()) if ctx.role in REFUND_REQUESTERS else [],
         "history": history[:200],
     }
 

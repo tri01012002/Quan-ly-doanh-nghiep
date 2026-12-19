@@ -209,7 +209,7 @@ def close(session: Session, ctx: TenantContext, conversation_id: str) -> Convers
 def link_customer(session: Session, ctx: TenantContext, conversation_id: str, customer_id: str) -> Conversation:
     conversation = get_conversation(session, ctx, conversation_id)
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
+    if customer is None or customer.organization_id != ctx.organization_id or customer.deleted_at is not None:
         raise NotFound("Customer not found")
     conversation.customer_id = customer.id
     session.commit()

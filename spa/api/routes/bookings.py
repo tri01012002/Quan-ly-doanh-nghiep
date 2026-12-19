@@ -68,7 +68,14 @@ def cancel(booking_id: str, body: CancelIn, session: SessionDep, ctx: ContextDep
 @router.post("/bookings/{booking_id}/reschedule", response_model=BookingOut)
 def reschedule(booking_id: str, body: RescheduleIn, session: SessionDep, ctx: ContextDep):
     return _out(bookings.reschedule(session, ctx, booking_id, expected_version=body.expected_version,
-                                    start_at=body.start_at, employee_id=body.employee_id))
+                                    start_at=body.start_at, employee_id=body.employee_id, branch_id=body.branch_id,
+                                    reason=body.reason))
+
+
+@router.get("/bookings/{booking_id}/history")
+def booking_history(booking_id: str, session: SessionDep, ctx: ContextDep) -> list[dict]:
+    """Every change to the booking: created, moved (time, person, branch, with the reason), cancelled…"""
+    return bookings.history(session, ctx, booking_id)
 
 
 @router.post("/bookings/{booking_id}/check-in", response_model=BookingOut)

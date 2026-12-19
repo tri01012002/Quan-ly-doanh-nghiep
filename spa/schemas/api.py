@@ -43,6 +43,7 @@ class MeOut(BaseModel):
     role: str
     branch_id: str | None
     employee_id: str | None
+    permissions: list[str] = []
 
 
 class BranchIn(_In):
@@ -50,6 +51,7 @@ class BranchIn(_In):
     timezone: str = "Asia/Ho_Chi_Minh"
     address: str | None = None
     phone: str | None = None
+    business_models: list[str] | None = None
 
 
 class BranchUpdate(_In):
@@ -58,6 +60,7 @@ class BranchUpdate(_In):
     phone: str | None = Field(default=None, max_length=32)
     google_review_url: str | None = Field(default=None, max_length=500)
     timezone: str | None = None
+    business_models: list[str] | None = None
     is_active: bool | None = None
 
 
@@ -90,6 +93,7 @@ class BranchOut(_Out):
     address: str | None
     phone: str | None
     google_review_url: str | None = None
+    business_models: str = "dental,aesthetic,therapy"
     is_active: bool
 
 
@@ -190,6 +194,7 @@ class EmployeeIn(_In):
     job_title: str | None = None
     hired_on: date | None = None
     annual_leave_days: int = Field(default=12, ge=0, le=60)
+    business_models: list[str] | None = None
 
 
 class EmployeeUpdate(_In):
@@ -200,6 +205,7 @@ class EmployeeUpdate(_In):
     job_title: str | None = None
     hired_on: date | None = None
     annual_leave_days: int | None = Field(default=None, ge=0, le=60)
+    business_models: list[str] | None = None
     is_active: bool | None = None
 
 
@@ -214,6 +220,7 @@ class EmployeeOut(_Out):
     job_title: str | None
     hired_on: date | None
     annual_leave_days: int
+    business_models: str | None = None
     is_active: bool
 
 
@@ -257,6 +264,12 @@ class CustomerIn(_In):
     source: str = "other"
     marketing_consent: bool = False
     notes: str | None = None
+    lead_status: str = "new"
+    tier: str = "normal"
+    interest: str | None = Field(default=None, max_length=200)
+    assigned_user_id: str | None = None
+    branch_id: str | None = None
+    next_follow_up_on: date | None = None
 
 
 class CustomerUpdate(_In):
@@ -269,10 +282,17 @@ class CustomerUpdate(_In):
     marketing_consent: bool | None = None
     do_not_contact: bool | None = None
     notes: str | None = None
+    lead_status: str | None = None
+    tier: str | None = None
+    interest: str | None = Field(default=None, max_length=200)
+    assigned_user_id: str | None = None
+    branch_id: str | None = None
+    next_follow_up_on: date | None = None
 
 
 class CustomerOut(_Out):
     id: str
+    code: str | None = None
     full_name: str
     phone: str
     email: str | None
@@ -284,6 +304,39 @@ class CustomerOut(_Out):
     consent_updated_at: datetime | None
     notes: str | None
     created_at: datetime
+    lead_status: str = "new"
+    tier: str = "normal"
+    interest: str | None = None
+    assigned_user_id: str | None = None
+    assigned_name: str | None = None
+    branch_id: str | None = None
+    branch_name: str | None = None
+    next_follow_up_on: date | None = None
+    last_activity_at: datetime | None = None
+    contact_hidden: bool = False
+    hidden: bool = False
+    merged_into_id: str | None = None
+
+
+class CustomerNoteIn(_In):
+    kind: str = "note"
+    body: str = Field(min_length=1, max_length=4000)
+    lead_status: str | None = None
+    next_follow_up_on: date | None = None
+
+
+class CustomerActivityOut(BaseModel):
+    id: str
+    kind: str
+    body: str
+    actor_name: str | None
+    created_at: datetime
+
+
+class PermissionChange(_In):
+    permission: str
+    role: str
+    allowed: bool
 
 
 # ---- shifts / attendance
@@ -346,6 +399,8 @@ class RescheduleIn(_In):
     expected_version: int = Field(ge=1)
     start_at: AwareDatetime
     employee_id: str | None = None
+    branch_id: str | None = None
+    reason: str | None = Field(default=None, max_length=500)
 
 
 class VersionIn(_In):
@@ -583,6 +638,24 @@ class VoidIn(_In):
     reason: str | None = Field(default=None, max_length=500)
 
 
+class QuoteSend(_In):
+    valid_until: date | None = None
+
+
+class RefundRequestIn(_In):
+    branch_id: str
+    customer_id: str
+    amount_vnd: int = Field(gt=0, le=10_000_000_000)
+    method: str = Field(pattern="^(cash|bank_transfer|card|ewallet)$")
+    reason: str | None = Field(default=None, max_length=500)
+    plan_id: str | None = None
+    reference: str | None = Field(default=None, max_length=100)
+
+
+class DecisionIn(_In):
+    note: str | None = Field(default=None, max_length=500)
+
+
 class ClosingIn(_In):
     branch_id: str
     counted_cash_vnd: int = Field(ge=0, le=10_000_000_000)
@@ -816,3 +889,71 @@ class AdjustmentIn(CorrectionIn):
 class AuthorityIn(_In):
     code: str | None = Field(default=None, max_length=64)
     rejected_reason: str | None = Field(default=None, max_length=500)
+
+
+class RecordIn(_In):
+    customer_id: str
+    branch_id: str
+    title: str | None = Field(default=None, max_length=200)
+    model: str | None = Field(default=None, pattern="^(dental|aesthetic|therapy)$")
+    booking_id: str | None = None
+    plan_id: str | None = None
+    owner_employee_id: str | None = None
+    fields: dict | None = None
+
+
+class RecordUpdate(_In):
+    title: str | None = Field(default=None, max_length=200)
+    status: str | None = Field(default=None, pattern="^(open|in_treatment|follow_up|closed)$")
+    owner_employee_id: str | None = None
+    transfer_note: str | None = Field(default=None, max_length=500)
+    fields: dict | None = None
+
+
+class EntryIn(_In):
+    kind: str = Field(pattern="^(visit|note)$")
+    body: str | None = Field(default=None, max_length=4000)
+    booking_id: str | None = None
+
+
+class FollowUpIn(_In):
+    due_on: date
+    note: str | None = Field(default=None, max_length=500)
+    remind: bool = True
+
+
+class FollowUpUpdate(_In):
+    due_on: date | None = None
+    note: str | None = Field(default=None, max_length=500)
+    status: str | None = Field(default=None, pattern="^(scheduled|paused|done|cancelled)$")
+    remind: bool | None = None
+
+
+class FileRemoveIn(_In):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ModelFieldsIn(_In):
+    fields: list[dict]
+
+
+class MergeRequestIn(_In):
+    keep_id: str
+    merge_id: str
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class ReasonIn(_In):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class LeadIn(_In):
+    full_name: str | None = Field(default=None, max_length=200)
+    source: str | None = None
+    interest: str | None = Field(default=None, max_length=200)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class PeriodLockIn(_In):
+    locked_through: date | None = None
+    reason: str | None = Field(default=None, max_length=500)

@@ -17,7 +17,7 @@ from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Branch, Expense, GoodsReceipt, LabOrder, RecurringExpense, Supplier, User
 from spa.models.finance import PAYMENT_METHODS
 from spa.models.inventory import EXPENSE_CATEGORIES, SUPPLIER_KINDS
-from spa.services import commissions
+from spa.services import commissions, periods
 from spa.services.finance import _next_number
 from spa.tenancy import TenantContext, load_branch
 
@@ -194,6 +194,7 @@ def record_expense(session: Session, ctx: TenantContext, *, branch_id: str, cate
     paid_at = now if paid_on in (None, today) else datetime.combine(
         paid_on, time(12), timeutil.zone(branch.timezone)).astimezone(timeutil.zone("UTC"))
     day = paid_on or today
+    periods.ensure_open(session, ctx.organization_id, day, branch.timezone, "expense")
     period = period or f"{day.year:04d}-{day.month:02d}"
     if len(period) != 7 or period[4] != "-":
         raise InvalidRequest("Period is YYYY-MM", code="invalid_period")
@@ -230,6 +231,7 @@ def void_expense(session: Session, ctx: TenantContext, expense_id: str, reason: 
         raise InvalidRequest("Say why the voucher is cancelled", code="void_reason_required")
     if expense.voided_at is not None:
         raise Conflict("Already cancelled", code="expense_voided")
+    periods.ensure_open_at(session, expense.branch_id, expense.paid_at, "expense")
     if expense.cash_closing_id is not None:
         raise Conflict("The drawer with this cash is closed", code="expense_in_closed_drawer")
     expense.voided_at = timeutil.now()

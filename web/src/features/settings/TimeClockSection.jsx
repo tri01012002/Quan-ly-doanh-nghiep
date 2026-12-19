@@ -11,7 +11,7 @@ function serverAddress() {
   return { host: hostname, port: port || (protocol === 'https:' ? '443' : '80'), https: protocol === 'https:' }
 }
 
-const ago = (value) => (relative(value) === 'vừa xong' ? 'vừa xong' : `${relative(value)} trước`)
+const ago = relative
 
 export function deviceHealth(d) {
   if (!d.is_active) return ['Đã tắt', 'bg-slate-100 text-slate-500']

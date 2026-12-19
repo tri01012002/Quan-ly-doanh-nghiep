@@ -180,7 +180,10 @@ def month_of(booking: Booking, tz_name: str) -> str:
 
 
 def ensure_month_open(session: Session, booking: Booking) -> None:
-    """Refuse changes that would alter a closed month's commission."""
+    """Refuse changes that would alter a closed month's commission, or a day in closed books."""
+    from spa.services import periods  # noqa: PLC0415
+
+    periods.ensure_open_at(session, booking.branch_id, booking.start_at, "booking")
     branch = session.get(Branch, booking.branch_id)
     month = month_of(booking, branch.timezone)
     closed = session.execute(select(CommissionPeriod.id).where(

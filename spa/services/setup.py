@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -21,6 +24,7 @@ from spa.models import (
 )
 from spa.models.org import ROLES
 from spa.security import hash_password, issue_token, verify_password
+from spa.services import business_models as business_models_service
 from spa.tenancy import MANAGERS, TenantContext
 
 
@@ -78,6 +82,12 @@ def login(session: Session, email: str, password: str) -> str:
     user = session.execute(select(User).where(User.email == email.strip().lower())).scalar_one_or_none()
     if user is None or not user.is_active or not verify_password(password, user.password_hash):
         raise Unauthorized("Invalid email or password")
+    # A locked account (every membership disabled) gets the same answer as a wrong password: no token,
+    # and no hint that the address exists.
+    active = session.execute(select(Membership.id).where(
+        Membership.user_id == user.id, Membership.status == "active").limit(1)).first()
+    if active is None:
+        raise Unauthorized("Invalid email or password")
     return issue_token(user.id)
 
 
@@ -118,10 +128,41 @@ def update_organization(session: Session, ctx: TenantContext, *, name: str) -> O
     return organization
 
 
-def create_branch(session: Session, ctx: TenantContext, *, name: str, timezone: str, address: str | None, phone: str | None) -> Branch:
+def _same_text(value: str | None) -> str:
+    """Compare names / addresses ignoring case, accents, spaces and punctuation:
+    "CN 1 - Hải Châu" and "cn1 hai chau" are the same."""
+    import re
+    import unicodedata
+
+    text = unicodedata.normalize("NFD", value or "").replace("đ", "d").replace("Đ", "D")
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn").lower()
+    return re.sub(r"[\W_]+", "", text)
+
+
+def _check_unique_branch(session: Session, organization_id: str, *, name: str | None, address: str | None,
+                         exclude_id: str | None = None) -> None:
+    """Two branches with the same name or the same address would be mixed up by staff, the AI and reports."""
+    others = session.execute(select(Branch).where(Branch.organization_id == organization_id)).scalars()
+    for other in others:
+        if other.id == exclude_id:
+            continue
+        if name is not None and _same_text(other.name) == _same_text(name):
+            raise Conflict("Another branch already has this name", code="branch_name_exists",
+                           details={"branch_id": other.id, "name": other.name, "is_active": other.is_active})
+        if address and other.address and _same_text(other.address) == _same_text(address):
+            raise Conflict("Another branch already has this address", code="branch_address_exists",
+                           details={"branch_id": other.id, "name": other.name, "is_active": other.is_active})
+
+
+def create_branch(session: Session, ctx: TenantContext, *, name: str, timezone: str, address: str | None, phone: str | None,
+                  business_models: list[str] | None = None) -> Branch:
     ctx.require("owner")
-    branch = _new_branch(session, ctx.organization_id, _clean_name(name), timezone,
-                         address=_clean(address, 500), phone=_clean_phone(phone))
+    name, address = _clean_name(name), _clean(address, 500)
+    _check_unique_branch(session, ctx.organization_id, name=name, address=address)
+    branch = _new_branch(session, ctx.organization_id, name, timezone,
+                         address=address, phone=_clean_phone(phone))
+    if business_models is not None:
+        business_models_service.set_branch_models(session, ctx, branch, business_models)
     session.commit()
     return branch
 
@@ -145,10 +186,13 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
     if branch is None or branch.organization_id != ctx.organization_id:
         raise NotFound("Branch not found")
     ctx.check_branch(branch_id)
+    new_name = _clean_name(fields["name"]) if "name" in fields else None
+    new_address = _clean(fields["address"], 500) if "address" in fields else None
+    _check_unique_branch(session, branch.organization_id, name=new_name, address=new_address, exclude_id=branch.id)
     if "name" in fields:
-        branch.name = _clean_name(fields["name"])
+        branch.name = new_name
     if "address" in fields:
-        branch.address = _clean(fields["address"], 500)
+        branch.address = new_address
     if "phone" in fields:
         branch.phone = _clean_phone(fields["phone"])
     if "google_review_url" in fields:
@@ -168,6 +212,8 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
         if used:
             raise Conflict("Branch already has shifts or bookings", code="timezone_locked")
         branch.timezone = fields["timezone"]
+    if fields.get("business_models") is not None:
+        business_models_service.set_branch_models(session, ctx, branch, fields["business_models"])
     if fields.get("is_active") is not None and fields["is_active"] != branch.is_active:
         ctx.require("owner")
         if not fields["is_active"]:

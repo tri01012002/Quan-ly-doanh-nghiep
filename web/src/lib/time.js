@@ -66,10 +66,11 @@ export function zonedIso(day, minutes, tz) {
 export function relative(value) {
   if (!value) return ''
   const seconds = Math.max(0, (Date.now() - Date.parse(value)) / 1000)
+  // "vừa xong" already says when: no "trước" after it.
   if (seconds < 60) return 'vừa xong'
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} phút`
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} giờ`
-  return `${Math.floor(seconds / 86400)} ngày`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} phút trước`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} giờ trước`
+  return `${Math.floor(seconds / 86400)} ngày trước`
 }
 
 export const vnd = (amount) => `${Number(amount || 0).toLocaleString('vi-VN')}đ`

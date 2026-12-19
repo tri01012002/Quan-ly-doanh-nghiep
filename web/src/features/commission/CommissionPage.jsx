@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { DEPARTMENTS } from '../../lib/labels.js'
+import { can, DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
@@ -74,7 +74,7 @@ export default function CommissionPage({ me, branch, initialMonth }) {
             : <Badge className="bg-amber-100 text-amber-800">Chưa chốt · tính theo mức hiện tại</Badge>)}
           <div className="ml-auto flex gap-2">
             {all && me.role === 'owner' && <a href="#/settings/commission" className="self-center text-sm text-indigo-600 hover:underline">Sửa mức hoa hồng</a>}
-            {data?.lines.length > 0 && <Button onClick={download}>Tải CSV</Button>}
+            {data?.lines.length > 0 && can(me, 'reports.export') && <Button onClick={download}>Tải CSV</Button>}
             {all && CLOSERS.includes(me.role) && !closed && (
               <Button variant="primary" disabled={!canClose || action.busy} onClick={close}
                       title={!data?.month_over ? 'Tháng chưa kết thúc' : data?.unresolved_bookings ? 'Còn lịch chưa xử lý' : undefined}>

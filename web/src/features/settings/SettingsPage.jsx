@@ -1,7 +1,9 @@
 import AccountsSection from './AccountsSection.jsx'
 import BranchesSection from './BranchesSection.jsx'
+import BusinessModelsSection from './BusinessModelsSection.jsx'
 import CallCenterSection from './CallCenterSection.jsx'
 import ChangesSection from './ChangesSection.jsx'
+import PermissionsSection from './PermissionsSection.jsx'
 import ChannelsSection from './ChannelsSection.jsx'
 import CommissionSection from './CommissionSection.jsx'
 import DailyReportSection from './DailyReportSection.jsx'
@@ -18,6 +20,7 @@ export const SETTINGS_ROLES = ['owner', 'manager']
 
 const SECTIONS = [
   { key: 'branches', label: 'Spa & chi nhánh', hint: 'Tên spa, địa chỉ, hotline', Component: BranchesSection },
+  { key: 'business-models', label: 'Mô hình kinh doanh', hint: 'Nha khoa, thẩm mỹ, massage; trường hồ sơ', Component: BusinessModelsSection },
   { key: 'services', label: 'Dịch vụ & bảng giá', hint: 'AI chỉ báo giá theo bảng này', Component: ServicesSection },
   { key: 'resources', label: 'Phòng & máy', hint: 'Phòng, giường, ghế, máy', Component: ResourcesSection },
   { key: 'staff', label: 'Nhân viên', hint: 'Kỹ năng, chứng chỉ', Component: StaffSection },
@@ -26,6 +29,7 @@ const SECTIONS = [
   { key: 'commission', label: 'Hoa hồng', hint: 'Mức theo dịch vụ, theo nhân viên', Component: CommissionSection },
   { key: 'daily-report', label: 'Báo cáo hằng ngày', hint: 'Gửi chủ spa qua Zalo mỗi tối', Component: DailyReportSection },
   { key: 'accounts', label: 'Tài khoản đăng nhập', hint: 'Vai trò, khóa, đổi mật khẩu', Component: AccountsSection },
+  { key: 'permissions', label: 'Phân quyền', hint: 'Vai trò nào được xem, sửa, xuất gì', Component: PermissionsSection },
   { key: 'call-center', label: 'Tổng đài', hint: 'Telesale: cuộc gọi, ghi âm, chấm điểm', Component: CallCenterSection },
   { key: 'channels', label: 'Kênh chat & ZNS', hint: 'Messenger, Zalo, web chat', Component: ChannelsSection },
   { key: 'knowledge', label: 'Tri thức cho AI', hint: 'Chính sách, chăm sóc sau, ưu đãi', Component: KnowledgeSection },

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { DEPARTMENTS, ROLES } from '../../lib/labels.js'
+import { BUSINESS_MODELS, CATEGORY_MODEL, DEPARTMENTS, employeeModels, ROLES } from '../../lib/labels.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
 import { Card, SectionHeader, StatusBadge, Td, Th, canEditSettings, toInt, useAction, useLoad } from './common.jsx'
 
@@ -81,6 +81,7 @@ export default function StaffSection({ me, branch }) {
       )}
       {open && (
         <EmployeeDialog
+          branch={branch}
           key={open.id}
           me={me}
           employee={open}
@@ -136,13 +137,15 @@ function NewEmployeeDialog({ branch, onClose, onCreated }) {
   )
 }
 
-function EmployeeDialog({ me, employee, services, account, onClose, onChanged }) {
+function EmployeeDialog({ me, branch, employee, services, account, onClose, onChanged }) {
   return (
     <Modal title={`${employee.full_name} · ${employee.code}`} onClose={onClose} wide footer={<Button onClick={onClose}>Đóng</Button>}>
       {/* Read-only for everyone but the owner: a disabled fieldset turns off every input and button inside. */}
       <fieldset disabled={!canEditSettings(me)} className="min-w-0 space-y-4">
-        <ProfileBlock employee={employee} onChanged={onChanged} />
-        {PERFORMERS.includes(employee.department) && <SkillsBlock employee={employee} services={services} />}
+        <ProfileBlock employee={employee} branch={branch} onChanged={onChanged} />
+        {PERFORMERS.includes(employee.department) && (
+          <SkillsBlock employee={employee} services={services.filter((sv) => employeeModels(employee, branch).includes(CATEGORY_MODEL[sv.category] || 'therapy'))} />
+        )}
         <CertificationsBlock employee={employee} />
         <AccountBlock me={me} employee={employee} account={account} onChanged={onChanged} />
       </fieldset>
@@ -162,7 +165,9 @@ function Block({ title, children, action }) {
   )
 }
 
-function ProfileBlock({ employee, onChanged }) {
+function ProfileBlock({ employee, branch, onChanged }) {
+  const branchModels = (branch?.business_models || 'dental,aesthetic,therapy').split(',')
+  const [models, setModels] = useState((employee.business_models || '').split(',').filter(Boolean))
   const [form, setForm] = useState({
     full_name: employee.full_name, phone: employee.phone || '', department: employee.department,
     job_title: employee.job_title || '', hired_on: employee.hired_on || '', is_active: employee.is_active,
@@ -178,6 +183,7 @@ function ProfileBlock({ employee, onChanged }) {
         full_name: form.full_name.trim(), phone: form.phone.trim() || null, department: form.department,
         job_title: form.job_title.trim() || null, hired_on: form.hired_on || null, is_active: form.is_active,
         annual_leave_days: toInt(form.annual_leave_days) ?? 12,
+        business_models: models,
       },
     })
     setSaved(true)
@@ -204,6 +210,20 @@ function ProfileBlock({ employee, onChanged }) {
         <Field label="Phép năm (ngày)" hint="Tối thiểu 12; 14 hoặc 16 với công việc nặng nhọc, độc hại. Cộng thêm thâm niên tự động.">
           <input className={inputClass} type="number" min={0} max={60} value={form.annual_leave_days} onChange={set('annual_leave_days')} />
         </Field>
+        {PERFORMERS.includes(form.department) && branchModels.length > 1 && (
+          <Field label="Làm mô hình" hint="Không chọn: mọi mô hình của chi nhánh. Chỉ thấy hồ sơ, chỉ được giao dịch vụ của mô hình đã chọn.">
+            <div className="flex flex-wrap gap-3 pt-1.5 text-sm">
+              {branchModels.map((m) => (
+                <label key={m} className="flex items-center gap-1.5">
+                  <input type="checkbox" checked={models.includes(m)} onChange={(e) => {
+                    setSaved(false)
+                    setModels((list) => (e.target.checked ? [...list, m] : list.filter((x) => x !== m)))
+                  }} />{BUSINESS_MODELS[m]}
+                </label>
+              ))}
+            </div>
+          </Field>
+        )}
         <label className="mt-6 flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.is_active} onChange={(e) => { setSaved(false); setForm((f) => ({ ...f, is_active: e.target.checked })) }} />
           Đang làm việc

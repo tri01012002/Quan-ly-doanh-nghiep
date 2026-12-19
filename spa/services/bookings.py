@@ -40,9 +40,11 @@ from spa.models import (
     ScheduleLock,
     Service,
     Shift,
+    User,
 )
 from spa.models.booking import ACTIVE_STATUSES, BOOKING_CHANNELS
 from spa.services import commissions
+from spa.services import business_models
 from spa.services.catalog import required_resource_types
 from spa.tenancy import EVERYONE, FRONT_DESK, TenantContext, load_branch
 
@@ -310,8 +312,9 @@ def _load_refs(session: Session, ctx: TenantContext, branch_id: str, service_id:
     service = session.get(Service, service_id)
     if service is None or service.organization_id != ctx.organization_id or not service.is_active:
         raise NotFound("Service not found")
+    business_models.check_service_at_branch(branch, service)
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
+    if customer is None or customer.organization_id != ctx.organization_id or customer.deleted_at is not None:
         raise NotFound("Customer not found")
     return branch, service, customer
 
@@ -344,6 +347,7 @@ def find_slots(
     service = session.get(Service, service_id)
     if service is None or service.organization_id != ctx.organization_id or not service.is_active:
         raise NotFound("Service not found")
+    business_models.check_service_at_branch(branch, service)
     now = timeutil.now()
     employees = _qualified_employees(session, ctx.organization_id, branch_id, service_id)
     if employee_id:
@@ -480,6 +484,11 @@ def create_booking(
         _reserve(session, booking, choice)
         _event(session, booking, ctx, "created", status=booking.status, employee_id=choice.employee.id,
                resources=choice.resources, channel=channel)
+        from spa.services import customers as customer_records
+
+        customer_records.mark_status_from_booking(session, booking.customer_id, "booked")
+        if customer.branch_id is None:
+            customer.branch_id = booking.branch_id  # the first branch they book at becomes their branch
         session.commit()
     except IntegrityError:
         # A concurrent request with the same idempotency key won the race.
@@ -593,6 +602,9 @@ def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd:
     inventory.consume_for_service(session, organization_id=booking.organization_id, branch_id=booking.branch_id,
                                   service_id=booking.service_id, factor=1, user_id=ctx.user_id,
                                   booking_id=booking.id, customer_id=booking.customer_id)
+    from spa.services import customers as customer_records
+
+    customer_records.mark_status_from_booking(session, booking.customer_id, "customer")
     session.commit()
     return booking
 
@@ -632,30 +644,41 @@ def reschedule(
     expected_version: int,
     start_at: datetime,
     employee_id: str | None = None,
+    branch_id: str | None = None,
+    reason: str | None = None,
 ) -> Booking:
+    """Move a booking to another time, person or branch (TC-002-22). The new place is checked like a new
+    booking (shift, skill, room / machine, the customer's other bookings, the service offered there)."""
     ctx.require(*FRONT_DESK)
     now = timeutil.now()
     start_at = _check_start(start_at, now)
     booking = _locked_booking(session, ctx, booking_id, now)
+    target_branch_id = branch_id or booking.branch_id
     try:
         _check_version(booking, expected_version)
         if booking.status not in ("held", "confirmed"):
             raise Conflict(f"Cannot reschedule a {booking.status} booking", code="invalid_transition")
         service = session.get(Service, booking.service_id)
-        qualified = _qualified_employees(session, ctx.organization_id, booking.branch_id, booking.service_id)
+        if target_branch_id != booking.branch_id:
+            target = load_branch(session, ctx, target_branch_id)
+            business_models.check_service_at_branch(target, service)
+            _lock_branch(session, target_branch_id)
+            _expire_holds(session, target_branch_id, now)
+        qualified = _qualified_employees(session, ctx.organization_id, target_branch_id, booking.service_id)
         if employee_id is not None and employee_id not in {e.id for e in qualified}:
             raise InvalidRequest("This employee is not qualified for the service", code="employee_not_qualified")
         end_at = start_at + timedelta(minutes=service.duration_minutes)
-        planner = _Planner(session, ctx.organization_id, booking.branch_id, service, qualified, start_at, end_at, now,
+        planner = _Planner(session, ctx.organization_id, target_branch_id, service, qualified, start_at, end_at, now,
                            booking.customer_id, exclude_booking_id=booking.id)
-        choice, reason = planner.plan(start_at, employee_id)
+        choice, refusal = planner.plan(start_at, employee_id)
         if choice is None:
-            raise Conflict(_REASON_MESSAGES[reason], code=reason)
-    except (Conflict, InvalidRequest):
+            raise Conflict(_REASON_MESSAGES[refusal], code=refusal)
+    except (Conflict, InvalidRequest, NotFound):
         session.commit()  # keep hold expiries done above
         raise
-    old = {"start_at": booking.start_at.isoformat(), "employee_id": booking.employee_id}
+    old = {"start_at": booking.start_at.isoformat(), "employee_id": booking.employee_id, "branch_id": booking.branch_id}
     _release(session, booking.id)
+    booking.branch_id = target_branch_id
     booking.start_at = start_at
     booking.end_at = end_at
     booking.block_end_at = end_at + timedelta(minutes=service.buffer_minutes)
@@ -666,13 +689,48 @@ def reschedule(
     booking.updated_at = now
     session.flush()
     _reserve(session, booking, choice)
-    _event(session, booking, ctx, "rescheduled", old=old,
-           new={"start_at": start_at.isoformat(), "employee_id": choice.employee.id})
+    new = {"start_at": start_at.isoformat(), "employee_id": choice.employee.id, "branch_id": target_branch_id}
+    _event(session, booking, ctx, "moved_branch" if old["branch_id"] != target_branch_id else "rescheduled",
+           old=old, new=new, reason=(reason or "").strip()[:500] or None)
     session.commit()
     return booking
 
 
 # --------------------------------------------------------------------------- queries
+
+
+EVENT_LABELS = {"created": "Đặt lịch", "confirmed": "Xác nhận", "cancelled": "Hủy lịch", "checked_in": "Khách đến",
+                "completed": "Hoàn thành", "no_show": "Không đến", "hold_expired": "Hết giữ chỗ",
+                "rescheduled": "Đổi giờ / người làm", "moved_branch": "Chuyển chi nhánh", "charged": "Sửa thành tiền"}
+
+
+def history(session: Session, ctx: TenantContext, booking_id: str) -> list[dict]:
+    """What happened to a booking, oldest first, in words (who, when, from where to where)."""
+    booking = get_booking(session, ctx, booking_id)
+    rows = list(session.execute(select(BookingEvent).where(BookingEvent.booking_id == booking.id)
+                                .order_by(BookingEvent.created_at, BookingEvent.id)).scalars())
+    details = [json.loads(r.details_json or "{}") for r in rows]
+    emp_ids, branch_ids = set(), set()
+    for d in details:
+        for side in (d.get("old") or {}, d.get("new") or {}):
+            emp_ids.add(side.get("employee_id"))
+            branch_ids.add(side.get("branch_id"))
+    emps = dict(session.execute(select(Employee.id, Employee.full_name).where(Employee.id.in_(emp_ids - {None})))
+                .all()) if emp_ids - {None} else {}
+    branches = dict(session.execute(select(Branch.id, Branch.name).where(Branch.id.in_(branch_ids - {None})))
+                    .all()) if branch_ids - {None} else {}
+    users = dict(session.execute(select(User.id, User.full_name).where(
+        User.id.in_({r.actor_user_id for r in rows if r.actor_user_id}))).all()) if rows else {}
+
+    def side(d):
+        if not d:
+            return None
+        return {"start_at": d.get("start_at"), "employee": emps.get(d.get("employee_id")),
+                "branch": branches.get(d.get("branch_id"))}
+
+    return [{"type": r.event_type, "label": EVENT_LABELS.get(r.event_type, r.event_type), "at": r.created_at,
+             "by": users.get(r.actor_user_id), "old": side(d.get("old")), "new": side(d.get("new")),
+             "reason": d.get("reason"), "charged_vnd": d.get("charged_vnd")} for r, d in zip(rows, details, strict=True)]
 
 
 def get_booking(session: Session, ctx: TenantContext, booking_id: str) -> Booking:

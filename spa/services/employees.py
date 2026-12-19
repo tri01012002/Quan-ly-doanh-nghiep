@@ -9,9 +9,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from spa.errors import Conflict, InvalidRequest, NotFound
-from spa.models import Certification, Employee, EmployeeSkill, Service
+from spa.models import Branch, Certification, Employee, EmployeeSkill, Service
 from spa.models.hr import DEPARTMENTS
-from spa.services import audit
+from spa.services import audit, business_models
 from spa.tenancy import EVERYONE, MANAGERS, TenantContext, load_branch
 
 
@@ -28,7 +28,9 @@ def create_employee(session: Session, ctx: TenantContext, **fields) -> Employee:
     if fields.get("department") not in DEPARTMENTS:
         raise InvalidRequest(f"department must be one of {DEPARTMENTS}")
     load_branch(session, ctx, fields["branch_id"])
+    models = fields.pop("business_models", None)
     employee = Employee(organization_id=ctx.organization_id, **fields)
+    business_models.set_employee_models(session, employee, models)
     session.add(employee)
     try:
         session.commit()
@@ -47,8 +49,17 @@ def update_employee(session: Session, ctx: TenantContext, employee_id: str, **fi
         load_branch(session, ctx, fields["branch_id"])
     if fields.get("annual_leave_days", 0) is None:
         fields.pop("annual_leave_days")
+    set_models = "business_models" in fields
+    models = fields.pop("business_models", None)
     for key, value in fields.items():
         setattr(employee, key, value)
+    if set_models:
+        business_models.set_employee_models(session, employee, models)
+    elif "branch_id" in fields and employee.business_models:
+        # Moving branch: keep only the models the new branch runs.
+        branch = session.get(Branch, employee.branch_id)
+        kept = [m for m in business_models.parse(employee.business_models) if m in business_models.branch_models(branch)]
+        employee.business_models = ",".join(kept) or None
     session.commit()
     return employee
 
@@ -94,6 +105,8 @@ def set_skills(session: Session, ctx: TenantContext, employee_id: str, skills: l
     before = sorted(f"{names.get(s.service_id, s.service_id)} (bậc {s.level})" for s in session.execute(
         select(EmployeeSkill).where(EmployeeSkill.employee_id == employee.id)).scalars())
     after = sorted(f"{names.get(sid, sid)} (bậc {level})" for sid, level in skills)
+    for sid in service_ids:
+        business_models.check_skill(session, employee, session.get(Service, sid))
     audit.note(session, ctx.organization_id, entity_type="employee", entity_id=employee.id, label=employee.full_name,
                branch_id=employee.branch_id, changes={"skills": [before, after]})
     session.execute(delete(EmployeeSkill).where(EmployeeSkill.employee_id == employee.id))

@@ -27,6 +27,7 @@ from spa.config import settings
 from spa.core.llm.provider import LLMProvider, LLMProviderError
 from spa.errors import DomainError
 from spa.models import Booking, Branch, Customer, Employee, Message, Organization, Service
+from spa.services import business_models, customer_lifecycle
 from spa.services import bookings, customers, knowledge
 from spa.tenancy import TenantContext
 
@@ -133,7 +134,9 @@ class _Tools:
     # ---------------------------------------------------------------- tools
 
     def search_services(self, query: str = "") -> dict:
-        found = knowledge.search_services(self.session, self.ctx.organization_id, str(query), limit=5)
+        # Only what this branch sells: a dental-only branch does not offer massage.
+        found = business_models.services_for_branch(
+            knowledge.search_services(self.session, self.ctx.organization_id, str(query), limit=50), self.branch)[:5]
         self._ground_amounts(*(s.price_vnd for s in found))
         return {"services": [
             {"service_id": s.id, "name": s.name, "category": s.category, "duration_minutes": s.duration_minutes,
@@ -188,8 +191,13 @@ class _Tools:
         except DomainError as exc:
             if exc.code != "customer_exists":
                 return {"error": exc.code, "message": exc.message}
-            # Existing profile: link it, but never reveal or change its details here.
-            customer_id = exc.details["customer_id"]
+            # Existing profile: link it and note the new lead in its history (no second record), but never
+            # reveal or change its details here.
+            existing = customers.get_customer(self.session, self.ctx, exc.details["customer_id"], include_hidden=True)
+            customer_id = customer_lifecycle.record_lead(
+                self.session, self.ctx, existing, full_name=full_name[:200],
+                source=CHANNEL_TO_SOURCE.get(self.conversation.channel, "other"),
+                note=f"Để lại số qua chat {self.conversation.channel}").id
         self.conversation.customer_id = customer_id
         self.session.commit()
         return {"saved": True}

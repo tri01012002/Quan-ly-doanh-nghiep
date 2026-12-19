@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
 import { BOOKING_STATUS, CHANNELS } from '../../lib/labels.js'
@@ -16,6 +16,11 @@ export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, o
   // Who records what the customer paid (commission is calculated on it, so not the performer).
   const charger = ['owner', 'manager', 'receptionist', 'accountant'].includes(me.role)
   const paid = b.charged_vnd ?? b.price_vnd
+  const [history, setHistory] = useState(null)
+  useEffect(() => {
+    setHistory(null)
+    api(`/bookings/${b.id}/history`).then(setHistory).catch(() => setHistory([]))
+  }, [b.id, b.version, b.status])
   const [paying, setPaying] = useState(null) // 'complete' | 'correct' while the amount box is open
   const [amount, setAmount] = useState('')
   const openAmount = (mode) => { setAmount(paid.toLocaleString('vi-VN')); setPaying(mode) }
@@ -142,6 +147,30 @@ export default function BookingPanel({ booking: b, tz, me, onClose, onChanged, o
           <Button variant="danger" disabled={busy} onClick={() => setCancelling(true)}>Hủy lịch</Button>
         )}
       </div>
+      {history && history.length > 1 && (
+        <div className="mt-4 border-t border-slate-100 pt-3">
+          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Lịch sử lịch hẹn</div>
+          <ol className="space-y-1.5 text-xs text-slate-600">
+            {history.map((h, i) => (
+              <li key={i}>
+                <span className="font-medium text-slate-800">{h.label}</span>
+                <span className="text-slate-400"> · {fmtDateTime(h.at, tz)}{h.by ? ` · ${h.by}` : ''}</span>
+                {h.old && h.new && (
+                  <div>
+                    {fmtDateTime(h.old.start_at, tz)} {h.old.employee || ''}{h.old.branch && h.new.branch !== h.old.branch ? ` (${h.old.branch})` : ''}
+                    {' → '}
+                    <span className="text-slate-800">
+                      {fmtDateTime(h.new.start_at, tz)} {h.new.employee || ''}{h.new.branch && h.new.branch !== h.old.branch ? ` (${h.new.branch})` : ''}
+                    </span>
+                  </div>
+                )}
+                {h.reason && <div className="italic">Lý do: {h.reason}</div>}
+                {h.charged_vnd != null && <div>Thành tiền: {vnd(h.charged_vnd)}</div>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </aside>
   )
 }

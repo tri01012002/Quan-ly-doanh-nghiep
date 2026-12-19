@@ -24,10 +24,18 @@ const FEEDBACK_FIELDS = {
   customer_name: 'Tên khách', service_name: 'Các dịch vụ đã làm', employee_name: 'Người làm', visit_date: 'Ngày ghé (12/12/2026)',
   branch_name: 'Tên chi nhánh', feedback_link: 'Link đánh giá đầy đủ', feedback_token: 'Mã link (phần sau /f/, cho nút trong mẫu)',
 }
+const FOLLOW_UP_FIELDS = {
+  customer_name: 'Tên khách', record_title: 'Tên hồ sơ (liệu trình)', due_date: 'Ngày tái khám (16/12/2026)',
+  branch_name: 'Tên chi nhánh', branch_address: 'Địa chỉ chi nhánh', branch_phone: 'Số điện thoại chi nhánh', record_code: 'Mã hồ sơ',
+}
 // ZNS templates the spa registers with Zalo, and what each parameter can be filled with.
 const TEMPLATES = {
   day_before: { label: 'Nhắc trước 1 ngày', fields: BOOKING_FIELDS, hint: 'Để trống thì không gửi nhắc lịch này.' },
   two_hours: { label: 'Nhắc trước 2 giờ', fields: BOOKING_FIELDS, hint: 'Để trống thì không gửi nhắc lịch này.' },
+  follow_up: {
+    label: 'Nhắc tái khám', fields: FOLLOW_UP_FIELDS,
+    hint: 'Gửi trước ngày tái khám 1 ngày (hẹn ở Hồ sơ → Tái khám), một lần mỗi ngày hẹn; đổi ngày thì nhắc lại, tạm dừng thì không nhắc. Để trống thì không nhắc.',
+  },
   feedback: {
     label: 'Hỏi đánh giá sau khi làm', fields: FEEDBACK_FIELDS,
     hint: 'Gửi 2 giờ sau dịch vụ cuối của lượt ghé, một tin mỗi lượt. Đăng ký với Zalo loại chăm sóc khách hàng, không kèm khuyến mãi; nút trong mẫu trỏ tới https://<địa chỉ máy chủ>/f/<mã link> (PUBLIC_BASE_URL trong .env). Để trống thì không hỏi.',

@@ -31,13 +31,19 @@ from spa.models import (
     CommissionPeriod,
     CommissionRule,
     ConfigChange,
+    Customer,
+    CustomerMergeRequest,
     DeviceUser,
+    RefundRequest,
+    BusinessModelConfig,
+    TreatmentPlan,
     ReportRecipient,
     Employee,
     KnowledgeArticle,
     Membership,
     Organization,
     Resource,
+    RolePermission,
     InvoiceSetting,
     Service,
     Shift,
@@ -48,7 +54,7 @@ from spa.tenancy import MANAGERS, TenantContext
 _ACTOR = "audit_actor"
 # Bookkeeping a device updates on every request: not a configuration change.
 DEVICE_STATUS = {"last_seen_at", "last_seen_ip", "rejected_count", "last_rejected_ip", "attlog_stamp"}
-SKIP = {"id", "organization_id", "created_at", "updated_at", "scope_key"} | DEVICE_STATUS
+SKIP = {"id", "organization_id", "created_at", "updated_at", "scope_key", "last_activity_at"} | DEVICE_STATUS
 SECRET = {"password_hash": "password", "access_token": "access_token", "signing_secret": "signing_secret",
           "api_key_secret": "api_key_secret", "webhook_key": "webhook_key", "certificate_p12": "certificate",
           "certificate_password": "certificate_password"}
@@ -76,9 +82,15 @@ TRACKED: dict[type, str] = {
     AttendanceDevice: "attendance_device",
     DeviceUser: "attendance_device_user",
     InvoiceSetting: "invoice_settings",
+    RolePermission: "permission",
+    Customer: "customer",
+    CustomerMergeRequest: "customer_merge",
+    RefundRequest: "refund_request",
+    BusinessModelConfig: "business_model",
+    TreatmentPlan: "quote",
 }
 # Changes a branch-limited manager may see besides their own branch's: shared by all branches.
-SHARED_TYPES = ("organization", "service", "knowledge", "invoice_settings")
+SHARED_TYPES = ("organization", "service", "knowledge", "invoice_settings", "permission")
 
 
 def set_actor(session: Session, ctx: TenantContext) -> None:
@@ -143,6 +155,23 @@ def _label(session: Session, obj) -> str:
         return f"Mã máy chấm công {obj.pin} · {employee.full_name if employee else '?'}"
     if isinstance(obj, InvoiceSetting):
         return f"Hóa đơn & thuế · {obj.legal_name}"
+    if isinstance(obj, RolePermission):
+        return f"Quyền {obj.permission} · vai trò {obj.role}"
+    if isinstance(obj, Customer):
+        return f"Khách {obj.code + ' ' if obj.code else ''}{obj.full_name}"
+    if isinstance(obj, CustomerMergeRequest):
+        keep, merge = session.get(Customer, obj.keep_id), session.get(Customer, obj.merge_id)
+        return f"Gộp {merge.code if merge else '?'} vào {keep.code if keep else '?'}"
+    if isinstance(obj, BusinessModelConfig):
+        from spa.services.business_models import LABELS  # noqa: PLC0415
+
+        return f"Trường hồ sơ {LABELS.get(obj.model, obj.model)}"
+    if isinstance(obj, RefundRequest):
+        customer = session.get(Customer, obj.customer_id)
+        return f"Hoàn {obj.amount_vnd:,} đ · {customer.full_name if customer else '?'}".replace(",", ".")
+    if isinstance(obj, TreatmentPlan):
+        customer = session.get(Customer, obj.customer_id)
+        return f"Báo giá «{obj.title}» · {customer.full_name if customer else '?'}"
     if isinstance(obj, CommissionPeriod):
         year, month = obj.month.split("-")
         return f"Hoa hồng tháng {month}/{year}"

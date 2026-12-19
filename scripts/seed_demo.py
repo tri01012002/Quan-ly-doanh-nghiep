@@ -3,10 +3,17 @@
     python -m alembic upgrade head
     python scripts/seed_demo.py
 
-Only runs on an empty database. Logins (password demo12345):
-    owner@spa.demo       chủ spa
+Only runs on an empty database. Logins (password Demo-spa-2026), as in the acceptance test sheet:
+    owner@spa.demo       chủ spa (toàn hệ thống)
+    quanly@spa.demo      quản lý (chi nhánh Danama)
     letan@spa.demo       lễ tân
     hoa@spa.demo         kỹ thuật viên (chỉ thấy lịch của mình)
+    mai@spa.demo         kỹ thuật viên
+    ngoc@spa.demo        kỹ thuật viên, trưởng massage
+    bacsi@spa.demo       bác sĩ
+    ketoan@spa.demo      kế toán trưởng (toàn hệ thống)
+    bacsi.apec@spa.demo  bác sĩ chi nhánh APEC (chỉ nha khoa)
+    letan.apec@spa.demo  lễ tân chi nhánh APEC
 """
 
 from __future__ import annotations
@@ -29,7 +36,7 @@ from spa.services import (  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-PASSWORD = "demo12345"
+PASSWORD = "Demo-spa-2026"
 
 
 def main() -> None:
@@ -45,7 +52,7 @@ def main() -> None:
 
     # Write the day's earlier bookings as if it were 6:00, then replay check-ins and completions.
     timeutil.set_clock(lambda: at(6).astimezone(ZoneInfo("UTC")))
-    ids = setup.bootstrap(session, organization_name="Spa Hoa Mộc", branch_name="Chi nhánh Quận 1",
+    ids = setup.bootstrap(session, organization_name="Danama", branch_name="Danama",
                           timezone="Asia/Ho_Chi_Minh", owner_email="owner@spa.demo", owner_name="Chủ spa",
                           owner_password=PASSWORD)
     owner = resolve_context(session, ids["user_id"], None)
@@ -85,10 +92,20 @@ def main() -> None:
                              [(svc["facial"].id, 2), (svc["massage"].id, 2)] + ([(svc["laser"].id, 2)]
                                                                                  if name != "Ngọc" else []))
     employees.set_skills(session, owner, staff["BS. Minh"].id, [(svc["whitening"].id, 3), (svc["scaling"].id, 3)])
-    setup.create_staff_account(session, owner, email="letan@spa.demo", full_name="Thảo", password=PASSWORD,
-                               role="receptionist", branch_id=branch, employee_id=staff["Thảo"].id)
-    setup.create_staff_account(session, owner, email="hoa@spa.demo", full_name="Hoa", password=PASSWORD,
-                               role="technician", branch_id=branch, employee_id=staff["Hoa"].id)
+    setup.update_branch(session, owner, branch, address="274 đường 2 tháng 9, Đà Nẵng")
+    accounts = {}
+    for email, full_name, role, branch_id, employee in [
+        ("quanly@spa.demo", "Quản lý Hà", "manager", branch, None),
+        ("letan@spa.demo", "Thảo", "receptionist", branch, "Thảo"),
+        ("hoa@spa.demo", "Hoa", "technician", branch, "Hoa"),
+        ("mai@spa.demo", "Mai", "technician", branch, "Mai"),
+        ("ngoc@spa.demo", "Ngọc (trưởng massage)", "technician", branch, "Ngọc"),
+        ("bacsi@spa.demo", "BS. Minh", "doctor", branch, "BS. Minh"),
+        ("ketoan@spa.demo", "Phương (kế toán trưởng)", "accountant", None, None),
+    ]:
+        accounts[email] = setup.create_staff_account(
+            session, owner, email=email, full_name=full_name, password=PASSWORD, role=role, branch_id=branch_id,
+            employee_id=staff[employee].id if employee else None)
 
     plan = []
     for days in (0, 1, 2):
@@ -108,7 +125,6 @@ def main() -> None:
               ("Bùi Thanh Vân", "0901234567", "walk_in"), ("Hồ Gia Huy", "0901234568", "facebook")]
     cust = [customers.create_customer(session, owner, full_name=n, phone=p, source=s, marketing_consent=True)
             for n, p, s in people]
-
     seq = iter(range(1, 1000))
 
     def book(service, customer, start, employee=None, hold=False, channel="phone"):
@@ -157,9 +173,9 @@ def main() -> None:
                              body="Tránh nắng 3 ngày, không tẩy da chết 1 tuần, thoa kem dưỡng ẩm.",
                              tags="sau triệt lông chăm sóc")
 
-    page = channels.create_account(session, owner, branch_id=branch, channel="messenger", display_name="Fanpage Spa Hoa Mộc",
+    page = channels.create_account(session, owner, branch_id=branch, channel="messenger", display_name="Fanpage Danama",
                                    external_id="DEMO-PAGE", access_token="demo")
-    zalo = channels.create_account(session, owner, branch_id=branch, channel="zalo_oa", display_name="Zalo OA Spa Hoa Mộc",
+    zalo = channels.create_account(session, owner, branch_id=branch, channel="zalo_oa", display_name="Zalo OA Danama",
                                    external_id="DEMO-OA", access_token="demo")
     web = channels.create_account(session, owner, branch_id=branch, channel="webchat", display_name="Website")
 
@@ -178,7 +194,7 @@ def main() -> None:
 
     c1 = chat(page, "psid-1", "Trang Nguyễn", [
         ("customer", "Chị muốn hỏi chăm sóc da giá sao em"),
-        ("ai", "Dạ em là trợ lý ảo của Spa Hoa Mộc ạ. Chăm sóc da chuyên sâu bên em 500.000đ, 60 phút ạ. "
+        ("ai", "Dạ em là trợ lý ảo của Danama ạ. Chăm sóc da chuyên sâu bên em 500.000đ, 60 phút ạ. "
                "Khách mới đặt qua Fanpage được giảm 20% lần đầu. Chị muốn đặt hôm nào ạ?"),
         ("customer", "Chiều mai 2h được không em, chị tên Trang sđt 0901234561"),
         ("ai", "Dạ em giữ chỗ cho chị 14:00 ngày mai, chăm sóc da chuyên sâu 500.000đ. Chị xác nhận giúp em nhé?"),
@@ -199,7 +215,7 @@ def main() -> None:
     c3.mode, c3.needs_human, c3.handoff_reason = "human", True, "customer_requested_human"
     chat(web, "web-4", "Khách web", [
         ("customer", "Spa mở cửa mấy giờ vậy?"),
-        ("ai", "Dạ em là trợ lý ảo của Spa Hoa Mộc ạ. Spa mở cửa từ 8:00 đến 21:00 hằng ngày ạ."),
+        ("ai", "Dạ em là trợ lý ảo của Danama ạ. Spa mở cửa từ 8:00 đến 21:00 hằng ngày ạ."),
     ])
     session.commit()
     # Demo channels are not real: mark queued sends as delivered so the job worker does not try to send them.
@@ -230,6 +246,48 @@ def main() -> None:
     from scripts.seed_invoices import add_invoice_demo
 
     add_invoice_demo(session, owner, today)  # invoice settings, a test certificate, the last days' invoices
+    from scripts.seed_records import add_records_demo
+
+    add_records_demo(session, owner, today)  # service records per business model, follow-ups (Hồ sơ tab)
+    from scripts.seed_branches import add_branches_demo
+
+    add_branches_demo(session, owner, today)  # APEC: dental only; Danama staff limited to their models
+    # Last, so the add-ons above (which book for every customer) leave these as leads.
+    # Leads not booked yet, to try classification, hand-over and call-backs (Khách hàng tab).
+    reception_id = accounts["letan@spa.demo"].id
+    leads = [
+        ("Phan Thị Kim Ngân", "0901234571", "facebook", "Massage cổ vai gáy", "new", "normal", None, None),
+        ("Lý Văn Tài", "0901234572", "tiktok", "Tẩy trắng răng", "contacted", "potential", reception_id, None),
+        ("Mai Thanh Hương", "0901234573", "zalo", "Triệt lông nách", "follow_up", "potential", reception_id, 0),
+        ("Đặng Quốc Việt", "0901234574", "google", "Lấy cao răng", "declined", "normal", None, None),
+        ("Trương Bảo Ngọc", "0901234575", "referral", "Gói massage VIP", "follow_up", "vip", reception_id, 2),
+    ]
+    for name, phone, source, interest, status, tier, assignee, follow_days in leads:
+        lead = customers.create_customer(
+            session, owner, full_name=name, phone=phone, source=source, interest=interest, tier=tier,
+            assigned_user_id=assignee, branch_id=branch, marketing_consent=source != "google",
+            notes=f"Khách hỏi về {interest.lower()} qua {source}.")
+        if status != "new":
+            customers.add_note(session, owner, lead.id, kind="call",
+                               body="Đã gọi tư vấn giá, khách hẹn suy nghĩ thêm." if status != "declined"
+                               else "Khách báo đã làm ở nơi khác, không cần nữa.",
+                               lead_status=status,
+                               next_follow_up_on=today + timedelta(days=follow_days) if follow_days is not None else None)
+
+    # A second record of one person (another phone, one digit off), with a merge request waiting for a manager
+    # (Khách hàng → Gộp / Đã xóa), and a lead record entered by mistake, removed (soft) with its reason.
+    from spa.services import customer_lifecycle
+
+    twin = customers.create_customer(session, owner, full_name="Tran Quoc Bao", phone="0901234594", source="facebook",
+                                     interest="Niềng răng", branch_id=branch, assigned_user_id=reception_id,
+                                     notes="Khách nhắn Facebook hỏi niềng răng, số mới.")
+    reception_ctx = resolve_context(session, reception_id, None)
+    customer_lifecycle.request_merge(session, reception_ctx, keep_id=cust[3].id, merge_id=twin.id,
+                                     reason="Cùng tên, số điện thoại khác một chữ số: khách đổi số")
+    typo = customers.create_customer(session, owner, full_name="Khách thử nhập nhầm", phone="0901234599",
+                                     source="other", branch_id=branch)
+    customer_lifecycle.hide(session, owner, typo.id, "Nhập nhầm khi tập huấn lễ tân")
+
     print(f"Demo data created for {today}. Log in as owner@spa.demo / {PASSWORD}")
 
 

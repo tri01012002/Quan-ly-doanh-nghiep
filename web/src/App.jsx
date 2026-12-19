@@ -13,6 +13,8 @@ import ProfitPage, { PROFIT_ROLES } from './features/profit/ProfitPage.jsx'
 import { CASHIER_ROLES, canSeeCashier } from './features/cashier/common.jsx'
 import CommissionPage, { VIEW_ALL as COMMISSION_VIEW_ALL } from './features/commission/CommissionPage.jsx'
 import InboxPage from './features/inbox/InboxPage.jsx'
+import CustomersPage, { canSeeCustomers } from './features/customers/CustomersPage.jsx'
+import RecordsPage, { canSeeRecords } from './features/records/RecordsPage.jsx'
 import ReportsPage, { REPORT_ROLES } from './features/reports/ReportsPage.jsx'
 import LeavePage, { canSeeLeave } from './features/leave/LeavePage.jsx'
 import SettingsPage, { SETTINGS_ROLES } from './features/settings/SettingsPage.jsx'
@@ -83,6 +85,8 @@ export default function App() {
   const canStock = canSeeStock(me)
   const canProfit = PROFIT_ROLES.includes(me.role)
   const canLeave = canSeeLeave(me)
+  const canCustomers = canSeeCustomers(me)
+  const canRecords = canSeeRecords(me)
   const page = route.page === 'settings' && canSettings ? 'settings'
     : route.page === 'cashier' && canCashier ? 'cashier'
     : route.page === 'stock' && canStock ? 'stock'
@@ -92,6 +96,8 @@ export default function App() {
     : route.page === 'reports' && canReports ? 'reports'
     : route.page === 'leave' && canLeave ? 'leave'
     : route.page === 'commission' && canCommission ? 'commission'
+    : route.page === 'customers' && canCustomers ? 'customers'
+    : route.page === 'records' && canRecords ? 'records'
     : route.page === 'inbox' && canInbox ? 'inbox'
       : route.page === 'calendar' || !canInbox ? 'calendar' : 'inbox'
 
@@ -113,7 +119,9 @@ export default function App() {
         <div className="font-semibold text-slate-900">Spa · Quản lý</div>
         <nav className="flex gap-1">
           {canInbox && tab('inbox', 'Hộp thư')}
+          {canCustomers && tab('customers', 'Khách hàng')}
           {tab('calendar', 'Lịch hẹn')}
+          {canRecords && tab('records', 'Hồ sơ')}
           {canCashier && tab('cashier', CASHIER_ROLES.includes(me.role) ? 'Thu ngân' : 'Kế hoạch điều trị')}
           {canStock && tab('stock', STOCK_ROLES.includes(me.role) ? 'Kho & chi' : 'Kho & labo')}
           {canProfit && tab('profit', 'Lãi lỗ')}
@@ -148,7 +156,9 @@ export default function App() {
         ) : page === 'settings' ? (
           <SettingsPage me={me} branch={branch} branches={branches} section={route.id} onBranchesChanged={load} />
         ) : page === 'cashier' ? (
-          <CashierPage key={branch.id} me={me} branch={branch} customerId={route.id || null} view={route.params.view} />
+          <CashierPage key={branch.id} me={me} branch={branch} branches={branches} customerId={route.id || null} view={route.params.view} />
+        ) : page === 'records' ? (
+          <RecordsPage key={branch.id} me={me} branch={branch} selectedId={route.id || null} view={route.params.view} />
         ) : page === 'stock' ? (
           <StockPage key={branch.id} me={me} branch={branch} view={route.params.view} />
         ) : page === 'profit' ? (
@@ -163,10 +173,12 @@ export default function App() {
           <CallsPage key={branch.id} me={me} branch={branch} selectedId={route.id} />
         ) : page === 'commission' ? (
           <CommissionPage key={branch.id} me={me} branch={branch} initialMonth={route.params.month} />
+        ) : page === 'customers' ? (
+          <CustomersPage me={me} branch={branch} branches={branches} selectedId={route.id} />
         ) : page === 'inbox' ? (
           <InboxPage me={me} branch={branch} selectedId={route.id} />
         ) : (
-          <CalendarPage me={me} branch={branch} initialDay={route.params.day} />
+          <CalendarPage me={me} branch={branch} branches={branches} initialDay={route.params.day} />
         )}
       </main>
     </div>

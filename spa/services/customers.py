@@ -1,22 +1,47 @@
-"""Customer records with lead source and marketing consent."""
+"""Customer records (CRM): lead source, consent, classification, hand-over and care history.
+
+Who may do what comes from spa.services.permissions (owner-editable). Branch scope: an account limited
+to a branch sees customers of its branch and customers not yet given a branch; an exact phone number
+search still finds a customer of another branch (a returning customer booking elsewhere), shown with
+the phone masked. Contact details are masked for roles without ``customers.contact``, in lists,
+search, details and the CSV export alike.
+"""
 
 from __future__ import annotations
 
+import csv
+import io
+import json
 import re
+import unicodedata
+from datetime import date
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import Conflict, InvalidRequest, NotFound
-from spa.models import Customer
-from spa.models.crm import LEAD_SOURCES
-from spa.tenancy import EVERYONE, FRONT_DESK, TenantContext
+from spa.models import Branch, ConfigChange, Customer, CustomerActivity, Membership, User
+from spa.models.crm import LEAD_SOURCES, LEAD_STATUSES, TIERS
+from spa.services import permissions
+from spa.tenancy import TenantContext
+
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+GENDERS = ("male", "female", "other")
+STATUS_LABELS = {"new": "Mới", "contacted": "Đã liên hệ", "follow_up": "Cần gọi lại", "booked": "Đã hẹn",
+                 "customer": "Đã sử dụng dịch vụ", "declined": "Từ chối"}
+TIER_LABELS = {"normal": "Thường", "potential": "Tiềm năng", "vip": "VIP"}
+SOURCE_LABELS = {"facebook": "Facebook", "instagram": "Instagram", "tiktok": "TikTok", "zalo": "Zalo",
+                 "google": "Google", "website": "Website", "referral": "Người quen giới thiệu", "walk_in": "Vãng lai",
+                 "phone": "Điện thoại", "other": "Khác"}
+GENDER_LABELS = {"male": "Nam", "female": "Nữ", "other": "Khác"}
+VALUE_LABELS = {"lead_status": STATUS_LABELS, "tier": TIER_LABELS, "source": SOURCE_LABELS, "gender": GENDER_LABELS}
+CONTACT_FIELDS = ("email", "date_of_birth", "notes")
 
 
 def normalize_phone(raw: str) -> str:
     """Normalize Vietnamese phone numbers to 0xxxxxxxxx so duplicates are caught."""
-    digits = re.sub(r"[^\d+]", "", raw.strip())
+    digits = re.sub(r"[^\d+]", "", (raw or "").strip())
     if digits.startswith("+84"):
         digits = "0" + digits[3:]
     elif digits.startswith("84") and len(digits) == 11:
@@ -26,42 +51,252 @@ def normalize_phone(raw: str) -> str:
     return digits
 
 
-def get_customer(session: Session, ctx: TenantContext, customer_id: str) -> Customer:
+def fold(text: str) -> str:
+    """Lowercase without Vietnamese marks, for accent-insensitive search: "Ngọc" ~ "ngoc"."""
+    text = unicodedata.normalize("NFD", text or "").replace("đ", "d").replace("Đ", "D")
+    return "".join(c for c in text if unicodedata.category(c) != "Mn").lower().strip()
+
+
+def mask_phone(phone: str) -> str:
+    return phone[:3] + "*" * max(0, len(phone) - 6) + phone[-3:] if phone and len(phone) > 6 else "***"
+
+
+# ---- validation
+def _clean_fields(fields: dict) -> dict:
+    if "full_name" in fields:
+        name = " ".join((fields["full_name"] or "").split())
+        if not name:
+            raise InvalidRequest("Name is required", code="name_required")
+        fields["full_name"] = name[:200]
+    if "source" in fields and fields["source"] not in LEAD_SOURCES:
+        raise InvalidRequest(f"source must be one of {LEAD_SOURCES}", code="invalid_source")
+    if "email" in fields:
+        email = (fields["email"] or "").strip() or None
+        if email and not EMAIL.match(email):
+            raise InvalidRequest("Invalid email address", code="invalid_email")
+        fields["email"] = email
+    if "gender" in fields:
+        fields["gender"] = fields["gender"] or None
+        if fields["gender"] and fields["gender"] not in GENDERS:
+            raise InvalidRequest("Invalid gender", code="invalid_gender")
+    if fields.get("date_of_birth"):
+        dob = fields["date_of_birth"]
+        if dob > timeutil.now().date() or dob < date(1900, 1, 1):
+            raise InvalidRequest("Date of birth is not valid", code="invalid_date_of_birth")
+    if "interest" in fields:
+        fields["interest"] = ((fields["interest"] or "").strip() or None)
+        if fields["interest"]:
+            fields["interest"] = fields["interest"][:200]
+    if "lead_status" in fields and fields["lead_status"] not in LEAD_STATUSES:
+        raise InvalidRequest(f"lead_status must be one of {LEAD_STATUSES}", code="invalid_lead_status")
+    if "tier" in fields and fields["tier"] not in TIERS:
+        raise InvalidRequest(f"tier must be one of {TIERS}", code="invalid_tier")
+    return fields
+
+
+def _check_assignee(session: Session, ctx: TenantContext, user_id: str | None) -> None:
+    if user_id is None:
+        return
+    member = session.execute(select(Membership).where(
+        Membership.organization_id == ctx.organization_id, Membership.user_id == user_id,
+        Membership.status == "active",
+    )).scalar_one_or_none()
+    user = session.get(User, user_id)
+    if member is None or user is None or not user.is_active:
+        raise InvalidRequest("This account cannot be given customers", code="invalid_assignee")
+
+
+def _check_branch(session: Session, ctx: TenantContext, branch_id: str | None) -> None:
+    if branch_id is None:
+        return
+    branch = session.get(Branch, branch_id)
+    if branch is None or branch.organization_id != ctx.organization_id or not branch.is_active:
+        raise InvalidRequest("Branch not found", code="invalid_branch")
+    ctx.check_branch(branch_id)
+
+
+# ---- visibility
+def _scoped(session: Session, ctx: TenantContext) -> bool:
+    """True when this account only sees its own branch's customers."""
+    return ctx.branch_id is not None or not permissions.has(session, ctx, "customers.all_branches")
+
+
+def _visible_branch_ids(session: Session, ctx: TenantContext) -> list[str] | None:
+    """None = every branch. Otherwise the branches whose customers this account sees."""
+    if not _scoped(session, ctx):
+        return None
+    if ctx.branch_id:
+        return [ctx.branch_id]
+    # Not limited to a branch but without the all-branches permission: only customers given to them
+    # and customers no branch has taken yet.
+    return []
+
+
+def can_see(session: Session, ctx: TenantContext, customer: Customer) -> bool:
+    branches = _visible_branch_ids(session, ctx)
+    if branches is None or customer.branch_id is None or customer.branch_id in branches:
+        return True
+    return customer.assigned_user_id is not None and customer.assigned_user_id == ctx.user_id
+
+
+def get_customer(session: Session, ctx: TenantContext, customer_id: str, *, include_hidden: bool = False) -> Customer:
+    """For internal use by other services (bookings, chat): organization check only. Hidden (deleted or
+    merged) records are not found, so nothing new is booked or charged on them."""
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
+    if customer is None or customer.organization_id != ctx.organization_id or (
+            customer.deleted_at is not None and not include_hidden):
         raise NotFound("Customer not found")
     return customer
 
 
+def get_visible_customer(session: Session, ctx: TenantContext, customer_id: str) -> Customer:
+    """For the CRM screens and API: permission and branch scope apply."""
+    permissions.require(session, ctx, "customers.view")
+    customer = get_customer(session, ctx, customer_id)
+    if not can_see(session, ctx, customer):
+        raise NotFound("Customer not found")  # same answer as a missing record: nothing leaks
+    return customer
+
+
+# ---- output
+def _names(session: Session, ids: set[str]) -> dict[str, str]:
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return dict(session.execute(select(User.id, User.full_name).where(User.id.in_(ids))).all())
+
+
+def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[dict]:
+    contact = permissions.has(session, ctx, "customers.contact")
+    users = _names(session, {c.assigned_user_id for c in items})
+    branches = dict(session.execute(select(Branch.id, Branch.name).where(
+        Branch.organization_id == ctx.organization_id)).all())
+    out = []
+    for c in items:
+        row = {
+            "id": c.id, "code": c.code, "full_name": c.full_name, "phone": c.phone, "email": c.email, "gender": c.gender,
+            "date_of_birth": c.date_of_birth, "source": c.source, "marketing_consent": c.marketing_consent,
+            "do_not_contact": c.do_not_contact, "consent_updated_at": c.consent_updated_at, "notes": c.notes,
+            "created_at": c.created_at, "lead_status": c.lead_status, "tier": c.tier, "interest": c.interest,
+            "assigned_user_id": c.assigned_user_id, "assigned_name": users.get(c.assigned_user_id),
+            "branch_id": c.branch_id, "branch_name": branches.get(c.branch_id),
+            "next_follow_up_on": c.next_follow_up_on, "last_activity_at": c.last_activity_at,
+            "contact_hidden": False, "hidden": c.deleted_at is not None, "merged_into_id": c.merged_into_id,
+        }
+        if not contact or not can_see(session, ctx, c):
+            row.update(phone=mask_phone(c.phone), email=None, date_of_birth=None, notes=None, contact_hidden=True)
+        out.append(row)
+    return out
+
+
+# ---- activity log
+def _actor_name(session: Session, ctx: TenantContext) -> str | None:
+    if not ctx.user_id or ctx.user_id == "system":
+        return None
+    user = session.get(User, ctx.user_id)
+    return user.full_name if user else None
+
+
+def add_activity(session: Session, ctx: TenantContext, customer: Customer, kind: str, body: str) -> CustomerActivity:
+    user_id = ctx.user_id if ctx.user_id and ctx.user_id != "system" else None
+    activity = CustomerActivity(organization_id=customer.organization_id, customer_id=customer.id, user_id=user_id,
+                                actor_name=_actor_name(session, ctx), kind=kind, body=body)
+    session.add(activity)
+    customer.last_activity_at = timeutil.now()
+    return activity
+
+
+def _describe_changes(session: Session, before: dict, customer: Customer) -> list[tuple[str, str]]:
+    entries = []
+    if before["lead_status"] != customer.lead_status:
+        entries.append(("status", f"Trạng thái: {STATUS_LABELS[before['lead_status']]} → {STATUS_LABELS[customer.lead_status]}"))
+    if before["tier"] != customer.tier:
+        entries.append(("tier", f"Phân loại: {TIER_LABELS[before['tier']]} → {TIER_LABELS[customer.tier]}"))
+    if before["assigned_user_id"] != customer.assigned_user_id:
+        names = _names(session, {before["assigned_user_id"], customer.assigned_user_id})
+        old = names.get(before["assigned_user_id"], "chưa có")
+        new = names.get(customer.assigned_user_id, "chưa có")
+        entries.append(("assign", f"Người phụ trách: {old} → {new}"))
+    if before["branch_id"] != customer.branch_id:
+        names = {b.id: b.name for b in session.execute(select(Branch).where(
+            Branch.id.in_({x for x in (before["branch_id"], customer.branch_id) if x}))).scalars()}
+        entries.append(("branch", f"Chi nhánh: {names.get(before['branch_id'], 'chưa có')} → "
+                                  f"{names.get(customer.branch_id, 'chưa có')}"))
+    return entries
+
+
+# ---- create / update
+def find_by_phone(session: Session, ctx: TenantContext, phone: str) -> Customer | None:
+    """The record with this phone; for a merged one, the record it went into. Hidden ones are returned
+    (with deleted_at set) so the caller can offer to restore instead of failing on the unique phone."""
+    customer = session.execute(select(Customer).where(
+        Customer.organization_id == ctx.organization_id, Customer.phone == phone)).scalar_one_or_none()
+    if customer is not None and customer.merged_into_id:
+        return session.get(Customer, customer.merged_into_id)
+    return customer
+
+
+def _exists_details(session: Session, ctx: TenantContext, existing: Customer) -> dict:
+    # Name and masked phone only: enough to say "this is <name>, use their record?" without leaking.
+    return {"customer_id": existing.id, "full_name": existing.full_name, "code": existing.code,
+            "phone": mask_phone(existing.phone), "visible": can_see(session, ctx, existing),
+            "hidden": existing.deleted_at is not None, "lead_status": existing.lead_status}
+
+
 def create_customer(session: Session, ctx: TenantContext, **fields) -> Customer:
-    ctx.require(*FRONT_DESK)
-    if fields.get("source") not in LEAD_SOURCES:
-        raise InvalidRequest(f"source must be one of {LEAD_SOURCES}")
+    permissions.require(session, ctx, "customers.edit")
+    fields = _clean_fields(dict(fields))
     phone = normalize_phone(fields.pop("phone"))
-    existing = session.execute(
-        select(Customer).where(Customer.organization_id == ctx.organization_id, Customer.phone == phone)
-    ).scalar_one_or_none()
+    existing = find_by_phone(session, ctx, phone)
     if existing is not None:
-        raise Conflict(
-            "A customer with this phone number already exists",
-            code="customer_exists",
-            details={"customer_id": existing.id},
-        )
-    customer = Customer(organization_id=ctx.organization_id, phone=phone, **fields)
+        raise Conflict("A customer with this phone number already exists", code="customer_exists",
+                       details=_exists_details(session, ctx, existing))
+    if fields.get("assigned_user_id") and fields["assigned_user_id"] != ctx.user_id:
+        permissions.require(session, ctx, "customers.assign")
+    _check_assignee(session, ctx, fields.get("assigned_user_id"))
+    fields.setdefault("branch_id", None)
+    if fields["branch_id"] is None:
+        fields["branch_id"] = ctx.branch_id
+    _check_branch(session, ctx, fields["branch_id"])
+    from spa.services.customer_lifecycle import next_code  # noqa: PLC0415  (it imports this module)
+
+    customer = Customer(organization_id=ctx.organization_id, phone=phone, code=next_code(session, ctx.organization_id),
+                        **fields)
+    customer.lead_status = customer.lead_status or "new"
+    customer.tier = customer.tier or "normal"
     if customer.marketing_consent:
         customer.consent_updated_at = timeutil.now()
     session.add(customer)
+    session.flush()
+    if customer.notes:
+        add_activity(session, ctx, customer, "note", customer.notes)
     session.commit()
     return customer
 
 
 def update_customer(session: Session, ctx: TenantContext, customer_id: str, **fields) -> Customer:
-    ctx.require(*FRONT_DESK)
-    customer = get_customer(session, ctx, customer_id)
-    if "source" in fields and fields["source"] not in LEAD_SOURCES:
-        raise InvalidRequest(f"source must be one of {LEAD_SOURCES}")
+    permissions.require(session, ctx, "customers.edit")
+    customer = get_visible_customer(session, ctx, customer_id)
+    fields = _clean_fields(dict(fields))
+    if ("assigned_user_id" in fields and fields["assigned_user_id"] != customer.assigned_user_id
+            and fields["assigned_user_id"] != ctx.user_id) or \
+            ("branch_id" in fields and fields["branch_id"] != customer.branch_id):
+        permissions.require(session, ctx, "customers.assign")
+    if not permissions.has(session, ctx, "customers.contact"):
+        blocked = [k for k in ("phone", *CONTACT_FIELDS) if k in fields]
+        if blocked:
+            raise InvalidRequest("Your role cannot change contact details", code="contact_hidden")
+    if "assigned_user_id" in fields:
+        _check_assignee(session, ctx, fields["assigned_user_id"])
+    if "branch_id" in fields:
+        _check_branch(session, ctx, fields["branch_id"])
     if "phone" in fields:
         fields["phone"] = normalize_phone(fields["phone"])
+        other = find_by_phone(session, ctx, fields["phone"])
+        if other is not None and other.id != customer.id:
+            raise Conflict("Another customer has this phone number", code="customer_exists",
+                           details=_exists_details(session, ctx, other))
+    before = {k: getattr(customer, k) for k in ("lead_status", "tier", "assigned_user_id", "branch_id")}
     consent_changed = (
         "marketing_consent" in fields and fields["marketing_consent"] != customer.marketing_consent
     ) or ("do_not_contact" in fields and fields["do_not_contact"] != customer.do_not_contact)
@@ -69,24 +304,239 @@ def update_customer(session: Session, ctx: TenantContext, customer_id: str, **fi
         setattr(customer, key, value)
     if consent_changed:
         customer.consent_updated_at = timeutil.now()
+    for kind, body in _describe_changes(session, before, customer):
+        add_activity(session, ctx, customer, kind, body)
     session.commit()
     return customer
 
 
-def search_customers(session: Session, ctx: TenantContext, *, q: str | None, limit: int = 50) -> list[Customer]:
-    ctx.require(*EVERYONE)
-    query = select(Customer).where(Customer.organization_id == ctx.organization_id)
+def add_note(session: Session, ctx: TenantContext, customer_id: str, *, kind: str, body: str,
+             lead_status: str | None = None, next_follow_up_on: date | None = None) -> CustomerActivity:
+    """A care entry typed by staff (note, call, message, visit), optionally moving the status on."""
+    permissions.require(session, ctx, "customers.edit")
+    customer = get_visible_customer(session, ctx, customer_id)
+    if kind not in ("note", "call", "message", "visit"):
+        raise InvalidRequest("kind must be note, call, message or visit", code="invalid_activity_kind")
+    body = (body or "").strip()
+    if not body:
+        raise InvalidRequest("Write what happened", code="note_required")
+    activity = add_activity(session, ctx, customer, kind, body[:4000])
+    before = {k: getattr(customer, k) for k in ("lead_status", "tier", "assigned_user_id", "branch_id")}
+    if lead_status is not None:
+        _clean_fields({"lead_status": lead_status})
+        customer.lead_status = lead_status
+    elif customer.lead_status == "new" and kind in ("call", "message", "visit"):
+        customer.lead_status = "contacted"
+    if next_follow_up_on is not None or lead_status == "follow_up":
+        customer.next_follow_up_on = next_follow_up_on
+    for change_kind, text in _describe_changes(session, before, customer):
+        add_activity(session, ctx, customer, change_kind, text)
+    session.commit()
+    return activity
+
+
+def move_lead_status(session: Session, ctx: TenantContext, customer: Customer, status: str, *,
+                     only_from: tuple[str, ...], why: str) -> None:
+    """Move the funnel because of something done elsewhere (a quote sent, accepted, declined), only when
+    the customer is in one of ``only_from``; written to the care history with the reason."""
+    if customer.lead_status in only_from and customer.lead_status != status:
+        add_activity(session, ctx, customer, "status",
+                     f"Trạng thái: {STATUS_LABELS[customer.lead_status]} → {STATUS_LABELS[status]} ({why})")
+        customer.lead_status = status
+
+
+def mark_status_from_booking(session: Session, customer_id: str, status: str) -> None:
+    """Bookings move the funnel forward on their own: booked when a visit is made, customer once done.
+    Never moves a customer backwards (a cancelled booking does not undo "customer")."""
+    customer = session.get(Customer, customer_id)
+    if customer is None:
+        return
+    order = {"new": 0, "contacted": 1, "follow_up": 1, "declined": 1, "booked": 2, "customer": 3}
+    if order.get(status, 0) > order.get(customer.lead_status, 0):
+        session.add(CustomerActivity(organization_id=customer.organization_id, customer_id=customer.id,
+                                     kind="status", body=f"Trạng thái: {STATUS_LABELS[customer.lead_status]} → "
+                                                         f"{STATUS_LABELS[status]} (theo lịch hẹn)"))
+        customer.lead_status = status
+        customer.last_activity_at = timeutil.now()
+
+
+# ---- lists
+def _filtered(session: Session, ctx: TenantContext, *, q: str | None = None, lead_status: str | None = None,
+              tier: str | None = None, source: str | None = None, assigned: str | None = None,
+              branch_id: str | None = None, follow_up_due: bool = False):
+    query = select(Customer).where(Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_(None))
+    branches = _visible_branch_ids(session, ctx)
+    exact_phone = None
     if q:
         term = q.strip()
-        conditions = [Customer.full_name.ilike(f"%{term}%")]
         try:
-            conditions.append(Customer.phone == normalize_phone(term))
+            exact_phone = normalize_phone(term)
         except InvalidRequest:
+            exact_phone = None
+    if branches is not None:
+        scope = [Customer.branch_id.is_(None), Customer.assigned_user_id == ctx.user_id]
+        if branches:
+            scope.append(Customer.branch_id.in_(branches))
+        if exact_phone:
+            scope.append(Customer.phone == exact_phone)
+        query = query.where(or_(*scope))
+    if q:
+        term = q.strip()
+        folded = fold(term)
+        conditions = [Customer.full_name.ilike(f"%{term}%"), Customer.code == term.upper()]
+        if exact_phone:
+            conditions.append(Customer.phone == exact_phone)
+        else:
             digits = re.sub(r"\D", "", term)
-            if digits:
+            if digits and len(digits) >= 3:
                 conditions.append(Customer.phone.like(f"%{digits}%"))
-        query = query.where(or_(*conditions))
+        # Accent-insensitive name match is done in Python below (SQLite has no unaccent).
+        query = query.where(or_(*conditions, Customer.id.in_(_folded_matches(session, ctx, folded))))
+    if lead_status:
+        query = query.where(Customer.lead_status == lead_status)
+    if tier:
+        query = query.where(Customer.tier == tier)
+    if source:
+        query = query.where(Customer.source == source)
+    if assigned == "me":
+        query = query.where(Customer.assigned_user_id == ctx.user_id)
+    elif assigned == "none":
+        query = query.where(Customer.assigned_user_id.is_(None))
+    elif assigned:
+        query = query.where(Customer.assigned_user_id == assigned)
+    if branch_id:
+        query = query.where(Customer.branch_id == branch_id)
+    if follow_up_due:
+        query = query.where(Customer.next_follow_up_on.is_not(None),
+                            Customer.next_follow_up_on <= timeutil.now().date(),
+                            Customer.lead_status.in_(("new", "contacted", "follow_up")))
+    return query
+
+
+def _folded_matches(session: Session, ctx: TenantContext, folded: str) -> list[str]:
+    if not folded:
+        return []
+    rows = session.execute(select(Customer.id, Customer.full_name).where(
+        Customer.organization_id == ctx.organization_id)).all()
+    return [cid for cid, name in rows if folded in fold(name)]
+
+
+def search_customers(session: Session, ctx: TenantContext, *, q: str | None = None, limit: int = 50,
+                     **filters) -> list[Customer]:
+    permissions.require(session, ctx, "customers.view")
+    query = _filtered(session, ctx, q=q, **filters)
     return list(session.execute(query.order_by(Customer.created_at.desc()).limit(limit)).scalars())
+
+
+def counts(session: Session, ctx: TenantContext, **filters) -> dict:
+    """How many customers per status for the current filters (status itself ignored)."""
+    permissions.require(session, ctx, "customers.view")
+    filters.pop("lead_status", None)
+    query = _filtered(session, ctx, **filters).subquery()
+    rows = session.execute(select(query.c.lead_status, func.count()).group_by(query.c.lead_status)).all()
+    result = {s: 0 for s in LEAD_STATUSES}
+    result.update(dict(rows))
+    due = session.execute(select(func.count()).select_from(
+        _filtered(session, ctx, follow_up_due=True, **{k: v for k, v in filters.items() if k != "follow_up_due"})
+        .subquery())).scalar_one()
+    return {"by_status": result, "total": sum(result.values()), "follow_up_due": due}
+
+
+def activities(session: Session, ctx: TenantContext, customer_id: str) -> list[dict]:
+    customer = get_visible_customer(session, ctx, customer_id)
+    contact = permissions.has(session, ctx, "customers.contact")
+    rows = session.execute(select(CustomerActivity).where(CustomerActivity.customer_id == customer.id)
+                           .order_by(CustomerActivity.created_at.desc(), CustomerActivity.id.desc())).scalars()
+    out = []
+    for row in rows:
+        body = row.body
+        if not contact and row.kind in ("note", "call", "message", "visit"):
+            body = "(ẩn: vai trò của bạn không xem được nội dung ghi chú)"  # notes may hold contact details
+        out.append({"id": row.id, "kind": row.kind, "body": body, "actor_name": row.actor_name,
+                    "created_at": row.created_at})
+    return out
+
+
+FIELD_LABELS = {"full_name": "Họ tên", "phone": "Số điện thoại", "email": "Email", "gender": "Giới tính",
+                "date_of_birth": "Ngày sinh", "source": "Nguồn", "marketing_consent": "Đồng ý nhận tin",
+                "do_not_contact": "Không liên hệ", "notes": "Ghi chú", "lead_status": "Trạng thái",
+                "tier": "Phân loại", "interest": "Nhu cầu", "assigned_user_id": "Người phụ trách",
+                "branch_id": "Chi nhánh", "next_follow_up_on": "Ngày gọi lại", "consent_updated_at": None}
+
+
+def changes(session: Session, ctx: TenantContext, customer_id: str) -> list[dict]:
+    """Field-by-field edits of this record (from the change log): who, when, before and after."""
+    customer = get_visible_customer(session, ctx, customer_id)
+    contact = permissions.has(session, ctx, "customers.contact")
+    rows = session.execute(select(ConfigChange).where(
+        ConfigChange.organization_id == ctx.organization_id, ConfigChange.entity_type == "customer",
+        ConfigChange.entity_id == customer.id,
+    ).order_by(ConfigChange.id.desc()).limit(200)).scalars()
+    users = {}
+    branch_names: dict = {}
+    out = []
+    for row in rows:
+        data = json.loads(row.changes_json or "{}")
+        fields = []
+        for key, (before, after) in data.items():
+            label = FIELD_LABELS.get(key, key)
+            if label is None:
+                continue
+            if not contact and key in ("phone", *CONTACT_FIELDS):
+                before, after = ("(ẩn)" if before else None), ("(ẩn)" if after else None)
+            if key == "assigned_user_id":
+                missing = {x for x in (before, after) if x and x not in users}
+                users.update(_names(session, missing))
+                before, after = users.get(before, before), users.get(after, after)
+            elif key == "branch_id":
+                names = branch_names.setdefault("map", dict(session.execute(select(Branch.id, Branch.name).where(
+                    Branch.organization_id == ctx.organization_id)).all()))
+                before, after = names.get(before, before), names.get(after, after)
+            elif key in VALUE_LABELS:
+                before, after = VALUE_LABELS[key].get(before, before), VALUE_LABELS[key].get(after, after)
+            elif isinstance(after, bool) or isinstance(before, bool):
+                before = None if before is None else ("Có" if before else "Không")
+                after = None if after is None else ("Có" if after else "Không")
+            fields.append({"field": key, "label": label, "before": before, "after": after})
+        if fields:
+            out.append({"id": row.id, "created_at": row.created_at, "actor_name": row.actor_name,
+                        "action": row.action, "fields": fields})
+    return out
+
+
+def export_csv(session: Session, ctx: TenantContext, **filters) -> str:
+    """The customer list as CSV (Excel-friendly, UTF-8 with BOM). Same scope and masking as the screen."""
+    permissions.require(session, ctx, "customers.view")
+    permissions.require(session, ctx, "customers.export")
+    items = list(session.execute(_filtered(session, ctx, **filters).order_by(Customer.created_at.desc())
+                                 .limit(20000)).scalars())
+    rows = to_out(session, ctx, items)
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["Họ tên", "Số điện thoại", "Email", "Nguồn", "Trạng thái", "Phân loại", "Nhu cầu",
+                     "Người phụ trách", "Chi nhánh", "Ngày gọi lại", "Đồng ý nhận tin", "Không liên hệ", "Ngày tạo"])
+    for r in rows:
+        writer.writerow([
+            r["full_name"], r["phone"], r["email"] or "", r["source"], STATUS_LABELS[r["lead_status"]],
+            TIER_LABELS[r["tier"]], r["interest"] or "", r["assigned_name"] or "", r["branch_name"] or "",
+            r["next_follow_up_on"].isoformat() if r["next_follow_up_on"] else "",
+            "Có" if r["marketing_consent"] else "Không", "Có" if r["do_not_contact"] else "",
+            r["created_at"].astimezone(timeutil.zone("Asia/Ho_Chi_Minh")).strftime("%d/%m/%Y %H:%M"),
+        ])
+    return "﻿" + buffer.getvalue()
+
+
+def assignable_users(session: Session, ctx: TenantContext) -> list[dict]:
+    """Active staff accounts that can be given customers (for the "người phụ trách" picker)."""
+    permissions.require(session, ctx, "customers.view")
+    query = (select(User.id, User.full_name, Membership.role, Membership.branch_id)
+             .join(Membership, Membership.user_id == User.id)
+             .where(Membership.organization_id == ctx.organization_id, Membership.status == "active",
+                    User.is_active.is_(True)).order_by(User.full_name))
+    if ctx.branch_id:
+        query = query.where(or_(Membership.branch_id.is_(None), Membership.branch_id == ctx.branch_id))
+    return [{"user_id": uid, "full_name": name, "role": role, "branch_id": branch}
+            for uid, name, role, branch in session.execute(query).all()]
 
 
 def can_contact_for_marketing(customer: Customer) -> bool:

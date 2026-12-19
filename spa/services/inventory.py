@@ -32,7 +32,7 @@ from spa.models import (
     User,
 )
 from spa.models.inventory import MATERIAL_CATEGORIES
-from spa.services import commissions
+from spa.services import commissions, periods
 from spa.services.finance import _next_number
 from spa.tenancy import TenantContext, load_branch
 
@@ -228,6 +228,7 @@ def void_goods_receipt(session: Session, ctx: TenantContext, receipt_id: str, re
         raise InvalidRequest("Say why", code="void_reason_required")
     if receipt.voided_at is not None:
         raise Conflict("Already cancelled", code="goods_receipt_voided")
+    periods.ensure_open_at(session, receipt.branch_id, receipt.received_at, "goods_receipt")
     lots = session.execute(select(StockLot).where(StockLot.goods_receipt_id == receipt.id)).scalars().all()
     if any(lot.left_milli != lot.quantity_milli for lot in lots):
         raise Conflict("Some of these goods were already used; count the stock instead", code="receipt_stock_used")
@@ -602,7 +603,7 @@ def create_lab_order(session: Session, ctx: TenantContext, *, branch_id: str, su
     if supplier.kind != "lab":
         raise InvalidRequest("That supplier is not a lab", code="supplier_not_lab")
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
+    if customer is None or customer.organization_id != ctx.organization_id or customer.deleted_at is not None:
         raise NotFound("Customer not found")
     if plan_item_id is not None:
         item = session.get(TreatmentPlanItem, plan_item_id)

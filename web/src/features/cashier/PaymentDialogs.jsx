@@ -7,7 +7,8 @@ import { useAction } from '../settings/common.jsx'
 import { CustomerPicker } from '../calendar/NewBookingDialog.jsx'
 import { METHODS, MoneyInput } from './common.jsx'
 
-/** Take money from a customer (or, for managers, give some back). Opens the receipt when saved. */
+/** Take money from a customer (opens the receipt when saved), or ask to give some back: a refund is a
+ *  request that someone else approves (see RefundViews), nothing changes until then. */
 export function PaymentDialog({ branch, customer: fixed, plans = [], refund = false, defaultPlanId, onClose, onSaved }) {
   const [customer, setCustomer] = useState(fixed || null)
   const open = plans.filter((p) => refund ? p.paid_vnd > 0 : ['accepted', 'completed'].includes(p.status))
@@ -19,23 +20,22 @@ export function PaymentDialog({ branch, customer: fixed, plans = [], refund = fa
   const plan = open.find((p) => p.id === form.plan_id)
 
   const save = () => run(async () => {
-    const saved = await api('/finance/payments', {
-      method: 'POST',
-      body: {
-        branch_id: branch.id, customer_id: customer.id, amount_vnd: form.amount_vnd, method: form.method,
-        kind: refund ? 'refund' : 'payment', plan_id: form.plan_id || null,
-        reference: form.reference.trim() || null, note: form.note.trim() || null,
-      },
-    })
+    const common = {
+      branch_id: branch.id, customer_id: customer.id, amount_vnd: form.amount_vnd, method: form.method,
+      plan_id: form.plan_id || null, reference: form.reference.trim() || null,
+    }
+    const saved = refund
+      ? await api('/finance/refund-requests', { method: 'POST', body: { ...common, reason: form.note.trim() || null } })
+      : await api('/finance/payments', { method: 'POST', body: { ...common, kind: 'payment', note: form.note.trim() || null } })
     onSaved(saved)
   })
 
   return (
-    <Modal title={refund ? 'Hoàn tiền cho khách' : 'Thu tiền'} onClose={onClose}
+    <Modal title={refund ? 'Đề nghị hoàn tiền' : 'Thu tiền'} onClose={onClose}
            footer={<>
              <Button variant="ghost" onClick={onClose}>Thôi</Button>
-             <Button variant={refund ? 'danger' : 'primary'} disabled={busy || !customer || form.amount_vnd <= 0} onClick={save}>
-               {refund ? 'Hoàn tiền' : 'Thu'} {form.amount_vnd > 0 && vnd(form.amount_vnd)}
+             <Button variant={refund ? 'danger' : 'primary'} disabled={busy || !customer || form.amount_vnd <= 0 || (refund && form.note.trim().length < 3)} onClick={save}>
+               {refund ? 'Gửi đề nghị hoàn' : 'Thu'} {form.amount_vnd > 0 && vnd(form.amount_vnd)}
              </Button>
            </>}>
       {fixed ? (
@@ -76,7 +76,8 @@ export function PaymentDialog({ branch, customer: fixed, plans = [], refund = fa
           <input className={inputClass} value={form.reference} onChange={set('reference')} maxLength={100} />
         </Field>
       )}
-      <Field label={refund ? 'Lý do hoàn' : 'Ghi chú'}>
+      {refund && <p className="text-sm text-slate-600">Đề nghị cần chủ spa, quản lý hoặc kế toán trưởng (người khác bạn) duyệt. Duyệt xong mới ra phiếu chi và trừ vào tiền khách đã trả.</p>}
+      <Field label={refund ? 'Lý do hoàn (bắt buộc)' : 'Ghi chú'}>
         <input className={inputClass} value={form.note} onChange={set('note')} maxLength={500} />
       </Field>
       <ErrorBanner error={error} />

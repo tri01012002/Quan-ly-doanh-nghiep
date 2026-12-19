@@ -28,6 +28,9 @@ class Employee(Base):
     hired_on: Mapped[date | None] = mapped_column(Date)
     # Paid annual leave per full year before seniority days (Labour Code 2019, art. 113: at least 12).
     annual_leave_days: Mapped[int] = mapped_column(Integer, nullable=False, default=12, server_default="12")
+    # Business models this person works in (comma-separated); None: every model of their branch.
+    # A dental doctor set to "dental" sees only dental records.
+    business_models: Mapped[str | None] = mapped_column(String(64))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 

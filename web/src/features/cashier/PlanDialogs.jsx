@@ -17,7 +17,7 @@ function useCatalog(branch) {
   const [doctors, setDoctors] = useState([])
   const [error, setError] = useState(null)
   useEffect(() => {
-    Promise.all([api('/services'), api('/employees', { params: { branch_id: branch.id } })])
+    Promise.all([api('/services', { params: { branch_id: branch.id } }), api('/employees', { params: { branch_id: branch.id } })])
       .then(([s, e]) => {
         setServices(s.filter((x) => x.is_active))
         setDoctors(e.filter((x) => x.is_active && ['doctor', 'technician'].includes(x.department)))

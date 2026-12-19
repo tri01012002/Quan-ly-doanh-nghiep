@@ -41,6 +41,14 @@ class TreatmentPlan(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
+    # Quote versions: ``version`` is the one being edited. Sending it stores a copy (TreatmentPlanVersion);
+    # editing a sent quote starts the next version, which has to be sent again. The prices of what the
+    # customer was sent never change afterwards, whatever happens to the price list.
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    sent_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    valid_until: Mapped[date | None] = mapped_column(Date)
+    accepted_version: Mapped[int | None] = mapped_column(Integer)
 
     __table_args__ = (
         CheckConstraint("status IN ('draft','accepted','completed','cancelled')", name="ck_treatment_plans_status"),
@@ -86,6 +94,60 @@ class TreatmentPlanItem(Base):
     @property
     def amount_vnd(self) -> int:
         return self.unit_price_vnd * self.quantity - self.discount_vnd
+
+
+class TreatmentPlanVersion(Base):
+    """A copy of a quote as the customer saw it: made when it is sent, or when it is accepted at the desk
+    without having been sent. ``snapshot`` (JSON) has the title, lines with their prices and the total."""
+
+    __tablename__ = "treatment_plan_versions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("treatment_plans.id"), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str] = mapped_column(String(16), nullable=False)  # sent | accepted
+    total_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    valid_until: Mapped[date | None] = mapped_column(Date)
+    snapshot: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+
+    __table_args__ = (
+        UniqueConstraint("plan_id", "version", name="uq_treatment_plan_versions"),
+    )
+
+
+class RefundRequest(Base):
+    """Giving money back needs two people: someone asks (front desk, accountant, manager) with a reason,
+    someone else approves (owner, manager, chief accountant; the owner may approve their own). Approval
+    makes the refund receipt (Payment kind ``refund``); until then nothing changes in balances or the drawer."""
+
+    __tablename__ = "refund_requests"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    branch_id: Mapped[str] = mapped_column(ForeignKey("branches.id"), nullable=False)
+    customer_id: Mapped[str] = mapped_column(ForeignKey("customers.id"), nullable=False)
+    plan_id: Mapped[str | None] = mapped_column(ForeignKey("treatment_plans.id"))
+    method: Mapped[str] = mapped_column(String(16), nullable=False)
+    amount_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    requested_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    requested_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decided_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    decision_note: Mapped[str | None] = mapped_column(String(500))
+    payment_id: Mapped[str | None] = mapped_column(ForeignKey("payments.id"))
+
+    __table_args__ = (
+        CheckConstraint("amount_vnd > 0", name="ck_refund_requests_amount"),
+        CheckConstraint("status IN ('pending','approved','rejected','cancelled')", name="ck_refund_requests_status"),
+        Index("ix_refund_requests_branch", "branch_id", "status"),
+        Index("ix_refund_requests_customer", "customer_id"),
+    )
 
 
 class PlanInstallment(Base):

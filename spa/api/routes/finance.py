@@ -4,24 +4,41 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import (
     ClosingIn,
+    DecisionIn,
     InstallmentsIn,
     ItemDone,
     PaymentIn,
+    PeriodLockIn,
     PlanCancel,
     PlanIn,
     PlanItemIn,
     PlanItemUpdate,
     PlanUpdate,
+    QuoteSend,
+    RefundRequestIn,
     VoidIn,
 )
-from spa.services import finance
+from spa.errors import InvalidRequest
+from spa.services import finance, periods, receivables
 
 router = APIRouter(prefix="/finance", tags=["finance"])
+
+
+@router.get("/period-lock")
+def period_lock(session: SessionDep, ctx: ContextDep) -> dict:
+    """Books closed through which day, and every close / reopen."""
+    return periods.status(session, ctx)
+
+
+@router.put("/period-lock")
+def set_period_lock(body: PeriodLockIn, session: SessionDep, ctx: ContextDep) -> dict:
+    """Owner: close the books through a day (or reopen, with a reason)."""
+    return periods.set_lock(session, ctx, body.locked_through, body.reason)
 
 
 def _plan(session, ctx, plan_id: str) -> dict:
@@ -107,6 +124,9 @@ def debts(branch_id: str, session: SessionDep, ctx: ContextDep) -> dict:
 
 @router.post("/payments", status_code=status.HTTP_201_CREATED)
 def record_payment(body: PaymentIn, session: SessionDep, ctx: ContextDep) -> dict:
+    if body.kind == "refund":
+        # Refunds go through /finance/refund-requests: one person asks, another approves.
+        raise InvalidRequest("Refunds need a request and an approval", code="refund_needs_approval")
     payment = finance.record_payment(session, ctx, **body.model_dump())
     return finance.receipt(session, ctx, payment.id)
 
@@ -148,3 +168,66 @@ def close_drawer(body: ClosingIn, session: SessionDep, ctx: ContextDep) -> dict:
 @router.get("/closings")
 def closings(branch_id: str, session: SessionDep, ctx: ContextDep) -> list[dict]:
     return finance.closings(session, ctx, branch_id)
+
+
+# ---------------------------------------------------------------- quotes
+
+
+@router.post("/plans/{plan_id}/send")
+def send_quote(plan_id: str, body: QuoteSend, session: SessionDep, ctx: ContextDep) -> dict:
+    finance.send_quote(session, ctx, plan_id, valid_until=body.valid_until)
+    return _plan(session, ctx, plan_id)
+
+
+@router.get("/plans/{plan_id}/versions/{version}")
+def plan_version(plan_id: str, version: int, session: SessionDep, ctx: ContextDep) -> dict:
+    return finance.plan_version(session, ctx, plan_id, version)
+
+
+@router.get("/quotes")
+def quotes(branch_id: str, session: SessionDep, ctx: ContextDep, state: str | None = None) -> list[dict]:
+    return finance.quotes(session, ctx, branch_id, state)
+
+
+# ---------------------------------------------------------------- refunds with approval
+
+
+@router.get("/refund-requests")
+def refund_requests(branch_id: str, session: SessionDep, ctx: ContextDep, status: str | None = "pending",
+                    customer_id: str | None = None) -> list[dict]:
+    return finance.refund_requests(session, ctx, branch_id, status or None, customer_id)
+
+
+@router.post("/refund-requests", status_code=status.HTTP_201_CREATED)
+def request_refund(body: RefundRequestIn, session: SessionDep, ctx: ContextDep) -> dict:
+    request = finance.request_refund(session, ctx, **body.model_dump())
+    return finance.refund_requests_out(session, ctx, [request])[0]
+
+
+@router.post("/refund-requests/{request_id}/approve")
+def approve_refund(request_id: str, body: DecisionIn, session: SessionDep, ctx: ContextDep) -> dict:
+    payment = finance.approve_refund(session, ctx, request_id, body.note)
+    return finance.receipt(session, ctx, payment.id)
+
+
+@router.post("/refund-requests/{request_id}/reject")
+def reject_refund(request_id: str, body: DecisionIn, session: SessionDep, ctx: ContextDep) -> dict:
+    request = finance.reject_refund(session, ctx, request_id, body.note)
+    return finance.refund_requests_out(session, ctx, [request])[0]
+
+
+# ---------------------------------------------------------------- receivables report
+
+
+@router.get("/receivables")
+def receivables_report(start: date, end: date, session: SessionDep, ctx: ContextDep,
+                       branch_id: str | None = None) -> dict:
+    return receivables.report(session, ctx, start_day=start, end_day=end, branch_id=branch_id)
+
+
+@router.get("/receivables/export")
+def receivables_export(start: date, end: date, session: SessionDep, ctx: ContextDep,
+                       branch_id: str | None = None) -> Response:
+    text = receivables.export_csv(session, ctx, start_day=start, end_day=end, branch_id=branch_id)
+    return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="phai-thu-{start}-{end}.csv"'})

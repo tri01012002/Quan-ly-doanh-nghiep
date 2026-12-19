@@ -1,1 +1,3 @@
 .venv/
+# Files attached to service records: customer data, never in the repository.
+storage/record_files/

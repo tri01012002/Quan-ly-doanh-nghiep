@@ -4,7 +4,7 @@
     python -m spa.jobs --once     # one pass (cron / scheduled task)
 
 Each pass: expire stale holds, answer conversations left unanswered, queue
-booking reminders and feedback requests after visits, make the evening report once its time has come, fetch / transcribe / score
+booking reminders, follow-up (tái khám) reminders and feedback requests after visits, make the evening report once its time has come, fetch / transcribe / score
 call recordings, deliver the outbox. Every step is idempotent.
 """
 
@@ -21,7 +21,7 @@ from spa import models  # noqa: F401  (registers tables)
 from spa.ai import runner
 from spa.db import SessionLocal
 from spa.models import Branch
-from spa.services import bookings, calls, daily_report, feedback, outbox, reminders
+from spa.services import bookings, calls, daily_report, feedback, outbox, records, reminders
 
 logger = logging.getLogger("spa.jobs")
 
@@ -33,10 +33,11 @@ def run_once(session: Session, senders: dict | None = None, llm=None) -> dict:
     answered = runner.process_pending(session, llm)
     queued = reminders.enqueue_reminders(session)
     asked = feedback.enqueue_requests(session)
+    follow_ups = records.enqueue_follow_up_reminders(session)
     reports_made = daily_report.run_due(session, llm)
     call_work = calls.process_due(session, llm=llm if llm is not None else runner.get_llm())
     delivered = outbox.dispatch_due(session, senders if senders is not None else outbox.default_senders())
-    return {"conversations_answered": answered, "reminders": queued, "feedback": asked, "daily_reports": reports_made,
+    return {"conversations_answered": answered, "reminders": queued, "feedback": asked, "follow_ups": follow_ups, "daily_reports": reports_made,
             "calls": call_work,
             "outbox": delivered}
 
