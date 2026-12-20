@@ -91,7 +91,7 @@ def _signed(p: Payment) -> int:
 
 def report(session: Session, ctx: TenantContext, *, start_day: date, end_day: date,
            branch_id: str | None = None) -> dict:
-    ctx.require(*READERS)
+    permissions.require(session, ctx, "reports.accounting")
     if end_day < start_day:
         raise InvalidRequest("The end day is before the start day", code="invalid_range")
     if (end_day - start_day).days >= MAX_DAYS:

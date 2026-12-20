@@ -7,7 +7,6 @@ import { Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
 import { Card, Td, Th, useLoad } from '../settings/common.jsx'
 import { METHODS, Tile } from './common.jsx'
 
-export const RECEIVABLE_ROLES = ['owner', 'manager', 'accountant']
 
 const TYPES = { visit: 'Lượt hẹn', plan_work: 'Kế hoạch', payment: 'Thu tiền', refund: 'Hoàn tiền' }
 

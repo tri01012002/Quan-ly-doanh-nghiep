@@ -227,7 +227,8 @@ def test_only_the_owner_changes_settings(world):
     for name, attempt in attempts.items():
         with pytest.raises(Forbidden) as refused:
             attempt(manager)
-        assert refused.value.code == "settings_owner_only", name
+        # Commission policies follow the permission "commissions.configure" (Excel: chief accountant, owner).
+        assert refused.value.code == ("permission_denied" if name == "commission" else "settings_owner_only"), name
     for name, attempt in attempts.items():
         attempt(w.owner)  # the owner can do every one of them
     # Managers still see the settings.

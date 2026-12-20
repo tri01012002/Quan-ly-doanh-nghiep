@@ -332,7 +332,7 @@ function CustomerProfile({ me, branch, customerId }) {
           {c.has_app && <Badge className="bg-teal-100 text-teal-700">Dùng app</Badge>}
           <div className="ml-auto flex gap-2">
             <a href={`#/calendar`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Đặt lịch</a>
-            {['owner', 'manager', 'receptionist', 'accountant', 'doctor'].includes(me.role) && c.full_view && (
+            {['owner', 'manager', 'receptionist', 'accountant', 'chief_accountant', 'doctor'].includes(me.role) && c.full_view && (
               <a href={`#/cashier/${c.id}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Thu ngân / kế hoạch điều trị</a>
             )}
           </div>
@@ -350,6 +350,7 @@ function CustomerProfile({ me, branch, customerId }) {
               {c.email && <Info label="Email">{c.email}</Info>}
               {c.date_of_birth && <Info label="Ngày sinh">{dmy(c.date_of_birth)}</Info>}
               <Info label="Nguồn">{sourceLabel(c.source)}</Info>
+              <CollaboratorInfo c={c} onSaved={changed} />
               <Info label="Là khách từ">{fmtDateTime(c.created_at, tz).slice(6)}</Info>
               <Info label="Đã đến làm">{c.visits} lần</Info>
               {c.full_view && <Info label="Đã chi">{vnd(c.paid_vnd)}</Info>}
@@ -383,6 +384,43 @@ function CustomerProfile({ me, branch, customerId }) {
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Mã CTV của khách (KT-002): cộng tác viên giới thiệu khách, được tính hoa hồng CTV trên các dịch vụ khách làm. */
+function CollaboratorInfo({ c, onSaved }) {
+  const [editing, setEditing] = useState(false)
+  const [code, setCode] = useState('')
+  const { busy, error, setError, run } = useAction()
+  const save = (value) => run(async () => {
+    await api(`/customers/${c.id}/collaborator`, { method: 'PUT', body: { code: value } })
+    setEditing(false)
+    onSaved()
+  })
+  if (!editing) {
+    return (
+      <Info label="Mã CTV">
+        {c.collaborator_code ? <span className="font-medium">{c.collaborator_code} · {c.collaborator_name}</span>
+          : <span className="text-slate-400">Không có</span>}
+        {c.can_set_collaborator && (
+          <button type="button" className="ml-2 text-xs text-indigo-700 hover:underline"
+                  onClick={() => { setCode(c.collaborator_code || ''); setEditing(true) }}>Sửa</button>
+        )}
+      </Info>
+    )
+  }
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        <span className="w-28 shrink-0 text-slate-500">Mã CTV</span>
+        <input className={`${inputClass} !py-1`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
+               placeholder="VD: CTV001" aria-label="Mã CTV" maxLength={40} autoFocus />
+        <Button className="!py-1" disabled={busy || !code.trim()} onClick={() => save(code.trim())}>Lưu</Button>
+        {c.collaborator_code && <Button className="!py-1" variant="ghost" disabled={busy} onClick={() => save(null)}>Bỏ</Button>}
+        <Button className="!py-1" variant="ghost" onClick={() => { setEditing(false); setError(null) }}>Thôi</Button>
+      </div>
+      <ErrorBanner error={error} onClose={() => setError(null)} />
     </div>
   )
 }

@@ -364,6 +364,9 @@ class CustomerOut(_Out):
     contact_hidden: bool = False
     hidden: bool = False
     merged_into_id: str | None = None
+    collaborator_id: str | None = None
+    collaborator_code: str | None = None
+    collaborator_name: str | None = None
 
 
 class CustomerNoteIn(_In):
@@ -515,12 +518,13 @@ class ChargedIn(_In):
 
 
 class CommissionRuleIn(_In):
-    role: Literal["performer", "seller"]
+    role: Literal["performer", "assistant", "seller", "referrer", "collaborator"]
     kind: Literal["percent", "fixed"]
     service_id: str | None = None
     employee_id: str | None = None
     percent: float | None = Field(default=None, ge=0, le=100)
     amount_vnd: int | None = Field(default=None, ge=0)
+    effective_from: date | None = None  # applies to services from this day; none: from always
 
 
 class CommissionRuleOut(BaseModel):
@@ -532,6 +536,8 @@ class CommissionRuleOut(BaseModel):
     percent: float | None
     amount_vnd: int | None
     updated_at: datetime
+    effective_from: date | None = None
+    role_label: str | None = None
 
 
 class CommissionMonthIn(_In):
@@ -721,10 +727,14 @@ class PaymentIn(_In):
     amount_vnd: int = Field(gt=0, le=10_000_000_000)
     method: str = Field(pattern="^(cash|bank_transfer|card|ewallet)$")
     kind: str = Field(default="payment", pattern="^(payment|refund)$")
+    # None: worked out (service when it pays what is owed, deposit for a service not done, advance otherwise).
+    purpose: str | None = Field(default=None, pattern="^(service|deposit|advance)$")
     plan_id: str | None = None
     booking_id: str | None = None
     reference: str | None = Field(default=None, max_length=100)
     note: str | None = Field(default=None, max_length=500)
+    # The same amount was just taken from this customer: say yes to take it again (not a double click).
+    allow_duplicate: bool = False
 
 
 class VoidIn(_In):
@@ -742,6 +752,7 @@ class RefundRequestIn(_In):
     method: str = Field(pattern="^(cash|bank_transfer|card|ewallet)$")
     reason: str | None = Field(default=None, max_length=500)
     plan_id: str | None = None
+    booking_id: str | None = None  # the service given back for: its commission is reduced
     reference: str | None = Field(default=None, max_length=100)
 
 
@@ -1106,3 +1117,17 @@ class SandboxEditIn(_In):
 
 class TaxReopenIn(_In):
     reason: str | None = Field(default=None, max_length=500)
+
+
+class StaffMemberIn(_In):
+    role: Literal["performer", "assistant", "seller", "referrer", "collaborator"]
+    employee_id: str
+    share: float | None = Field(default=None, gt=0, le=10000)  # percent, or parts (2 and 1)
+
+
+class BookingStaffIn(_In):
+    staff: list[StaffMemberIn] = Field(max_length=30)
+
+
+class CollaboratorIn(_In):
+    code: str | None = Field(default=None, max_length=32)

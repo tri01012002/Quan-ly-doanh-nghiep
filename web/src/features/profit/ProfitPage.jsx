@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
+import { can } from '../../lib/labels.js'
 import { addDays, todayIn, vnd } from '../../lib/time.js'
 import { ErrorBanner, inputClass } from '../../components/ui.jsx'
 import { Card, Td, Th, useLoad } from '../settings/common.jsx'
@@ -8,7 +9,7 @@ import { dmy, Tile } from '../cashier/common.jsx'
 import { EXPENSE_CATEGORIES } from '../stock/common.js'
 import { TrendChart } from './TrendChart.jsx'
 
-export const PROFIT_ROLES = ['owner', 'manager', 'accountant']
+export const canSeeProfit = (me) => can(me, 'reports.accounting') // Excel: xem báo cáo kế toán
 
 const pct = (v) => (v == null ? '—' : `${String(v).replace('.', ',')}%`)
 const num = (v) => String(v).replace('.', ',')
@@ -166,7 +167,9 @@ function Statement({ data }) {
                 data.lab_waiting_vnd ? `chưa tính ${vnd(data.lab_waiting_vnd)} labo đã nhận nhưng chưa lắp / chưa làm xong` : ''].filter(Boolean).join(' · ') || null} />
         <Line label="Hoa hồng bác sĩ / KTV" value={data.commission_performer_vnd} sign="−" />
         <Line label="Hoa hồng phụ tá" value={data.commission_assistant_vnd} sign="−" />
-        <Line label="Hoa hồng CSKH / cộng tác viên" value={data.commission_seller_vnd} sign="−" />
+        <Line label="Hoa hồng tư vấn" value={data.commission_seller_vnd} sign="−" />
+        <Line label="Hoa hồng giới thiệu" value={data.commission_referrer_vnd} sign="−" />
+        <Line label="Hoa hồng cộng tác viên (CTV)" value={data.commission_collaborator_vnd} sign="−" />
         <Line label="Lãi gộp" value={data.gross_profit_vnd} strong note={`biên ${pct(data.gross_margin_pct)}`} />
         {Object.entries(data.expenses_by_category).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
           <Line key={k} label={EXPENSE_CATEGORIES[k] || k} value={v} sign="−" />
@@ -190,11 +193,11 @@ function Services({ rows }) {
   return (
     <Card className="overflow-x-auto">
       <p className="px-3 pt-3 text-xs text-slate-500">
-        Lãi thật = doanh thu (giá khách trả) − vật tư − labo − hoa hồng bác sĩ / KTV − hoa hồng phụ tá − hoa hồng CSKH / cộng tác viên.
+        Lãi thật = doanh thu (giá khách trả) − vật tư − labo − hoa hồng bác sĩ / KTV − hoa hồng phụ tá − hoa hồng tư vấn, giới thiệu, CTV.
         Dịch vụ bán nhiều mà lãi ít sẽ hiện biên thấp.
       </p>
       <table className="w-full text-sm">
-        <thead><tr><Th>Dịch vụ</Th><Th className="text-right">Lượt</Th><Th className="text-right">Doanh thu</Th><Th className="text-right">Giảm giá</Th><Th className="text-right">Vật tư</Th><Th className="text-right">Labo</Th><Th className="text-right">HH bác sĩ / KTV</Th><Th className="text-right">HH phụ tá</Th><Th className="text-right">HH CSKH / CTV</Th><Th className="text-right">Lãi thật</Th><Th className="text-right">Biên</Th><Th className="text-right">Đánh giá</Th></tr></thead>
+        <thead><tr><Th>Dịch vụ</Th><Th className="text-right">Lượt</Th><Th className="text-right">Doanh thu</Th><Th className="text-right">Giảm giá</Th><Th className="text-right">Vật tư</Th><Th className="text-right">Labo</Th><Th className="text-right">HH bác sĩ / KTV</Th><Th className="text-right">HH phụ tá</Th><Th className="text-right">HH tư vấn, giới thiệu, CTV</Th><Th className="text-right">Lãi thật</Th><Th className="text-right">Biên</Th><Th className="text-right">Đánh giá</Th></tr></thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((s) => (
             <tr key={s.service_id || 'none'}>
@@ -206,7 +209,7 @@ function Services({ rows }) {
               <Td className="text-right tabular-nums">{vnd(s.lab_vnd)}</Td>
               <Td className="text-right tabular-nums">{vnd(s.commission_performer_vnd)}</Td>
               <Td className="text-right tabular-nums">{vnd(s.commission_assistant_vnd)}</Td>
-              <Td className="text-right tabular-nums">{vnd(s.commission_seller_vnd)}</Td>
+              <Td className="text-right tabular-nums">{vnd((s.commission_seller_vnd || 0) + (s.commission_referrer_vnd || 0) + (s.commission_collaborator_vnd || 0))}</Td>
               <Td className="text-right font-medium tabular-nums">{vnd(s.gross_profit_vnd)}</Td>
               <Td className={`text-right tabular-nums ${marginTone(s.margin_pct)}`}>{pct(s.margin_pct)}</Td>
               <Td className="text-right tabular-nums">{s.ratings ? `${String(s.rating_avg).replace('.', ',')}/5 (${s.ratings})` : '—'}</Td>

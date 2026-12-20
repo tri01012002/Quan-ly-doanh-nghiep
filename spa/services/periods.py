@@ -53,7 +53,11 @@ def ensure_open_at(session: Session, branch_id: str, moment: datetime | date | N
 
 
 def set_lock(session: Session, ctx: TenantContext, locked_through_day: date | None, reason: str | None) -> dict:
-    ctx.require_settings_editor()
+    """Close the books up to a day, or reopen (with a reason). Permission "books.lock" (Excel: the chief
+    accountant and the owner by default)."""
+    from spa.services import permissions  # noqa: PLC0415
+
+    permissions.require(session, ctx, "books.lock")
     org = session.get(Organization, ctx.organization_id)
     before = org.books_locked_through
     reason = (reason or "").strip()[:500] or None
@@ -74,6 +78,8 @@ def set_lock(session: Session, ctx: TenantContext, locked_through_day: date | No
 
 
 def status(session: Session, ctx: TenantContext) -> dict:
+    from spa.services import permissions  # noqa: PLC0415
+
     ctx.require("owner", "manager", "accountant")
     rows = list(session.execute(select(PeriodLockEvent).where(PeriodLockEvent.organization_id == ctx.organization_id)
                                 .order_by(PeriodLockEvent.created_at.desc()).limit(50)).scalars())
@@ -81,7 +87,7 @@ def status(session: Session, ctx: TenantContext) -> dict:
         User.id.in_({r.user_id for r in rows if r.user_id}))).all()) if rows else {}
     return {
         "locked_through": locked_through(session, ctx.organization_id),
-        "can_edit": ctx.role == "owner",
+        "can_edit": permissions.has(session, ctx, "books.lock"),
         "events": [{"id": r.id, "action": r.action, "before": r.locked_through_before, "after": r.locked_through_after,
                     "reason": r.reason, "user": names.get(r.user_id), "at": r.created_at} for r in rows],
     }

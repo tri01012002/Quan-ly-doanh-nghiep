@@ -13,7 +13,7 @@ from spa.models import Branch, Employee, Membership, Organization, User
 MANAGERS = ("owner", "manager")
 FRONT_DESK = ("owner", "manager", "receptionist", "telesale")
 EVERYONE = ("owner", "manager", "receptionist", "telesale", "technician", "doctor", "marketing", "accountant",
-            "assistant")
+            "assistant", "cashier", "chief_accountant")
 # Who may change anything under Cấu hình (prices, services, rooms, staff, shifts, accounts, channels,
 # call centre, AI knowledge, commission rates, daily report settings). Managers can still view it.
 SETTINGS_EDITORS = ("owner",)
@@ -29,12 +29,16 @@ class TenantContext:
     # The employee record linked to this user, if any.
     employee_id: str | None = None
 
+    def has_role(self, *roles: str) -> bool:
+        """The chief accountant may do whatever an accountant may (Excel nghiệp vụ kế toán: Phân quyền)."""
+        return self.role in roles or (self.role == "chief_accountant" and "accountant" in roles)
+
     @property
     def is_manager(self) -> bool:
         return self.role in MANAGERS
 
     def require(self, *roles: str) -> None:
-        if self.role not in roles:
+        if not self.has_role(*roles):
             raise Forbidden("Your role is not allowed to do this", code="role_forbidden")
 
     def require_settings_editor(self) -> None:

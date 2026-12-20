@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     LOGIN_ATTEMPT_RETENTION_DAYS: int = Field(default=180, ge=7)
     # Two-step login: required for these roles when enforced. None = enforced in production only.
     MFA_ENFORCE: bool | None = None
-    MFA_REQUIRED_ROLES: list[str] = ["owner", "manager", "accountant"]
+    MFA_REQUIRED_ROLES: list[str] = ["owner", "manager", "accountant", "chief_accountant"]
     # Public lookup pages (/tra-cuu/<code>, /f/<token>): wrong codes per address per 10 minutes before 429.
     PUBLIC_LOOKUP_MAX_MISSES_PER_10_MIN: int = Field(default=20, ge=1)
 

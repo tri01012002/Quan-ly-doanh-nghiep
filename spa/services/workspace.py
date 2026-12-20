@@ -486,7 +486,7 @@ def browse(session: Session, ctx: TenantContext, *, space: str, folder_id: str |
     return {
         "space": space, "folder": _folder_out(folder, level) if folder else None,
         "path": _crumbs(session, folder), "level": level,
-        "can_create_top": scope == "shared" and folder is None and ctx.role in FOLDER_CREATORS,
+        "can_create_top": scope == "shared" and folder is None and ctx.has_role(*FOLDER_CREATORS),
         "can_manage_access": can_manage,
         "folders": folders_out, "files": [_file_out(f, names, level) for f in files],
     }
@@ -563,7 +563,7 @@ def create_folder(session: Session, ctx: TenantContext, *, space: str, name: str
             _need(session, ctx, parent, "edit")
             root_id = parent.root_id or parent.id
         else:
-            if ctx.role not in FOLDER_CREATORS:
+            if not ctx.has_role(*FOLDER_CREATORS):
                 raise Forbidden("Only the owner, managers and the accountant make top folders",
                                 code="drive_top_forbidden")
             root_id = None

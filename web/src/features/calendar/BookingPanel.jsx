@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { BOOKING_STATUS, CHANNELS, DEPARTMENTS } from '../../lib/labels.js'
+import { BOOKING_STATUS, can, CHANNELS, DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime, fmtTime, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
+import { BookingStaff } from './BookingStaff.jsx'
 
 export default function BookingPanel({ booking: b, tz, me, branchId, onClose, onChanged, onReschedule }) {
   const [busy, setBusy] = useState(false)
@@ -13,8 +14,10 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
   const status = BOOKING_STATUS[b.status] || { label: b.status }
   const started = Date.now() >= Date.parse(b.start_at)
   const frontDesk = ['owner', 'manager', 'receptionist', 'telesale'].includes(me.role)
-  // Who records what the customer paid (commission is calculated on it, so not the performer).
-  const charger = ['owner', 'manager', 'receptionist', 'accountant'].includes(me.role)
+  // Who records what the customer paid (commission is calculated on it, so not the performer): permission
+  // "revenue.record" (Excel: kế toán, kế toán trưởng, chủ spa; lễ tân / quản lý theo quyền).
+  const charger = can(me, 'revenue.record')
+  const seesStaff = charger || can(me, 'reports.accounting')
   const paid = b.charged_vnd ?? b.price_vnd
   const [history, setHistory] = useState(null)
   useEffect(() => {
@@ -23,14 +26,15 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
   }, [b.id, b.version, b.status])
   const [paying, setPaying] = useState(null) // 'complete' | 'correct' while the amount box is open
   const [amount, setAmount] = useState('')
-  // Others who earn commission on it: the assistant (phụ tá) and customer care / collaborator (CSKH / CTV).
+  // Others who earn commission on it: the assistant (phụ tá) and the consultant (tư vấn); more people per role,
+  // referrer and CTV in the "Nhân viên tham gia" box (BookingStaff).
   const [staff, setStaff] = useState([])
   const [assistant, setAssistant] = useState('')
   const [care, setCare] = useState('')
   useEffect(() => {
-    if (!charger) return
+    if (!seesStaff) return
     api('/employees').then(setStaff).catch(() => setStaff([]))
-  }, [charger])
+  }, [seesStaff])
   const staffName = (id) => staff.find((e) => e.id === id)?.full_name || '…'
   // Package sessions (gói dịch vụ) the customer has for this service: completing the visit uses one.
   const [sessions, setSessions] = useState([])
@@ -127,10 +131,13 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
           )}
           {b.customer_phone && <Row label="Điện thoại"><a className="text-indigo-600 hover:underline" href={`tel:${b.customer_phone}`}>{b.customer_phone}</a></Row>}
           <Row label="Nguồn">{CHANNELS[b.channel]?.label || b.channel}</Row>
-          {b.assistant_employee_id && <Row label="Phụ tá">{staffName(b.assistant_employee_id)}</Row>}
-          {b.sales_employee_id && <Row label="CSKH / cộng tác viên">{staffName(b.sales_employee_id)}</Row>}
+          {!seesStaff && b.assistant_employee_id && <Row label="Phụ tá">{staffName(b.assistant_employee_id)}</Row>}
+          {!seesStaff && b.sales_employee_id && <Row label="Tư vấn">{staffName(b.sales_employee_id)}</Row>}
           {b.note && <Row label="Ghi chú">{b.note}</Row>}
         </dl>
+        {seesStaff && !['cancelled', 'expired', 'no_show'].includes(b.status) && (
+          <BookingStaff booking={b} staff={staff} canEdit={charger && !paying} onChanged={onChanged} />
+        )}
         {b.customer_id && (['owner', 'manager', 'receptionist', 'telesale', 'marketing', 'doctor'].includes(me.role)
           || (me.employee_id && me.employee_id === b.employee_id)) && (
           <a href={`#/customers/${b.customer_id}`} className="block rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-slate-100">
@@ -187,14 +194,14 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
                 <option key={e.id} value={e.id}>{e.full_name} · {DEPARTMENTS[e.department] || e.department}</option>
               ))}
             </select>
-            <label className="block text-sm font-medium text-slate-700" htmlFor="care">CSKH / cộng tác viên</label>
+            <label className="block text-sm font-medium text-slate-700" htmlFor="care">Tư vấn</label>
             <select id="care" className={inputClass} value={care} onChange={(e) => setCare(e.target.value)}>
               <option value="">Không có</option>
               {staff.map((e) => (
                 <option key={e.id} value={e.id}>{e.full_name} · {DEPARTMENTS[e.department] || e.department}</option>
               ))}
             </select>
-            <p className="text-xs text-slate-500">Người chăm sóc hoặc cộng tác viên đưa khách tới. Mức hoa hồng ở Cấu hình → Hoa hồng.</p>
+            <p className="text-xs text-slate-500">Người tư vấn cho khách. Nhiều người, giới thiệu hay CTV: ghi ở khung Nhân viên tham gia. Mức hoa hồng ở Cấu hình → Hoa hồng.</p>
             <div className="flex gap-2">
               <Button variant="success" disabled={busy} onClick={saveAmount}>{paying === 'complete' ? 'Hoàn thành' : 'Lưu'}</Button>
               <Button variant="ghost" onClick={() => setPaying(null)}>Thôi</Button>

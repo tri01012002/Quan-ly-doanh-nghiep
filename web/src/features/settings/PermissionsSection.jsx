@@ -80,14 +80,16 @@ export default function PermissionsSection({ me }) {
                     const on = value(p, role)
                     const changed = `${p.key}|${role}` in draft
                     const custom = p.roles[role] !== p.defaults[role]
+                    const locked = (p.locked || []).includes(role) // Excel: "Không" — never granted to this role
                     return (
                       <Td key={role} className="text-center">
                         <input
                           type="checkbox"
                           checked={on}
-                          disabled={!editable}
+                          disabled={!editable || locked}
+                          title={locked ? 'Không cấp được cho vai trò này (quy định nghiệp vụ kế toán)' : undefined}
                           onChange={() => toggle(p, role)}
-                          aria-label={`${p.label} · ${ROLES[role] || role}`}
+                          aria-label={`${p.label} · ${ROLES[role] || role}${locked ? ' (không cấp được)' : ''}`}
                           className={changed ? 'outline outline-2 outline-amber-400' : ''}
                         />
                         {custom && !changed && <span className="ml-1 text-[10px] text-amber-700" title="Khác mặc định">●</span>}
@@ -100,7 +102,7 @@ export default function PermissionsSection({ me }) {
           </tbody>
         </table>
       </Card>
-      <p className="mt-2 text-xs text-slate-500">● Khác với mặc định. Đổi chi nhánh hay khóa một tài khoản: mục Tài khoản đăng nhập, có hiệu lực ngay ở thao tác tiếp theo, không cần đăng nhập lại.</p>
+      <p className="mt-2 text-xs text-slate-500">● Khác với mặc định. Ô xám không bấm được: quyền không bao giờ cấp cho vai trò đó (ví dụ thu ngân, lễ tân, quản lý không hoàn tiền, không khóa sổ). Đổi chi nhánh hay khóa một tài khoản: mục Tài khoản đăng nhập, có hiệu lực ngay ở thao tác tiếp theo, không cần đăng nhập lại.</p>
       {confirmReset && (
         <ConfirmDialog title="Về quyền mặc định?" confirmLabel="Về mặc định" variant="danger" busy={action.busy}
                        onConfirm={reset} onCancel={() => setConfirmReset(false)}>

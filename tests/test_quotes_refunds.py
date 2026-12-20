@@ -11,7 +11,7 @@ from spa.errors import Conflict, Forbidden, InvalidRequest
 from spa.models import ConfigChange, CustomerActivity
 from spa.services import bookings, catalog, finance, receivables, setup, shifts
 from tests.conftest import vn
-from tests.test_crm_classification import API, client, new_customer, spa  # noqa: F401  (fixtures)
+from tests.test_crm_classification import API, client, login, new_customer, spa  # noqa: F401  (fixtures)
 
 DAY = date(2026, 12, 14)
 
@@ -104,18 +104,22 @@ def test_refund_needs_someone_to_approve(world, clock):
     w = world
     clock.set(vn(9))
     front = w.ctx_for("receptionist")
-    manager = w.ctx_for("manager")
+    clerk = w.ctx_for("accountant")  # Excel: refunds are asked for by accounting, never by the front desk
+    manager = w.ctx_for("chief_accountant")  # …and approved by the chief accountant (managers: never)
     accountant = w.ctx_for("accountant")
     _pay(w, 2_000_000, ctx=front)
-    with pytest.raises(InvalidRequest):
+    with pytest.raises(Forbidden):
         finance.request_refund(w.session, front, branch_id=w.branch_id, customer_id=w.customers[0].id,
+                               amount_vnd=500_000, method="cash", reason="Lễ tân không hoàn tiền")
+    with pytest.raises(InvalidRequest):
+        finance.request_refund(w.session, clerk, branch_id=w.branch_id, customer_id=w.customers[0].id,
                                amount_vnd=500_000, method="cash", reason=" ")
-    request = finance.request_refund(w.session, front, branch_id=w.branch_id, customer_id=w.customers[0].id,
+    request = finance.request_refund(w.session, clerk, branch_id=w.branch_id, customer_id=w.customers[0].id,
                                      amount_vnd=1_500_000, method="cash", reason="Khách hủy 3 buổi")
     # Waiting for approval: nothing changes yet, and a second request cannot take more than is left.
     assert finance.customer_account(w.session, w.owner, w.customers[0].id)["paid_vnd"] == 2_000_000
     with pytest.raises(Conflict) as err:
-        finance.request_refund(w.session, front, branch_id=w.branch_id, customer_id=w.customers[0].id,
+        finance.request_refund(w.session, clerk, branch_id=w.branch_id, customer_id=w.customers[0].id,
                                amount_vnd=600_000, method="cash", reason="Thêm")
     assert err.value.details == {"paid_vnd": 500_000}
     with pytest.raises(Forbidden):
@@ -133,10 +137,10 @@ def test_refund_needs_someone_to_approve(world, clock):
     assert finance.customer_account(w.session, w.owner, w.customers[0].id)["paid_vnd"] == 500_000
     with pytest.raises(Conflict):
         finance.approve_refund(w.session, manager, request.id)
-    done = finance.refund_requests(w.session, front, w.branch_id, "approved")[0]
+    done = finance.refund_requests(w.session, clerk, w.branch_id, "approved")[0]
     assert (done["receipt_no"], done["decision_note"]) == ("PC2026-00001", "Đã kiểm tra")
 
-    rejected = finance.request_refund(w.session, front, branch_id=w.branch_id, customer_id=w.customers[0].id,
+    rejected = finance.request_refund(w.session, clerk, branch_id=w.branch_id, customer_id=w.customers[0].id,
                                       amount_vnd=200_000, method="cash", reason="Khách xin")
     with pytest.raises(InvalidRequest):
         finance.reject_refund(w.session, manager, rejected.id, "")
@@ -146,10 +150,24 @@ def test_refund_needs_someone_to_approve(world, clock):
 
 
 def test_refunds_only_through_approval_in_the_api(client, spa):
-    reception, manager = spa["reception"], spa["manager"]
-    customer = new_customer(client, reception)
+    # A new spa: the Excel defaults. The cashier takes money, an accountant asks, the chief accountant approves.
+    def account(email, name, role):
+        res = client.post(f"{API}/staff-accounts", headers=spa["owner"], json={
+            "email": email, "full_name": name, "password": "Spa-test-pass-26", "role": role})
+        assert res.status_code == 201, res.text
+        return login(client, email)
+
+    cashier = account("thungan@spa.test", "Thu ngân Bảo", "cashier")
+    clerk = account("ketoan@spa.test", "Kế toán Mỹ", "accountant")
+    chief = account("ktt@spa.test", "Kế toán trưởng Hà", "chief_accountant")
+    customer = new_customer(client, spa["reception"])
     body = {"branch_id": spa["b1"], "customer_id": customer["id"], "amount_vnd": 300_000, "method": "cash"}
-    assert client.post(f"{API}/finance/payments", headers=reception, json=body).status_code == 201
+    assert client.post(f"{API}/finance/payments", headers=spa["reception"], json=body).status_code == 403
+    assert client.post(f"{API}/finance/payments", headers=cashier, json=body).status_code == 201
+    reception, manager = clerk, chief
+    r = client.post(f"{API}/finance/refund-requests", headers=spa["manager"],
+                    json={**body, "amount_vnd": 100_000, "reason": "Quản lý không hoàn tiền"})
+    assert r.status_code == 403
     r = client.post(f"{API}/finance/payments", headers=manager, json={**body, "amount_vnd": 100_000, "kind": "refund"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "refund_needs_approval"
     r = client.post(f"{API}/finance/refund-requests", headers=reception,
@@ -161,7 +179,7 @@ def test_refunds_only_through_approval_in_the_api(client, spa):
     assert [x["id"] for x in listed] == [request["id"]] and listed[0]["can_approve"] is True
     r = client.post(f"{API}/finance/refund-requests/{request['id']}/approve", headers=manager, json={})
     assert r.status_code == 200, r.text
-    assert (r.json()["kind"], r.json()["received_by"]) == ("refund", "Quản lý Hà")
+    assert (r.json()["kind"], r.json()["received_by"]) == ("refund", "Kế toán trưởng Hà")
     account = client.get(f"{API}/finance/customers/{customer['id']}", headers=reception).json()
     assert account["paid_vnd"] == 200_000 and account["refund_requests"] == []
 
@@ -199,8 +217,9 @@ def test_receivables_report_matches_its_lines(world, clock):
     _pay(w, 300_000, method="bank_transfer", ctx=front, customer=0)
     _pay(w, 250_000, method="card", ctx=front, customer=2)
     _pay(w, 250_000, method="cash", customer=2)
-    request = finance.request_refund(w.session, front, branch_id=w.branch_id, customer_id=w.customers[1].id,
-                                     amount_vnd=100_000, method="cash", reason="Giảm giá thêm")
+    request = finance.request_refund(w.session, w.ctx_for("accountant"), branch_id=w.branch_id,
+                                     customer_id=w.customers[1].id, amount_vnd=100_000, method="cash",
+                                     reason="Giảm giá thêm")
     pending = receivables.report(w.session, w.owner, start_day=DAY, end_day=DAY)
     assert pending["totals"]["refunds_vnd"] == 0  # not approved yet
     finance.approve_refund(w.session, w.owner, request.id)

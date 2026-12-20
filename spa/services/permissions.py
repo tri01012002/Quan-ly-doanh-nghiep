@@ -22,9 +22,9 @@ from spa.tenancy import TenantContext
 PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "customers.view": ("Xem danh sách và hồ sơ khách hàng", "Khách hàng",
                        ("manager", "receptionist", "telesale", "technician", "doctor", "marketing", "accountant",
-                        "assistant")),
+                        "assistant", "cashier", "chief_accountant")),
     "customers.edit": ("Thêm, sửa khách hàng; ghi chú chăm sóc; đổi trạng thái", "Khách hàng",
-                       ("manager", "receptionist", "telesale")),
+                       ("manager", "receptionist", "telesale", "accountant", "chief_accountant")),
     "customers.assign": ("Giao khách cho người phụ trách, đổi chi nhánh của khách", "Khách hàng",
                          ("manager", "receptionist")),
     "customers.contact": ("Xem số điện thoại, email, ngày sinh, ghi chú của khách (không có: chỉ thấy số đã che)",
@@ -33,8 +33,30 @@ PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "customers.merge": ("Xem danh sách nghi trùng, duyệt gộp hồ sơ khách", "Khách hàng", ("manager",)),
     "customers.delete": ("Xóa (ẩn) và phục hồi hồ sơ khách", "Khách hàng", ("manager",)),
     "customers.all_branches": ("Thấy khách của mọi chi nhánh (tài khoản không bị giới hạn chi nhánh)", "Khách hàng",
-                               ("manager", "receptionist", "telesale", "doctor", "marketing", "accountant")),
-    "reports.export": ("Tải báo cáo (hoa hồng, chấm công…) ra file", "Báo cáo", ("manager", "accountant")),
+                               ("manager", "receptionist", "telesale", "doctor", "marketing", "accountant", "cashier",
+                                "chief_accountant")),
+    "customers.collaborator": ("Gắn, đổi mã CTV (cộng tác viên) giới thiệu khách", "Khách hàng",
+                               ("manager", "receptionist", "accountant", "chief_accountant")),
+    "reports.export": ("Tải báo cáo (hoa hồng, chấm công…) ra file", "Báo cáo",
+                       ("manager", "accountant", "chief_accountant")),
+    # Accounting (Excel "Nghiệp vụ kế toán", sheet Phân quyền): "Có" = given by default, "Theo quyền" /
+    # "Không mặc định" = not given but the owner may grant it, "Không" = never (see NEVER below).
+    "revenue.record": ("Ghi nhận doanh thu: số tiền thu, giảm giá, nhân viên tư vấn / thực hiện / giới thiệu / phụ tá "
+                       "và tỷ lệ chia", "Kế toán", ("manager", "receptionist", "accountant", "chief_accountant")),
+    "payments.collect": ("Thu tiền (tiền mặt, chuyển khoản, thẻ, đặt cọc, tạm ứng), tạo và in phiếu thu, chốt két",
+                         "Kế toán", ("cashier", "accountant", "chief_accountant")),
+    "refunds.request": ("Lập phiếu hoàn tiền (chờ phê duyệt)", "Kế toán", ("accountant", "chief_accountant")),
+    "refunds.approve": ("Phê duyệt hoàn tiền", "Kế toán", ("chief_accountant",)),
+    "commissions.configure": ("Cấu hình chính sách hoa hồng (tỷ lệ, cách tính, ngày hiệu lực)", "Kế toán",
+                              ("chief_accountant",)),
+    "reports.accounting": ("Xem báo cáo kế toán: doanh thu ngày / tháng, theo nhân viên, theo CTV, hoa hồng, công nợ, "
+                           "lãi lỗ", "Kế toán", ("manager", "accountant", "chief_accountant")),
+    "books.lock": ("Khóa sổ kế toán: chốt kỳ, không sửa được tiền và hàng của các ngày đã chốt", "Kế toán",
+                   ("chief_accountant",)),
+    # Not in the Excel matrix: kept as it was (owner, managers, accountants), plus the chief accountant.
+    "commissions.close": ("Chốt bảng hoa hồng tháng (không đổi theo tỷ lệ mới nữa)", "Kế toán",
+                          ("manager", "accountant", "chief_accountant")),
+    "audit.view": ("Xem lịch sử thao tác (ai sửa gì, lúc nào)", "Kế toán", ("chief_accountant",)),
     "records.view": ("Xem hồ sơ dịch vụ / điều trị và lịch tái khám", "Hồ sơ dịch vụ",
                      ("manager", "receptionist", "technician", "doctor", "assistant")),
     "records.edit": ("Mở hồ sơ, ghi buổi làm, ghi chú, chuyển người phụ trách, hẹn tái khám", "Hồ sơ dịch vụ",
@@ -47,6 +69,34 @@ PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
 # Professional decisions are not the owner's by right: an owner who is not a doctor does not sign a diagnosis.
 # The owner has it only when their account is linked to an employee in the doctors' department.
 NOT_IMPLICIT_FOR_OWNER = {"records.clinical"}
+# "Không" in the Excel matrix: the owner cannot grant these to that role either.
+NEVER: dict[str, tuple[str, ...]] = {
+    "refunds.request": ("cashier", "manager", "receptionist"),
+    "refunds.approve": ("cashier", "manager", "receptionist"),
+    "commissions.configure": ("cashier", "receptionist"),
+    "books.lock": ("cashier", "manager", "receptionist"),
+    "audit.view": ("receptionist",),
+}
+# What spas that existed before these permissions could already do: the migration (0031) stores these as
+# overrides for them, so nobody loses a daily task on upgrade. New spas start from the Excel defaults.
+LEGACY_GRANTS: tuple[tuple[str, str], ...] = (
+    ("manager", "payments.collect"), ("receptionist", "payments.collect"),
+    ("manager", "audit.view"), ("accountant", "refunds.approve"),
+)
+
+
+def never(role: str, permission: str) -> bool:
+    return role in NEVER.get(permission, ())
+
+
+def grant_legacy(session: Session, organization_id: str) -> None:
+    """Store LEGACY_GRANTS for one spa (what migration 0031 does for spas that already exist)."""
+    existing = _overrides(session, organization_id)
+    for role, key in LEGACY_GRANTS:
+        if (role, key) not in existing:
+            session.add(RolePermission(organization_id=organization_id, role=role, permission=key, allowed=True))
+    session.commit()
+    session.info.pop("permissions_cache", None)
 EDITABLE_ROLES = tuple(r for r in ROLES if r != "owner")
 
 
@@ -61,6 +111,8 @@ def allowed_for(session: Session, organization_id: str, role: str) -> set[str]:
     overrides = _overrides(session, organization_id)
     result = set()
     for key, (_, _, defaults) in PERMISSIONS.items():
+        if never(role, key):
+            continue
         if overrides.get((role, key), role in defaults):
             result.add(key)
     return result
@@ -97,13 +149,14 @@ def require(session: Session, ctx: TenantContext, permission: str) -> None:
 
 def matrix(session: Session, ctx: TenantContext) -> dict:
     """Every permission and which roles have it. Owners and managers may look; only the owner changes it."""
-    ctx.require("owner", "manager")
+    ctx.require("owner", "manager", "chief_accountant")
     overrides = _overrides(session, ctx.organization_id)
     items = []
     for key, (label, group, defaults) in PERMISSIONS.items():
-        roles = {role: overrides.get((role, key), role in defaults) for role in EDITABLE_ROLES}
+        roles = {role: not never(role, key) and overrides.get((role, key), role in defaults) for role in EDITABLE_ROLES}
         items.append({"key": key, "label": label, "group": group, "roles": roles,
-                      "defaults": {role: role in defaults for role in EDITABLE_ROLES}})
+                      "defaults": {role: role in defaults for role in EDITABLE_ROLES},
+                      "locked": [role for role in EDITABLE_ROLES if never(role, key)]})
     return {"roles": list(EDITABLE_ROLES), "permissions": items}
 
 
@@ -116,6 +169,9 @@ def set_matrix(session: Session, ctx: TenantContext, changes: list[dict]) -> dic
             raise InvalidRequest(f"Unknown permission {key}", code="unknown_permission")
         if role not in EDITABLE_ROLES:
             raise InvalidRequest("The owner's permissions cannot be changed", code="owner_permissions_fixed")
+        if allowed and never(role, key):
+            raise Forbidden("This role may never have this permission", code="permission_never_allowed",
+                            details={"permission": key, "role": role})
         row = session.execute(select(RolePermission).where(
             RolePermission.organization_id == ctx.organization_id, RolePermission.role == role,
             RolePermission.permission == key,

@@ -41,6 +41,7 @@ export const BOOKING_STATUS = {
 export const ROLES = {
   owner: 'Chủ spa', manager: 'Quản lý', receptionist: 'Lễ tân', telesale: 'Telesale', technician: 'Kỹ thuật viên',
   doctor: 'Bác sĩ', marketing: 'Marketing', accountant: 'Kế toán', assistant: 'Phụ tá',
+  cashier: 'Thu ngân', chief_accountant: 'Kế toán trưởng',
 }
 
 export const LEAD_STATUS = {

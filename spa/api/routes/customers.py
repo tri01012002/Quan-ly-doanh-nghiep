@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, Response, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import (
+    CollaboratorIn,
     CustomerActivityOut,
     CustomerIn,
     CustomerNoteIn,
@@ -160,3 +161,10 @@ def add_activity(customer_id: str, body: CustomerNoteIn, session: SessionDep, ct
 def list_changes(customer_id: str, session: SessionDep, ctx: ContextDep) -> list[dict]:
     """Edits of this record field by field: who, when, before, after."""
     return customers.changes(session, ctx, customer_id)
+
+
+@router.put("/{customer_id}/collaborator", response_model=CustomerOut)
+def set_collaborator(customer_id: str, body: CollaboratorIn, session: SessionDep, ctx: ContextDep):
+    """Put the CTV who brought the customer, by their code (CTV001), or remove it (code empty)."""
+    customer = customers.set_collaborator(session, ctx, customer_id, body.code)
+    return customers.to_out(session, ctx, [customer])[0]

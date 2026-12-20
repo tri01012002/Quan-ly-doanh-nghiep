@@ -42,11 +42,12 @@ from spa.models import (
 from spa.models.commission import COMMISSION_ROLES
 from spa.models.feedback import BookingRating
 from spa.services import commissions, reports
+from spa.services import permissions
 from spa.tenancy import TenantContext, load_branch
 
 # Commission lines in the per-service profit: price − materials − lab − each of these.
 COMMISSION_TEXT = {"performer": "hoa hồng bác sĩ / KTV", "assistant": "hoa hồng phụ tá",
-                   "seller": "hoa hồng CSKH / cộng tác viên"}
+                   "seller": "hoa hồng tư vấn", "referrer": "hoa hồng giới thiệu", "collaborator": "hoa hồng CTV"}
 
 VIEWERS = ("owner", "manager", "accountant")
 MAX_DAYS = 366
@@ -581,7 +582,7 @@ def _analyse(session: Session, branch: Branch, start_day: date, end_day: date) -
 
 
 def report(session: Session, ctx: TenantContext, branch_id: str, start_day: date, end_day: date) -> dict:
-    ctx.require(*VIEWERS)
+    permissions.require(session, ctx, "reports.accounting")
     _check_range(start_day, end_day)
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
@@ -596,7 +597,7 @@ def report(session: Session, ctx: TenantContext, branch_id: str, start_day: date
         s.update(service_ratings.get(s["service_id"], {"rating_avg": None, "ratings": 0}))
 
     util = reports.utilization(session, ctx, branch_id=branch.id, start_day=start_day, end_day=end_day) \
-        if ctx.role in reports.REPORT_ROLES else None
+        if ctx.has_role(*reports.REPORT_ROLES) else None
     util_by = {e["employee_id"]: e for e in (util or {}).get("employees", [])} if util else {}
     people_groups = _group(rows, "employee_id")
     employee_names = _names(session, Employee, set(people_groups) | set(util_by))
@@ -628,7 +629,7 @@ def report(session: Session, ctx: TenantContext, branch_id: str, start_day: date
 
     from spa.services import finance
 
-    debts = finance.debts(session, ctx, branch.id) if ctx.role in finance.CASHIERS else None
+    debts = finance.debts(session, ctx, branch.id) if finance.can_see_debts(session, ctx) else None
     prev_summary = {**_summary(prev), "services": prev_services}
     findings = weak_spots(cur, prev_summary, services, people, {**quotes, "by_doctor": {
         q["employee_id"]: q for q in quotes["by_doctor"]}}, util, sources, debts)
@@ -644,7 +645,7 @@ def report(session: Session, ctx: TenantContext, branch_id: str, start_day: date
 
 def trend(session: Session, ctx: TenantContext, branch_id: str, months: int = 6) -> list[dict]:
     """Month by month: revenue, gross and net profit (the current month so far)."""
-    ctx.require(*VIEWERS)
+    permissions.require(session, ctx, "reports.accounting")
     if not 1 <= months <= 24:
         raise InvalidRequest("1 to 24 months", code="invalid_profit_range")
     branch = load_branch(session, ctx, branch_id)

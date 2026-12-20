@@ -11,7 +11,9 @@ Only runs on an empty database. Logins (password Demo-spa-2026), as in the accep
     mai@spa.demo         kỹ thuật viên
     ngoc@spa.demo        kỹ thuật viên, trưởng massage
     bacsi@spa.demo       bác sĩ
-    ketoan@spa.demo      kế toán trưởng (toàn hệ thống)
+    ketoan@spa.demo      kế toán trưởng (toàn hệ thống): duyệt hoàn tiền, cấu hình hoa hồng, khóa sổ, xem lịch sử
+    ketoanvien@spa.demo  kế toán (toàn hệ thống)
+    thungan@spa.demo     thu ngân (chi nhánh Danama): thu tiền, phiếu thu, chốt két
     bacsi.apec@spa.demo  bác sĩ chi nhánh APEC (chỉ nha khoa)
     letan.apec@spa.demo  lễ tân chi nhánh APEC
 """
@@ -101,6 +103,7 @@ def main() -> None:
     for email, full_name, role, branch_id, employee in [
         ("quanly@spa.demo", "Quản lý Hà", "manager", branch, None),
         ("letan@spa.demo", "Thảo", "receptionist", branch, "Thảo"),
+        ("thungan@spa.demo", "Bảo (thu ngân)", "cashier", branch, None),
         ("hoa@spa.demo", "Hoa", "technician", branch, "Hoa"),
         ("bacsi@spa.demo", "BS. Minh", "doctor", branch, "BS. Minh"),
     ]:  # mai@, ngoc@ and ketoan@ come with their employees and payroll in scripts/seed_roles.py

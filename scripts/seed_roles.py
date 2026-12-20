@@ -75,7 +75,7 @@ def add_roles_demo(session, owner, today: date) -> bool:
         session, owner, branch_id=branch.id, code="KT01", full_name="Phương", department="accounting",
         job_title="Kế toán trưởng", hired_on=today.replace(year=today.year - 2))
     setup.create_staff_account(session, owner, email="ketoan@spa.demo", full_name="Phương (kế toán trưởng)",
-                               password=PASSWORD, role="accountant", branch_id=None, employee_id=staff["KT01"].id)
+                               password=PASSWORD, role="chief_accountant", branch_id=None, employee_id=staff["KT01"].id)
     ngoc = setup.create_staff_account(session, owner, email="ngoc@spa.demo", full_name="Ngọc (trưởng massage)",
                                       password=PASSWORD, role="technician", branch_id=branch.id,
                                       employee_id=staff["KTV03"].id)

@@ -156,7 +156,9 @@ def test_config_changes_are_attributed_to_the_signed_in_user(client):
     assert res.status_code == 403 and res.json()["error"]["code"] == "settings_owner_only"  # settings: owner only
     assert client.patch(f"{API}/services/{service['id']}", headers=owner, json={"price_vnd": 450000}).status_code == 200
 
-    rows = client.get(f"{API}/config-changes", headers=manager, params={"entity_type": "service"}).json()
+    # Excel: the change log is the owner's and the chief accountant's; a manager only if granted.
+    assert client.get(f"{API}/config-changes", headers=manager).status_code == 403
+    rows = client.get(f"{API}/config-changes", headers=owner, params={"entity_type": "service"}).json()
     assert [(r["action"], r["actor_name"]) for r in rows] == [("update", "Chủ spa"), ("create", "Chủ spa")]
     assert rows[0]["changes"] == {"price_vnd": [500000, 450000]}
     page = client.get(f"{API}/config-changes", headers=owner, params={"entity_type": "service", "before_id": rows[0]["id"], "limit": 1}).json()

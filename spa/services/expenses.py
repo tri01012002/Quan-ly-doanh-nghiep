@@ -120,7 +120,7 @@ def list_suppliers(session: Session, ctx: TenantContext, *, include_inactive: bo
     if not include_inactive:
         query = query.where(Supplier.is_active.is_(True))
     balances = supplier_balances(session, ctx.organization_id)
-    show_money = ctx.role in VIEWERS
+    show_money = ctx.has_role(*VIEWERS)
     rows = []
     for s in session.execute(query).scalars():
         b = balances.get(s.id, {"bought_vnd": 0, "paid_vnd": 0, "owed_vnd": 0})

@@ -105,7 +105,8 @@ def add_assistant_demo(session, owner, today: date) -> bool:
     collaborator = employees.create_employee(session, owner, branch_id=branch_id, code="CTV01",
                                              full_name="CTV Khánh", department="collaborator")
     commissions.set_rule(session, owner, role="assistant", kind="percent", percent=3)
-    commissions.set_rule(session, owner, role="seller", kind="percent", percent=10, employee_id=collaborator.id)
+    # Excel nghiệp vụ kế toán: the collaborator earns as "CTV", from the CTV code on the customers they brought.
+    commissions.set_rule(session, owner, role="collaborator", kind="percent", percent=10, employee_id=collaborator.id)
     care = staff.get("LT01")
     first = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
     start = datetime(first.year, first.month, first.day, tzinfo=UTC) - timedelta(days=1)
@@ -114,8 +115,10 @@ def add_assistant_demo(session, owner, today: date) -> bool:
         Booking.start_at >= start).order_by(Booking.start_at)).scalars().all()
     for n, booking in enumerate(dental):
         people = {"assistant_employee_id": assistant.id}
-        if booking.sales_employee_id is None and n % 3 == 0:
-            people["sales_employee_id"] = collaborator.id
+        if n % 3 == 0:
+            customer = session.get(Customer, booking.customer_id)
+            if customer is not None and customer.collaborator_id is None:
+                customer.collaborator_id = collaborator.id  # mã CTV01 on the customer
         elif booking.sales_employee_id is None and n % 3 == 1 and care is not None:
             people["sales_employee_id"] = care.id
         try:

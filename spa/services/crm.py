@@ -298,6 +298,13 @@ def profile(session: Session, ctx: TenantContext, customer_id: str) -> dict:
         "open_plans": session.execute(select(func.count()).select_from(TreatmentPlan).where(
             TreatmentPlan.customer_id == customer.id, TreatmentPlan.status.in_(("draft", "accepted")))).scalar(),
     })
+    # Mã CTV (Excel nghiệp vụ kế toán KT-002).
+    from spa.services import permissions  # noqa: PLC0415
+
+    ctv = session.get(Employee, customer.collaborator_id) if customer.collaborator_id else None
+    out.update({"collaborator_id": customer.collaborator_id, "collaborator_code": ctv.code if ctv else None,
+                "collaborator_name": ctv.full_name if ctv else None,
+                "can_set_collaborator": full and permissions.has(session, ctx, "customers.collaborator")})
     return out
 
 

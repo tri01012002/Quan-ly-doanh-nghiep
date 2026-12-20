@@ -100,9 +100,9 @@ def period_out(session: Session, ctx: TenantContext, period: str) -> dict:
         "checked": {"by": _name(session, row.checked_by_user_id), "at": row.checked_at} if row and row.checked_at else None,
         "approved": {"by": _name(session, row.approved_by_user_id), "at": row.approved_at} if row and row.approved_at else None,
         "can": {
-            "prepare": ctx.role in PREPARERS and status in ("draft", "prepared"),
-            "check": ctx.role in CHECKERS and status == "prepared" and row.prepared_by_user_id != ctx.user_id,
-            "approve": ctx.role in APPROVERS and status == "checked"
+            "prepare": ctx.has_role(*PREPARERS) and status in ("draft", "prepared"),
+            "check": ctx.has_role(*CHECKERS) and status == "prepared" and row.prepared_by_user_id != ctx.user_id,
+            "approve": ctx.has_role(*APPROVERS) and status == "checked"
             and ctx.user_id not in (row.prepared_by_user_id, row.checked_by_user_id),
             "reopen": ctx.role == "owner" and status != "draft",
         },

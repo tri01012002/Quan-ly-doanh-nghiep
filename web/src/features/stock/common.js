@@ -1,6 +1,6 @@
-export const STOCK_ROLES = ['owner', 'manager', 'accountant', 'receptionist']
-export const STOCK_ADMIN_ROLES = ['owner', 'manager', 'accountant']
-export const SPENDER_ROLES = ['owner', 'manager', 'accountant']
+export const STOCK_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant', 'receptionist']
+export const STOCK_ADMIN_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
+export const SPENDER_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
 export const canSeeStock = (me) => [...STOCK_ROLES, 'doctor', 'technician'].includes(me.role)
 
 export const EXPENSE_CATEGORIES = {

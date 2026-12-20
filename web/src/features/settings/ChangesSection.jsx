@@ -31,6 +31,9 @@ const TYPES = {
   accounting_connection: 'Kết nối kế toán',
   invoice_settings: 'Hóa đơn & thuế',
   recall_rule: 'Nhắc tái khám',
+  payment: 'Phiếu thu / chi',
+  booking_charged: 'Thành tiền dịch vụ',
+  booking_staff: 'Nhân viên tham gia',
 }
 const ACTIONS = {
   create: { label: 'Thêm', badge: 'bg-emerald-50 text-emerald-700' },

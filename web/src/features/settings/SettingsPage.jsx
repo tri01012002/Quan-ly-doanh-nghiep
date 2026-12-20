@@ -18,10 +18,22 @@ import ServicesSection from './ServicesSection.jsx'
 import ShiftsSection from './ShiftsSection.jsx'
 import StaffSection from './StaffSection.jsx'
 import TimeClockSection from './TimeClockSection.jsx'
+import { can } from '../../lib/labels.js'
 import { canEditSettings } from './common.jsx'
 
-// Owners and managers open these screens; only the owner can change anything (canEditSettings).
+// Owners and managers open these screens; only the owner can change anything (canEditSettings). Accounting roles
+// open only the sections their permissions cover (commission policies, the permission matrix, the change log).
 export const SETTINGS_ROLES = ['owner', 'manager']
+const ACCOUNTING_SECTIONS = {
+  commission: (me) => can(me, 'commissions.configure') || can(me, 'reports.accounting'),
+  permissions: (me) => me.role === 'chief_accountant',
+  changes: (me) => can(me, 'audit.view'),
+}
+const visible = (me, s) => (s.key === 'changes' ? can(me, 'audit.view')
+  : SETTINGS_ROLES.includes(me.role) || (ACCOUNTING_SECTIONS[s.key]?.(me) ?? false))
+// An accountant who only reads commission sees it on the Hoa hồng page; Cấu hình opens for what they can change.
+export const canSeeSettings = (me) => SETTINGS_ROLES.includes(me.role) || me.role === 'chief_accountant'
+  || can(me, 'commissions.configure') || can(me, 'audit.view')
 
 const SECTIONS = [
   { key: 'branches', label: 'Spa & chi nhánh', hint: 'Tên spa, địa chỉ, hotline', Component: BranchesSection },
@@ -47,13 +59,14 @@ const SECTIONS = [
 ]
 
 export default function SettingsPage({ me, branch, branches, section, onBranchesChanged }) {
-  const current = SECTIONS.find((s) => s.key === section) || SECTIONS[0]
+  const sections = SECTIONS.filter((s) => visible(me, s))
+  const current = sections.find((s) => s.key === section) || sections[0]
   const { Component } = current
   return (
     <div className="flex h-full">
       <aside className="w-60 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-3">
         <nav className="space-y-0.5" aria-label="Mục cấu hình">
-          {SECTIONS.map((s) => (
+          {sections.map((s) => (
             <a
               key={s.key}
               href={`#/settings/${s.key}`}
@@ -70,7 +83,9 @@ export default function SettingsPage({ me, branch, branches, section, onBranches
         <div className="mx-auto max-w-6xl p-6">
           {!canEditSettings(me) && !(current.key === 'shifts' && me.role === 'manager') && (
             <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              Bạn đang xem cấu hình. Chỉ chủ spa sửa được (riêng Xếp ca thì quản lý cũng sửa được); cần đổi gì hãy báo chủ spa.
+              {current.key === 'commission' && can(me, 'commissions.configure')
+                ? 'Bạn được cấu hình chính sách hoa hồng; các mục khác chỉ chủ spa sửa.'
+                : 'Bạn đang xem cấu hình. Chỉ chủ spa sửa được (riêng Xếp ca thì quản lý cũng sửa được); cần đổi gì hãy báo chủ spa.'}
             </p>
           )}
           <Component key={`${current.key}:${branch.id}`} me={me} branch={branch} branches={branches}

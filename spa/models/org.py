@@ -21,6 +21,8 @@ ROLES = (
     "marketing",
     "accountant",
     "assistant",  # phụ tá (dental / aesthetic assistant)
+    "cashier",  # thu ngân: takes money and prints receipts
+    "chief_accountant",  # kế toán trưởng: everything an accountant does, plus approvals and closing the books
 )
 
 

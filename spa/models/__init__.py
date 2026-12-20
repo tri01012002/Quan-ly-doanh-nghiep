@@ -14,7 +14,7 @@ from spa.models.audit import ConfigChange
 from spa.models.booking import Booking, BookingEvent, BookingReservation
 from spa.models.calls import Call, CallAccount, CallAgent, CallScript
 from spa.models.conversation import ChannelAccount, Conversation, KnowledgeArticle, Message, OutboundMessage
-from spa.models.commission import CommissionLine, CommissionPeriod, CommissionRule
+from spa.models.commission import BookingStaff, CommissionLine, CommissionPeriod, CommissionRule
 from spa.models.catalog import Resource, Service, ServiceResourceRequirement
 from spa.models.crm import Customer, CustomerActivity, CustomerMergeRequest, CustomerNote, RecordFile, ServiceRecord
 from spa.models.customer_app import CustomerAppAccount, CustomerAppSetting, CustomerOtp
@@ -133,6 +133,7 @@ __all__ = [
     "BookingReservation",
     "Branch",
     "Certification",
+    "BookingStaff",
     "CommissionLine",
     "CommissionPeriod",
     "CommissionRule",

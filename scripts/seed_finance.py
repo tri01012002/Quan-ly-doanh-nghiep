@@ -61,6 +61,10 @@ def add_finance_demo(session, owner, today: date) -> bool:
     front_user = session.execute(select(User).join(Membership, Membership.user_id == User.id).where(
         Membership.organization_id == owner.organization_id, Membership.role == "receptionist")).scalars().first()
     front = resolve_context(session, front_user.id, owner.organization_id) if front_user else owner
+    # Money goes in through the cashier (Excel nghiệp vụ kế toán: lễ tân không thu tiền mặc định).
+    till_user = session.execute(select(User).join(Membership, Membership.user_id == User.id).where(
+        Membership.organization_id == owner.organization_id, Membership.role == "cashier")).scalars().first()
+    till = resolve_context(session, till_user.id, owner.organization_id) if till_user else owner
     people = session.execute(select(Customer).where(Customer.organization_id == owner.organization_id)
                              .order_by(Customer.created_at)).scalars().all()
 
@@ -73,7 +77,7 @@ def add_finance_demo(session, owner, today: date) -> bool:
     for n, b in enumerate(visits[:-1]):
         method = methods[n % len(methods)]
         events.append((b.end_at + timedelta(minutes=5), lambda b=b, method=method, n=n: finance.record_payment(
-            session, front, branch_id=branch.id, customer_id=b.customer_id, booking_id=b.id, method=method,
+            session, till, branch_id=branch.id, customer_id=b.customer_id, booking_id=b.id, method=method,
             amount_vnd=b.charged_vnd if b.charged_vnd is not None else b.price_vnd,
             reference=f"FT{26000 + n}" if method != "cash" else None)))
 
@@ -97,7 +101,7 @@ def add_finance_demo(session, owner, today: date) -> bool:
 
     def pay(days, hour, key, amount, method, customer):
         events.append((at(days, hour), lambda: finance.record_payment(
-            session, front, branch_id=branch.id, customer_id=customer.id, plan_id=plans[key].id, amount_vnd=amount,
+            session, till, branch_id=branch.id, customer_id=customer.id, plan_id=plans[key].id, amount_vnd=amount,
             method=method, reference="FT-" + key.upper() if method != "cash" else None)))
 
     def done(days, hour, key, index):
@@ -148,12 +152,15 @@ def add_finance_demo(session, owner, today: date) -> bool:
         {"service_id": svc["FILLING"].id, "tooth": "37, 47", "quantity": 2}])
     done(-5, 10, "fillings", 0)
     pay(-5, 10, "fillings", 800_000, "cash", e)
-    pay(-5, 11, "fillings", 200_000, "bank_transfer", e)  # transferred too much: refunded today
+    # Transferred 200.000đ too much: more than the plan costs, so it is kept as an advance and refunded today.
+    events.append((at(-5, 11), lambda: finance.record_payment(
+        session, till, branch_id=branch.id, customer_id=e.id, amount_vnd=200_000, method="bank_transfer",
+        purpose="advance", reference="FT-DU")))
     # Today: the braces installment, by transfer (not yet seen on the statement).
     pay(0, 9, "braces", 5_000_000, "bank_transfer", b)
-    # A refund asked by the front desk, waiting for the owner, a manager or the accountant to approve.
+    # A refund asked by the owner, waiting for the chief accountant to approve (Excel: kế toán trưởng phê duyệt).
     events.append((at(0, 10), lambda: finance.request_refund(
-        session, front, branch_id=branch.id, customer_id=e.id, plan_id=plans["fillings"].id, amount_vnd=200_000,
+        session, owner, branch_id=branch.id, customer_id=e.id, amount_vnd=200_000,
         method="bank_transfer", reason="Khách chuyển khoản dư 200.000đ hôm trám răng, hoàn lại vào tài khoản")))
 
     events.sort(key=lambda ev: ev[0])
@@ -164,13 +171,13 @@ def add_finance_demo(session, owner, today: date) -> bool:
     for when, action in timeline:
         clock(when)
         if isinstance(action, tuple):
-            drawer = finance.drawer(session, front, branch.id)
+            drawer = finance.drawer(session, till, branch.id)
             for p in drawer["payments"]:
                 if p["method"] != "cash":
-                    finance.confirm_payment(session, front, p["id"])
+                    finance.confirm_payment(session, till, p["id"])
             short = 20_000 if action[1] == today - timedelta(days=5) else 0
             counted = drawer["expected_cash_vnd"] - short
-            finance.close_drawer(session, front, branch.id, counted_cash_vnd=counted,
+            finance.close_drawer(session, till, branch.id, counted_cash_vnd=counted,
                                  kept_cash_vnd=min(500_000, counted), payment_count=len(drawer["payments"]),
                                  note="Thối nhầm cho khách" if short else None)
         else:

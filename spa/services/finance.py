@@ -34,14 +34,15 @@ from spa.models import (
     TreatmentPlanVersion,
     User,
 )
-from spa.models.finance import PAYMENT_METHODS
+from spa.models.finance import PAYMENT_METHODS, PAYMENT_PURPOSES, PURPOSE_LABELS
 from spa.services import business_models
-from spa.services import commissions, periods
+from spa.services import commissions, periods, permissions
 from spa.services import customers as customer_records
 from spa.services.bookings import _event
 from spa.tenancy import MANAGERS, TenantContext, load_branch
 
-CASHIERS = ("owner", "manager", "receptionist", "accountant")
+# Taking money, receipts, the cash drawer: permission "payments.collect" (Cấu hình > Phân quyền; by default the
+# cashier, accountants and the owner). Refunds: "refunds.request" and "refunds.approve".
 PLANNERS = ("owner", "manager", "receptionist", "doctor", "technician")
 VIEWERS = ("owner", "manager", "receptionist", "accountant", "doctor", "technician")
 PERFORMERS = ("doctor", "technician")
@@ -682,7 +683,8 @@ def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPl
 
 def set_installments(session: Session, ctx: TenantContext, plan_id: str, rows: list[dict]) -> list[PlanInstallment]:
     """Replace the plan's payment schedule. The amounts must add up to the plan value."""
-    ctx.require(*sorted(set(PLANNERS) | set(CASHIERS)))
+    if not ctx.has_role(*PLANNERS):
+        permissions.require(session, ctx, "payments.collect")
     plan = _plan(session, ctx, plan_id)
     if plan.status in ("completed", "cancelled"):
         raise Conflict("This plan is closed", code="plan_closed")
@@ -753,15 +755,31 @@ def get_plan(session: Session, ctx: TenantContext, plan_id: str) -> dict:
 
 def record_payment(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, amount_vnd: int,
                    method: str, kind: str = "payment", plan_id: str | None = None, booking_id: str | None = None,
-                   reference: str | None = None, note: str | None = None, _approved: bool = False) -> Payment:
-    """Money in (``payment``: front desk, accountant, managers) or back out (``refund``). Refunds come from
-    an approved RefundRequest (``_approved``); called directly only the owner or a manager may refund.
-    A refund cannot exceed what the customer (or the plan) has paid."""
-    ctx.require(*(CASHIERS if kind == "payment" else REFUND_APPROVERS if _approved else MANAGERS))
+                   reference: str | None = None, note: str | None = None, purpose: str | None = None,
+                   allow_duplicate: bool = False, _approved: bool = False) -> Payment:
+    """Money in (``payment``, permission "payments.collect") or back out (``refund``). Refunds come from
+    an approved RefundRequest (``_approved``); called directly only the owner may refund.
+    A refund cannot exceed what the customer (or the plan) has paid.
+
+    ``purpose`` of money in: ``service`` pays what is owed (on a plan, a done booking, or the customer's
+    account) and cannot be more than that; ``deposit`` (đặt cọc) is for a booked service or a plan not done
+    yet; ``advance`` (tạm ứng) is money left to be used later. Not given, it is worked out: a booking not
+    done yet makes a deposit, money beyond what the customer owes an advance, else a service payment. Deposits and advances are used up against
+    what the customer owes as services are done. The same amount taken from the same customer again within
+    two minutes is refused as a double entry unless ``allow_duplicate``."""
+    if kind == "payment":
+        permissions.require(session, ctx, "payments.collect")
+    elif not _approved:
+        ctx.require("owner")  # a refund otherwise goes through a request and its approval
     if kind not in ("payment", "refund"):
         raise InvalidRequest("Unknown kind", code="invalid_kind")
     if method not in PAYMENT_METHODS:
         raise InvalidRequest("Unknown payment method", code="invalid_method")
+    if purpose is None:
+        purpose = "service" if kind == "refund" else _guess_purpose(session, ctx, customer_id, amount_vnd, plan_id,
+                                                                     booking_id)
+    if purpose not in PAYMENT_PURPOSES or (kind == "refund" and purpose != "service"):
+        raise InvalidRequest("Unknown purpose", code="invalid_purpose")
     _money(amount_vnd)
     branch = load_branch(session, ctx, branch_id)
     _customer(session, ctx, customer_id)
@@ -775,6 +793,10 @@ def record_payment(session: Session, ctx: TenantContext, *, branch_id: str, cust
         booking = session.get(Booking, booking_id)
         if booking is None or booking.organization_id != ctx.organization_id or booking.customer_id != customer_id:
             raise NotFound("Booking not found")
+    if kind == "payment":
+        _check_purpose(session, ctx, customer_id, amount_vnd, purpose, plan_id, booking_id)
+        if not allow_duplicate:
+            _check_duplicate(session, customer_id, amount_vnd, method, plan_id, booking_id)
     if kind == "refund":
         paid = balances(session, ctx.organization_id, [customer_id]).get(customer_id, {"paid": 0})["paid"]
         if plan_id is not None:
@@ -785,13 +807,85 @@ def record_payment(session: Session, ctx: TenantContext, *, branch_id: str, cust
     year = now.astimezone(timeutil.zone(branch.timezone)).year
     payment = Payment(
         organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer_id, plan_id=plan_id,
-        booking_id=booking_id, kind=kind, method=method, amount_vnd=amount_vnd,
+        booking_id=booking_id, kind=kind, purpose=purpose, method=method, amount_vnd=amount_vnd,
         receipt_no=_next_number(session, ctx.organization_id, "PT" if kind == "payment" else "PC", year),
         reference=_clean(reference, 100), note=_clean(note, 500), received_at=now, received_by_user_id=ctx.user_id,
     )
     session.add(payment)
     session.commit()
     return payment
+
+
+DUPLICATE_WINDOW = timedelta(minutes=2)
+
+
+def _guess_purpose(session: Session, ctx: TenantContext, customer_id: str, amount: int, plan_id: str | None,
+                   booking_id: str | None) -> str:
+    booking = session.get(Booking, booking_id) if booking_id else None
+    if booking is not None:
+        return "service" if booking.status == "completed" else "deposit"
+    if plan_id:
+        return "service"  # paying a plan (deposit or installment) up to what it costs
+    due = balances(session, ctx.organization_id, [customer_id]).get(customer_id, {"balance": 0})["balance"]
+    return "service" if amount <= max(0, due) else "advance"
+
+
+def _booking_due(session: Session, booking: Booking) -> int:
+    paid = session.execute(select(func.coalesce(func.sum(Payment.amount_vnd), 0)).where(
+        Payment.booking_id == booking.id, Payment.kind == "payment", Payment.voided_at.is_(None))).scalar_one()
+    refunded = session.execute(select(func.coalesce(func.sum(Payment.amount_vnd), 0)).where(
+        Payment.booking_id == booking.id, Payment.kind == "refund", Payment.voided_at.is_(None))).scalar_one()
+    charged = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
+    return max(0, charged - int(paid) + int(refunded))
+
+
+def _check_purpose(session: Session, ctx: TenantContext, customer_id: str, amount: int, purpose: str,
+                   plan_id: str | None, booking_id: str | None) -> None:
+    booking = session.get(Booking, booking_id) if booking_id else None
+    if purpose == "advance":
+        if plan_id or booking_id:
+            raise InvalidRequest("An advance is not for one service: leave the plan and booking empty",
+                                 code="advance_unlinked")
+        return
+    if purpose == "deposit":
+        if not plan_id and booking is None:
+            raise InvalidRequest("A deposit is for a booked service or a plan", code="deposit_needs_service")
+        if booking is not None and booking.status in ("completed", "cancelled", "expired", "no_show"):
+            raise Conflict("A deposit is taken before the service", code="deposit_after_service")
+        if plan_id:
+            plan = session.get(TreatmentPlan, plan_id)
+            figures = _plans_for(session, [plan], timeutil.now().date())[plan.id]["figures"]
+            if amount > figures["remaining_vnd"]:
+                raise Conflict("More than the plan still costs", code="payment_exceeds_due",
+                               details={"due_vnd": max(0, figures["remaining_vnd"])})
+        return
+    # Paying for services: no more than is owed.
+    if plan_id:
+        plan = session.get(TreatmentPlan, plan_id)
+        due = _plans_for(session, [plan], timeutil.now().date())[plan.id]["figures"]["remaining_vnd"]
+    elif booking is not None:
+        if booking.status != "completed":
+            raise Conflict("The service is not done yet: take a deposit", code="service_not_done")
+        due = _booking_due(session, booking)
+    else:
+        due = balances(session, ctx.organization_id, [customer_id]).get(customer_id, {"balance": 0})["balance"]
+    if amount > max(0, due):
+        raise Conflict("More than is owed: take the rest as a deposit or an advance", code="payment_exceeds_due",
+                       details={"due_vnd": max(0, due)})
+
+
+def _check_duplicate(session: Session, customer_id: str, amount: int, method: str, plan_id: str | None,
+                     booking_id: str | None) -> None:
+    since = timeutil.now() - DUPLICATE_WINDOW
+    same = session.execute(select(Payment).where(
+        Payment.customer_id == customer_id, Payment.kind == "payment", Payment.voided_at.is_(None),
+        Payment.amount_vnd == amount, Payment.method == method, Payment.received_at >= since,
+        Payment.plan_id.is_(None) if plan_id is None else Payment.plan_id == plan_id,
+        Payment.booking_id.is_(None) if booking_id is None else Payment.booking_id == booking_id,
+    ).order_by(Payment.received_at.desc())).scalars().first()
+    if same is not None:
+        raise Conflict("The same amount was just taken from this customer", code="payment_duplicate",
+                       details={"receipt_no": same.receipt_no, "received_at": same.received_at.isoformat()})
 
 
 def _payment(session: Session, ctx: TenantContext, payment_id: str) -> Payment:
@@ -805,7 +899,7 @@ def _payment(session: Session, ctx: TenantContext, payment_id: str) -> Payment:
 def void_payment(session: Session, ctx: TenantContext, payment_id: str, reason: str | None) -> Payment:
     """Cancel a receipt entered by mistake (owner or manager), before the drawer is closed. The number
     stays used and the receipt is kept, marked void, so the sequence has no gaps."""
-    ctx.require(*MANAGERS)
+    ctx.require(*MANAGERS, "chief_accountant")
     payment = _payment(session, ctx, payment_id)
     reason = _clean(reason, 500)
     if not reason:
@@ -824,7 +918,7 @@ def void_payment(session: Session, ctx: TenantContext, payment_id: str, reason: 
 
 def confirm_payment(session: Session, ctx: TenantContext, payment_id: str) -> Payment:
     """Seen on the bank / card / e-wallet statement."""
-    ctx.require(*CASHIERS)
+    permissions.require(session, ctx, "payments.collect")
     payment = _payment(session, ctx, payment_id)
     if payment.method == "cash":
         raise InvalidRequest("Cash is checked when the drawer is closed", code="cash_not_confirmed")
@@ -852,6 +946,7 @@ def payments_out(session: Session, payments: list[Payment]) -> list[dict]:
     users = _user_names(session, {u for p in payments for u in (p.received_by_user_id, p.voided_by_user_id)})
     return [{
         "id": p.id, "receipt_no": p.receipt_no, "kind": p.kind, "method": p.method, "amount_vnd": p.amount_vnd,
+        "purpose": p.purpose, "purpose_label": PURPOSE_LABELS.get(p.purpose) if p.kind == "payment" else "Hoàn tiền",
         "customer_id": p.customer_id, "customer_name": customers.get(p.customer_id),
         "plan_id": p.plan_id, "plan_title": plans.get(p.plan_id), "booking_id": p.booking_id,
         "reference": p.reference, "note": p.note, "received_at": p.received_at,
@@ -867,7 +962,7 @@ def _signed(p: Payment) -> int:
 
 def day_summary(session: Session, ctx: TenantContext, branch_id: str, day: date) -> dict:
     """One day at the front desk: money collected by method, and the work done that day (owed)."""
-    ctx.require(*CASHIERS)
+    permissions.require(session, ctx, "payments.collect")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(day, day, branch.timezone)
     payments = session.execute(select(Payment).where(Payment.branch_id == branch_id, Payment.received_at >= start,
@@ -900,7 +995,7 @@ def day_summary(session: Session, ctx: TenantContext, branch_id: str, day: date)
 
 def receipt(session: Session, ctx: TenantContext, payment_id: str) -> dict:
     """What goes on the printed receipt (biên nhận): not a VAT invoice."""
-    ctx.require(*CASHIERS)
+    permissions.require(session, ctx, "payments.collect")
     payment = _payment(session, ctx, payment_id)
     branch = session.get(Branch, payment.branch_id)
     org = session.get(Organization, payment.organization_id)
@@ -915,13 +1010,18 @@ def receipt(session: Session, ctx: TenantContext, payment_id: str) -> dict:
     balance = balances(session, ctx.organization_id, [customer.id]).get(customer.id, {"balance": 0})["balance"]
     return {**out, "amount_in_words": amount_in_words(payment.amount_vnd), "spa_name": org.name,
             "branch_name": branch.name, "branch_address": branch.address, "branch_phone": branch.phone,
-            "customer_phone": customer.phone, "plan": plan, "balance_after_vnd": balance}
+            "customer_phone": customer.phone, "customer_code": customer.code, "plan": plan,
+            "balance_after_vnd": balance}
 
 
 # ------------------------------------------------------------------ refunds with approval
 
-REFUND_REQUESTERS = ("owner", "manager", "receptionist", "accountant")
-REFUND_APPROVERS = ("owner", "manager", "accountant")
+def can_see_debts(session: Session, ctx: TenantContext) -> bool:
+    return permissions.has(session, ctx, "payments.collect") or permissions.has(session, ctx, "reports.accounting")
+
+
+def _sees_refunds(session: Session, ctx: TenantContext) -> bool:
+    return permissions.has(session, ctx, "refunds.request") or permissions.has(session, ctx, "refunds.approve")
 
 
 def _refundable(session: Session, ctx: TenantContext, customer_id: str, plan_id: str | None,
@@ -938,9 +1038,9 @@ def _refundable(session: Session, ctx: TenantContext, customer_id: str, plan_id:
 
 def request_refund(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, amount_vnd: int,
                    method: str, reason: str | None, plan_id: str | None = None,
-                   reference: str | None = None) -> RefundRequest:
+                   reference: str | None = None, booking_id: str | None = None) -> RefundRequest:
     """Ask to give money back. Nothing moves until someone approves (see approve_refund)."""
-    ctx.require(*REFUND_REQUESTERS)
+    permissions.require(session, ctx, "refunds.request")
     if method not in PAYMENT_METHODS:
         raise InvalidRequest("Unknown payment method", code="invalid_method")
     _money(amount_vnd)
@@ -953,12 +1053,17 @@ def request_refund(session: Session, ctx: TenantContext, *, branch_id: str, cust
         plan = _plan(session, ctx, plan_id)
         if plan.customer_id != customer_id:
             raise InvalidRequest("That plan belongs to another customer", code="plan_other_customer")
+    if booking_id is not None:
+        booking = session.get(Booking, booking_id)
+        if booking is None or booking.organization_id != ctx.organization_id or booking.customer_id != customer_id:
+            raise NotFound("Booking not found", code="booking_not_found")
     refundable = _refundable(session, ctx, customer_id, plan_id)
     if amount_vnd > refundable:
         raise Conflict("Cannot refund more than was paid", code="refund_exceeds_paid",
                        details={"paid_vnd": refundable})
     request = RefundRequest(organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer_id,
-                            plan_id=plan_id, method=method, amount_vnd=amount_vnd, reason=reason,
+                            plan_id=plan_id, booking_id=booking_id, method=method, amount_vnd=amount_vnd,
+                            reason=reason,
                             reference=_clean(reference, 100), status="pending", requested_at=timeutil.now(),
                             requested_by_user_id=ctx.user_id)
     session.add(request)
@@ -979,14 +1084,14 @@ def _refund_request(session: Session, ctx: TenantContext, request_id: str) -> Re
 def approve_refund(session: Session, ctx: TenantContext, request_id: str, note: str | None = None) -> Payment:
     """Approve: the refund receipt (PC…) is made now, by the approver. Someone else than the person who
     asked, except the owner."""
-    ctx.require(*REFUND_APPROVERS)
+    permissions.require(session, ctx, "refunds.approve")
     request = _refund_request(session, ctx, request_id)
     if request.requested_by_user_id == ctx.user_id and ctx.role != "owner":
         raise Forbidden("Someone else has to approve your own request", code="refund_self_approval")
     payment = record_payment(session, ctx, branch_id=request.branch_id, customer_id=request.customer_id,
                              amount_vnd=request.amount_vnd, method=request.method, kind="refund",
-                             plan_id=request.plan_id, reference=request.reference, note=request.reason,
-                             _approved=True)
+                             plan_id=request.plan_id, booking_id=request.booking_id, reference=request.reference,
+                             note=request.reason, _approved=True)
     request.status = "approved"
     request.decided_at = timeutil.now()
     request.decided_by_user_id = ctx.user_id
@@ -1001,7 +1106,7 @@ def reject_refund(session: Session, ctx: TenantContext, request_id: str, note: s
     request = _refund_request(session, ctx, request_id)
     own = request.requested_by_user_id == ctx.user_id
     if not own:
-        ctx.require(*REFUND_APPROVERS)
+        permissions.require(session, ctx, "refunds.approve")
     note = _clean(note, 500)
     if not own and not note:
         raise InvalidRequest("Say why the refund is refused", code="refund_reject_reason_required")
@@ -1015,7 +1120,8 @@ def reject_refund(session: Session, ctx: TenantContext, request_id: str, note: s
 
 def refund_requests(session: Session, ctx: TenantContext, branch_id: str, status: str | None = "pending",
                     customer_id: str | None = None) -> list[dict]:
-    ctx.require(*REFUND_REQUESTERS)
+    if not _sees_refunds(session, ctx):
+        raise Forbidden("Your role cannot see refunds", code="permission_denied")
     load_branch(session, ctx, branch_id)
     q = select(RefundRequest).where(RefundRequest.branch_id == branch_id)
     if status:
@@ -1036,12 +1142,13 @@ def refund_requests_out(session: Session, ctx: TenantContext, rows: list[RefundR
     users = _user_names(session, {u for r in rows for u in (r.requested_by_user_id, r.decided_by_user_id)})
     return [{
         "id": r.id, "status": r.status, "customer_id": r.customer_id, "customer_name": customers.get(r.customer_id),
-        "plan_id": r.plan_id, "plan_title": plans.get(r.plan_id), "method": r.method, "amount_vnd": r.amount_vnd,
+        "plan_id": r.plan_id, "plan_title": plans.get(r.plan_id), "booking_id": r.booking_id, "method": r.method,
+        "amount_vnd": r.amount_vnd,
         "reason": r.reason, "reference": r.reference, "requested_at": r.requested_at,
         "requested_by": users.get(r.requested_by_user_id), "decided_at": r.decided_at,
         "decided_by": users.get(r.decided_by_user_id), "decision_note": r.decision_note,
         "payment_id": r.payment_id, "receipt_no": receipts.get(r.payment_id),
-        "can_approve": r.status == "pending" and ctx.role in REFUND_APPROVERS
+        "can_approve": r.status == "pending" and permissions.has(session, ctx, "refunds.approve")
                        and (r.requested_by_user_id != ctx.user_id or ctx.role == "owner"),
         "own": r.requested_by_user_id == ctx.user_id,
     } for r in rows]
@@ -1096,14 +1203,15 @@ def customer_account(session: Session, ctx: TenantContext, customer_id: str) -> 
         "plans": [plan_out(session, p, data[p.id]) for p in plans],
         "refund_requests": refund_requests_out(session, ctx, session.execute(
             select(RefundRequest).where(RefundRequest.customer_id == customer.id, RefundRequest.status == "pending")
-            .order_by(RefundRequest.requested_at)).scalars().all()) if ctx.role in REFUND_REQUESTERS else [],
+            .order_by(RefundRequest.requested_at)).scalars().all()) if _sees_refunds(session, ctx) else [],
         "history": history[:200],
     }
 
 
 def debts(session: Session, ctx: TenantContext, branch_id: str) -> dict:
     """Customers who owe money (or have paid in advance) and have dealt with this branch."""
-    ctx.require(*CASHIERS)
+    if not can_see_debts(session, ctx):
+        raise Forbidden("Your role cannot see receivables", code="permission_denied")
     branch = load_branch(session, ctx, branch_id)
     today = timeutil.local_today(branch.timezone)
     ids = set(session.execute(select(Booking.customer_id).where(Booking.branch_id == branch_id,
@@ -1131,6 +1239,7 @@ def debts(session: Session, ctx: TenantContext, branch_id: str) -> dict:
     for cid, f in figures.items():
         extra = per_customer.get(cid, {"overdue_vnd": 0, "next_due": None, "plans": 0})
         row = {"customer_id": cid, "full_name": customers[cid].full_name, "phone": customers[cid].phone,
+               "charged_vnd": f["charged"], "paid_vnd": f["paid"],
                "balance_vnd": f["balance"], "overdue_vnd": min(extra["overdue_vnd"], max(f["balance"], 0)),
                "next_due": extra["next_due"], "open_plans": extra["plans"], "last_payment_at": last_paid.get(cid)}
         if f["balance"] > 0:
@@ -1189,7 +1298,7 @@ def _drawer_figures(payments: list[Payment], expenses: list[Expense], last: Cash
 def drawer(session: Session, ctx: TenantContext, branch_id: str) -> dict:
     """What should be in the drawer now: opening cash + cash taken − cash refunded − cash expenses since
     the last closing."""
-    ctx.require(*CASHIERS)
+    permissions.require(session, ctx, "payments.collect")
     load_branch(session, ctx, branch_id)
     last = _last_closing(session, branch_id)
     payments = _open_payments(session, branch_id)
@@ -1207,7 +1316,7 @@ def close_drawer(session: Session, ctx: TenantContext, branch_id: str, *, counte
                  payment_count: int, note: str | None = None, expense_count: int | None = None) -> CashClosing:
     """Count the drawer. ``payment_count`` is what the person saw: if a receipt came in meanwhile, they
     recount. A difference needs a note. Receipts in a closed drawer can no longer be cancelled."""
-    ctx.require(*CASHIERS)
+    permissions.require(session, ctx, "payments.collect")
     load_branch(session, ctx, branch_id)
     _money(counted_cash_vnd, positive=False)
     _money(kept_cash_vnd, positive=False)
@@ -1254,7 +1363,7 @@ def closing_out(session: Session, c: CashClosing) -> dict:
 
 
 def closings(session: Session, ctx: TenantContext, branch_id: str, limit: int = 30) -> list[dict]:
-    ctx.require(*CASHIERS)
+    permissions.require(session, ctx, "payments.collect")
     load_branch(session, ctx, branch_id)
     rows = session.execute(select(CashClosing).where(CashClosing.branch_id == branch_id)
                            .order_by(CashClosing.closed_at.desc()).limit(limit)).scalars().all()

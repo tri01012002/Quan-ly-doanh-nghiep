@@ -7,7 +7,7 @@ import { Card, SectionHeader, StatusBadge, Td, Th, canEditSettings, useAction, u
 
 const ALL = ''
 // Roles that must use two-step login when the system runs in production (MFA_REQUIRED_ROLES).
-const MFA_ROLES = ['owner', 'manager', 'accountant']
+const MFA_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
 
 export default function AccountsSection({ me, branches }) {
   const [data, error, reload] = useLoad(async () => {

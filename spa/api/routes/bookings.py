@@ -8,8 +8,9 @@ from fastapi import APIRouter, Response, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.models import Booking
-from spa.schemas.api import BookingIn, BookingOut, BookingPeopleIn, CancelIn, ChargedIn, CompleteIn, RescheduleIn, SlotOut, VersionIn
-from spa.services import bookings
+from spa.schemas.api import BookingIn, BookingOut, BookingPeopleIn, BookingStaffIn, CancelIn, ChargedIn, CompleteIn, RescheduleIn, SlotOut, VersionIn
+from spa.services import bookings, commissions
+from spa.services import customers as customer_records
 
 router = APIRouter(tags=["bookings"])
 
@@ -106,3 +107,21 @@ def set_charged(booking_id: str, body: ChargedIn, session: SessionDep, ctx: Cont
 @router.post("/bookings/{booking_id}/no-show", response_model=BookingOut)
 def no_show(booking_id: str, session: SessionDep, ctx: ContextDep):
     return _out(bookings.mark_no_show(session, ctx, booking_id))
+
+
+@router.get("/bookings/{booking_id}/staff")
+def get_staff(booking_id: str, session: SessionDep, ctx: ContextDep) -> dict:
+    """Who took part in the service, per role (tư vấn, thực hiện, giới thiệu, phụ tá, CTV), with each part."""
+    return commissions.booking_staff(session, ctx, booking_id)
+
+
+@router.put("/bookings/{booking_id}/staff")
+def set_staff(booking_id: str, body: BookingStaffIn, session: SessionDep, ctx: ContextDep) -> dict:
+    """Record who took part: several people may share a role (60 / 40, or parts), one person may hold several."""
+    return commissions.set_booking_staff(session, ctx, booking_id, [m.model_dump() for m in body.staff])
+
+
+@router.get("/collaborators")
+def list_collaborators(session: SessionDep, ctx: ContextDep) -> list[dict]:
+    """Active collaborators (CTV): code and name."""
+    return customer_records.collaborators(session, ctx)

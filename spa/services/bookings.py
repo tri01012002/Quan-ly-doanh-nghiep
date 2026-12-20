@@ -574,7 +574,13 @@ def check_in(session: Session, ctx: TenantContext, booking_id: str) -> Booking:
     return _transition(session, ctx, booking_id, "checked_in", expected_version=None, now=timeutil.now())
 
 
-CHARGERS = ("owner", "manager", "receptionist", "accountant")
+# Correcting the amount charged and who took part: permission "revenue.record" (Cấu hình > Phân quyền).
+
+
+def _require_revenue(session: Session, ctx: TenantContext) -> None:
+    from spa.services import permissions  # noqa: PLC0415
+
+    permissions.require(session, ctx, "revenue.record")
 
 
 def _check_charged(charged_vnd: int) -> None:
@@ -610,6 +616,11 @@ def _set_helpers(session: Session, ctx: TenantContext, booking: Booking, assista
             changed["sales_employee_id"] = (booking.sales_employee_id, value)
             booking.sales_employee_id = value
     if changed:
+        from spa.models import BookingStaff  # noqa: PLC0415
+
+        # A single name given now replaces a split recorded before for that role.
+        roles = [r for r, k in (("assistant", "assistant_employee_id"), ("seller", "sales_employee_id")) if k in changed]
+        session.execute(delete(BookingStaff).where(BookingStaff.booking_id == booking.id, BookingStaff.role.in_(roles)))
         _event(session, booking, ctx, "people", **{k: v[1] for k, v in changed.items()},
                previous={k: v[0] for k, v in changed.items()})
     return bool(changed)
@@ -683,7 +694,7 @@ def _plan_item(session: Session, ctx: TenantContext, booking: Booking, plan_item
 
 def set_charged(session: Session, ctx: TenantContext, booking_id: str, charged_vnd: int) -> Booking:
     """Correct what a completed booking's customer paid (commission follows while the month is open)."""
-    ctx.require(*CHARGERS)
+    _require_revenue(session, ctx)
     _check_charged(charged_vnd)
     booking = _get_booking(session, ctx, booking_id)
     if booking.status != "completed":
@@ -695,6 +706,11 @@ def set_charged(session: Session, ctx: TenantContext, booking_id: str, charged_v
         booking.version += 1
         booking.updated_at = timeutil.now()
         _event(session, booking, ctx, "charged", previous=before, charged_vnd=charged_vnd)
+        from spa.services import audit  # noqa: PLC0415
+
+        audit.note(session, ctx.organization_id, entity_type="booking_charged", entity_id=booking.id,
+                   label=f"Doanh thu lịch {booking.start_at:%d/%m/%Y %H:%M}", branch_id=booking.branch_id,
+                   changes={"charged_vnd": [before, charged_vnd]})
     session.commit()
     return booking
 
@@ -703,7 +719,7 @@ def set_people(session: Session, ctx: TenantContext, booking_id: str, *, assista
                sales_employee_id=_UNSET) -> Booking:
     """Record or correct the assistant and the customer-care / collaborator of a booking (commission follows
     while its month is open)."""
-    ctx.require(*CHARGERS)
+    _require_revenue(session, ctx)
     booking = _get_booking(session, ctx, booking_id)
     if booking.status in ("cancelled", "expired"):
         raise Conflict("Booking is cancelled", code="booking_cancelled")

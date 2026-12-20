@@ -181,7 +181,7 @@ def connection_out(session: Session, ctx: TenantContext) -> dict:
         "last_run_at": conn.last_run_at, "counts": {s: counts.get(s, 0) for s in STATUS_LABELS},
         "mapping": field_map(conn), "source_fields": SOURCE_FIELDS, "identity": IDENTITY,
         "entity_labels": ENTITY_LABELS, "status_labels": STATUS_LABELS,
-        "can_operate": ctx.role in OPERATORS,
+        "can_operate": ctx.has_role(*OPERATORS),
     }
 
 

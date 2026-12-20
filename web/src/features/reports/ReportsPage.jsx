@@ -6,7 +6,7 @@ import { addDays, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 
-export const REPORT_ROLES = ['owner', 'manager', 'marketing', 'accountant']
+export const REPORT_ROLES = ['owner', 'manager', 'marketing', 'accountant', 'chief_accountant']
 
 // One hue for every magnitude on this page (validated against the white surface: contrast >= 3:1).
 const BAR = '#4f46e5'

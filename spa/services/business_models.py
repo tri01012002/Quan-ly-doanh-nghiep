@@ -307,7 +307,7 @@ def reset_fields(session: Session, ctx: TenantContext, model: str) -> list[dict]
 
 def overview(session: Session, ctx: TenantContext, days: int = 30) -> dict:
     """Every model side by side, over the branches this person sees."""
-    if ctx.role not in VIEWERS:
+    if not ctx.has_role(*VIEWERS):
         raise Forbidden("Only the owner, managers and accountants see this")
     days = max(1, min(days, 366))
     query = select(Branch).where(Branch.organization_id == ctx.organization_id, Branch.is_active.is_(True))

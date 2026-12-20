@@ -196,7 +196,8 @@ def test_closed_period_blocks_changes_for_everyone(world, clock):
     bookings.check_in(w.session, w.owner, booking.id)
     bookings.complete(w.session, w.owner, booking.id)
     clock.set(vn(9, day=16))
-    assert _code(lambda: periods.set_lock(w.session, manager, date(2026, 12, 14), None)) == "settings_owner_only"
+    # Excel: closing the books is the chief accountant's (and the owner's), never a manager's.
+    assert _code(lambda: periods.set_lock(w.session, manager, date(2026, 12, 14), None)) == "permission_denied"
     assert _code(lambda: periods.set_lock(w.session, w.owner, date(2026, 12, 16), None)) == "period_lock_future"
     periods.set_lock(w.session, w.owner, date(2026, 12, 14), "Khóa sổ ngày 14")
     for ctx in (manager, w.owner):
@@ -206,9 +207,9 @@ def test_closed_period_blocks_changes_for_everyone(world, clock):
         w.session, w.owner, branch_id=w.branch_id, category="other", description="Điện tháng trước",
         amount_vnd=100_000, method="bank_transfer", paid_on=date(2026, 12, 14))) == "period_locked"
     # Today is open; the approved path (refund request → approval) still works, dated today.
-    request = finance.request_refund(w.session, w.ctx_for("receptionist"), branch_id=w.branch_id, customer_id=customer.id,
+    request = finance.request_refund(w.session, w.ctx_for("accountant"), branch_id=w.branch_id, customer_id=customer.id,
                                      amount_vnd=100_000, method="bank_transfer", reason="Khách đổi ý")
-    refund = finance.approve_refund(w.session, manager, request.id)
+    refund = finance.approve_refund(w.session, w.ctx_for("chief_accountant"), request.id)
     assert refund.kind == "refund"
     # Reopening needs a reason, is kept, then the change is possible.
     assert _code(lambda: periods.set_lock(w.session, w.owner, None, "")) == "period_unlock_reason_required"

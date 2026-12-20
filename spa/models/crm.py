@@ -52,6 +52,9 @@ class Customer(Base):
     last_activity_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # Customer code (KH000001): unique in the spa, never reused, shown and searchable.
     code: Mapped[str | None] = mapped_column(String(16))
+    # The collaborator (CTV, an employee of department "collaborator") who brought the customer: earns the
+    # "collaborator" commission on their services (Excel KT-002, KT-022).
+    collaborator_id: Mapped[str | None] = mapped_column(ForeignKey("employees.id"))
     # Hidden (soft-deleted) or merged into another record: kept with all its history, out of every list.
     deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     deleted_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))

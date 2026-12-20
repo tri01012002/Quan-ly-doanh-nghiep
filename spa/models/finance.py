@@ -17,6 +17,11 @@ from spa.db import Base, UTCDateTime, new_id
 
 PAYMENT_METHODS = ("cash", "bank_transfer", "card", "ewallet")
 PAYMENT_KINDS = ("payment", "refund")
+# What money in is for: a service (owed or being paid), a deposit for a booked service or a plan (đặt cọc), or
+# an advance the customer leaves to be used later (tạm ứng). Deposits and advances are used up against what the
+# customer owes as services are done (the balance is one account).
+PAYMENT_PURPOSES = ("service", "deposit", "advance")
+PURPOSE_LABELS = {"service": "Thu tiền dịch vụ", "deposit": "Thu tiền đặt cọc", "advance": "Thu tiền tạm ứng"}
 PLAN_STATUSES = ("draft", "accepted", "completed", "cancelled")
 ITEM_STATUSES = ("planned", "done", "cancelled")
 
@@ -146,6 +151,8 @@ class RefundRequest(Base):
     decided_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     decision_note: Mapped[str | None] = mapped_column(String(500))
     payment_id: Mapped[str | None] = mapped_column(ForeignKey("payments.id"))
+    # The service the money is given back for, if any: its commission is reduced accordingly.
+    booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id"))
 
     __table_args__ = (
         CheckConstraint("amount_vnd > 0", name="ck_refund_requests_amount"),
@@ -225,6 +232,7 @@ class Payment(Base):
     plan_id: Mapped[str | None] = mapped_column(ForeignKey("treatment_plans.id"))
     booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id"))
     kind: Mapped[str] = mapped_column(String(16), nullable=False, default="payment")
+    purpose: Mapped[str] = mapped_column(String(16), nullable=False, default="service")
     method: Mapped[str] = mapped_column(String(16), nullable=False)
     amount_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
     receipt_no: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -243,6 +251,7 @@ class Payment(Base):
         UniqueConstraint("organization_id", "receipt_no", name="uq_payments_receipt_no"),
         CheckConstraint("amount_vnd > 0", name="ck_payments_amount"),
         CheckConstraint("kind IN ('payment','refund')", name="ck_payments_kind"),
+        CheckConstraint("purpose IN ('service','deposit','advance')", name="ck_payments_purpose"),
         CheckConstraint("method IN ('cash','bank_transfer','card','ewallet')", name="ck_payments_method"),
         Index("ix_payments_branch", "branch_id", "received_at"),
         Index("ix_payments_customer", "customer_id"),

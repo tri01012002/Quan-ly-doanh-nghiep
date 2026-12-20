@@ -13,28 +13,37 @@ export function PaymentDialog({ branch, customer: fixed, plans = [], refund = fa
   const [customer, setCustomer] = useState(fixed || null)
   const open = plans.filter((p) => refund ? p.paid_vnd > 0 : ['accepted', 'completed'].includes(p.status))
   const [form, setForm] = useState({
-    amount_vnd: 0, method: 'cash', plan_id: defaultPlanId || '', reference: '', note: '',
+    amount_vnd: 0, method: 'cash', plan_id: defaultPlanId || '', reference: '', note: '', purpose: '',
   })
+  const [duplicate, setDuplicate] = useState(null)
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const { busy, error, run } = useAction()
   const plan = open.find((p) => p.id === form.plan_id)
 
-  const save = () => run(async () => {
+  const save = (allowDuplicate = false) => run(async () => {
     const common = {
       branch_id: branch.id, customer_id: customer.id, amount_vnd: form.amount_vnd, method: form.method,
-      plan_id: form.plan_id || null, reference: form.reference.trim() || null,
+      plan_id: form.purpose === 'advance' ? null : form.plan_id || null, reference: form.reference.trim() || null,
     }
-    const saved = refund
-      ? await api('/finance/refund-requests', { method: 'POST', body: { ...common, reason: form.note.trim() || null } })
-      : await api('/finance/payments', { method: 'POST', body: { ...common, kind: 'payment', note: form.note.trim() || null } })
-    onSaved(saved)
+    try {
+      const saved = refund
+        ? await api('/finance/refund-requests', { method: 'POST', body: { ...common, reason: form.note.trim() || null } })
+        : await api('/finance/payments', { method: 'POST', body: {
+          ...common, kind: 'payment', note: form.note.trim() || null, purpose: form.purpose || null,
+          allow_duplicate: allowDuplicate,
+        } })
+      onSaved(saved)
+    } catch (err) {
+      if (err.code === 'payment_duplicate') { setDuplicate(err.details); return }
+      throw err
+    }
   })
 
   return (
     <Modal title={refund ? 'Đề nghị hoàn tiền' : 'Thu tiền'} onClose={onClose}
            footer={<>
              <Button variant="ghost" onClick={onClose}>Thôi</Button>
-             <Button variant={refund ? 'danger' : 'primary'} disabled={busy || !customer || form.amount_vnd <= 0 || (refund && form.note.trim().length < 3)} onClick={save}>
+             <Button variant={refund ? 'danger' : 'primary'} disabled={busy || !customer || form.amount_vnd <= 0 || (refund && form.note.trim().length < 3)} onClick={() => save(false)}>
                {refund ? 'Gửi đề nghị hoàn' : 'Thu'} {form.amount_vnd > 0 && vnd(form.amount_vnd)}
              </Button>
            </>}>
@@ -49,6 +58,16 @@ export function PaymentDialog({ branch, customer: fixed, plans = [], refund = fa
           <select className={inputClass} value={form.plan_id} onChange={set('plan_id')}>
             <option value="">Không thuộc kế hoạch nào</option>
             {open.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+        </Field>
+      )}
+      {!refund && (
+        <Field label="Loại khoản thu" hint={PURPOSE_HINTS[form.purpose]}>
+          <select className={inputClass} value={form.purpose} onChange={set('purpose')} aria-label="Loại khoản thu">
+            <option value="">Tự xác định</option>
+            <option value="service">Thu tiền dịch vụ (không quá số còn nợ)</option>
+            <option value="deposit">Thu tiền đặt cọc (cho kế hoạch / lịch chưa làm)</option>
+            <option value="advance">Thu tiền tạm ứng (khách gửi trước, trừ dần)</option>
           </select>
         </Field>
       )}
@@ -76,13 +95,26 @@ export function PaymentDialog({ branch, customer: fixed, plans = [], refund = fa
           <input className={inputClass} value={form.reference} onChange={set('reference')} maxLength={100} />
         </Field>
       )}
-      {refund && <p className="text-sm text-slate-600">Đề nghị cần chủ spa, quản lý hoặc kế toán trưởng (người khác bạn) duyệt. Duyệt xong mới ra phiếu chi và trừ vào tiền khách đã trả.</p>}
+      {refund && <p className="text-sm text-slate-600">Đề nghị cần kế toán trưởng hoặc chủ spa (người khác bạn) phê duyệt. Duyệt xong mới ra phiếu chi và trừ vào tiền khách đã trả.</p>}
       <Field label={refund ? 'Lý do hoàn (bắt buộc)' : 'Ghi chú'}>
         <input className={inputClass} value={form.note} onChange={set('note')} maxLength={500} />
       </Field>
       <ErrorBanner error={error} />
+      {duplicate && (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p>Vừa thu đúng số tiền này của khách (phiếu {duplicate.receipt_no}). Có thể bấm trùng: kiểm tra lại trước khi thu tiếp.</p>
+          <Button onClick={() => { setDuplicate(null); save(true) }} disabled={busy}>Vẫn thu thêm một phiếu</Button>
+        </div>
+      )}
     </Modal>
   )
+}
+
+const PURPOSE_HINTS = {
+  '': 'Lịch chưa làm: đặt cọc; nhiều hơn số còn nợ: tạm ứng; còn lại: thu dịch vụ.',
+  service: 'Không được thu vượt số khách còn nợ (hoặc còn lại của kế hoạch).',
+  deposit: 'Chọn kế hoạch điều trị: tiền cọc được trừ vào kế hoạch khi làm.',
+  advance: 'Không gắn kế hoạch: trừ dần vào các dịch vụ khách làm sau.',
 }
 
 /** The printable receipt (biên nhận). Not a VAT invoice. */
@@ -100,11 +132,12 @@ export function ReceiptDialog({ receipt: r, tz, onClose }) {
           <div className="text-xs text-slate-600">{r.branch_name}{r.branch_address && ` · ${r.branch_address}`}</div>
           {r.branch_phone && <div className="text-xs text-slate-600">Hotline {r.branch_phone}</div>}
           <div className="mt-3 text-base font-bold uppercase">{refund ? 'Phiếu hoàn tiền' : 'Biên nhận thu tiền'}</div>
+          {!refund && r.purpose_label && <div className="text-xs font-medium text-slate-700">{r.purpose_label}</div>}
           <div className="text-xs text-slate-600">Số {r.receipt_no} · {fmtDateTime(r.received_at, tz)}</div>
           {r.voided_at && <div className="mt-1 font-semibold text-rose-700">ĐÃ HỦY: {r.void_reason}</div>}
         </div>
         <dl className="divide-y divide-slate-100">
-          <Line label="Khách hàng">{r.customer_name}{r.customer_phone && ` · ${r.customer_phone}`}</Line>
+          <Line label="Khách hàng">{r.customer_code && `${r.customer_code} · `}{r.customer_name}{r.customer_phone && ` · ${r.customer_phone}`}</Line>
           {r.plan_title && <Line label="Kế hoạch điều trị">{r.plan_title}</Line>}
           <Line label="Số tiền"><span className="text-base font-semibold">{vnd(r.amount_vnd)}</span></Line>
           <Line label="Bằng chữ"><span className="italic">{r.amount_in_words}</span></Line>
@@ -113,9 +146,17 @@ export function ReceiptDialog({ receipt: r, tz, onClose }) {
           {r.plan && <Line label="Kế hoạch">Tổng {vnd(r.plan.value_vnd)} · đã trả {vnd(r.plan.paid_vnd)} · còn lại {vnd(Math.max(r.plan.remaining_vnd, 0))}</Line>}
           <Line label={r.balance_after_vnd >= 0 ? 'Khách còn nợ' : 'Khách trả trước'}>{vnd(Math.abs(r.balance_after_vnd))}</Line>
         </dl>
-        <div className="grid grid-cols-2 pt-2 text-center text-xs">
-          <div>Người nộp<div className="h-12" />{r.customer_name}</div>
-          <div>Người {refund ? 'chi' : 'thu'}<div className="h-12" />{r.received_by}</div>
+        <div className="grid grid-cols-2 pt-2 text-center text-xs" data-testid="receipt-signatures">
+          <div>
+            <div className="font-medium">Khách hàng {refund ? 'nhận tiền' : 'nộp tiền'}</div>
+            <div className="text-[11px] italic text-slate-500">(Ký, ghi rõ họ tên)</div>
+            <div className="h-14" />{r.customer_name}
+          </div>
+          <div>
+            <div className="font-medium">Người {refund ? 'chi' : 'thu'} tiền</div>
+            <div className="text-[11px] italic text-slate-500">(Ký, ghi rõ họ tên)</div>
+            <div className="h-14" />{r.received_by}
+          </div>
         </div>
         <p className="text-center text-[11px] text-slate-500">Phiếu này không phải hóa đơn giá trị gia tăng.</p>
       </div>

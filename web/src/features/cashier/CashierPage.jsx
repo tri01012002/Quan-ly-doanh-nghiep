@@ -6,30 +6,41 @@ import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../comp
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { CustomerPicker } from '../calendar/NewBookingDialog.jsx'
 import {
-  CASHIER_ROLES, dmy, ITEM_STATUS, MANAGER_ROLES, METHODS, MoneyInput, PLAN_STATUS, PLANNER_ROLES, Tile,
+  dmy, isCashier, ITEM_STATUS, MANAGER_ROLES, METHODS, MoneyInput, PLAN_STATUS, PLANNER_ROLES, Tile,
 } from './common.jsx'
 import { PaymentDialog, ReceiptDialog, VoidDialog } from './PaymentDialogs.jsx'
 import { InstallmentsDialog, ItemDoneDialog, PlanDialog, SellPackageDialog } from './PlanDialogs.jsx'
 import { QUOTE_STATE, QuoteVersionDialog, Quotes, SendQuoteDialog } from './QuoteViews.jsx'
-import { RECEIVABLE_ROLES, Receivables } from './Receivables.jsx'
+import { Receivables } from './Receivables.jsx'
+import { RevenueReports } from './RevenueReports.jsx'
 import { PERIOD_ROLES, PeriodLock } from './PeriodLock.jsx'
+import { can } from '../../lib/labels.js'
 import { RefundRequestTable, Refunds, useRefundDecision } from './RefundViews.jsx'
 import { ExpenseDialog } from '../stock/ExpenseDialog.jsx'
 import { LabOrderDialog } from '../stock/StockDialogs.jsx'
 import { CustomerInvoiceDialog } from '../invoices/InvoiceDialogs.jsx'
 import { LAB_STATUS, qty } from '../stock/common.js'
 
+// Each view and who opens it (Excel nghiệp vụ kế toán, Phân quyền): thu tiền "payments.collect", báo cáo
+// "reports.accounting", hoàn tiền "refunds.request" / "refunds.approve", khóa sổ "books.lock".
+const reports = (me) => can(me, 'reports.accounting')
+const refunds = (me) => isCashier(me) || can(me, 'refunds.request') || can(me, 'refunds.approve')
 const VIEWS = [
-  ['today', 'Hôm nay'], ['drawer', 'Chốt két'], ['debts', 'Công nợ'], ['quotes', 'Báo giá'], ['refunds', 'Hoàn tiền'],
-  ['receivables', 'Phải thu', RECEIVABLE_ROLES], ['customer', 'Khách & kế hoạch'], ['period', 'Khóa sổ', PERIOD_ROLES],
+  ['today', 'Hôm nay', isCashier], ['drawer', 'Chốt két', isCashier], ['debts', 'Công nợ', (me) => isCashier(me) || reports(me)],
+  ['quotes', 'Báo giá', isCashier], ['refunds', 'Hoàn tiền', refunds],
+  ['receivables', 'Phải thu', reports], ['revenue', 'Báo cáo doanh thu', reports], ['customer', 'Khách & kế hoạch'],
+  ['period', 'Khóa sổ', (me) => PERIOD_ROLES.includes(me.role) || can(me, 'books.lock')],
 ]
 const go = (view, customerId) => {
   window.location.hash = customerId ? `#/cashier/${customerId}` : `#/cashier?view=${view}`
 }
 
 export default function CashierPage({ me, branch, branches = [], customerId, view: routeView }) {
-  const cashier = CASHIER_ROLES.includes(me.role)
-  const view = customerId || !cashier ? 'customer' : (routeView || 'today')
+  const cashier = isCashier(me)
+  const views = VIEWS.filter(([, , allowed]) => !allowed || allowed(me))
+  const accounts = views.length > 1 // sees more than one customer's plans: the money desk
+  const view = customerId || !accounts ? 'customer'
+    : views.some(([k]) => k === routeView) ? routeView : views[0][0]
   const [paying, setPaying] = useState(false)
   const [receipt, setReceipt] = useState(null)
   const [tick, setTick] = useState(0)
@@ -39,10 +50,10 @@ export default function CashierPage({ me, branch, branches = [], customerId, vie
     <div className="h-full overflow-y-auto bg-slate-50">
       <div className="mx-auto max-w-6xl space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-auto text-lg font-semibold text-slate-900">{cashier ? 'Thu ngân' : 'Kế hoạch điều trị'}</h1>
-          {cashier && (
+          <h1 className="mr-auto text-lg font-semibold text-slate-900">{accounts ? 'Thu ngân' : 'Kế hoạch điều trị'}</h1>
+          {accounts && (
             <nav className="flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" aria-label="Phần thu ngân">
-              {VIEWS.filter(([, , roles]) => !roles || roles.includes(me.role)).map(([key, label]) => (
+              {views.map(([key, label]) => (
                 <button key={key} type="button" onClick={() => go(key)} aria-current={view === key ? 'page' : undefined}
                         className={`rounded-md px-3 py-1 ${view === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
                   {label}
@@ -57,8 +68,9 @@ export default function CashierPage({ me, branch, branches = [], customerId, vie
         {view === 'debts' && <Debts key={tick} branch={branch} />}
         {view === 'quotes' && <Quotes key={tick} branch={branch} />}
         {view === 'refunds' && <Refunds key={tick} branch={branch} onReceipt={setReceipt} />}
-        {view === 'receivables' && RECEIVABLE_ROLES.includes(me.role) && <Receivables key={tick} me={me} branch={branch} branches={branches} />}
-        {view === 'period' && PERIOD_ROLES.includes(me.role) && <PeriodLock me={me} />}
+        {view === 'receivables' && can(me, 'reports.accounting') && <Receivables key={tick} me={me} branch={branch} branches={branches} />}
+        {view === 'revenue' && can(me, 'reports.accounting') && <RevenueReports branch={branch} />}
+        {view === 'period' && (PERIOD_ROLES.includes(me.role) || can(me, 'books.lock')) && <PeriodLock me={me} />}
         {view === 'customer' && <CustomerView key={`${customerId}-${tick}`} me={me} branch={branch} customerId={customerId}
                                               onReceipt={setReceipt} />}
       </div>
@@ -413,7 +425,7 @@ function Account({ me, branch, customerId, onReceipt }) {
   const [dialog, setDialog] = useState(null)
   const { error: actError, run } = useAction()
   const tz = branch.timezone
-  const cashier = CASHIER_ROLES.includes(me.role)
+  const cashier = isCashier(me)
   const planner = PLANNER_ROLES.includes(me.role)
   const manager = MANAGER_ROLES.includes(me.role)
   const close = () => setDialog(null)

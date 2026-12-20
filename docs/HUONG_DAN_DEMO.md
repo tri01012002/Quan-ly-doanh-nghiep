@@ -69,11 +69,12 @@ Mật khẩu chung cho mọi tài khoản: **`Demo-spa-2026`**
 |---|---|---|---|
 | **1** | `owner@spa.demo` | Chủ spa | Toàn quyền: mọi trang, sửa toàn bộ Cấu hình (giá, dịch vụ, nhân viên, tài khoản, phân quyền), lương, mở lại tháng đã chốt |
 | **2** | `quanly@spa.demo` | Quản lý chi nhánh, kiêm nhân sự | Xếp ca, duyệt nghỉ phép, chấm công, lịch của mọi nhân viên, phân việc mọi hạng mục, báo cáo, lãi lỗ. **Không thấy lương**. Cấu hình chỉ xem, không sửa (trừ Xếp ca) |
-| **2** | `ketoan@spa.demo` | Phương, kế toán trưởng | Thu ngân, kho và chi, hóa đơn, lãi lỗ, hoa hồng, **lương** (chốt bảng lương, ghi chi) |
+| **2** | `ketoan@spa.demo` | Phương, kế toán trưởng | Thu ngân, kho và chi, hóa đơn, lãi lỗ, hoa hồng, **lương** (chốt bảng lương, ghi chi); duyệt hoàn tiền, cấu hình hoa hồng (có ngày hiệu lực), khóa sổ, xem nhật ký |
+| **3** | `thungan@spa.demo` | Bảo, thu ngân | Chỉ Khách hàng, Lịch hẹn, Thu ngân: thu tiền (dịch vụ, đặt cọc, tạm ứng), in phiếu thu, chốt két. Không hoàn tiền, không xem báo cáo |
 | **2** | `ngoc@spa.demo` | Ngọc, trưởng nhóm massage – trị liệu | Như một kỹ thuật viên, thêm tab **Phân việc** chỉ cho 2 hạng mục Massage và Trị liệu: chốt hoặc đổi người làm cho các lịch khách tự đặt |
 | **3** | `hoa@spa.demo`, `mai@spa.demo` | Kỹ thuật viên | Chỉ thấy lịch **của mình**, nút "Đã nhận việc", chuông thông báo, đơn nghỉ phép, hoa hồng và phiếu lương của mình. Không thấy số điện thoại khách |
 | **2** | `bacsi@spa.demo` | BS. Minh, nha sĩ | Lịch của mình, khách hàng, kế hoạch điều trị, **ghi hồ sơ dịch vụ** (nha khoa) |
-| **3** | `letan@spa.demo` | Thảo, lễ tân | Hộp thư, lịch hẹn của mọi người, khách hàng, thu ngân, hóa đơn |
+| **3** | `letan@spa.demo` | Thảo, lễ tân | Hộp thư, lịch hẹn của mọi người, khách hàng, kế hoạch điều trị, hóa đơn, mã CTV, nhân viên tham gia. Thu tiền chỉ khi chủ spa cấp quyền (bảng phân quyền kế toán) |
 
 **Mẹo khi trình diễn nhiều tài khoản cùng lúc:** cùng một trình duyệt chỉ đăng nhập được **một** tài khoản nhân viên, vì đăng nhập người sau thì người trước bị thoát. Nên mở:
 

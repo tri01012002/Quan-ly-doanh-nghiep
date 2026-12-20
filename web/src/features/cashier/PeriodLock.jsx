@@ -6,7 +6,7 @@ import { Badge, Button, ErrorBanner, Field, inputClass } from '../../components/
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy } from './common.jsx'
 
-export const PERIOD_ROLES = ['owner', 'manager', 'accountant']
+export const PERIOD_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant'] // xem; khóa / mở: quyền books.lock
 
 /** Khóa sổ (TC-002-31): nothing dated on or before the closing day can be changed, by anyone. */
 export function PeriodLock({ me }) {
@@ -38,8 +38,8 @@ export function PeriodLock({ me }) {
         <p className="text-sm text-slate-600">
           Ngày đã khóa: không ai (kể cả chủ spa, quản lý) được thêm, sửa, hủy phiếu thu, phiếu chi, phiếu nhập kho, sửa thành tiền
           lượt dịch vụ hay bỏ đánh dấu đã làm của những ngày đó. Sai sót sửa bằng chứng từ điều chỉnh ghi ngày hôm nay:
-          đề nghị hoàn tiền được quản lý duyệt, hóa đơn điều chỉnh / thay thế, kiểm kho lệch. Mở lại kỳ đã khóa chỉ chủ spa
-          làm được, phải ghi lý do và được lưu lại.
+          đề nghị hoàn tiền được kế toán trưởng duyệt, hóa đơn điều chỉnh / thay thế, kiểm kho lệch. Khóa và mở lại kỳ đã
+          khóa do kế toán trưởng hoặc chủ spa làm, mở lại phải ghi lý do và được lưu lại.
         </p>
         {data.can_edit ? (
           <div className="flex flex-wrap items-end gap-3">
@@ -58,7 +58,7 @@ export function PeriodLock({ me }) {
                 title="Cần ghi lý do">Mở khóa toàn bộ</Button>
             )}
           </div>
-        ) : <p className="text-xs text-slate-500">Chỉ chủ spa khóa / mở khóa sổ.</p>}
+        ) : <p className="text-xs text-slate-500">Chỉ kế toán trưởng hoặc chủ spa khóa / mở khóa sổ.</p>}
         <ErrorBanner error={error} />
       </Card>
       <Card>

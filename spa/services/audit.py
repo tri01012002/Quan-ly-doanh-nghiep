@@ -48,6 +48,7 @@ from spa.models import (
     KnowledgeArticle,
     Membership,
     Organization,
+    Payment,
     Resource,
     RolePermission,
     InvoiceSetting,
@@ -102,6 +103,7 @@ TRACKED: dict[type, str] = {
     RefundRequest: "refund_request",
     BusinessModelConfig: "business_model",
     TreatmentPlan: "quote",
+    Payment: "payment",
     RecallRule: "recall_rule",
     CategoryLead: "category_lead",
     EmployeePay: "employee_pay",
@@ -156,7 +158,11 @@ def _label(session: Session, obj) -> str:
     if isinstance(obj, KnowledgeArticle):
         return obj.title
     if isinstance(obj, CommissionRule):
-        role = "Người làm" if obj.role == "performer" else "Người bán"
+        from spa.models.commission import ROLE_LABELS  # noqa: PLC0415
+
+        role = ROLE_LABELS.get(obj.role, obj.role)
+        if obj.effective_from and obj.effective_from.year > 2000:
+            role += f" (từ {obj.effective_from:%d/%m/%Y})"
         service = session.get(Service, obj.service_id) if obj.service_id else None
         employee = session.get(Employee, obj.employee_id) if obj.employee_id else None
         return " · ".join([role, service.name if service else "mọi dịch vụ", employee.full_name if employee else "mọi nhân viên"])
@@ -198,6 +204,10 @@ def _label(session: Session, obj) -> str:
     if isinstance(obj, RefundRequest):
         customer = session.get(Customer, obj.customer_id)
         return f"Hoàn {obj.amount_vnd:,} đ · {customer.full_name if customer else '?'}".replace(",", ".")
+    if isinstance(obj, Payment):
+        customer = session.get(Customer, obj.customer_id)
+        return (f"Phiếu {obj.receipt_no} · {obj.amount_vnd:,} đ".replace(",", ".")
+                + f" · {customer.full_name if customer else '?'}")
     if isinstance(obj, TreatmentPlan):
         customer = session.get(Customer, obj.customer_id)
         return f"Báo giá «{obj.title}» · {customer.full_name if customer else '?'}"
@@ -320,8 +330,11 @@ def _record_changes(session: Session) -> None:
 def list_changes(session: Session, ctx: TenantContext, *, entity_type: str | None = None,
                  entity_id: str | None = None, before_id: str | None = None, limit: int = 50) -> list[ConfigChange]:
     """Newest first. Owners and managers only; a branch-limited manager sees their branch and
-    the settings shared by every branch (spa name, services and prices, AI knowledge)."""
-    ctx.require(*MANAGERS)
+    the settings shared by every branch (spa name, services and prices, AI knowledge). Permission
+    "audit.view" (Excel: the owner and the chief accountant by default)."""
+    from spa.services import permissions  # noqa: PLC0415
+
+    permissions.require(session, ctx, "audit.view")
     query = select(ConfigChange).where(ConfigChange.organization_id == ctx.organization_id)
     if ctx.branch_id:
         query = query.where((ConfigChange.branch_id == ctx.branch_id) | ConfigChange.entity_type.in_(SHARED_TYPES))

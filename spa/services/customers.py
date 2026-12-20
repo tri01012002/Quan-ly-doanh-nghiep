@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import Conflict, InvalidRequest, NotFound
-from spa.models import Branch, ConfigChange, Customer, CustomerActivity, Membership, User
+from spa.models import Branch, ConfigChange, Customer, CustomerActivity, Employee, Membership, User
 from spa.models.crm import LEAD_SOURCES, LEAD_STATUSES, TIERS
 from spa.services import permissions
 from spa.tenancy import TenantContext
@@ -171,6 +171,8 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
     users = _names(session, {c.assigned_user_id for c in items})
     branches = dict(session.execute(select(Branch.id, Branch.name).where(
         Branch.organization_id == ctx.organization_id)).all())
+    ctv_ids = {c.collaborator_id for c in items if c.collaborator_id}
+    ctvs = {e.id: e for e in session.execute(select(Employee).where(Employee.id.in_(ctv_ids))).scalars()} if ctv_ids else {}
     out = []
     for c in items:
         row = {
@@ -182,11 +184,51 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
             "branch_id": c.branch_id, "branch_name": branches.get(c.branch_id),
             "next_follow_up_on": c.next_follow_up_on, "last_activity_at": c.last_activity_at,
             "contact_hidden": False, "hidden": c.deleted_at is not None, "merged_into_id": c.merged_into_id,
+            "collaborator_id": c.collaborator_id,
+            "collaborator_code": ctvs[c.collaborator_id].code if c.collaborator_id in ctvs else None,
+            "collaborator_name": ctvs[c.collaborator_id].full_name if c.collaborator_id in ctvs else None,
         }
         if not contact or not can_see(session, ctx, c):
             row.update(phone=mask_phone(c.phone), email=None, date_of_birth=None, notes=None, contact_hidden=True)
         out.append(row)
     return out
+
+
+def collaborators(session: Session, ctx: TenantContext) -> list[dict]:
+    """Active collaborators (CTV) to pick from: code and name."""
+    permissions.require(session, ctx, "customers.view")
+    rows = session.execute(select(Employee).where(
+        Employee.organization_id == ctx.organization_id, Employee.department == "collaborator",
+        Employee.is_active.is_(True)).order_by(Employee.code)).scalars().all()
+    return [{"id": e.id, "code": e.code, "full_name": e.full_name, "branch_id": e.branch_id} for e in rows]
+
+
+def set_collaborator(session: Session, ctx: TenantContext, customer_id: str, code: str | None) -> Customer:
+    """Put the CTV (by their code, e.g. CTV001) who brought the customer on the record, or take it off (None).
+    The code must belong to an active collaborator of this spa (Excel KT-002, TC-KT-002)."""
+    permissions.require(session, ctx, "customers.collaborator")
+    customer = get_visible_customer(session, ctx, customer_id)
+    code = (code or "").strip().upper()
+    collaborator_id = None
+    if code:
+        employee = session.execute(select(Employee).where(
+            Employee.organization_id == ctx.organization_id, func.upper(Employee.code) == code)).scalar_one_or_none()
+        if employee is None:
+            raise NotFound("No collaborator has this code", code="collaborator_not_found", details={"code": code})
+        if employee.department != "collaborator":
+            raise InvalidRequest("This code is not a collaborator's", code="not_a_collaborator",
+                                 details={"code": code, "full_name": employee.full_name})
+        if not employee.is_active:
+            raise Conflict("This collaborator no longer works with the spa", code="collaborator_inactive",
+                           details={"code": code})
+        collaborator_id = employee.id
+    if customer.collaborator_id != collaborator_id:
+        old = session.get(Employee, customer.collaborator_id) if customer.collaborator_id else None
+        customer.collaborator_id = collaborator_id
+        add_activity(session, ctx, customer, "assign",
+                     f"Mã CTV: {old.code if old else '(không)'} → {code or '(không)'}")
+        session.commit()
+    return customer
 
 
 # ---- activity log

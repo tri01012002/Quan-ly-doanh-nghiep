@@ -7,7 +7,7 @@ import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../comp
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import Payslip, { ADJUSTMENTS, hours, monthLabel, PAY_TYPES, TAX_MODES } from './Payslip.jsx'
 
-export const PAYROLL_ROLES = ['owner', 'accountant']
+export const PAYROLL_ROLES = ['owner', 'accountant', 'chief_accountant']
 
 const shiftMonth = (month, n) => {
   const [y, m] = month.split('-').map(Number)

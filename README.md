@@ -672,6 +672,46 @@ API: `/accounting/connection` (GET, PUT), `/accounting/mapping` (PUT), `/account
 `/accounting/ledger/{mã}/sandbox-edit` (POST, chỉ chủ, chỉ bản thử), `/tax/periods/{kỳ}` (GET) và
 `/tax/periods/{kỳ}/prepare|check|approve|reopen` (POST).
 
+## Có gì trong nghiệp vụ kế toán theo file Excel (Nghiep_Vu_Ke_Toan.xlsx: 37 chức năng, 28 test case)
+
+- **Vai trò mới**: **Thu ngân** (`cashier`: thu tiền, phiếu thu, chốt két) và **Kế toán trưởng** (`chief_accountant`:
+  làm được mọi việc của kế toán, thêm duyệt hoàn tiền, cấu hình chính sách hoa hồng, khóa sổ, xem lịch sử thao tác;
+  bắt buộc xác thực hai lớp khi chạy thật).
+- **Phân quyền theo bảng Excel** (Cấu hình → Phân quyền): "Có" là mặc định, "Theo quyền" / "Không mặc định" là chủ spa
+  bật được, "Không" là **không bao giờ cấp được** (ô xám; API từ chối `permission_never_allowed`). Quyền mới:
+  `customers.collaborator`, `revenue.record`, `payments.collect`, `refunds.request`, `refunds.approve`,
+  `commissions.configure`, `commissions.close`, `reports.accounting`, `books.lock`, `audit.view`. Máy chủ kiểm tra từng
+  quyền, gọi API thẳng cũng bị chặn như trên màn hình. Spa đang dùng trước bản này giữ nguyên việc lễ tân / quản lý thu
+  tiền, quản lý xem nhật ký (migration 0031 ghi sẵn các quyền đó; chủ spa tắt được). Thay đổi: quản lý và lễ tân không
+  còn lập / duyệt hoàn tiền, quản lý không còn khóa sổ.
+- **Mã CTV** trên hồ sơ khách (Khách hàng → hồ sơ → Mã CTV): cộng tác viên giới thiệu khách được hoa hồng CTV trên các
+  dịch vụ khách làm.
+- **Nhân viên tham gia** một lượt dịch vụ (lịch hẹn → khung "Nhân viên tham gia"): tư vấn, thực hiện, giới thiệu, phụ tá,
+  CTV; nhiều người một vai trò chia theo tỷ lệ % hoặc số phần (60/40, 2/1); một người nhiều vai trò thì thêm nhiều dòng.
+- **Hoa hồng** 5 vai trò, mức mặc định / theo dịch vụ / riêng nhân viên, có **ngày hiệu lực** (dịch vụ làm trước ngày đó
+  giữ mức cũ). Chia nhiều người không lệch tổng (phần dư lớn nhất). Hoa hồng tính trên tiền khách thực giữ lại: hoàn
+  tiền gắn lượt dịch vụ thì trừ ngay nếu cùng tháng, tháng sau thì ra **dòng điều chỉnh âm** ở tháng hoàn. Hệ thống
+  **không tự đặt tỷ lệ**: chưa đặt mức thì hoa hồng bằng 0 và báo "chưa có mức".
+- **Loại khoản thu**: dịch vụ, **đặt cọc** (gắn lịch hoặc kế hoạch, trước khi làm), **tạm ứng** (không gắn dịch vụ). Chặn
+  **thu vượt** số còn phải trả (`payment_exceeds_due`) và **thu trùng** cùng khách, số tiền, hình thức trong 2 phút
+  (`payment_duplicate`, bấm "Vẫn thu thêm một phiếu" nếu đúng là hai lần). Phiếu thu có mã khách, loại khoản, chỗ khách
+  ký "(Ký, ghi rõ họ tên)".
+- **Hoàn tiền**: kế toán lập đề nghị (một phần hoặc toàn bộ, gắn lượt dịch vụ nếu có), kế toán trưởng hoặc chủ spa duyệt,
+  không tự duyệt đề nghị của mình, không hoàn quá số đã thu.
+- **Báo cáo doanh thu** (Thu ngân → Báo cáo doanh thu): theo ngày, theo tháng (giá niêm yết, giảm giá, doanh thu, thu
+  theo hình thức, đặt cọc, tạm ứng, hoàn tiền, thực thu), theo nhân viên và vai trò, theo CTV.
+- **Khóa sổ** do kế toán trưởng (quyền `books.lock`); **lịch sử thao tác** ghi thêm sửa thành tiền, phiếu thu, nhân viên
+  tham gia (ai, lúc nào, trước → sau).
+
+Kiểm thử: `tests/test_accounting_roles.py` chạy 28 test case của Excel (TC-KT-001…028). Kết quả và điểm cần chủ spa xác
+nhận ghi ở các cột mới và sheet "Kết quả kiểm thử" trong file Excel. Dữ liệu mẫu: `thungan@spa.demo` (thu ngân),
+`ketoan@spa.demo` (kế toán trưởng), `ketoanvien@spa.demo` (kế toán), khách gắn mã CTV01.
+
+API: `PUT /customers/{id}/collaborator`, `GET /collaborators`, `GET|PUT /bookings/{id}/staff`,
+`GET /reports/revenue?group=day|month`, `/reports/revenue/employees`, `/reports/revenue/collaborators`; `POST
+/finance/payments` nhận thêm `purpose` (service, deposit, advance) và `allow_duplicate`; `POST /finance/refund-requests`
+nhận `booking_id`; `PUT /commission-rules` nhận 5 vai trò và `effective_from`.
+
 ## Có gì trong giai đoạn 5: nhắc tái khám
 
 Tab **Tái khám** (chủ, quản lý, lễ tân, telesale) là danh sách khách đến hạn quay lại, dùng cho nguồn doanh thu lặp lại

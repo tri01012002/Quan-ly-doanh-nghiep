@@ -100,6 +100,11 @@ def world(session, clock) -> World:
         owner_email="owner@spa.test", owner_name="Chủ spa", owner_password="Spa-test-pass-26",
     )
     owner = resolve_context(session, ids["user_id"], None)
+    # An existing spa: front desk and managers keep taking payments, as migration 0031 keeps for real spas.
+    # Tests of the Excel defaults (tests/test_accounting_roles.py) take these overrides away.
+    from spa.services import permissions
+
+    permissions.grant_legacy(session, ids["organization_id"])
     w = World(session=session, org_id=ids["organization_id"], branch_id=ids["branch_id"], owner=owner)
     w.facial = catalog.create_service(session, owner, code="FACIAL", name="Chăm sóc da", category="spa",
                                       duration_minutes=60, buffer_minutes=15, price_vnd=500_000, resource_types=["room"])

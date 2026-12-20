@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 
 import { inputClass } from '../../components/ui.jsx'
+import { can } from '../../lib/labels.js'
 
-export const CASHIER_ROLES = ['owner', 'manager', 'receptionist', 'accountant']
+// Thu tiền / phiếu thu: quyền "payments.collect" (Excel phân quyền: thu ngân, kế toán, kế toán trưởng, chủ spa;
+// lễ tân / quản lý khi được cấp).
+export const isCashier = (me) => can(me, 'payments.collect')
 export const PLANNER_ROLES = ['owner', 'manager', 'receptionist', 'doctor', 'technician']
 export const MANAGER_ROLES = ['owner', 'manager']
-export const canSeeCashier = (me) => [...CASHIER_ROLES, 'doctor', 'technician'].includes(me.role)
+export const canSeeCashier = (me) => isCashier(me) || PLANNER_ROLES.includes(me.role) || can(me, 'reports.accounting')
 
 export const METHODS = { cash: 'Tiền mặt', bank_transfer: 'Chuyển khoản', card: 'Quẹt thẻ', ewallet: 'Ví điện tử' }
 export const PLAN_STATUS = {
