@@ -109,20 +109,30 @@ def revenue(session: Session, ctx: TenantContext, *, start_day: date, end_day: d
 def by_employee(session: Session, ctx: TenantContext, *, start_day: date, end_day: date,
                 branch_id: str | None = None) -> dict:
     """Revenue per employee and role (KT-029): each person's part of every service they took part in, by the
-    shares recorded (BookingStaff), the booking's single fields otherwise. Plan lines count for their performer."""
+    shares recorded (BookingStaff), the booking's single fields otherwise. A plan line done in a booking counts
+    for everyone recorded on that booking (as its commission does); one done without a booking for its performer."""
     branches, bounds = _range(session, ctx, start_day, end_day, branch_id)
     visits = _visits(session, branches, bounds)
-    people = commissions.earners(session, visits)
+    work = _plan_work(session, branches, bounds)
+    linked_ids = {item.booking_id for item, _, _ in work if item.booking_id}
+    linked = session.execute(select(Booking).where(Booking.id.in_(linked_ids))).scalars().all() if linked_ids else []
+    people = commissions.earners(session, visits + list(linked))
     table: dict[str, dict] = defaultdict(lambda: {**{f"{r}_vnd": 0 for r in COMMISSION_ROLES},
                                                   **{f"{r}_count": 0 for r in COMMISSION_ROLES}})
-    for v in visits:
-        charged = v.charged_vnd if v.charged_vnd is not None else v.price_vnd
-        for role, members in people[v.id].items():
-            for (employee_id, _), part in zip(members, commissions.split(charged, [s for _, s in members]), strict=True):
+
+    def credit(roles: dict, amount: int) -> None:
+        for role, members in roles.items():
+            for (employee_id, _), part in zip(members, commissions.split(amount, [s for _, s in members]), strict=True):
                 table[employee_id][f"{role}_vnd"] += part
                 table[employee_id][f"{role}_count"] += 1
-    for item, _, _ in _plan_work(session, branches, bounds):
-        if item.employee_id:
+
+    for v in visits:
+        credit(people[v.id], v.charged_vnd if v.charged_vnd is not None else v.price_vnd)
+    for item, _, _ in work:
+        roles = people.get(item.booking_id) if item.booking_id else None
+        if roles:
+            credit(roles, item.amount_vnd)
+        elif item.employee_id:
             table[item.employee_id]["performer_vnd"] += item.amount_vnd
             table[item.employee_id]["performer_count"] += 1
     names = {e.id: e for e in session.execute(select(Employee).where(Employee.id.in_(set(table)))).scalars()} \

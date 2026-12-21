@@ -44,6 +44,10 @@ from spa.tenancy import MANAGERS, TenantContext, load_branch
 # Taking money, receipts, the cash drawer: permission "payments.collect" (Cấu hình > Phân quyền; by default the
 # cashier, accountants and the owner). Refunds: "refunds.request" and "refunds.approve".
 PLANNERS = ("owner", "manager", "receptionist", "doctor", "technician")
+# Quotes and plans (services, unit price, discount, instalments) are also written by whoever records revenue:
+# permission "revenue.record" (Excel nghiệp vụ kế toán KT-003: the accountant records the service, its price and
+# discount). Marking a line done stays with the planners; the accountant records it as a completed visit
+# (bookings.record_service), so the people who took part and their commission are recorded with it.
 VIEWERS = ("owner", "manager", "receptionist", "accountant", "doctor", "technician")
 PERFORMERS = ("doctor", "technician")
 # Staff may give up to this discount on a plan line; more needs the owner or a manager.
@@ -53,6 +57,22 @@ MAX_ITEMS = 50
 
 
 # ------------------------------------------------------------------ helpers
+
+
+def _require_planner(session: Session, ctx: TenantContext) -> None:
+    if ctx.has_role(*PLANNERS):
+        return
+    permissions.require(session, ctx, "revenue.record")
+
+
+def _require_viewer(session: Session, ctx: TenantContext) -> None:
+    """Plans, quotes and a customer's account (what is owed, paid, receipts): the roles above, and whoever takes
+    the money or records revenue (Excel nghiệp vụ kế toán: Thu ngân "Thu tiền", "Tạo phiếu thu" Có)."""
+    if ctx.has_role(*VIEWERS):
+        return
+    if permissions.has(session, ctx, "payments.collect") or permissions.has(session, ctx, "revenue.record"):
+        return
+    raise Forbidden("Your role cannot see customers' accounts", code="permission_denied")
 
 
 def _money(value: int | None, code: str = "invalid_amount", *, positive: bool = True) -> int:
@@ -284,7 +304,7 @@ def _set_item_fields(ctx: TenantContext, item: TreatmentPlanItem, raw: dict) -> 
 
 def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, title: str,
                 items: list[dict], doctor_employee_id: str | None = None, note: str | None = None) -> TreatmentPlan:
-    ctx.require(*PLANNERS)
+    _require_planner(session, ctx)
     load_branch(session, ctx, branch_id)
     _customer(session, ctx, customer_id)
     _employee(session, ctx, doctor_employee_id)
@@ -307,7 +327,7 @@ def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, custome
 
 
 def update_plan(session: Session, ctx: TenantContext, plan_id: str, **fields) -> TreatmentPlan:
-    ctx.require(*PLANNERS)
+    _require_planner(session, ctx)
     plan = _plan(session, ctx, plan_id)
     if plan.status in ("completed", "cancelled"):
         raise Conflict("This plan is closed", code="plan_closed")
@@ -332,7 +352,7 @@ def update_plan(session: Session, ctx: TenantContext, plan_id: str, **fields) ->
 
 
 def add_item(session: Session, ctx: TenantContext, plan_id: str, raw: dict) -> TreatmentPlanItem:
-    ctx.require(*PLANNERS)
+    _require_planner(session, ctx)
     plan = _plan(session, ctx, plan_id)
     if plan.status in ("completed", "cancelled"):
         raise Conflict("This plan is closed", code="plan_closed")
@@ -349,7 +369,7 @@ def add_item(session: Session, ctx: TenantContext, plan_id: str, raw: dict) -> T
 
 
 def update_item(session: Session, ctx: TenantContext, item_id: str, **fields) -> TreatmentPlanItem:
-    ctx.require(*PLANNERS)
+    _require_planner(session, ctx)
     item, plan = _item(session, ctx, item_id)
     if item.status != "planned":
         raise Conflict("Only a planned line can be changed", code="plan_item_locked")
@@ -361,7 +381,7 @@ def update_item(session: Session, ctx: TenantContext, item_id: str, **fields) ->
 
 
 def cancel_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPlanItem:
-    ctx.require(*PLANNERS)
+    _require_planner(session, ctx)
     item, plan = _item(session, ctx, item_id)
     if item.status != "planned":
         raise Conflict("Only a planned line can be cancelled", code="plan_item_locked")
@@ -374,7 +394,7 @@ def cancel_item(session: Session, ctx: TenantContext, item_id: str) -> Treatment
 
 def accept_plan(session: Session, ctx: TenantContext, plan_id: str) -> TreatmentPlan:
     """The customer agreed to the quote: payments can go against it and lines can be done."""
-    ctx.require(*PLANNERS)
+    _require_planner(session, ctx)
     plan = _plan(session, ctx, plan_id)
     if plan.status != "draft":
         raise Conflict("Only a quote can be accepted", code="plan_not_draft")
@@ -399,7 +419,10 @@ def cancel_plan(session: Session, ctx: TenantContext, plan_id: str, reason: str 
     """A quote the customer declined, or treatment stopped. Work already done stays owed; lines not
     done are cancelled. Money paid stays on the customer's account (refund it separately if asked)."""
     plan = _plan(session, ctx, plan_id)
-    ctx.require(*(PLANNERS if plan.status == "draft" else MANAGERS))
+    if plan.status == "draft":
+        _require_planner(session, ctx)
+    else:
+        ctx.require(*MANAGERS)
     if plan.status in ("completed", "cancelled"):
         raise Conflict("This plan is closed", code="plan_closed")
     reason = _clean(reason, 500)
@@ -469,7 +492,7 @@ def _snapshot(session: Session, ctx: TenantContext, plan: TreatmentPlan, reason:
 def send_quote(session: Session, ctx: TenantContext, plan_id: str, *, valid_until: date | None = None) -> TreatmentPlan:
     """The quote goes to the customer (printed, sent by chat): its lines and prices are kept as they are now.
     The customer moves to "Cần gọi lại" with a call-back on the valid-until day (14 days by default)."""
-    ctx.require(*PLANNERS)
+    _require_planner(session, ctx)
     plan = _plan(session, ctx, plan_id)
     if plan.status != "draft":
         raise Conflict("Only a quote can be sent", code="plan_not_draft")
@@ -502,7 +525,7 @@ def send_quote(session: Session, ctx: TenantContext, plan_id: str, *, valid_unti
 
 def plan_version(session: Session, ctx: TenantContext, plan_id: str, version: int) -> dict:
     """A version as it was sent or accepted: to reprint it, or compare it with the current one."""
-    ctx.require(*VIEWERS)
+    _require_viewer(session, ctx)
     plan = _plan(session, ctx, plan_id)
     row = _version_row(session, plan.id, version)
     if row is None:
@@ -533,7 +556,7 @@ def quote_state(plan: TreatmentPlan, today: date) -> str:
 
 def quotes(session: Session, ctx: TenantContext, branch_id: str, state: str | None = None, days: int = 90) -> list[dict]:
     """Quotes of a branch for follow-up: those waiting for the customer first, oldest sent first."""
-    ctx.require(*VIEWERS)
+    _require_viewer(session, ctx)
     branch = load_branch(session, ctx, branch_id)
     today = timeutil.local_today(branch.timezone)
     since = timeutil.now() - timedelta(days=days)
@@ -743,7 +766,7 @@ def _employee_names(session: Session, ids: set) -> dict[str, str]:
 
 
 def get_plan(session: Session, ctx: TenantContext, plan_id: str) -> dict:
-    ctx.require(*VIEWERS)
+    _require_viewer(session, ctx)
     plan = _plan(session, ctx, plan_id)
     branch = session.get(Branch, plan.branch_id)
     data = _plans_for(session, [plan], timeutil.local_today(branch.timezone))
@@ -1159,7 +1182,7 @@ def refund_requests_out(session: Session, ctx: TenantContext, rows: list[RefundR
 
 def customer_account(session: Session, ctx: TenantContext, customer_id: str) -> dict:
     """Everything owed and paid by one customer: plans, work done, receipts, balance."""
-    ctx.require(*VIEWERS)
+    _require_viewer(session, ctx)
     customer = _customer(session, ctx, customer_id)
     branch_tz = "Asia/Ho_Chi_Minh"
     plans = session.execute(select(TreatmentPlan).where(TreatmentPlan.customer_id == customer.id)
@@ -1187,7 +1210,8 @@ def customer_account(session: Session, ctx: TenantContext, customer_id: str) -> 
                 history.append({"type": "plan_work", "at": item.done_at,
                                 "description": f"{services.get(item.service_id)}"
                                                + (f" · răng {item.tooth}" if item.tooth else ""),
-                                "plan_title": plan_titles[p.id], "amount_vnd": item.amount_vnd})
+                                "plan_title": plan_titles[p.id], "amount_vnd": item.amount_vnd,
+                                "booking_id": item.booking_id})
     payments = session.execute(select(Payment).where(Payment.customer_id == customer.id)
                                .order_by(Payment.received_at.desc()).limit(200)).scalars().all()
     for row in payments_out(session, payments):

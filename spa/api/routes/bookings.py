@@ -8,7 +8,7 @@ from fastapi import APIRouter, Response, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.models import Booking
-from spa.schemas.api import BookingIn, BookingOut, BookingPeopleIn, BookingStaffIn, CancelIn, ChargedIn, CompleteIn, RescheduleIn, SlotOut, VersionIn
+from spa.schemas.api import BookingIn, BookingOut, BookingPeopleIn, BookingStaffIn, CancelIn, ChargedIn, CompleteIn, RecordServiceIn, RescheduleIn, SlotOut, VersionIn
 from spa.services import bookings, commissions
 from spa.services import customers as customer_records
 
@@ -102,6 +102,13 @@ def set_people(booking_id: str, body: BookingPeopleIn, session: SessionDep, ctx:
 def set_charged(booking_id: str, body: ChargedIn, session: SessionDep, ctx: ContextDep):
     """Correct what the customer paid for a completed booking (refused once its commission month is closed)."""
     return _out(bookings.set_charged(session, ctx, booking_id, body.charged_vnd))
+
+
+@router.post("/bookings/record", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
+def record_service(body: RecordServiceIn, session: SessionDep, ctx: ContextDep):
+    """Record a service already done (accountant, front desk: permission "revenue.record"): a completed visit with
+    its price and discount; then PUT /bookings/{id}/staff for the people who took part."""
+    return _out(bookings.record_service(session, ctx, **body.model_dump()))
 
 
 @router.post("/bookings/{booking_id}/no-show", response_model=BookingOut)

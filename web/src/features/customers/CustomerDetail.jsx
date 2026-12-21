@@ -60,17 +60,18 @@ function RecordsCard({ me, customerId }) {
 function QuotesCard({ me, customerId }) {
   const [plans, setPlans] = useState(null)
   const [balance, setBalance] = useState(null)
+  const [history, setHistory] = useState([])
   useEffect(() => {
     let live = true
-    api(`/finance/customers/${customerId}`).then((a) => { if (live) { setPlans(a.plans); setBalance(a.balance_vnd) } })
+    api(`/finance/customers/${customerId}`).then((a) => { if (live) { setPlans(a.plans); setBalance(a.balance_vnd); setHistory(a.history || []) } })
       .catch(() => live && setPlans([]))
     return () => { live = false }
   }, [customerId])
   if (!canSeeCashier(me) || plans === null) return null
   const money = (n) => `${Number(n || 0).toLocaleString('vi-VN')}đ`
   return (
-    <Card title="Báo giá & công nợ"
-          actions={<a className="text-sm text-indigo-600 hover:underline" href={`#/cashier/${customerId}`}>Lập / gửi báo giá, thu tiền →</a>}>
+    <Card title="Giao dịch, báo giá & công nợ"
+          actions={<a className="text-sm text-indigo-600 hover:underline" href={`#/cashier/${customerId}`}>Lập giao dịch, thu tiền →</a>}>
       {balance !== null && balance !== 0 && (
         <p className={`text-sm ${balance > 0 ? 'text-rose-700' : 'text-slate-600'}`}>{balance > 0 ? 'Còn nợ' : 'Trả trước'} {money(Math.abs(balance))}</p>
       )}
@@ -88,6 +89,69 @@ function QuotesCard({ me, customerId }) {
           })}
         </ul>
       )}
+      {history.length > 0 && (
+        <div>
+          <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">Lịch sử giao dịch gần đây</div>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {history.slice(0, 8).map((h, i) => {
+              const cash = h.type === 'payment' || h.type === 'refund'
+              return (
+                <li key={i} className={`flex flex-wrap gap-2 py-1.5 ${h.voided_at ? 'text-slate-400 line-through' : ''}`}>
+                  <span className="w-32 shrink-0 text-slate-500">{fmtDateTime(h.at, TZ)}</span>
+                  <span className="mr-auto">{cash ? `${h.type === 'refund' ? 'Hoàn tiền' : 'Thu tiền'} · ${h.receipt_no}` : h.description}</span>
+                  <span className={`tabular-nums ${h.type === 'refund' ? 'text-rose-700' : cash ? 'text-emerald-700' : ''}`}>
+                    {h.type === 'refund' ? '−' : cash ? '+' : ''}{money(h.amount_vnd)}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+/** Mã CTV của khách (Excel KT-002): cộng tác viên giới thiệu khách, được hoa hồng CTV trên các dịch vụ khách làm. */
+function CollaboratorCard({ me, customer, onSaved }) {
+  const [editing, setEditing] = useState(false)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const canSet = can(me, 'customers.collaborator')
+  const save = async (value) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api(`/customers/${customer.id}/collaborator`, { method: 'PUT', body: { code: value } })
+      setEditing(false)
+      onSaved()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card title="Mã CTV (cộng tác viên giới thiệu)"
+          actions={canSet && !editing && (
+            <Button className="!py-0.5 text-xs" onClick={() => { setCode(customer.collaborator_code || ''); setEditing(true) }}>
+              {customer.collaborator_code ? 'Đổi' : 'Gắn mã CTV'}
+            </Button>
+          )}>
+      {!editing && (customer.collaborator_code
+        ? <p className="text-sm"><span className="font-medium">{customer.collaborator_code}</span> · {customer.collaborator_name}</p>
+        : <p className="text-sm text-slate-500">Chưa gắn CTV.</p>)}
+      {editing && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input className={`${inputClass} w-40`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
+                 placeholder="VD: CTV001" aria-label="Mã CTV" maxLength={32} autoFocus />
+          <Button disabled={busy || !code.trim()} onClick={() => save(code.trim())}>Lưu</Button>
+          {customer.collaborator_code && <Button variant="ghost" disabled={busy} onClick={() => save(null)}>Bỏ mã</Button>}
+          <Button variant="ghost" onClick={() => { setEditing(false); setError(null) }}>Thôi</Button>
+        </div>
+      )}
+      <ErrorBanner error={error} onClose={() => setError(null)} />
     </Card>
   )
 }
@@ -285,6 +349,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
         </p>
       </Card>
 
+      <CollaboratorCard me={me} customer={customer} onSaved={load} />
       <RecordsCard me={me} customerId={customerId} />
       <QuotesCard me={me} customerId={customerId} />
 

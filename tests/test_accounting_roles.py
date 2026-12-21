@@ -38,6 +38,7 @@ MONTH = "2026-12"
 # default but grantable; "Không" = never (see NEVER_EXPECTED).
 EXCEL_DEFAULTS = {
     "customers.view": {"cashier": True, "accountant": True, "chief_accountant": True, "receptionist": True},
+    "customers.contact": {"cashier": True, "accountant": True, "chief_accountant": True, "receptionist": True},
     "customers.collaborator": {"cashier": False, "accountant": True, "chief_accountant": True, "receptionist": True},
     "revenue.record": {"cashier": False, "accountant": True, "chief_accountant": True},
     "payments.collect": {"cashier": True, "accountant": True, "chief_accountant": True, "manager": False,
@@ -513,8 +514,10 @@ def test_reports_day_month_employee_ctv_commission_and_cash_count(world, clock):
     ctv = revenue_reports.by_collaborator(s, accountant, start_day=today.replace(day=1), end_day=today)
     assert [(r["code"], r["customers_total"], r["revenue_vnd"]) for r in ctv["rows"]] == [("CTV001", 1, 800_000)]
     statement = commissions.statement(s, accountant, branch_id=w.branch_id, month=MONTH)
-    nv002 = next(e for e in statement["employees"] if e["code"] == "NV002")
-    assert nv002["performer_vnd"] == 180_000  # 10% of 1.000.000 + 800.000
+    earned = {e["code"]: e["performer_vnd"] for e in statement["employees"]}
+    # Commission on what each customer paid: NV002 10% of 200.000 (customer 0, paid in part) + 800.000; Hoa 10% of
+    # the 1.000.000 customer 2 paid (that money never pays customer 0's older work).
+    assert (earned["NV002"], earned["KTV01"]) == (100_000, 100_000)
     with pytest.raises(Forbidden):  # Lễ tân: xem báo cáo "Không mặc định"
         revenue_reports.revenue(s, w.ctx_for("receptionist"), start_day=today, end_day=today)
 

@@ -6,8 +6,11 @@ import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../comp
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { CustomerPicker } from '../calendar/NewBookingDialog.jsx'
 import {
-  dmy, isCashier, ITEM_STATUS, MANAGER_ROLES, METHODS, MoneyInput, PLAN_STATUS, PLANNER_ROLES, Tile,
+  canPlan, dmy, isCashier, ITEM_STATUS, MANAGER_ROLES, METHODS, MoneyInput, PLAN_STATUS, PLANNER_ROLES, recordsRevenue, Tile,
 } from './common.jsx'
+import { RecordServiceDialog } from './RecordService.jsx'
+import { BookingStaff } from '../calendar/BookingStaff.jsx'
+import { INVOICE_ROLES } from '../invoices/common.js'
 import { PaymentDialog, ReceiptDialog, VoidDialog } from './PaymentDialogs.jsx'
 import { InstallmentsDialog, ItemDoneDialog, PlanDialog, SellPackageDialog } from './PlanDialogs.jsx'
 import { QUOTE_STATE, QuoteVersionDialog, Quotes, SendQuoteDialog } from './QuoteViews.jsx'
@@ -24,7 +27,7 @@ import { LAB_STATUS, qty } from '../stock/common.js'
 // Each view and who opens it (Excel nghiệp vụ kế toán, Phân quyền): thu tiền "payments.collect", báo cáo
 // "reports.accounting", hoàn tiền "refunds.request" / "refunds.approve", khóa sổ "books.lock".
 const reports = (me) => can(me, 'reports.accounting')
-const refunds = (me) => isCashier(me) || can(me, 'refunds.request') || can(me, 'refunds.approve')
+const refunds = (me) => can(me, 'refunds.request') || can(me, 'refunds.approve') // Thu ngân: Hoàn tiền "Không"
 const VIEWS = [
   ['today', 'Hôm nay', isCashier], ['drawer', 'Chốt két', isCashier], ['debts', 'Công nợ', (me) => isCashier(me) || reports(me)],
   ['quotes', 'Báo giá', isCashier], ['refunds', 'Hoàn tiền', refunds],
@@ -426,7 +429,9 @@ function Account({ me, branch, customerId, onReceipt }) {
   const { error: actError, run } = useAction()
   const tz = branch.timezone
   const cashier = isCashier(me)
-  const planner = PLANNER_ROLES.includes(me.role)
+  const planner = canPlan(me) // writes quotes and plans
+  const doer = PLANNER_ROLES.includes(me.role) // marks a line done
+  const recorder = recordsRevenue(me) // records a service done, and who took part
   const manager = MANAGER_ROLES.includes(me.role)
   const close = () => setDialog(null)
   const saved = () => { setDialog(null); reload() }
@@ -454,10 +459,11 @@ function Account({ me, branch, customerId, onReceipt }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {cashier && <Button variant="primary" onClick={() => setDialog({ type: 'pay' })}>Thu tiền</Button>}
-          {cashier && data.paid_vnd > 0 && <Button variant="danger" onClick={() => setDialog({ type: 'refund' })}>Đề nghị hoàn tiền</Button>}
+          {can(me, 'refunds.request') && data.paid_vnd > 0 && <Button variant="danger" onClick={() => setDialog({ type: 'refund' })}>Đề nghị hoàn tiền</Button>}
+          {recorder && <Button onClick={() => setDialog({ type: 'record' })}>+ Ghi nhận dịch vụ</Button>}
           {['owner', 'manager', 'receptionist'].includes(me.role) && <Button onClick={() => setDialog({ type: 'package' })}>+ Bán gói</Button>}
-          {planner && <Button onClick={() => setDialog({ type: 'plan' })}>+ Kế hoạch điều trị</Button>}
-          {cashier && <Button onClick={() => setDialog({ type: 'invoice' })}>Xuất hóa đơn</Button>}
+          {planner && <Button onClick={() => setDialog({ type: 'plan' })}>{doer ? '+ Kế hoạch điều trị' : '+ Báo giá / giao dịch'}</Button>}
+          {cashier && INVOICE_ROLES.includes(me.role) && <Button onClick={() => setDialog({ type: 'invoice' })}>Xuất hóa đơn</Button>}
         </div>
       </Card>
       <ErrorBanner error={actError} />
@@ -471,7 +477,7 @@ function Account({ me, branch, customerId, onReceipt }) {
       {decision.dialogs}
 
       {data.plans.map((p) => (
-        <PlanCard key={p.id} plan={p} tz={tz} me={me} cashier={cashier} planner={planner} manager={manager}
+        <PlanCard key={p.id} plan={p} tz={tz} me={me} cashier={cashier} planner={planner} doer={doer} recorder={recorder} manager={manager}
                   onAccept={() => act(`/finance/plans/${p.id}/accept`)}
                   onSend={() => setDialog({ type: 'send', plan: p })}
                   onVersion={(v) => setDialog({ type: 'version', plan: p, version: v })}
@@ -479,12 +485,13 @@ function Account({ me, branch, customerId, onReceipt }) {
                   onSchedule={() => setDialog({ type: 'schedule', plan: p })}
                   onPay={() => setDialog({ type: 'pay', planId: p.id })}
                   onDone={(item) => setDialog({ type: 'done', item })}
+                  onRecord={(item) => setDialog({ type: 'record', item })}
                   onCancelItem={(item) => act(`/finance/plan-items/${item.id}/cancel`)}
                   onUndo={(item) => act(`/finance/plan-items/${item.id}/undo`)}
                   onExtend={() => setDialog({ type: 'expiry', plan: p })} />
       ))}
 
-      <ClinicalExtras branch={branch} customer={c} planner={planner} />
+      <ClinicalExtras branch={branch} customer={c} planner={doer} />
 
       <Card className="overflow-x-auto">
         <div className="px-4 py-2 text-sm font-medium text-slate-700">Lịch sử tiền</div>
@@ -513,6 +520,10 @@ function Account({ me, branch, customerId, onReceipt }) {
                     <Td className="text-right">
                       {money && cashier && <Button className="!px-2 !py-0.5 text-xs no-underline"
                         onClick={() => run(async () => onReceipt(await api(`/finance/payments/${h.id}/receipt`)))}>Phiếu</Button>}
+                      {!money && h.booking_id && (recorder || can(me, 'reports.accounting')) && (
+                        <Button className="!px-2 !py-0.5 text-xs no-underline" title="Nhân viên tham gia (tư vấn, thực hiện, giới thiệu, phụ tá, CTV)"
+                                onClick={() => setDialog({ type: 'staff', bookingId: h.booking_id, title: h.description })}>Nhân viên</Button>
+                      )}
                     </Td>
                   </tr>
                 )
@@ -535,7 +546,20 @@ function Account({ me, branch, customerId, onReceipt }) {
       {dialog?.type === 'schedule' && <InstallmentsDialog plan={dialog.plan} today={todayIn(tz)} onClose={close} onSaved={saved} />}
       {dialog?.type === 'done' && <ItemDoneDialog item={dialog.item} visits={visits} branch={branch} onClose={close} onSaved={saved} />}
       {dialog?.type === 'cancel' && <CancelPlan plan={dialog.plan} onClose={close} onSaved={saved} />}
+      {dialog?.type === 'staff' && <StaffDialog bookingId={dialog.bookingId} title={dialog.title} canEdit={recorder} onClose={close} />}
+      {dialog?.type === 'record' && <RecordServiceDialog branch={branch} customer={c} item={dialog.item} onClose={close} onSaved={saved} />}
     </div>
+  )
+}
+
+/** Who took part in one visit, and their parts (commission). */
+function StaffDialog({ bookingId, title, canEdit, onClose }) {
+  const [data] = useLoad(() => Promise.all([api(`/bookings/${bookingId}`), api('/employees')]), [bookingId])
+  return (
+    <Modal title={`Nhân viên tham gia · ${title || ''}`} onClose={onClose}
+           footer={<Button variant="ghost" onClick={onClose}>Đóng</Button>}>
+      {data && <BookingStaff booking={data[0]} staff={data[1].filter((e) => e.is_active)} canEdit={canEdit} />}
+    </Modal>
   )
 }
 
@@ -552,7 +576,7 @@ function packageSessions(items) {
   return [...by.values()]
 }
 
-function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onSend, onVersion, onCancel, onSchedule, onPay, onDone, onCancelItem, onUndo, onExtend }) {
+function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, manager, onAccept, onSend, onVersion, onCancel, onSchedule, onPay, onDone, onRecord, onCancelItem, onUndo, onExtend }) {
   const status = p.status === 'draft' || p.quote_state === 'declined' ? QUOTE_STATE[p.quote_state] : PLAN_STATUS[p.status]
   const open = ['draft', 'accepted'].includes(p.status)
   const today = todayIn(tz)
@@ -636,7 +660,8 @@ function PlanCard({ plan: p, tz, cashier, planner, manager, onAccept, onSend, on
                   {i.status === 'done' && <div className="text-xs text-slate-500">{fmtDateTime(i.done_at, tz)}{i.employee_name && ` · ${i.employee_name}`}</div>}
                 </Td>
                 <Td className="whitespace-nowrap text-right no-underline">
-                  {i.status === 'planned' && p.status === 'accepted' && planner && <Button variant="success" className="!px-2 !py-0.5 text-xs" onClick={() => onDone(i)}>Đã làm</Button>}
+                  {i.status === 'planned' && p.status === 'accepted' && doer && <Button variant="success" className="!px-2 !py-0.5 text-xs" onClick={() => onDone(i)}>Đã làm</Button>}
+                  {i.status === 'planned' && p.status === 'accepted' && !doer && recorder && <Button variant="success" className="!px-2 !py-0.5 text-xs" onClick={() => onRecord(i)}>Ghi nhận đã làm</Button>}
                   {i.status === 'planned' && open && planner && <Button className="ml-1 !px-2 !py-0.5 text-xs" onClick={() => onCancelItem(i)}>Bỏ</Button>}
                   {i.status === 'done' && manager && <Button className="!px-2 !py-0.5 text-xs" onClick={() => onUndo(i)} title="Đánh dấu nhầm">Hoàn tác</Button>}
                 </Td>

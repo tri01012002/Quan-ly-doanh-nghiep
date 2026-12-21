@@ -702,12 +702,22 @@ API: `/accounting/connection` (GET, PUT), `/accounting/mapping` (PUT), `/account
   theo hình thức, đặt cọc, tạm ứng, hoàn tiền, thực thu), theo nhân viên và vai trò, theo CTV.
 - **Khóa sổ** do kế toán trưởng (quyền `books.lock`); **lịch sử thao tác** ghi thêm sửa thành tiền, phiếu thu, nhân viên
   tham gia (ai, lúc nào, trước → sau).
+- **Ghi nhận dịch vụ** (Thu ngân → Khách & kế hoạch → chọn khách → "+ Ghi nhận dịch vụ", quyền `revenue.record`): kế toán ghi một dịch vụ khách
+  đã làm (giá niêm yết, giảm giá, người thực hiện, giờ làm) mà không cần lịch hẹn; dòng kế hoạch / báo giá thì bấm "Ghi nhận
+  đã làm". Không ghi được giờ ở tương lai, ngày đã khóa sổ, giảm quá giá; gửi lại cùng yêu cầu không tạo lượt trùng. Ai có
+  quyền này cũng lập được báo giá / giao dịch (kế hoạch) cho khách.
+- **Thu ngân** mở được công nợ, kế hoạch, báo giá của khách để thu tiền; không thấy hoàn tiền, xuất hóa đơn, ghi nhận dịch
+  vụ (máy chủ cũng chặn). Thu ngân, kế toán, kế toán trưởng thấy số điện thoại khách.
+- Hoa hồng "trả bao nhiêu trích bấy nhiêu" tính riêng **từng khách**: tiền khách này trả không bao giờ trả cho dịch vụ của
+  khách khác. Báo cáo theo nhân viên tính cả tư vấn, phụ tá, CTV của dòng kế hoạch làm trong một lượt (khớp báo cáo CTV).
 
-Kiểm thử: `tests/test_accounting_roles.py` chạy 28 test case của Excel (TC-KT-001…028). Kết quả và điểm cần chủ spa xác
+Kiểm thử: `tests/test_accounting_roles.py` chạy 28 test case của Excel (TC-KT-001…028); `tests/test_accountant_flows.py`
+chạy Luồng 1–6 và các trường hợp lỗi với vai trò kế toán. Kết quả và điểm cần chủ spa xác
 nhận ghi ở các cột mới và sheet "Kết quả kiểm thử" trong file Excel. Dữ liệu mẫu: `thungan@spa.demo` (thu ngân),
 `ketoan@spa.demo` (kế toán trưởng), `ketoanvien@spa.demo` (kế toán), khách gắn mã CTV01.
 
-API: `PUT /customers/{id}/collaborator`, `GET /collaborators`, `GET|PUT /bookings/{id}/staff`,
+API: `POST /bookings/record` (ghi nhận dịch vụ đã làm, tùy chọn `plan_item_id`), `PUT /customers/{id}/collaborator`,
+`GET /collaborators`, `GET|PUT /bookings/{id}/staff` (`share` để trống = chia đều),
 `GET /reports/revenue?group=day|month`, `/reports/revenue/employees`, `/reports/revenue/collaborators`; `POST
 /finance/payments` nhận thêm `purpose` (service, deposit, advance) và `allow_duplicate`; `POST /finance/refund-requests`
 nhận `booking_id`; `PUT /commission-rules` nhận 5 vai trò và `effective_from`.

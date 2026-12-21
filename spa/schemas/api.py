@@ -523,6 +523,19 @@ class ChargedIn(_In):
     charged_vnd: int = Field(ge=0)
 
 
+class RecordServiceIn(_In):
+    """A service already done, recorded after the fact (Excel KT-003): service, price, discount, who did it."""
+    branch_id: str
+    customer_id: str
+    employee_id: str  # who did it (the performer)
+    service_id: str | None = None  # left out with plan_item_id: the line's service
+    done_at: datetime | None = None  # left out: now
+    discount_vnd: int = Field(default=0, ge=0)
+    plan_item_id: str | None = None  # the plan / quote line done in this visit (its price and discount apply)
+    note: str | None = Field(default=None, max_length=2000)
+    idempotency_key: str | None = Field(default=None, max_length=128)
+
+
 class CommissionTierIn(_In):
     from_vnd: int = Field(ge=0)  # this tier applies from this total in the month
     percent: float = Field(ge=0, le=100)

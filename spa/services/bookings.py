@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.config import settings
+from spa.db import new_id
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import (
     Booking,
@@ -727,6 +728,87 @@ def set_people(session: Session, ctx: TenantContext, booking_id: str, *, assista
     if _set_helpers(session, ctx, booking, assistant_employee_id, sales_employee_id):
         booking.version += 1
         booking.updated_at = timeutil.now()
+    session.commit()
+    return booking
+
+
+def record_service(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str,
+                   employee_id: str, service_id: str | None = None, done_at: datetime | None = None,
+                   discount_vnd: int = 0, plan_item_id: str | None = None, note: str | None = None,
+                   idempotency_key: str | None = None) -> Booking:
+    """Record a service already done, as a completed visit (Excel nghiệp vụ kế toán KT-003: the accountant
+    records the service, its price and discount): permission "revenue.record". Nothing is scheduled, so no room
+    or shift is checked; the time is now or earlier, in an open period. ``plan_item_id``: the line of the
+    customer's plan or quote that was done (its price and discount apply). The people who took part are then
+    recorded on the visit (PUT /bookings/{id}/staff) and earn their commission like any other visit."""
+    _require_revenue(session, ctx)
+    from spa.models import TreatmentPlan, TreatmentPlanItem  # noqa: PLC0415
+    from spa.services import finance, inventory, periods  # noqa: PLC0415
+    from spa.services import customers as customer_records  # noqa: PLC0415
+
+    plan_line = None
+    if plan_item_id is not None:
+        item = session.get(TreatmentPlanItem, plan_item_id)
+        plan = session.get(TreatmentPlan, item.plan_id) if item is not None else None
+        if plan is None or plan.organization_id != ctx.organization_id or plan.customer_id != customer_id:
+            raise NotFound("Plan line not found", code="plan_item_not_found")
+        if service_id is not None and service_id != item.service_id:
+            raise Conflict("That line is for another service", code="plan_item_other_service")
+        if discount_vnd:
+            raise InvalidRequest("The plan line has its own price and discount", code="discount_with_plan_item")
+        finance.check_usable(session, item, plan)
+        service_id = item.service_id
+        branch_id = plan.branch_id
+        plan_line = (item, plan)
+    if service_id is None:
+        raise InvalidRequest("Choose the service", code="service_required")
+    branch, service, customer = _load_refs(session, ctx, branch_id, service_id, customer_id)
+    employee = session.get(Employee, employee_id)
+    if (employee is None or employee.organization_id != ctx.organization_id or not employee.is_active
+            or employee.department == "collaborator"):
+        raise NotFound("Employee not found", code="employee_not_found")
+    now = timeutil.now()
+    done_at = timeutil.require_aware(done_at, "done_at") if done_at is not None else now
+    if done_at > now + timedelta(minutes=5):
+        raise InvalidRequest("A service is recorded once it is done: the time cannot be later than now",
+                             code="done_in_future")
+    if not 0 <= discount_vnd <= service.price_vnd:
+        raise InvalidRequest("The discount is between 0 and the price", code="invalid_discount")
+    periods.ensure_open(session, ctx.organization_id, done_at, branch.timezone, "recorded service")
+    note = (note or "").strip()[:2000] or None
+    key = idempotency_key or f"record:{new_id()}"
+    fingerprint = _fingerprint(kind="record", branch_id=branch.id, customer_id=customer.id, service_id=service.id,
+                               employee_id=employee.id, done_at=done_at.isoformat(), discount_vnd=discount_vnd,
+                               plan_item_id=plan_item_id)
+    replay = _replay(session, ctx, key, fingerprint)
+    if replay is not None:
+        return replay
+    end = done_at + timedelta(minutes=service.duration_minutes)
+    booking = Booking(organization_id=ctx.organization_id, branch_id=branch.id, customer_id=customer.id,
+                      service_id=service.id, employee_id=employee.id, start_at=done_at, end_at=end, block_end_at=end,
+                      status="completed", channel="walk_in", price_vnd=service.price_vnd,
+                      charged_vnd=service.price_vnd - discount_vnd if discount_vnd else None,
+                      idempotency_key=key, request_fingerprint=fingerprint, note=note, created_by_user_id=ctx.user_id,
+                      accepted_at=now, created_at=now, updated_at=now)
+    session.add(booking)
+    session.flush()
+    commissions.ensure_month_open(session, booking)
+    _event(session, booking, ctx, "completed", previous=None, recorded=True, discount_vnd=discount_vnd)
+    inventory.consume_for_service(session, organization_id=booking.organization_id, branch_id=booking.branch_id,
+                                  service_id=booking.service_id, factor=1, user_id=ctx.user_id,
+                                  booking_id=booking.id, customer_id=booking.customer_id)
+    customer_records.mark_status_from_booking(session, booking.customer_id, "customer")
+    if plan_line is not None:
+        finance.mark_done(session, ctx, *plan_line, booking_id=booking.id)
+    from spa.services import audit  # noqa: PLC0415
+
+    charged = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
+    audit.note(session, ctx.organization_id, entity_type="booking_recorded", entity_id=booking.id,
+               label=f"Ghi nhận dịch vụ {service.name} · {customer.full_name} · "
+                     f"{done_at.astimezone(timeutil.zone(branch.timezone)):%d/%m/%Y %H:%M}",
+               branch_id=booking.branch_id,
+               changes={"price_vnd": [None, booking.price_vnd], "charged_vnd": [None, charged],
+                        "employee_id": [None, employee.id]})
     session.commit()
     return booking
 

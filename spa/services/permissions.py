@@ -27,8 +27,10 @@ PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                        ("manager", "receptionist", "telesale", "accountant", "chief_accountant")),
     "customers.assign": ("Giao khách cho người phụ trách, đổi chi nhánh của khách", "Khách hàng",
                          ("manager", "receptionist")),
+    # Excel nghiệp vụ kế toán, Phân quyền "Xem thông tin khách hàng": thu ngân, kế toán, kế toán trưởng "Có".
     "customers.contact": ("Xem số điện thoại, email, ngày sinh, ghi chú của khách (không có: chỉ thấy số đã che)",
-                          "Khách hàng", ("manager", "receptionist", "telesale", "doctor")),
+                          "Khách hàng", ("manager", "receptionist", "telesale", "doctor", "cashier", "accountant",
+                                         "chief_accountant")),
     "customers.export": ("Tải danh sách khách hàng (CSV)", "Khách hàng", ("manager",)),
     "customers.merge": ("Xem danh sách nghi trùng, duyệt gộp hồ sơ khách", "Khách hàng", ("manager",)),
     "customers.delete": ("Xóa (ẩn) và phục hồi hồ sơ khách", "Khách hàng", ("manager",)),

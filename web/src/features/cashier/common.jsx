@@ -8,6 +8,10 @@ import { can } from '../../lib/labels.js'
 export const isCashier = (me) => can(me, 'payments.collect')
 export const PLANNER_ROLES = ['owner', 'manager', 'receptionist', 'doctor', 'technician']
 export const MANAGER_ROLES = ['owner', 'manager']
+// Báo giá / kế hoạch (dịch vụ, đơn giá, giảm giá, trả góp): người lập kế hoạch, và ai có quyền "revenue.record"
+// (Excel KT-003: kế toán ghi nhận dịch vụ, giá, giảm giá). Ghi nhận dịch vụ đã làm: quyền "revenue.record".
+export const canPlan = (me) => PLANNER_ROLES.includes(me.role) || can(me, 'revenue.record')
+export const recordsRevenue = (me) => can(me, 'revenue.record')
 export const canSeeCashier = (me) => isCashier(me) || PLANNER_ROLES.includes(me.role) || can(me, 'reports.accounting')
 
 export const METHODS = { cash: 'Tiền mặt', bank_transfer: 'Chuyển khoản', card: 'Quẹt thẻ', ewallet: 'Ví điện tử' }

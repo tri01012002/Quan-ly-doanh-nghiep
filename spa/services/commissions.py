@@ -638,38 +638,39 @@ class _Ledger:
     Money paid for a booking goes to it, money paid on a plan to its lines done (oldest first); money paid for
     work not done yet waits for it. Money not tied to anything, and what is left over, pays the oldest work not
     paid yet. Money given back comes off the service it was given back for, then off money not used, then off the
-    newest work."""
+    newest work. Each customer's money pays only that customer's work."""
 
     def __init__(self, session: Session, organization_id: str, customer_ids: set[str], until) -> None:
-        self.debts: list[tuple] = []     # (done at, key, amount, booking id, plan id), oldest first
-        self.payments: list[tuple] = []  # (received at, +1 / -1, amount, booking id, plan id)
+        self.debts: list[tuple] = []     # (done at, key, amount, booking id, plan id, customer id), oldest first
+        self.payments: list[tuple] = []  # (received at, +1 / -1, amount, booking id, plan id, customer id)
         self.dead: set[str] = set()      # bookings that did not happen: their money is the customer's credit
         self.finished: set[str] = set()  # plans completed or cancelled: money left on them is credit
         self.revenue: dict[str, int] = {}
         if not customer_ids:
             return
         ids = list(customer_ids)
-        items = session.execute(select(TreatmentPlanItem, TreatmentPlan.status).join(
+        items = session.execute(select(TreatmentPlanItem, TreatmentPlan.status, TreatmentPlan.customer_id).join(
             TreatmentPlan, TreatmentPlan.id == TreatmentPlanItem.plan_id).where(
             TreatmentPlan.organization_id == organization_id, TreatmentPlan.customer_id.in_(ids))).all()
-        linked = {item.booking_id for item, _ in items if item.booking_id}
-        for item, plan_status in items:
+        linked = {item.booking_id for item, _, _ in items if item.booking_id}
+        for item, plan_status, customer_id in items:
             if plan_status in ("completed", "cancelled"):
                 self.finished.add(item.plan_id)
             if item.status == "done" and item.done_at is not None and item.done_at < until:
-                self.debts.append((item.done_at, f"i:{item.id}", item.amount_vnd, item.booking_id, item.plan_id))
+                self.debts.append((item.done_at, f"i:{item.id}", item.amount_vnd, item.booking_id, item.plan_id,
+                                   customer_id))
         for b in session.execute(select(Booking).where(
                 Booking.organization_id == organization_id, Booking.customer_id.in_(ids),
                 Booking.status == "completed", Booking.start_at < until)).scalars():
             if b.id not in linked:
-                self.debts.append((b.start_at, f"b:{b.id}", _charged(b), b.id, None))
+                self.debts.append((b.start_at, f"b:{b.id}", _charged(b), b.id, None, b.customer_id))
         self.debts.sort(key=lambda d: (d[0], d[1]))
         self.revenue = {d[3]: d[2] for d in self.debts if d[3]}
         for p in session.execute(select(Payment).where(
                 Payment.organization_id == organization_id, Payment.customer_id.in_(ids),
                 Payment.voided_at.is_(None), Payment.received_at < until)).scalars():
             self.payments.append((p.received_at, 1 if p.kind == "payment" else -1, p.amount_vnd, p.booking_id,
-                                  p.plan_id))
+                                  p.plan_id, p.customer_id))
         tied = {p[3] for p in self.payments if p[3]}
         if tied:
             self.dead = set(session.execute(select(Booking.id).where(
@@ -677,7 +678,14 @@ class _Ledger:
 
     def paid(self, at) -> dict[str, int]:
         """booking id -> what has been paid toward that service by ``at`` (work done and money received before)."""
-        debts = [d for d in self.debts if d[0] < at]
+        out: dict[str, int] = {}
+        for customer_id in {d[5] for d in self.debts}:
+            out.update(self._paid_by(customer_id, at))
+        return out
+
+    def _paid_by(self, customer_id: str, at) -> dict[str, int]:
+        """One customer's money spread over that customer's work (never another customer's)."""
+        debts = [d for d in self.debts if d[5] == customer_id and d[0] < at]
         order = [d[1] for d in debts]
         remaining = {d[1]: d[2] for d in debts}
         paid = dict.fromkeys(remaining, 0)
@@ -702,8 +710,8 @@ class _Ledger:
         net_booking: dict[str, int] = defaultdict(int)
         net_plan: dict[str, int] = defaultdict(int)
         credit = 0
-        for received_at, sign, amount, booking_id, plan_id in self.payments:
-            if received_at >= at:
+        for received_at, sign, amount, booking_id, plan_id, payer in self.payments:
+            if received_at >= at or payer != customer_id:
                 continue
             if booking_id:
                 net_booking[booking_id] += sign * amount
@@ -1004,20 +1012,23 @@ def set_booking_staff(session: Session, ctx: TenantContext, booking_id: str, sta
         if any(e == employee_id for e, _ in grouped[role]):
             raise InvalidRequest("The same person is twice in one role", code="staff_duplicate",
                                  details={"employee": employee.full_name, "role": ROLE_LABELS[role]})
-        share = item.get("share", 100 if not any(i.get("role") == role and i is not item for i in staff) else None)
-        grouped[role].append((employee_id, share))
+        # No part given (left out, or null from the API): the role is shared equally; parts given for some
+        # people of a role and not for others is refused (normalize_shares).
+        grouped[role].append((employee_id, item.get("share")))
+    parts: dict[str, list[int]] = {}
+    for role, people in grouped.items():
+        given = [s for _, s in people]
+        parts[role] = normalize_shares([1] * len(given) if all(s is None for s in given) else given)
     before = staff_out(session, booking)
     session.execute(delete(BookingStaff).where(BookingStaff.booking_id == booking.id))
     for role, people in grouped.items():
-        shares = normalize_shares([s for _, s in people])
-        for (employee_id, _), share_bp in zip(people, shares, strict=True):
+        for (employee_id, _), share_bp in zip(people, parts[role], strict=True):
             session.add(BookingStaff(organization_id=ctx.organization_id, booking_id=booking.id,
                                      employee_id=employee_id, role=role, share_bp=share_bp))
     # The booking's single fields follow the main person of each role, for screens that show one name.
     for role, column in (("assistant", "assistant_employee_id"), ("seller", "sales_employee_id")):
         if role in grouped:
-            setattr(booking, column, max(zip(grouped[role], normalize_shares([s for _, s in grouped[role]])),
-                                         key=lambda p: p[1])[0][0])
+            setattr(booking, column, max(zip(grouped[role], parts[role]), key=lambda p: p[1])[0][0])
     booking.updated_at = timeutil.now()
     session.flush()
     after = staff_out(session, booking)
