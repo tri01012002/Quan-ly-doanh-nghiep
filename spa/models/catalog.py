@@ -38,6 +38,9 @@ class Service(Base):
     price_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     # VAT of this service on invoices ("KCT", "KKKNT", "0", "5", "8", "10"); None = the default of its category.
     vat_rate: Mapped[str | None] = mapped_column(String(8))
+    # Commission group ("Trụ, niềng", "Nha tổng quát, sứ"): services of a group share its commission rates
+    # (Cấu hình > Hoa hồng). None: only the service's own rate or the default applies.
+    commission_group: Mapped[str | None] = mapped_column(String(64))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 

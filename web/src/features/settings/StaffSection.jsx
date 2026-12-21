@@ -96,7 +96,7 @@ export default function StaffSection({ me, branch }) {
 }
 
 function NewEmployeeDialog({ branch, onClose, onCreated }) {
-  const [form, setForm] = useState({ code: '', full_name: '', phone: '', department: 'technician', job_title: '', hired_on: '' })
+  const [form, setForm] = useState({ code: '', full_name: '', phone: '', department: 'technician', job_title: '', hired_on: '', probation_until: '' })
   const { busy, error, run } = useAction()
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const save = () => run(async () => {
@@ -105,6 +105,7 @@ function NewEmployeeDialog({ branch, onClose, onCreated }) {
       body: {
         branch_id: branch.id, code: form.code.trim(), full_name: form.full_name.trim(), phone: form.phone.trim() || null,
         department: form.department, job_title: form.job_title.trim() || null, hired_on: form.hired_on || null,
+        probation_until: form.probation_until || null,
       },
     })
     onCreated(employee)
@@ -131,6 +132,9 @@ function NewEmployeeDialog({ branch, onClose, onCreated }) {
         <Field label="Chức danh"><input className={inputClass} value={form.job_title} onChange={set('job_title')} /></Field>
         <Field label="Điện thoại"><input className={inputClass} value={form.phone} onChange={set('phone')} /></Field>
         <Field label="Ngày vào làm"><input className={inputClass} type="date" value={form.hired_on} onChange={set('hired_on')} /></Field>
+        <Field label="Thử việc đến hết ngày" hint="Để trống: nhân viên chính thức. Hoa hồng có thể khác giữa thử việc và chính thức.">
+          <input className={inputClass} type="date" value={form.probation_until} onChange={set('probation_until')} />
+        </Field>
       </div>
       <ErrorBanner error={error} />
     </Modal>
@@ -171,6 +175,7 @@ function ProfileBlock({ employee, branch, onChanged }) {
   const [form, setForm] = useState({
     full_name: employee.full_name, phone: employee.phone || '', department: employee.department,
     job_title: employee.job_title || '', hired_on: employee.hired_on || '', is_active: employee.is_active,
+    probation_until: employee.probation_until || '',
     annual_leave_days: String(employee.annual_leave_days ?? 12),
   })
   const [saved, setSaved] = useState(false)
@@ -182,6 +187,7 @@ function ProfileBlock({ employee, branch, onChanged }) {
       body: {
         full_name: form.full_name.trim(), phone: form.phone.trim() || null, department: form.department,
         job_title: form.job_title.trim() || null, hired_on: form.hired_on || null, is_active: form.is_active,
+        probation_until: form.probation_until || null,
         annual_leave_days: toInt(form.annual_leave_days) ?? 12,
         business_models: models,
       },
@@ -207,6 +213,9 @@ function ProfileBlock({ employee, branch, onChanged }) {
         </Field>
         <Field label="Chức danh"><input className={inputClass} value={form.job_title} onChange={set('job_title')} /></Field>
         <Field label="Ngày vào làm"><input className={inputClass} type="date" value={form.hired_on} onChange={set('hired_on')} /></Field>
+        <Field label="Thử việc đến hết ngày" hint="Để trống: nhân viên chính thức. Hoa hồng dẫn khách: thử việc 2,5%, chính thức theo bậc doanh thu tháng.">
+          <input className={inputClass} type="date" value={form.probation_until} onChange={set('probation_until')} />
+        </Field>
         <Field label="Phép năm (ngày)" hint="Tối thiểu 12; 14 hoặc 16 với công việc nặng nhọc, độc hại. Cộng thêm thâm niên tự động.">
           <input className={inputClass} type="number" min={0} max={60} value={form.annual_leave_days} onChange={set('annual_leave_days')} />
         </Field>

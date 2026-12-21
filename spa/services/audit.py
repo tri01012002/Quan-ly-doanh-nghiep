@@ -163,9 +163,15 @@ def _label(session: Session, obj) -> str:
         role = ROLE_LABELS.get(obj.role, obj.role)
         if obj.effective_from and obj.effective_from.year > 2000:
             role += f" (từ {obj.effective_from:%d/%m/%Y})"
+        from spa.models.commission import STATUS_LABELS  # noqa: PLC0415
+
         service = session.get(Service, obj.service_id) if obj.service_id else None
         employee = session.get(Employee, obj.employee_id) if obj.employee_id else None
-        return " · ".join([role, service.name if service else "mọi dịch vụ", employee.full_name if employee else "mọi nhân viên"])
+        scope = service.name if service else f"nhóm {obj.service_group}" if obj.service_group else "mọi dịch vụ"
+        people = employee.full_name if employee else "mọi nhân viên"
+        if obj.staff_status:
+            people += f" ({STATUS_LABELS.get(obj.staff_status, obj.staff_status).lower()})"
+        return " · ".join([role, scope, people])
     if isinstance(obj, ReportRecipient):
         user = session.get(User, obj.user_id)
         return f"Nhận báo cáo Zalo · {user.full_name if user else obj.user_id}"

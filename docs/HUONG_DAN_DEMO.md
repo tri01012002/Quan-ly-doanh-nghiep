@@ -181,6 +181,7 @@ Dữ liệu demo có sẵn **tháng trước đã làm xong**: đủ công chấ
 2. **Kho & chi**: phiếu chi, chi phí cố định hằng tháng, nhà cung cấp, tồn kho.
 3. **Hóa đơn**: hóa đơn điện tử đã lập. Chưa nối cơ quan thuế thật.
 4. **Hoa hồng** → bấm **‹** về **tháng trước** → xem từng người, bấm vào tên để xem từng lịch → **Chốt tháng**. Đã chốt thì sửa mức hay số tiền về sau cũng không làm đổi số tháng đó.
+   Hoa hồng theo chính sách nha khoa: **khách trả bao nhiêu trích bấy nhiêu** (cột "Thu trong tháng"), bác sĩ / phụ tá / tư vấn tính trên **doanh thu − chi phí** (cột "Chi phí DV": vật tư và labo) theo nhóm "Trụ, niềng" hoặc "Nha tổng quát, sứ"; massage, thẩm mỹ, CTV chưa có mức nên báo "chưa có mức". Mức xem ở Cấu hình → Hoa hồng.
 5. **Lương** (mặc định mở tháng trước):
    - mỗi dòng có: công 25/26, lương, phụ cấp, hoa hồng, BHXH, thuế TNCN, thực lĩnh;
    - bấm **Ngọc**: có **thưởng 1.000.000đ** trưởng nhóm;

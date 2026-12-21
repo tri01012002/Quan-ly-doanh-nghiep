@@ -712,6 +712,38 @@ API: `PUT /customers/{id}/collaborator`, `GET /collaborators`, `GET|PUT /booking
 /finance/payments` nhận thêm `purpose` (service, deposit, advance) và `allow_duplicate`; `POST /finance/refund-requests`
 nhận `booking_id`; `PUT /commission-rules` nhận 5 vai trò và `effective_from`.
 
+## Chính sách hoa hồng nha khoa (chủ spa xác nhận 21/12/2026)
+
+- **Trả bao nhiêu trích bấy nhiêu** (Cấu hình → Hoa hồng → "Tính hoa hồng khi"): mỗi dịch vụ đã hoàn thành được hoa
+  hồng theo phần tiền khách đã trả; phần thu trong tháng nào tính vào tháng đó. Tiền trả cho một lịch hẹn đi vào lịch
+  đó, tiền trả cho kế hoạch điều trị đi vào các hạng mục đã làm của kế hoạch (cũ trước), tiền không gắn gì trả cho dịch
+  vụ cũ nhất còn nợ. Tiền cọc của dịch vụ chưa làm chờ tới khi làm. Hoàn tiền ra dòng âm ở tháng hoàn, tháng đã chốt
+  không đổi. Chọn "Khi dịch vụ hoàn thành" thì tính như trước (đủ vào tháng làm, theo số tiền đã tính).
+- **Nhóm hoa hồng của dịch vụ**: "Trụ, niềng" và "Nha tổng quát, sứ" (cột "Nhóm hoa hồng" trong bảng mức; kế toán trưởng
+  đổi được, thêm nhóm mới được). Ưu tiên: riêng nhân viên → dịch vụ → nhóm → mặc định.
+- **Tính trên doanh thu − chi phí**: chi phí = vật tư đã dùng cho dịch vụ (định mức và xuất tay, trừ phần trả lại) và
+  tiền labo của hạng mục làm trong lượt đó, giống báo cáo lãi lỗ; không âm.
+- **Mức của chính sách**: tư vấn 1,5% (trụ, niềng) / 2,5% (tổng quát, sứ); phụ tá 7,5% / 2,5%; bác sĩ 15% / 5%, đều trên
+  doanh thu − chi phí. Dẫn khách trên doanh thu: **thử việc 2,5%**; **chính thức theo bậc tổng doanh thu tháng** của người
+  đó trên cả hệ thống: dưới 100 triệu 2,5%, từ 100 triệu 4%, từ 150 triệu 5%, từ 200 triệu 6%, từ 250 triệu 6%, từ 500
+  triệu 8%; mốc đạt được áp cho cả tháng (không lũy tiến từng phần).
+- **Thử việc / chính thức**: hồ sơ nhân viên có "Thử việc đến hết ngày"; mức có thể chỉ áp cho thử việc hoặc chính thức,
+  theo tình trạng vào ngày làm dịch vụ.
+- **Chưa có thông tin, hệ thống không tự đặt**: massage, thẩm mỹ (spa, laser) và CTV chưa có mức nên hoa hồng 0 và báo
+  "chưa có mức".
+- Áp chính sách cho cơ sở dữ liệu đang chạy: `python scripts/apply_commission_policy.py` (chỉ liệt kê thay đổi), thêm
+  `--apply` để áp dụng, `--from 2027-01-01` để chỉ áp cho dịch vụ từ ngày đó. Chạy lại không đổi gì thêm. Làm tay được ở
+  Cấu hình → Hoa hồng.
+
+Kiểm thử: `tests/test_commission_policy.py` (nhóm, doanh thu − chi phí, trả dần qua nhiều tháng, tiền cọc, hoàn tiền,
+thử việc, bậc thang, quyền và API). Migration `0032` thêm nhóm hoa hồng, ngày hết thử việc, cơ sở tính, bậc thang và đặt
+"trả bao nhiêu trích bấy nhiêu" cho spa đang dùng.
+
+API: `GET|PUT /commission-settings` (`basis`: `paid` / `charged`), `PUT /services/{id}/commission-group`;
+`PUT /commission-rules` nhận thêm `service_group`, `staff_status` (`probation` / `official`), `base` (`revenue` /
+`margin`), `kind: "tiered"` với `tiers: [{from_vnd, percent}]`; nhân viên có `probation_until`, dịch vụ có
+`commission_group`; dòng hoa hồng có `revenue_vnd`, `cost_vnd`, `paid_vnd`, `basis`, `earlier`.
+
 ## Có gì trong giai đoạn 5: nhắc tái khám
 
 Tab **Tái khám** (chủ, quản lý, lễ tân, telesale) là danh sách khách đến hạn quay lại, dùng cho nguồn doanh thu lặp lại

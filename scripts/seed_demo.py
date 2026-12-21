@@ -80,6 +80,10 @@ def main() -> None:
                                           description="Lấy sạch cao răng, đánh bóng, giúp nướu khỏe và hơi thở thơm mát.",
                                           duration_minutes=30, buffer_minutes=10, price_vnd=300_000,
                                           resource_types=["dental_chair"]),
+        "implant": catalog.create_service(session, owner, code="IMPLANT", name="Cấy ghép Implant", category="dental",
+                                          description="Cấy trụ implant thay răng mất, phục hình sứ trên trụ.",
+                                          duration_minutes=90, buffer_minutes=15, price_vnd=15_000_000,
+                                          resource_types=["dental_chair"]),
     }
     for i in (1, 2, 3, 4):
         catalog.create_resource(session, owner, branch_id=branch, name=f"Phòng {i}", resource_type="room")
@@ -97,7 +101,8 @@ def main() -> None:
         employees.set_skills(session, owner, staff[name].id,
                              [(svc["facial"].id, 2), (svc["massage"].id, 2)] + ([(svc["laser"].id, 2)]
                                                                                  if name != "Ngọc" else []))
-    employees.set_skills(session, owner, staff["BS. Minh"].id, [(svc["whitening"].id, 3), (svc["scaling"].id, 3)])
+    employees.set_skills(session, owner, staff["BS. Minh"].id,
+                         [(svc["whitening"].id, 3), (svc["scaling"].id, 3), (svc["implant"].id, 3)])
     setup.update_branch(session, owner, branch, address="274 đường 2 tháng 9, Đà Nẵng")
     accounts = {}
     for email, full_name, role, branch_id, employee in [
@@ -271,6 +276,9 @@ def main() -> None:
     from scripts.seed_branches import add_branches_demo
 
     add_branches_demo(session, owner, today)  # APEC: dental only; Danama staff limited to their models
+    from spa.services import commission_policy
+
+    commission_policy.apply_dental(session, owner)  # dental services added above get their commission group
     # Last, so the add-ons above (which book for every customer) leave these as leads.
     # Leads not booked yet, to try classification, hand-over and call-backs (Khách hàng tab).
     reception_id = accounts["letan@spa.demo"].id

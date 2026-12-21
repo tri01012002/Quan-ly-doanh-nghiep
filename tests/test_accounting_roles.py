@@ -380,6 +380,11 @@ def test_commission_per_role_split_ctv_and_policy_dates(world, clock):
         {"role": "referrer", "employee_id": p["NV001"].id},                 # NV001 also brought the customer
         {"role": "assistant", "employee_id": p["NV004"].id},
     ])
+    # Commission on payment (trả bao nhiêu trích bấy nhiêu): nothing until the customer pays, all once paid in full.
+    report = commissions.statement(s, chief, branch_id=w.branch_id, month=MONTH)
+    assert report["total_vnd"] == 0 and len(report["lines"]) == 6
+    finance.record_payment(s, accountant, branch_id=w.branch_id, customer_id=w.customers[0].id,
+                           amount_vnd=1_000_001, method="cash")
     report = commissions.statement(s, chief, branch_id=w.branch_id, month=MONTH)
     lines = {(l["role"], l["employee_code"]): l for l in report["lines"]}
     # Seller 6% of 1.000.001 = 60.000,06 -> 60.000, split 60/40 -> 36.000 / 24.000 (adds up exactly).
@@ -403,6 +408,8 @@ def test_commission_per_role_split_ctv_and_policy_dates(world, clock):
     early = _done_booking(w, service, customer=1, performer=p["NV002"].id, start=vn(9) - timedelta(days=3))
     commissions.set_booking_staff(s, accountant, early.id, [{"role": "seller", "employee_id": p["NV001"].id},
                                                             {"role": "performer", "employee_id": p["NV002"].id}])
+    finance.record_payment(s, accountant, branch_id=w.branch_id, customer_id=w.customers[1].id,
+                           amount_vnd=1_000_000, method="cash")
     clock.set(vn(10))
     report = commissions.statement(s, chief, branch_id=w.branch_id, month=MONTH)
     assert next(l for l in report["lines"] if l["booking_id"] == early.id and l["role"] == "seller")[
@@ -452,7 +459,7 @@ def test_refunds_partial_and_full_with_approval_and_commission_adjusted(world, c
                 if l["role"] == "performer")
     assert line["commission_vnd"] == 0  # all given back: no commission
 
-    # A refund in a later month leaves the closed month alone and makes a negative adjustment then.
+    # A refund in a later month leaves that month alone and makes a negative line then (less is paid).
     clock.set(vn(8) + timedelta(days=1))
     other = _done_booking(w, service, customer=1, performer=p["NV002"].id, start=vn(9) + timedelta(days=1))
     c1 = w.customers[1].id
@@ -462,8 +469,9 @@ def test_refunds_partial_and_full_with_approval_and_commission_adjusted(world, c
                                  method="cash", reason="Bảo hành", booking_id=other.id)
     finance.approve_refund(s, chief, req.id)
     january = commissions.statement(s, chief, branch_id=w.branch_id, month="2027-01")
-    adj = [l for l in january["lines"] if l["refund_payment_id"]]
-    assert [(l["base_vnd"], l["commission_vnd"]) for l in adj] == [(-400_000, -40_000)]
+    adj = [l for l in january["lines"] if l["earlier"]]
+    assert [(l["paid_vnd"], l["base_vnd"], l["commission_vnd"]) for l in adj] == [(-400_000, -400_000, -40_000)]
+    assert january["employees"][0]["adjustments_vnd"] == -40_000
     december = commissions.statement(s, chief, branch_id=w.branch_id, month=MONTH)
     assert next(l for l in december["lines"] if l["booking_id"] == other.id)["commission_vnd"] == 100_000
 

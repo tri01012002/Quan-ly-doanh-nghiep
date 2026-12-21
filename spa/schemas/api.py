@@ -190,6 +190,7 @@ class ServiceIn(_In):
     price_vnd: int = Field(default=0, ge=0)
     vat_rate: str | None = None
     resource_types: list[str] = Field(default_factory=list, description="e.g. ['room'] or ['dental_chair']")
+    commission_group: str | None = Field(default=None, max_length=64)
 
 
 class ServiceUpdate(_In):
@@ -202,6 +203,7 @@ class ServiceUpdate(_In):
     vat_rate: str | None = None
     is_active: bool | None = None
     resource_types: list[str] | None = None
+    commission_group: str | None = Field(default=None, max_length=64)
 
 
 class ServiceOut(_Out):
@@ -216,6 +218,7 @@ class ServiceOut(_Out):
     vat_rate: str | None = None
     is_active: bool
     resource_types: list[str] = []
+    commission_group: str | None = None
 
 
 class ResourceIn(_In):
@@ -241,6 +244,7 @@ class EmployeeIn(_In):
     department: str
     job_title: str | None = None
     hired_on: date | None = None
+    probation_until: date | None = None
     annual_leave_days: int = Field(default=12, ge=0, le=60)
     business_models: list[str] | None = None
 
@@ -252,6 +256,7 @@ class EmployeeUpdate(_In):
     department: str | None = None
     job_title: str | None = None
     hired_on: date | None = None
+    probation_until: date | None = None
     annual_leave_days: int | None = Field(default=None, ge=0, le=60)
     business_models: list[str] | None = None
     is_active: bool | None = None
@@ -267,6 +272,7 @@ class EmployeeOut(_Out):
     department: str
     job_title: str | None
     hired_on: date | None
+    probation_until: date | None = None
     annual_leave_days: int
     business_models: str | None = None
     is_active: bool
@@ -517,14 +523,28 @@ class ChargedIn(_In):
     charged_vnd: int = Field(ge=0)
 
 
+class CommissionTierIn(_In):
+    from_vnd: int = Field(ge=0)  # this tier applies from this total in the month
+    percent: float = Field(ge=0, le=100)
+
+
 class CommissionRuleIn(_In):
     role: Literal["performer", "assistant", "seller", "referrer", "collaborator"]
-    kind: Literal["percent", "fixed"]
+    kind: Literal["percent", "fixed", "tiered"]
     service_id: str | None = None
+    service_group: str | None = Field(default=None, max_length=64)  # a commission group instead of one service
     employee_id: str | None = None
+    staff_status: Literal["probation", "official"] | None = None  # only staff on probation / official staff
+    base: Literal["revenue", "margin"] = "revenue"  # percent of the revenue, or of the revenue less cost
     percent: float | None = Field(default=None, ge=0, le=100)
     amount_vnd: int | None = Field(default=None, ge=0)
+    tiers: list[CommissionTierIn] | None = Field(default=None, max_length=20)
     effective_from: date | None = None  # applies to services from this day; none: from always
+
+
+class CommissionTierOut(BaseModel):
+    from_vnd: int
+    percent: float
 
 
 class CommissionRuleOut(BaseModel):
@@ -532,12 +552,24 @@ class CommissionRuleOut(BaseModel):
     role: str
     service_id: str | None
     employee_id: str | None
+    service_group: str | None = None
+    staff_status: str | None = None
     kind: str
     percent: float | None
     amount_vnd: int | None
+    base: str = "revenue"
+    tiers: list[CommissionTierOut] | None = None
     updated_at: datetime
     effective_from: date | None = None
     role_label: str | None = None
+
+
+class CommissionSettingsIn(_In):
+    basis: Literal["paid", "charged"]
+
+
+class CommissionGroupIn(_In):
+    commission_group: str | None = Field(default=None, max_length=64)
 
 
 class CommissionMonthIn(_In):

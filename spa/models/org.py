@@ -39,6 +39,9 @@ class Organization(Base):
     # Books closed up to and including this day: money and stock of those days can no longer be changed,
     # only corrected by an approved adjustment today (refund request, invoice adjustment).
     books_locked_through: Mapped[date | None] = mapped_column(Date)
+    # When commission is earned: "paid" (as the customer pays: trả bao nhiêu trích bấy nhiêu) or "charged"
+    # (in the month the service is done, on the amount charged).
+    commission_basis: Mapped[str] = mapped_column(String(8), nullable=False, default="paid", server_default="paid")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 
 

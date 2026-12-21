@@ -68,6 +68,9 @@ const FIELDS = {
   follow_up_days: 'Nhắc lại sau (ngày)', gateway: 'Gửi cơ quan thuế', start_day: 'Bắt đầu lập hóa đơn', certificate_p12: 'Chứng thư số',
   certificate_password: 'Mật khẩu chứng thư', certificate_subject: 'Chủ chứng thư', certificate_serial: 'Số chứng thư',
   certificate_issuer: 'Nơi cấp chứng thư', certificate_not_after: 'Chứng thư hết hạn', certificate_is_test: 'Chứng thư thử',
+  commission_group: 'Nhóm hoa hồng', probation_until: 'Thử việc đến hết', commission_basis: 'Tính hoa hồng khi',
+  service_group: 'Nhóm dịch vụ', staff_status: 'Áp dụng cho', base: 'Tính trên', tiers: 'Bậc thang', kind: 'Cách tính',
+  rate_bp: 'Tỷ lệ (phần vạn)', effective_from: 'Hiệu lực từ',
 }
 // Internal links between records: not useful to read in the log.
 const HIDDEN = new Set(['employee_id', 'user_id', 'device_id', 'account_id', 'customer_id', 'plan_id', 'payment_id',

@@ -32,7 +32,12 @@ def required_resource_types(session: Session, service_id: str) -> list[str]:
 
 
 def _check_vat(fields: dict) -> None:
-    """VAT of the service on invoices; "" clears it (the category's default applies)."""
+    """VAT of the service on invoices; "" clears it (the category's default applies). Also tidies the commission
+    group name (spaces), so services of one group match its rates."""
+    if "commission_group" in fields:
+        from spa.services.commissions import clean_group  # noqa: PLC0415
+
+        fields["commission_group"] = clean_group(fields["commission_group"])
     if "vat_rate" in fields:
         fields["vat_rate"] = fields["vat_rate"] or None
         if fields["vat_rate"] is not None and fields["vat_rate"] not in VAT_RATES:

@@ -19,7 +19,9 @@ const monthLabel = (month) => `Tháng ${month.slice(5)}/${month.slice(0, 4)}`
 // Cột của bảng tổng: số lượt và tiền hoa hồng theo từng vai trò (Excel: tư vấn, thực hiện, giới thiệu, phụ tá, CTV).
 const ROLE_COLUMNS = [['seller', 'sold'], ['performer', 'services'], ['referrer', 'referred'], ['assistant', 'assisted'],
   ['collaborator', 'collaborated']]
-const SCOPES = { employee_service: 'riêng NV, theo DV', employee: 'riêng NV', service: 'theo DV', default: 'mặc định' }
+const note = (l) => (l.refund_payment_id ? 'Điều chỉnh do hoàn tiền'
+  : l.paid_vnd < 0 ? 'Khách được hoàn tiền' : l.earlier ? 'Thu tiền dịch vụ tháng trước' : '')
+const SCOPES = { employee_service: 'riêng NV, theo DV', employee: 'riêng NV', service: 'theo DV', group: 'theo nhóm DV', default: 'mặc định' }
 
 export default function CommissionPage({ me, branch, initialMonth }) {
   const [month, setMonth] = useState(() => (/^\d{4}-\d{2}$/.test(initialMonth || '') ? initialMonth : todayIn(branch.timezone).slice(0, 7)))
@@ -45,12 +47,12 @@ export default function CommissionPage({ me, branch, initialMonth }) {
     reload()
   })
   const download = () => {
-    const rows = [['Ngày', 'Mã NV', 'Nhân viên', 'Vai trò', 'Phần chia (%)', 'Khách', 'Dịch vụ', 'Giá niêm yết', 'Khách trả',
-      'Mức', 'Hoa hồng', 'Ghi chú']]
+    const rows = [['Ngày làm DV', 'Mã NV', 'Nhân viên', 'Vai trò', 'Phần chia (%)', 'Khách', 'Dịch vụ', 'Giá niêm yết',
+      'Doanh thu DV', 'Chi phí DV', 'Khách trả trong tháng', 'Tính trên', 'Mức', 'Hoa hồng', 'Ghi chú']]
     for (const l of data.lines) {
       rows.push([fmtDateTime(l.start_at, branch.timezone), l.employee_code, l.employee_name, COMMISSION_ROLES[l.role],
-        l.share_pct, l.customer_name, l.service_name, l.price_vnd, l.base_vnd, l.kind ? rateText(l) : 'chưa đặt',
-        l.commission_vnd, l.refund_payment_id ? 'Điều chỉnh do hoàn tiền' : ''])
+        l.share_pct, l.customer_name, l.service_name, l.price_vnd, l.revenue_vnd ?? '', l.cost_vnd ?? '', l.paid_vnd ?? '',
+        l.base_vnd, l.kind ? rateText(l) : 'chưa đặt', l.commission_vnd, note(l)])
     }
     const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n')
     const link = document.createElement('a')
@@ -117,13 +119,13 @@ export default function CommissionPage({ me, branch, initialMonth }) {
               <tr>
                 <Th>Nhân viên</Th>
                 {ROLE_COLUMNS.map(([role]) => <Th key={role} className="text-right">{COMMISSION_ROLES[role]}</Th>)}
-                <Th className="text-right">Điều chỉnh hoàn tiền</Th><Th className="text-right">Tổng</Th>
+                <Th className="text-right">DV tháng trước / hoàn tiền</Th><Th className="text-right">Tổng</Th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {!data && !error && <tr><Td className="text-slate-500">Đang tải…</Td></tr>}
               {data && data.employees.length === 0 && (
-                <tr><Td className="text-slate-500">Chưa có lịch nào hoàn thành trong {monthLabel(month).toLowerCase()}.</Td></tr>
+                <tr><Td className="text-slate-500">Chưa có lịch nào hoàn thành{data.basis === 'paid' ? ' hay khoản thu nào cho dịch vụ' : ''} trong {monthLabel(month).toLowerCase()}.</Td></tr>
               )}
               {data?.employees.map((e) => {
                 const expanded = open === e.employee_id || !all
@@ -140,7 +142,7 @@ export default function CommissionPage({ me, branch, initialMonth }) {
                       </Td>
                       {ROLE_COLUMNS.map(([role, count]) => (
                         <Td key={role} className="text-right">
-                          {e[count] ? <>{vnd(e[`${role}_vnd`])}<span className="block text-xs text-slate-400">{e[count]} lượt</span></> : '–'}
+                          {e[count] || e[`${role}_vnd`] ? <>{vnd(e[`${role}_vnd`])}{e[count] > 0 && <span className="block text-xs text-slate-400">{e[count]} lượt</span>}</> : '–'}
                         </Td>
                       ))}
                       <Td className="text-right">{e.adjustments_vnd ? vnd(e.adjustments_vnd) : '–'}</Td>
@@ -160,8 +162,10 @@ export default function CommissionPage({ me, branch, initialMonth }) {
           </table>
         </Card>
         <p className="text-xs text-slate-500">
-          Chỉ tính lịch đã hoàn thành, theo ngày làm dịch vụ và số tiền khách thực trả trừ phần đã hoàn. Nhiều người cùng vai
-          trò được chia theo phần đã ghi ở lịch hẹn; tiền hoàn của dịch vụ tháng trước được trừ ở tháng hoàn (dòng điều chỉnh).
+          {data?.basis === 'charged'
+            ? 'Chỉ tính lịch đã hoàn thành, theo ngày làm dịch vụ và số tiền khách thực trả trừ phần đã hoàn; tiền hoàn của dịch vụ tháng trước được trừ ở tháng hoàn (dòng điều chỉnh).'
+            : 'Khách thanh toán bao nhiêu trích bấy nhiêu: mỗi dịch vụ đã hoàn thành được tính hoa hồng theo phần tiền khách trả trong tháng (tiền trả cho lịch hẹn / kế hoạch đi vào dịch vụ đó, tiền chưa gắn dịch vụ trả cho dịch vụ cũ nhất còn nợ). Tiền cọc của dịch vụ chưa làm chờ tới khi làm; tiền hoàn làm giảm ở tháng hoàn.'}
+          {' '}Mức tính trên doanh thu hoặc doanh thu − chi phí (vật tư, labo) tùy chính sách. Nhiều người cùng vai trò được chia theo phần đã ghi ở lịch hẹn.
           {all && ' Chốt tháng sau khi đã đối soát: tháng đã chốt không đổi khi sửa mức hoặc sửa số tiền.'}
         </p>
       </div>
@@ -184,29 +188,33 @@ function Lines({ lines, tz }) {
       <thead>
         <tr className="text-left text-slate-500">
           <th className="py-1 font-medium">Ngày</th><th className="py-1 font-medium">Khách</th><th className="py-1 font-medium">Dịch vụ</th>
-          <th className="py-1 font-medium">Vai trò</th><th className="py-1 text-right font-medium">Phần</th>
-          <th className="py-1 text-right font-medium">Khách trả</th>
-          <th className="py-1 text-right font-medium">Mức</th><th className="py-1 text-right font-medium">Hoa hồng</th>
+          <th className="py-1 font-medium">Vai trò</th><th className="py-1 pl-3 text-right font-medium">Phần</th>
+          <th className="py-1 pl-3 text-right font-medium">Doanh thu DV</th><th className="py-1 pl-3 text-right font-medium">Chi phí DV</th>
+          <th className="py-1 pl-3 text-right font-medium">Thu trong tháng</th><th className="py-1 pl-3 text-right font-medium">Tính trên</th>
+          <th className="py-1 pl-3 text-right font-medium">Mức</th><th className="py-1 pl-3 text-right font-medium">Hoa hồng</th>
         </tr>
       </thead>
       <tbody>
         {lines.map((l) => (
           <tr key={`${l.booking_id}:${l.role}:${l.refund_payment_id || ''}`}
-              className={`border-t border-slate-200/70 ${l.refund_payment_id ? 'text-rose-700' : ''}`}>
+              className={`border-t border-slate-200/70 ${l.refund_payment_id || l.paid_vnd < 0 ? 'text-rose-700' : l.earlier ? 'text-amber-800' : ''}`}>
             <td className="py-1.5 text-slate-600">{fmtDateTime(l.start_at, tz)}</td>
             <td className="py-1.5">{l.customer_name}</td>
             <td className="py-1.5">{l.service_name}</td>
-            <td className="py-1.5">{COMMISSION_ROLES[l.role]}{l.refund_payment_id && ' · điều chỉnh do hoàn tiền'}</td>
-            <td className="py-1.5 text-right">{l.share_pct != null && l.share_pct !== 100 ? `${String(l.share_pct).replace('.', ',')}%` : ''}</td>
-            <td className="py-1.5 text-right">
-              {vnd(l.base_vnd)}
-              {l.base_vnd !== l.price_vnd && <span className="ml-1 text-slate-400 line-through">{vnd(l.price_vnd)}</span>}
+            <td className="py-1.5">{COMMISSION_ROLES[l.role]}{note(l) && <span className="block text-[11px] opacity-80">{note(l)}</span>}</td>
+            <td className="whitespace-nowrap py-1.5 pl-3 text-right">{l.share_pct != null && l.share_pct !== 100 ? `${String(l.share_pct).replace('.', ',')}%` : ''}</td>
+            <td className="whitespace-nowrap py-1.5 pl-3 text-right">
+              {l.revenue_vnd != null ? vnd(l.revenue_vnd) : vnd(l.price_vnd)}
+              {l.revenue_vnd != null && l.revenue_vnd !== l.price_vnd && <span className="ml-1 text-slate-400 line-through">{vnd(l.price_vnd)}</span>}
             </td>
-            <td className="py-1.5 text-right">
+            <td className="whitespace-nowrap py-1.5 pl-3 text-right">{l.cost_vnd ? vnd(l.cost_vnd) : '–'}</td>
+            <td className="whitespace-nowrap py-1.5 pl-3 text-right">{l.paid_vnd != null ? vnd(l.paid_vnd) : '–'}</td>
+            <td className="whitespace-nowrap py-1.5 pl-3 text-right">{vnd(l.base_vnd)}</td>
+            <td className="py-1.5 pl-3 text-right">
               {l.kind ? <>{rateText(l)} <span className="text-slate-400">({SCOPES[l.rule_scope]})</span></>
                 : <span className="text-rose-600">chưa đặt</span>}
             </td>
-            <td className="py-1.5 text-right font-medium">{vnd(l.commission_vnd)}</td>
+            <td className="whitespace-nowrap py-1.5 pl-3 text-right font-medium">{vnd(l.commission_vnd)}</td>
           </tr>
         ))}
       </tbody>

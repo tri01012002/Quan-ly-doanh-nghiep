@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from spa import timeutil
@@ -21,10 +21,21 @@ ROLE_LABELS = {"performer": "Thực hiện", "assistant": "Phụ tá", "seller":
 ROLES_SQL = "(" + ", ".join(f"'{r}'" for r in COMMISSION_ROLES) + ")"
 # A rate applies from this day on; rates without a day (before policies had dates) apply from always.
 ALWAYS = date(2000, 1, 1)
-RULE_KINDS = ("percent", "fixed")
+# percent: of the base; fixed: an amount per service; tiered: a percent of the base that depends on the person's
+# total base in the month (e.g. the referrer: under 100 million 2.5%, from 100 million 4% ...), the reached tier's
+# percent applying to the whole month.
+RULE_KINDS = ("percent", "fixed", "tiered")
+KIND_LABELS = {"percent": "%", "fixed": "số tiền cố định", "tiered": "bậc thang theo tổng doanh thu tháng"}
+# What the percent is of: the revenue of the service, or the revenue less its cost (materials used and lab work).
+RULE_BASES = ("revenue", "margin")
+BASE_LABELS = {"revenue": "doanh thu", "margin": "doanh thu − chi phí"}
+# A rate may apply only to staff on probation (thử việc) or only to official staff (chính thức), on the day of
+# the service (Employee.probation_until).
+STAFF_STATUSES = ("probation", "official")
+STATUS_LABELS = {"probation": "Thử việc", "official": "Chính thức"}
 # Most specific first: a rate for this employee on this service beats one for the employee on any
-# service, which beats the service's rate for everyone, which beats the spa-wide default.
-RULE_SCOPES = ("employee_service", "employee", "service", "default")
+# service, then the service's rate for everyone, then its commission group's, then the spa-wide default.
+RULE_SCOPES = ("employee_service", "employee", "service", "group", "default")
 
 
 class CommissionRule(Base):
@@ -39,13 +50,21 @@ class CommissionRule(Base):
     employee_id: Mapped[str | None] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"))
     # The employee's branch for employee rates (who may see and change them); None for shared rates.
     branch_id: Mapped[str | None] = mapped_column(ForeignKey("branches.id"))
-    # "role:service_id|*:employee_id|*": one rate per scope (NULLs would defeat a plain unique key).
-    scope_key: Mapped[str] = mapped_column(String(100), nullable=False)
+    # A commission group of services (Service.commission_group) instead of one service.
+    service_group: Mapped[str | None] = mapped_column(String(64))
+    # Only staff on probation / only official staff on the service day; None: everyone.
+    staff_status: Mapped[str | None] = mapped_column(String(16))
+    # "role:service_id|g=group|*:employee_id|*[:status]": one rate per scope (NULLs would defeat a plain unique key).
+    scope_key: Mapped[str] = mapped_column(String(200), nullable=False)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     # Percent in basis points (1050 = 10.5%), for kind "percent".
     rate_bp: Mapped[int | None] = mapped_column(Integer)
     # For kind "fixed".
     amount_vnd: Mapped[int | None] = mapped_column(BigInteger)
+    # For kind "tiered": JSON [[from_vnd, rate_bp], ...], ascending, the first from 0.
+    tiers: Mapped[str | None] = mapped_column(Text)
+    # What the percent is of: "revenue" or "margin" (revenue less materials and lab cost, never below 0).
+    base: Mapped[str] = mapped_column(String(16), nullable=False, default="revenue", server_default="revenue")
     # The policy applies to services done from this day (in the branch's time zone); an older version of the
     # same scope keeps applying before it.
     effective_from: Mapped[date] = mapped_column(Date, nullable=False, default=ALWAYS)
@@ -56,10 +75,15 @@ class CommissionRule(Base):
         UniqueConstraint("organization_id", "scope_key", "effective_from", name="uq_commission_rules_scope"),
         CheckConstraint("role IN " + ROLES_SQL, name="ck_commission_rules_role"),
         CheckConstraint(
-            "(kind = 'percent' AND rate_bp BETWEEN 0 AND 10000 AND amount_vnd IS NULL)"
-            " OR (kind = 'fixed' AND amount_vnd >= 0 AND rate_bp IS NULL)",
+            "(kind = 'percent' AND rate_bp BETWEEN 0 AND 10000 AND amount_vnd IS NULL AND tiers IS NULL)"
+            " OR (kind = 'fixed' AND amount_vnd >= 0 AND rate_bp IS NULL AND tiers IS NULL)"
+            " OR (kind = 'tiered' AND tiers IS NOT NULL AND rate_bp IS NULL AND amount_vnd IS NULL)",
             name="ck_commission_rules_value",
         ),
+        CheckConstraint("base IN ('revenue', 'margin')", name="ck_commission_rules_base"),
+        CheckConstraint("staff_status IS NULL OR staff_status IN ('probation', 'official')",
+                        name="ck_commission_rules_status"),
+        CheckConstraint("service_id IS NULL OR service_group IS NULL", name="ck_commission_rules_one_service_scope"),
     )
 
 
@@ -101,6 +125,13 @@ class CommissionLine(Base):
     share_bp: Mapped[int] = mapped_column(Integer, nullable=False, default=10000)
     # Set on an adjustment for money given back later: the refund receipt (base and commission negative).
     refund_payment_id: Mapped[str | None] = mapped_column(ForeignKey("payments.id"))
+    # How the base was found: "revenue" or "margin" (None on lines closed before this was kept).
+    basis: Mapped[str | None] = mapped_column(String(16))
+    # The service's revenue and cost (materials, lab), and what the customer paid toward it in the month
+    # (commission on payment: trả bao nhiêu trích bấy nhiêu). Job figures, not this person's part.
+    revenue_vnd: Mapped[int | None] = mapped_column(BigInteger)
+    cost_vnd: Mapped[int | None] = mapped_column(BigInteger)
+    paid_vnd: Mapped[int | None] = mapped_column(BigInteger)
 
     __table_args__ = (Index("ix_commission_lines_period_employee", "period_id", "employee_id"),)
 

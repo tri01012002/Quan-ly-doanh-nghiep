@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Response, status
 
 from spa.api.deps import ContextDep, SessionDep
-from spa.schemas.api import CommissionMonthIn, CommissionRuleIn, CommissionRuleOut
+from spa.schemas.api import CommissionGroupIn, CommissionMonthIn, CommissionRuleIn, CommissionRuleOut, CommissionSettingsIn
 from spa.services import commissions
 
 router = APIRouter(tags=["commission"])
@@ -19,8 +19,26 @@ def list_rules(session: SessionDep, ctx: ContextDep):
 
 @router.put("/commission-rules", response_model=CommissionRuleOut)
 def set_rule(body: CommissionRuleIn, session: SessionDep, ctx: ContextDep):
-    """Create or replace the rate for one (role, service, employee) scope."""
-    return commissions.set_rule(session, ctx, **body.model_dump())
+    """Create or replace the rate for one scope: role, service or commission group, employee, staff status."""
+    data = body.model_dump()
+    return commissions.set_rule(session, ctx, **data)
+
+
+@router.get("/commission-settings")
+def get_settings(session: SessionDep, ctx: ContextDep) -> dict:
+    """When commission is earned (on payment / when the service is done) and the commission groups in use."""
+    return commissions.settings(session, ctx)
+
+
+@router.put("/commission-settings")
+def put_settings(body: CommissionSettingsIn, session: SessionDep, ctx: ContextDep) -> dict:
+    return commissions.set_basis(session, ctx, body.basis)
+
+
+@router.put("/services/{service_id}/commission-group")
+def set_service_group(service_id: str, body: CommissionGroupIn, session: SessionDep, ctx: ContextDep) -> dict:
+    """Put a service in a commission group (its group rates apply), or take it out (none)."""
+    return commissions.set_service_group(session, ctx, service_id, body.commission_group)
 
 
 @router.delete("/commission-rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT)

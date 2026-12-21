@@ -5,8 +5,9 @@ Revenue is the work done in the period (completed bookings not part of a plan + 
 not the money collected: collected money is on the cashier page. Costs:
 - materials: what the standard usage (and manual use for a patient) took from stock for that work;
 - lab work received in the period;
-- commission of the bookings done (live rates), split by who earns it: the doctor or technician who did the
-  work, the assistant who helped, the customer care / collaborator who brought or looked after the customer;
+- commission of the bookings done (live rates), the whole commission the work earns once paid in full (with
+  commission on payment the statement spreads it over the months the money comes in), split by who earns it: the
+  doctor or technician who did the work, the assistant who helped, the consultant, the referrer, the CTV;
 - operating expenses (not supplier payments: the goods are the cost), spread by day over the month they
   belong to, plus fixed monthly costs not paid yet (estimated);
 - stock losses: count shortages and write-offs.
@@ -179,7 +180,8 @@ def _figures(session: Session, branch: Branch, start_day: date, end_day: date) -
         else:
             lab_waiting += lab.cost_vnd
 
-    # Commission at the current rates (a closed month keeps its own statement; differences are rare).
+    # Commission at the current rates, all of what the work earns (the monthly statement counts it as the
+    # customer pays, and a closed month keeps its own figures).
     for line in commissions._live_lines(session, branch.organization_id, bookings):
         row = by_booking.get(line["booking_id"])
         if row is not None:

@@ -14,6 +14,13 @@ from tests.conftest import vn
 MONTH = "2026-12"
 
 
+@pytest.fixture(autouse=True)
+def _when_done(world):
+    """These tests are about rates on the amount charged: commission when the service is done (the other basis,
+    on payment, is in tests/test_commission_policy.py)."""
+    commissions.set_basis(world.session, world.owner, "charged")
+
+
 def _book(w, start, customer, service=None, **kwargs):
     booking, _ = bookings.create_booking(w.session, kwargs.pop("ctx", w.owner), branch_id=w.branch_id,
                                          customer_id=w.customers[customer].id,
