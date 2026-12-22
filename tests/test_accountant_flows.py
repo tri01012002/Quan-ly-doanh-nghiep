@@ -399,8 +399,8 @@ def test_record_and_staff_over_http(world):
                         json={**body, "idempotency_key": "http-2", "done_at": (vn(9)).isoformat()})
         assert (r.status_code, r.json()["error"]["code"]) == (422, "done_in_future")
 
-        # The history shows who recorded it and when (TC-KT-028): the chief accountant sees it, the accountant not.
-        assert client.get(f"{API}/config-changes", headers=auth(token)).status_code == 403
+        # The history shows who recorded it and when (TC-KT-028, 037): the accountant and the chief accountant.
+        assert client.get(f"{API}/config-changes", headers=auth(token)).status_code == 200
         token_chief = login(client, emails["chief"])
         rows = client.get(f"{API}/config-changes", headers=auth(token_chief),
                           params={"entity_type": "booking_recorded"}).json()

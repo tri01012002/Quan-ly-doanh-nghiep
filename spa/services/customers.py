@@ -171,7 +171,8 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
     users = _names(session, {c.assigned_user_id for c in items})
     branches = dict(session.execute(select(Branch.id, Branch.name).where(
         Branch.organization_id == ctx.organization_id)).all())
-    ctv_ids = {c.collaborator_id for c in items if c.collaborator_id}
+    ctv_ids = {c.collaborator_id for c in items if c.collaborator_id} | \
+        {c.referrer_employee_id for c in items if c.referrer_employee_id}
     ctvs = {e.id: e for e in session.execute(select(Employee).where(Employee.id.in_(ctv_ids))).scalars()} if ctv_ids else {}
     out = []
     for c in items:
@@ -187,6 +188,9 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
             "collaborator_id": c.collaborator_id,
             "collaborator_code": ctvs[c.collaborator_id].code if c.collaborator_id in ctvs else None,
             "collaborator_name": ctvs[c.collaborator_id].full_name if c.collaborator_id in ctvs else None,
+            "referrer_employee_id": c.referrer_employee_id,
+            "referrer_code": ctvs[c.referrer_employee_id].code if c.referrer_employee_id in ctvs else None,
+            "referrer_name": ctvs[c.referrer_employee_id].full_name if c.referrer_employee_id in ctvs else None,
         }
         if not contact or not can_see(session, ctx, c):
             row.update(phone=mask_phone(c.phone), email=None, date_of_birth=None, notes=None, contact_hidden=True)
@@ -227,6 +231,33 @@ def set_collaborator(session: Session, ctx: TenantContext, customer_id: str, cod
         customer.collaborator_id = collaborator_id
         add_activity(session, ctx, customer, "assign",
                      f"Mã CTV: {old.code if old else '(không)'} → {code or '(không)'}")
+        session.commit()
+    return customer
+
+
+def set_referrer(session: Session, ctx: TenantContext, customer_id: str, employee_id: str | None) -> Customer:
+    """Put the staff member who brought the customer on the record (Excel KT-006, TC-KT-006), or take it off.
+    A staff member, not a CTV (a CTV goes in the CTV code). Their "Giới thiệu" commission applies to the
+    customer's services that do not name a referrer of their own; one person may also consult or do the service."""
+    permissions.require(session, ctx, "customers.collaborator")
+    customer = get_visible_customer(session, ctx, customer_id)
+    employee = None
+    if employee_id:
+        employee = session.get(Employee, employee_id)
+        if employee is None or employee.organization_id != ctx.organization_id:
+            raise NotFound("Employee not found", code="employee_not_found")
+        if employee.department == "collaborator":
+            raise InvalidRequest("A CTV is put on the customer by their CTV code", code="referrer_is_collaborator",
+                                 details={"full_name": employee.full_name, "code": employee.code})
+        if not employee.is_active:
+            raise Conflict("This employee no longer works at the spa", code="employee_inactive",
+                           details={"full_name": employee.full_name})
+    if customer.referrer_employee_id != (employee.id if employee else None):
+        old = session.get(Employee, customer.referrer_employee_id) if customer.referrer_employee_id else None
+        customer.referrer_employee_id = employee.id if employee else None
+        add_activity(session, ctx, customer, "assign",
+                     f"Nhân viên giới thiệu: {old.full_name if old else '(không)'} → "
+                     f"{employee.full_name if employee else '(không)'}")
         session.commit()
     return customer
 

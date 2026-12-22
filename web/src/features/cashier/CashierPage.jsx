@@ -70,7 +70,7 @@ export default function CashierPage({ me, branch, branches = [], customerId, vie
         {view === 'drawer' && <Drawer key={tick} me={me} branch={branch} onReceipt={setReceipt} />}
         {view === 'debts' && <Debts key={tick} branch={branch} />}
         {view === 'quotes' && <Quotes key={tick} branch={branch} />}
-        {view === 'refunds' && <Refunds key={tick} branch={branch} onReceipt={setReceipt} />}
+        {view === 'refunds' && <Refunds key={tick} me={me} branch={branch} onReceipt={setReceipt} />}
         {view === 'receivables' && can(me, 'reports.accounting') && <Receivables key={tick} me={me} branch={branch} branches={branches} />}
         {view === 'revenue' && can(me, 'reports.accounting') && <RevenueReports branch={branch} />}
         {view === 'period' && (PERIOD_ROLES.includes(me.role) || can(me, 'books.lock')) && <PeriodLock me={me} />}

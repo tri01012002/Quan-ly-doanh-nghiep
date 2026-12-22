@@ -1,10 +1,11 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { CHANNELS, DEPARTMENTS, HANDOFF_REASONS, sourceLabel } from '../../lib/labels.js'
+import { can, CHANNELS, DEPARTMENTS, HANDOFF_REASONS, sourceLabel } from '../../lib/labels.js'
 import { addDays, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import { RevenueReports } from '../cashier/RevenueReports.jsx'
 
 export const REPORT_ROLES = ['owner', 'manager', 'marketing', 'accountant', 'chief_accountant']
 
@@ -60,6 +61,17 @@ export default function ReportsPage({ branch, me }) {
           </div>
         </div>
 
+        {can(me, 'reports.accounting') && (
+          <Section title="Doanh thu & kế toán" hint="Doanh thu theo ngày / tháng / dịch vụ / nhân viên / CTV, lấy từ lịch hẹn đã hoàn thành, dòng kế hoạch đã làm và phiếu thu chi">
+            <div className="mb-3 flex flex-wrap gap-2 text-sm">
+              {[['#/customers', 'Khách hàng'], ['#/calendar', 'Lịch hẹn'], ['#/cashier?view=revenue', 'Thu ngân · báo cáo doanh thu'],
+                ['#/commission', 'Công & hoa hồng'], ['#/profit', 'Lãi lỗ']].map(([href, label]) => (
+                <a key={href} href={href} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-slate-700 hover:border-indigo-400 hover:text-indigo-700">{label} →</a>
+              ))}
+            </div>
+            <RevenueReports branch={branch} />
+          </Section>
+        )}
         <Fill data={fill} error={fillError} future={future} />
         {!future && <Kpi data={kpi} error={kpiError} />}
         {!future && <Feedback data={scores} error={scoresError} me={me} onChanged={reloadScores} />}

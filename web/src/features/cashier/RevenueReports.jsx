@@ -9,7 +9,8 @@ import { COMMISSION_ROLES } from '../settings/CommissionSection.jsx'
 import { dmy, METHODS, Tile } from './common.jsx'
 
 // Báo cáo kế toán (Excel nghiệp vụ kế toán KT-027…KT-030): doanh thu theo ngày, theo tháng, theo nhân viên, theo CTV.
-const KINDS = [['day', 'Theo ngày'], ['month', 'Theo tháng'], ['employees', 'Theo nhân viên'], ['collaborators', 'Theo CTV']]
+const KINDS = [['day', 'Theo ngày'], ['month', 'Theo tháng'], ['services', 'Theo dịch vụ'], ['employees', 'Theo nhân viên'],
+  ['collaborators', 'Theo CTV']]
 const period = (p) => (p.length === 7 ? `${p.slice(5)}/${p.slice(0, 4)}` : dmy(p))
 const money = (v) => (v ? vnd(v) : '–')
 
@@ -18,7 +19,7 @@ export function RevenueReports({ branch }) {
   const [kind, setKind] = useState('day')
   const [range, setRange] = useState({ start: addDays(today, -6), end: today })
   const params = { branch_id: branch.id, start_day: range.start, end_day: range.end }
-  const path = kind === 'employees' ? '/reports/revenue/employees'
+  const path = kind === 'employees' ? '/reports/revenue/employees' : kind === 'services' ? '/reports/revenue/services'
     : kind === 'collaborators' ? '/reports/revenue/collaborators' : '/reports/revenue'
   const [data, error] = useLoad(() => api(path, { params: kind === 'day' || kind === 'month' ? { ...params, group: kind } : params }),
     [path, kind, branch.id, range.start, range.end])
@@ -50,7 +51,12 @@ export function RevenueReports({ branch }) {
       <ErrorBanner error={error} />
       {data && (kind === 'day' || kind === 'month') && data.rows && <ByPeriod data={data} />}
       {data && kind === 'employees' && data.role_labels && <ByEmployee data={data} />}
-      {data && kind === 'collaborators' && 'total_vnd' in data && <ByCollaborator data={data} />}
+      {data && kind === 'collaborators' && 'total_vnd' in data && !('customers' in data) && <ByCollaborator data={data} />}
+      {data && kind === 'services' && 'customers' in data && <ByService data={data} />}
+      {data && (kind === 'employees' || kind === 'collaborators') && (
+        <p className="text-xs text-slate-500">Hoa hồng tương ứng, trạng thái chốt / duyệt / thanh toán: xem <a className="text-indigo-600 hover:underline"
+          href={`#/commission?month=${range.end.slice(0, 7)}&tab=${kind === 'collaborators' ? 'ctv' : 'summary'}`}>Công & hoa hồng</a>.</p>
+      )}
     </div>
   )
 }
@@ -134,6 +140,37 @@ function ByEmployee({ data }) {
         lượt dịch vụ được tính ở mọi vai trò có người tham gia, nên cộng các cột sẽ lớn hơn doanh thu.
       </p>
     </Card>
+  )
+}
+
+function ByService({ data }) {
+  return (
+    <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Tile label="Doanh thu dịch vụ" value={vnd(data.total_vnd)} sub={`${data.rows.length} dịch vụ`} />
+        <Tile label="Lượt dịch vụ" value={data.services} />
+        <Tile label="Khách làm dịch vụ" value={data.customers} />
+      </div>
+      <Card className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50">
+            <tr><Th>Mã</Th><Th>Dịch vụ</Th><Th className="text-right">Lượt</Th><Th className="text-right">Khách</Th>
+              <Th className="text-right">Giá niêm yết</Th><Th className="text-right">Giảm giá</Th><Th className="text-right">Doanh thu</Th></tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {data.rows.length === 0 && <tr><Td colSpan={7} className="text-slate-500">Không có dịch vụ nào hoàn thành trong khoảng này.</Td></tr>}
+            {data.rows.map((r) => (
+              <tr key={r.service_id}>
+                <Td className="text-slate-500">{r.code}</Td><Td className="font-medium">{r.service_name}</Td>
+                <Td className="text-right">{r.services}</Td><Td className="text-right">{r.customers}</Td>
+                <Td className="text-right">{money(r.list_vnd)}</Td><Td className="text-right">{money(r.discount_vnd)}</Td>
+                <Td className="text-right font-semibold">{money(r.revenue_vnd)}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </>
   )
 }
 

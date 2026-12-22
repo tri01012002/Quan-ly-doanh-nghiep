@@ -150,6 +150,10 @@ def test_closing_freezes_payslips_staff_see_their_own(world, clock):
         payroll.close_month(w.session, accountant, branch_id=w.branch_id, month=MONTH)
     assert e.value.code == "commission_not_closed"
     commissions.close_month(w.session, accountant, branch_id=w.branch_id, month=MONTH)
+    with pytest.raises(Conflict) as e:  # closed by the accountant, approved by someone else before payroll
+        payroll.close_month(w.session, accountant, branch_id=w.branch_id, month=MONTH)
+    assert e.value.code == "commission_not_approved"
+    commissions.approve_month(w.session, w.owner, branch_id=w.branch_id, month=MONTH)
     with pytest.raises(Conflict) as e:
         payroll.close_month(w.session, accountant, branch_id=w.branch_id, month=MONTH)
     assert e.value.code == "pay_terms_missing" and e.value.details["employees"] == ["Lan"]

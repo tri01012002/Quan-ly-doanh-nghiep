@@ -53,12 +53,28 @@ PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                               ("chief_accountant",)),
     "reports.accounting": ("Xem báo cáo kế toán: doanh thu ngày / tháng, theo nhân viên, theo CTV, hoa hồng, công nợ, "
                            "lãi lỗ", "Kế toán", ("manager", "accountant", "chief_accountant")),
+    # Yêu cầu bổ sung 22/12/2026 (TC-KT-036, 037): khóa sổ theo kỳ và lịch sử thao tác cho vai trò kế toán.
     "books.lock": ("Khóa sổ kế toán: chốt kỳ, không sửa được tiền và hàng của các ngày đã chốt", "Kế toán",
-                   ("chief_accountant",)),
+                   ("accountant", "chief_accountant")),
     # Not in the Excel matrix: kept as it was (owner, managers, accountants), plus the chief accountant.
     "commissions.close": ("Chốt bảng hoa hồng tháng (không đổi theo tỷ lệ mới nữa)", "Kế toán",
                           ("manager", "accountant", "chief_accountant")),
-    "audit.view": ("Xem lịch sử thao tác (ai sửa gì, lúc nào)", "Kế toán", ("chief_accountant",)),
+    "audit.view": ("Xem lịch sử thao tác (ai sửa gì, lúc nào)", "Kế toán", ("accountant", "chief_accountant")),
+    # Phân hệ công & hoa hồng (yêu cầu bổ sung 22/12/2026): kế toán quản lý bảng công, chốt (xác nhận) bảng tổng hợp,
+    # theo dõi thanh toán, điều chỉnh (có lý do, tháng chưa chốt); quản lý / kế toán trưởng duyệt; mở lại tháng đã
+    # chốt theo quyền riêng.
+    "timesheet.manage": ("Kiểm tra, sửa bảng công (ngày công, nửa công, loại nghỉ), bắt buộc ghi lý do", "Kế toán",
+                         ("accountant", "chief_accountant")),
+    "commissions.approve": ("Duyệt hoặc trả lại bảng tổng hợp công & hoa hồng đã chốt", "Kế toán",
+                            ("manager", "chief_accountant")),
+    "commissions.pay": ("Ghi nhận đã thanh toán hoa hồng cho nhân viên / CTV", "Kế toán",
+                        ("accountant", "chief_accountant")),
+    "commissions.adjust": ("Điều chỉnh hoa hồng (cộng / trừ, bắt buộc lý do) trong tháng chưa chốt", "Kế toán",
+                           ("accountant", "chief_accountant")),
+    "commissions.reopen": ("Mở lại tháng hoa hồng đã chốt (bắt buộc lý do, lưu lịch sử; không mở khi đã trả)", "Kế toán",
+                           ("chief_accountant",)),
+    "collaborators.manage": ("Quản lý cộng tác viên: thêm, sửa, khóa CTV và mã giới thiệu", "Khách hàng",
+                             ("manager", "accountant", "chief_accountant")),
     "records.view": ("Xem hồ sơ dịch vụ / điều trị và lịch tái khám", "Hồ sơ dịch vụ",
                      ("manager", "receptionist", "technician", "doctor", "assistant")),
     "records.edit": ("Mở hồ sơ, ghi buổi làm, ghi chú, chuyển người phụ trách, hẹn tái khám", "Hồ sơ dịch vụ",
@@ -78,6 +94,10 @@ NEVER: dict[str, tuple[str, ...]] = {
     "commissions.configure": ("cashier", "receptionist"),
     "books.lock": ("cashier", "manager", "receptionist"),
     "audit.view": ("receptionist",),
+    # Who handles money at the desk or books customers does not approve or adjust commission.
+    "commissions.approve": ("cashier", "receptionist"),
+    "commissions.adjust": ("cashier", "receptionist"),
+    "commissions.reopen": ("cashier", "receptionist"),
 }
 # What spas that existed before these permissions could already do: the migration (0031) stores these as
 # overrides for them, so nobody loses a daily task on upgrade. New spas start from the Excel defaults.

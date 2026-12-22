@@ -14,6 +14,9 @@ from spa.db import Base, UTCDateTime, new_id
 # collaborator: cộng tác viên, outside the payroll, credited for customers they bring (commission only).
 DEPARTMENTS = ("management", "reception", "telesale", "technician", "doctor", "marketing", "accounting", "assistant",
                "collaborator")
+DEPARTMENT_LABELS = {"technician": "KTV", "doctor": "Bác sĩ", "reception": "Lễ tân", "telesale": "Telesale",
+                     "management": "Quản lý", "marketing": "Marketing", "accounting": "Kế toán", "assistant": "Phụ tá",
+                     "collaborator": "Cộng tác viên"}
 
 
 class Employee(Base):
@@ -129,6 +132,36 @@ class Attendance(Base):
         CheckConstraint("method IN ('app', 'device', 'manual')", name="ck_attendance_method"),
         UniqueConstraint("shift_id", name="uq_attendance_shift"),
         Index("ix_attendance_employee_time", "employee_id", "check_in_at"),
+    )
+
+
+# A day of the timesheet (bảng công) set by hand, with its reason, over what check-ins, leave and holidays say:
+# work: a full day worked (1 công); half: half a day (0,5 công); absent: not worked, not paid; annual / personal:
+# paid leave; sick: social insurance pays; unpaid; holiday: a paid day off.
+TIMESHEET_CODES = ("work", "half", "absent", "annual", "personal", "sick", "unpaid", "holiday")
+
+
+class TimesheetAdjustment(Base):
+    """One employee's day corrected by hand in the timesheet; payroll counts it like the timesheet does."""
+
+    __tablename__ = "timesheet_adjustments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    branch_id: Mapped[str] = mapped_column(ForeignKey("branches.id"), nullable=False)
+    employee_id: Mapped[str] = mapped_column(ForeignKey("employees.id"), nullable=False)
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    code: Mapped[str] = mapped_column(String(16), nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+
+    __table_args__ = (
+        UniqueConstraint("employee_id", "day", name="uq_timesheet_adjustments_day"),
+        CheckConstraint("code IN ('work', 'half', 'absent', 'annual', 'personal', 'sick', 'unpaid', 'holiday')",
+                        name="ck_timesheet_adjustments_code"),
+        Index("ix_timesheet_adjustments_branch_day", "branch_id", "day"),
     )
 
 

@@ -373,6 +373,9 @@ class CustomerOut(_Out):
     collaborator_id: str | None = None
     collaborator_code: str | None = None
     collaborator_name: str | None = None
+    referrer_employee_id: str | None = None
+    referrer_code: str | None = None
+    referrer_name: str | None = None
 
 
 class CustomerNoteIn(_In):
@@ -534,6 +537,9 @@ class RecordServiceIn(_In):
     plan_item_id: str | None = None  # the plan / quote line done in this visit (its price and discount apply)
     note: str | None = Field(default=None, max_length=2000)
     idempotency_key: str | None = Field(default=None, max_length=128)
+    # Who took part, recorded with the visit in one go: tư vấn, thực hiện, giới thiệu, phụ tá, CTV; one person may be
+    # in several roles, several people share a role. Left out: the performer above, the customer's referrer and CTV.
+    staff: list[StaffMemberIn] | None = Field(default=None, max_length=30)
 
 
 class CommissionTierIn(_In):
@@ -548,11 +554,25 @@ class CommissionRuleIn(_In):
     service_group: str | None = Field(default=None, max_length=64)  # a commission group instead of one service
     employee_id: str | None = None
     staff_status: Literal["probation", "official"] | None = None  # only staff on probation / official staff
+    department: str | None = Field(default=None, max_length=32)  # only one job title (doctor, technician ...)
     base: Literal["revenue", "margin"] = "revenue"  # percent of the revenue, or of the revenue less cost
     percent: float | None = Field(default=None, ge=0, le=100)
     amount_vnd: int | None = Field(default=None, ge=0)
     tiers: list[CommissionTierIn] | None = Field(default=None, max_length=20)
     effective_from: date | None = None  # applies to services from this day; none: from always
+
+
+class CollaboratorRateIn(_In):
+    """A CTV rate: for every CTV (no employee) or one CTV; every service, one service or a commission group."""
+    kind: Literal["percent", "fixed", "tiered"]
+    employee_id: str | None = None
+    service_id: str | None = None
+    service_group: str | None = Field(default=None, max_length=64)
+    base: Literal["revenue", "margin"] = "revenue"
+    percent: float | None = Field(default=None, ge=0, le=100)
+    amount_vnd: int | None = Field(default=None, ge=0)
+    tiers: list[CommissionTierIn] | None = Field(default=None, max_length=20)
+    effective_from: date | None = None
 
 
 class CommissionTierOut(BaseModel):
@@ -567,6 +587,8 @@ class CommissionRuleOut(BaseModel):
     employee_id: str | None
     service_group: str | None = None
     staff_status: str | None = None
+    department: str | None = None
+    department_label: str | None = None
     kind: str
     percent: float | None
     amount_vnd: int | None
@@ -588,6 +610,39 @@ class CommissionGroupIn(_In):
 class CommissionMonthIn(_In):
     branch_id: str
     month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    reason: str | None = Field(default=None, max_length=500)  # reopening, sending back: why; approving: a note
+
+
+class CommissionPayoutIn(_In):
+    branch_id: str
+    month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    employee_id: str
+    amount_vnd: int = Field(gt=0, le=10_000_000_000)
+    method: Literal["salary", "cash", "bank_transfer"]
+    paid_on: date | None = None
+    reference: str | None = Field(default=None, max_length=100)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class VoidIn(_In):
+    reason: str = Field(min_length=1, max_length=300)
+
+
+class CommissionAdjustmentIn(_In):
+    branch_id: str
+    month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    employee_id: str
+    amount_vnd: int = Field(ge=-10_000_000_000, le=10_000_000_000)  # plus or minus
+    role: Literal["performer", "assistant", "seller", "referrer", "collaborator"] | None = None
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class TimesheetDayIn(_In):
+    branch_id: str
+    employee_id: str
+    day: date
+    code: Literal["work", "half", "absent", "annual", "personal", "sick", "unpaid", "holiday"] | None = None
+    reason: str = Field(min_length=1, max_length=500)
 
 
 # ---- daily report
@@ -1176,3 +1231,27 @@ class BookingStaffIn(_In):
 
 class CollaboratorIn(_In):
     code: str | None = Field(default=None, max_length=32)
+
+
+class CollaboratorCreateIn(_In):
+    branch_id: str
+    full_name: str = Field(min_length=2, max_length=200)
+    phone: str | None = Field(default=None, max_length=20)
+    code: str | None = Field(default=None, max_length=32)  # left out: the next CTV001, CTV002…
+    job_title: str | None = Field(default=None, max_length=100)
+
+
+class CollaboratorUpdateIn(_In):
+    full_name: str | None = Field(default=None, min_length=2, max_length=200)
+    phone: str | None = Field(default=None, max_length=20)
+    code: str | None = Field(default=None, max_length=32)
+    job_title: str | None = Field(default=None, max_length=100)
+
+
+class CollaboratorActiveIn(_In):
+    active: bool
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class ReferrerIn(_In):
+    employee_id: str | None = Field(default=None, max_length=36)

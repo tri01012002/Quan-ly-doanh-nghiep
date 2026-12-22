@@ -34,6 +34,12 @@ const TYPES = {
   payment: 'Phiếu thu / chi',
   booking_charged: 'Thành tiền dịch vụ',
   booking_staff: 'Nhân viên tham gia',
+  booking_recorded: 'Ghi nhận dịch vụ',
+  timesheet: 'Bảng công',
+  commission_month: 'Chốt / duyệt hoa hồng tháng',
+  commission_payout: 'Thanh toán hoa hồng',
+  commission_adjustment: 'Điều chỉnh hoa hồng',
+  collaborator: 'Cộng tác viên',
 }
 const ACTIONS = {
   create: { label: 'Thêm', badge: 'bg-emerald-50 text-emerald-700' },
@@ -71,6 +77,9 @@ const FIELDS = {
   commission_group: 'Nhóm hoa hồng', probation_until: 'Thử việc đến hết', commission_basis: 'Tính hoa hồng khi',
   service_group: 'Nhóm dịch vụ', staff_status: 'Áp dụng cho', base: 'Tính trên', tiers: 'Bậc thang', kind: 'Cách tính',
   rate_bp: 'Tỷ lệ (phần vạn)', effective_from: 'Hiệu lực từ',
+  day_kind: 'Ngày công', staff: 'Người tham gia', referrer_employee_id: 'Nhân viên giới thiệu', collaborator_id: 'Mã CTV',
+  service_id: 'Dịch vụ', approved_at: 'Lúc duyệt', approval_note: 'Ghi chú duyệt', voided_at: 'Hủy lúc', void_reason: 'Lý do hủy',
+  paid_on: 'Ngày chi', month: 'Tháng', total_vnd: 'Tổng', charged_vnd: 'Thực thu',
 }
 // Internal links between records: not useful to read in the log.
 const HIDDEN = new Set(['employee_id', 'user_id', 'device_id', 'account_id', 'customer_id', 'plan_id', 'payment_id',

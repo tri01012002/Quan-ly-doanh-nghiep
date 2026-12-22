@@ -35,7 +35,8 @@ from tests.test_api import API, auth, login
 MONTH = "2026-12"
 
 # Excel sheet "Phân quyền": role -> permission -> expected by default. "Theo quyền" / "Không mặc định" = False by
-# default but grantable; "Không" = never (see NEVER_EXPECTED).
+# default but grantable; "Không" = never (see NEVER_EXPECTED). Changed by the later request (22/12/2026, TC-KT-036,
+# 037): the accountant locks the books and sees the history by default.
 EXCEL_DEFAULTS = {
     "customers.view": {"cashier": True, "accountant": True, "chief_accountant": True, "receptionist": True},
     "customers.contact": {"cashier": True, "accountant": True, "chief_accountant": True, "receptionist": True},
@@ -51,9 +52,9 @@ EXCEL_DEFAULTS = {
                               "receptionist": False},
     "reports.accounting": {"cashier": False, "accountant": True, "chief_accountant": True, "manager": True,
                            "receptionist": False},
-    "books.lock": {"cashier": False, "accountant": False, "chief_accountant": True, "manager": False,
+    "books.lock": {"cashier": False, "accountant": True, "chief_accountant": True, "manager": False,
                    "receptionist": False},
-    "audit.view": {"cashier": False, "accountant": False, "chief_accountant": True, "manager": False,
+    "audit.view": {"cashier": False, "accountant": True, "chief_accountant": True, "manager": False,
                    "receptionist": False},
 }
 NEVER_EXPECTED = {
@@ -141,11 +142,13 @@ def test_permission_matrix_follows_excel_and_is_enforced_on_the_server(world):
     with pytest.raises(Forbidden):  # Thu ngân: hoàn tiền "Không"
         finance.request_refund(w.session, cashier, branch_id=w.branch_id, customer_id=w.customers[0].id,
                                amount_vnd=50_000, method="cash", reason="Khách đổi ý")
-    with pytest.raises(Forbidden):  # Kế toán: khóa sổ "Không mặc định"
-        periods.set_lock(w.session, accountant, vn(0).date() - timedelta(days=1), None)
-    with pytest.raises(Forbidden):  # Kế toán: lịch sử thao tác "Theo quyền", not by default
-        audit.list_changes(w.session, accountant)
+    with pytest.raises(Forbidden):  # Thu ngân: khóa sổ "Không"
+        periods.set_lock(w.session, cashier, vn(0).date() - timedelta(days=1), None)
+    with pytest.raises(Forbidden):  # Thu ngân: lịch sử thao tác, not by default
+        audit.list_changes(w.session, cashier)
+    assert periods.set_lock(w.session, accountant, vn(0).date() - timedelta(days=2), None)["locked_through"]
     assert periods.set_lock(w.session, chief, vn(0).date() - timedelta(days=1), None)["locked_through"]
+    assert audit.list_changes(w.session, accountant) is not None
     assert audit.list_changes(w.session, chief) is not None
 
     # Same answers over HTTP, for a URL typed by hand.
@@ -560,9 +563,9 @@ def test_closed_books_refuse_changes_and_every_change_is_logged(world, clock):
     assert charged.created_at is not None and '"charged_vnd": [1000000, 950000]' in charged.changes_json
     assert any(r.entity_type == "payment" and r.entity_id == paid.id for r in log)
 
-    with pytest.raises(Forbidden):  # Kế toán: khóa sổ "Không mặc định"
-        periods.set_lock(s, accountant, vn(0).date() - timedelta(days=1), None)
-    periods.set_lock(s, chief, vn(0).date() - timedelta(days=1), None)
+    with pytest.raises(Forbidden):  # Thu ngân: khóa sổ "Không"
+        periods.set_lock(s, w.ctx_for("cashier"), vn(0).date() - timedelta(days=1), None)
+    periods.set_lock(s, accountant, vn(0).date() - timedelta(days=1), None)  # kế toán khóa sổ (TC-KT-036)
     with pytest.raises(Conflict) as err:  # the closed day cannot be changed
         bookings.set_charged(s, accountant, old.id, 500_000)
     assert err.value.code == "period_locked"

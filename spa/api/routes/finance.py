@@ -200,6 +200,12 @@ def refund_requests(branch_id: str, session: SessionDep, ctx: ContextDep, status
     return finance.refund_requests(session, ctx, branch_id, status or None, customer_id)
 
 
+@router.get("/customers/{customer_id}/refund-options")
+def refund_options(customer_id: str, session: SessionDep, ctx: ContextDep, branch_id: str | None = None) -> dict:
+    """What the customer can be refunded for (account, plans, services done), to pick the transaction."""
+    return finance.refund_options(session, ctx, customer_id, branch_id)
+
+
 @router.post("/refund-requests", status_code=status.HTTP_201_CREATED)
 def request_refund(body: RefundRequestIn, session: SessionDep, ctx: ContextDep) -> dict:
     request = finance.request_refund(session, ctx, **body.model_dump())

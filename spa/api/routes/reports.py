@@ -44,6 +44,13 @@ def revenue_by_employee(start_day: date, end_day: date, session: SessionDep, ctx
     return revenue_reports.by_employee(session, ctx, start_day=start_day, end_day=end_day, branch_id=branch_id)
 
 
+@router.get("/revenue/services")
+def revenue_by_service(start_day: date, end_day: date, session: SessionDep, ctx: ContextDep,
+                       branch_id: str | None = None) -> dict:
+    """Revenue per service: how many done, customers, list price, discount, revenue."""
+    return revenue_reports.by_service(session, ctx, start_day=start_day, end_day=end_day, branch_id=branch_id)
+
+
 @router.get("/revenue/collaborators")
 def revenue_by_collaborator(start_day: date, end_day: date, session: SessionDep, ctx: ContextDep,
                             branch_id: str | None = None) -> dict:

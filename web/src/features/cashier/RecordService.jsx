@@ -4,6 +4,8 @@ import { api, errorText } from '../../lib/api.js'
 import { vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { BookingStaff } from '../calendar/BookingStaff.jsx'
+import { DEPARTMENTS } from '../../lib/labels.js'
+import { COMMISSION_ROLES } from '../settings/CommissionSection.jsx'
 import { MoneyInput } from './common.jsx'
 
 /** "YYYY-MM-DDTHH:MM" of now, local to the browser (the datetime-local field). */
@@ -15,8 +17,8 @@ const nowLocal = () => {
 
 /**
  * Ghi nhận dịch vụ đã làm (Excel nghiệp vụ kế toán KT-003, quyền "revenue.record"): dịch vụ, giá, giảm giá, người
- * thực hiện, lúc làm. Lưu xong thì ghi nhân viên tham gia (tư vấn, thực hiện, giới thiệu, phụ tá, CTV, tỷ lệ chia):
- * doanh thu, công nợ, hoa hồng và báo cáo tính theo đây. ``item``: dòng kế hoạch / báo giá vừa làm (giá của dòng).
+ * thực hiện, lúc làm, và những người tham gia khác (tư vấn, giới thiệu, phụ tá, CTV; nhiều người một vai trò, một người
+ * nhiều vai trò) lưu cùng lúc: doanh thu, công nợ, hoa hồng và báo cáo tính theo đây. ``item``: dòng kế hoạch / báo giá.
  */
 export function RecordServiceDialog({ branch, customer, item = null, onClose, onSaved }) {
   const [services, setServices] = useState([])
@@ -27,6 +29,9 @@ export function RecordServiceDialog({ branch, customer, item = null, onClose, on
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [key] = useState(() => crypto.randomUUID())
+  const [extra, setExtra] = useState([{ role: 'seller', employee_id: '', share: '' }]) // người tham gia khác
+  const setRow = (i, field, value) => setExtra((rows) => rows.map((r, j) => (j === i ? { ...r, [field]: value } : r)))
+  const people = (role) => staff.filter((e) => (role === 'collaborator' ? e.department === 'collaborator' : e.department !== 'collaborator'))
   useEffect(() => {
     Promise.all([api('/services', { params: { branch_id: branch.id } }), api('/employees')])
       .then(([s, e]) => { setServices(s.filter((x) => x.is_active)); setStaff(e.filter((x) => x.is_active)) })
@@ -38,17 +43,24 @@ export function RecordServiceDialog({ branch, customer, item = null, onClose, on
   const charged = item ? item.amount_vnd : Math.max(price - (form.discount_vnd || 0), 0)
   const performers = staff.filter((e) => e.department !== 'collaborator')
 
+  const filled = extra.filter((r) => r.employee_id)
+  const share = (r) => (r.share.trim() ? { share: Number(r.share.replace(',', '.')) } : {})
   const save = async () => {
     setBusy(true)
     setError(null)
     try {
+      const sharedPerformer = filled.some((r) => r.role === 'performer')
+      const staffBody = filled.length ? [
+        { role: 'performer', employee_id: form.employee_id, ...(sharedPerformer ? share({ share: form.performer_share || '' }) : {}) },
+        ...filled.map((r) => ({ role: r.role, employee_id: r.employee_id, ...share(r) })),
+      ] : null
       const out = await api('/bookings/record', {
         method: 'POST',
         body: {
           branch_id: branch.id, customer_id: customer.id, employee_id: form.employee_id,
           service_id: item ? null : form.service_id, plan_item_id: item?.id || null,
           done_at: new Date(form.done_at).toISOString(), discount_vnd: item ? 0 : form.discount_vnd || 0,
-          note: form.note.trim() || null, idempotency_key: key,
+          note: form.note.trim() || null, idempotency_key: key, staff: staffBody,
         },
       })
       setBooking(out)
@@ -64,8 +76,8 @@ export function RecordServiceDialog({ branch, customer, item = null, onClose, on
       <Modal title={`Đã ghi nhận · ${service?.name || item?.service_name || ''}`} onClose={() => onSaved(booking)}
              footer={<Button variant="primary" onClick={() => onSaved(booking)}>Xong</Button>}>
         <p className="text-sm text-slate-600">
-          Doanh thu {vnd(booking.charged_vnd ?? booking.price_vnd)} đã vào công nợ của khách. Ghi tiếp những người tham gia
-          (tư vấn, giới thiệu, phụ tá, CTV; nhiều người một vai trò thì nhập tỷ lệ) để tính hoa hồng.
+          Doanh thu {vnd(booking.charged_vnd ?? booking.price_vnd)} đã vào công nợ của khách. Những người tham gia (tính hoa hồng)
+          như dưới đây; bấm Sửa nếu cần thêm hoặc đổi tỷ lệ.
         </p>
         <BookingStaff booking={booking} staff={staff} canEdit onChanged={() => {}} />
       </Modal>
@@ -110,6 +122,39 @@ export function RecordServiceDialog({ branch, customer, item = null, onClose, on
           <input type="datetime-local" className={inputClass} value={form.done_at} max={nowLocal()}
                  onChange={(e) => set('done_at', e.target.value)} />
         </Field>
+      </div>
+      <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+        <div className="text-sm font-medium text-slate-800">Người tham gia khác (tính hoa hồng)</div>
+        {filled.some((r) => r.role === 'performer') && (
+          <div className="flex items-center gap-1.5 text-sm text-slate-600">
+            Phần của người thực hiện chính:
+            <input className={`${inputClass} w-20`} inputMode="decimal" placeholder="%" value={form.performer_share || ''}
+                   aria-label="Phần của người thực hiện chính" onChange={(e) => set('performer_share', e.target.value)} />
+          </div>
+        )}
+        {extra.map((r, i) => (
+          <div key={i} className="flex gap-1.5">
+            <select className={`${inputClass} w-40`} value={r.role} aria-label="Vai trò" onChange={(e) => setRow(i, 'role', e.target.value)}>
+              {Object.entries(COMMISSION_ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select className={inputClass} value={r.employee_id} aria-label="Nhân viên" onChange={(e) => setRow(i, 'employee_id', e.target.value)}>
+              <option value="">Chọn…</option>
+              {people(r.role).map((e) => <option key={e.id} value={e.id}>{e.code ? `${e.code} · ` : ''}{e.full_name} · {DEPARTMENTS[e.department] || e.department}</option>)}
+            </select>
+            <input className={`${inputClass} w-20`} inputMode="decimal" value={r.share} placeholder="%" aria-label="Tỷ lệ hoặc số phần"
+                   onChange={(e) => setRow(i, 'share', e.target.value)} />
+            <button type="button" className="px-1 text-slate-400 hover:text-rose-600" aria-label="Bỏ dòng"
+                    onClick={() => setExtra(extra.filter((_, j) => j !== i))}>×</button>
+          </div>
+        ))}
+        <button type="button" className="text-sm text-indigo-600 hover:underline"
+                onClick={() => setExtra([...extra, { role: 'referrer', employee_id: '', share: '' }])}>+ Thêm người</button>
+        <p className="text-xs text-slate-500">
+          Tư vấn, thực hiện, giới thiệu, phụ tá, CTV được ghi riêng từng vai trò. Một người giữ hai vai trò thì thêm hai dòng; nhiều người một
+          vai trò thì nhập tỷ lệ (60 và 40) hoặc số phần.
+          {customer.referrer_name ? ` Nhân viên giới thiệu của khách (${customer.referrer_name}) được tính tự động nếu không chọn người giới thiệu ở đây.` : ''}
+          {customer.collaborator_code ? ` CTV ${customer.collaborator_code} được tính tự động.` : ''}
+        </p>
       </div>
       <Field label="Ghi chú">
         <input className={inputClass} value={form.note} maxLength={2000} onChange={(e) => set('note', e.target.value)} />

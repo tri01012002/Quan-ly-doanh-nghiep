@@ -754,6 +754,63 @@ API: `GET|PUT /commission-settings` (`basis`: `paid` / `charged`), `PUT /service
 `margin`), `kind: "tiered"` với `tiers: [{from_vnd, percent}]`; nhân viên có `probation_until`, dịch vụ có
 `commission_group`; dòng hoa hồng có `revenue_vnd`, `cost_vnd`, `paid_vnd`, `basis`, `earlier`.
 
+## Quản lý công và hoa hồng nhân viên (kế toán)
+
+Menu **Công & hoa hồng** (ai thấy hoa hồng của mọi người; nhân viên khác vẫn thấy "Hoa hồng của bạn"). Một phân hệ riêng,
+không gộp vào tư vấn viên; dùng lại bảng hoa hồng, chấm công, nghỉ phép, bảng lương sẵn có.
+
+- **Tổng hợp**: Mã NV, Họ tên, Bộ phận, Tổng số công, Tổng DV thực hiện, Doanh thu liên quan (mỗi dịch vụ một lần dù giữ
+  nhiều vai trò; dòng tổng cộng là doanh thu cả cơ sở, không cộng dồn theo người), HH tư vấn, HH thực hiện, HH khác, Tổng,
+  Đã trả, Trạng thái. Quy trình: kế toán kiểm tra, đối soát → **Xác nhận & chốt bảng** (Chờ duyệt) → người có quyền
+  `commissions.approve` (mặc định quản lý, kế toán trưởng, chủ spa; không tự duyệt bảng mình chốt) **Duyệt** hoặc **Trả lại
+  kiểm tra** có lý do → kế toán **ghi nhận trả** (`commissions.pay`: qua lương khi bảng lương tháng đã chốt; tiền mặt /
+  chuyển khoản khi bảng lương còn mở, ghi thành tạm ứng để không trả hai lần) → Đã thanh toán / Đã trả một phần. Hủy
+  khoản trả phải có lý do. **Điều chỉnh tay** (`commissions.adjust`, mặc định kế toán, kế toán trưởng) chỉ khi tháng
+  chưa chốt, bắt buộc lý do. **Mở lại tháng** theo quyền `commissions.reopen` (mặc định kế toán trưởng, chủ spa; chủ spa
+  cấp thêm được), bắt buộc lý do, không mở được khi đã trả hoặc bảng lương đã chốt.
+  Bảng lương tháng chỉ chốt được khi hoa hồng tháng đó đã duyệt. Xuất Excel 6 sheet (Tổng hợp, Phân bổ chi tiết, Theo dịch
+  vụ, Bảng công, Điều chỉnh, Thanh toán).
+- **Phân bổ chi tiết**: lọc theo nhân viên, vai trò, trạng thái; mỗi dòng có công thức, doanh thu căn cứ, mức, những người
+  cùng tham gia và phần của từng người; đối soát tổng ↔ phân bổ; CSV đủ toàn bộ phân bổ.
+- **Bảng công** (`timesheet.manage`, mặc định kế toán, kế toán trưởng): mỗi ngày lấy theo thứ tự sửa tay → đơn nghỉ đã
+  duyệt → chấm công → ngày lễ → có ca mà không chấm (vắng). Loại công: đi làm, nửa công, vắng, phép năm, việc riêng có
+  lương, ốm, không lương, lễ. Sửa tay bắt buộc lý do, không sửa ngày tương lai hay tháng lương đã chốt, lưu lịch sử trước →
+  sau. Tổng theo tuần, tháng và **kỳ kế toán** (quý, năm, khoảng tùy chọn tối đa 1 năm, từng tháng một cột, tải CSV);
+  bảng lương tính đúng các ngày này (nửa công = nửa ngày).
+- **Theo dịch vụ / tháng**, **Cộng tác viên** (thêm, sửa, khóa có lý do; mã CTVnnn; khách đã giới thiệu, giao dịch, hoa
+  hồng phát sinh / đã trả / còn nợ; **tỷ lệ & chính sách hoa hồng CTV**: mức chung mọi CTV, theo dịch vụ / nhóm, mức riêng
+  từng CTV, theo ngày hiệu lực; quyền `collaborators.manage`), **Chính sách & tỷ lệ** (xem toàn bộ mức; sửa theo quyền
+  `commissions.configure`), **Lịch sử thao tác** (bảng công, ghi nhận dịch vụ, người tham gia, chốt / duyệt / trả / điều
+  chỉnh, chính sách, CTV).
+- **Mức hoa hồng theo chức danh** (Bác sĩ, KTV, Phụ tá… lấy từ bộ phận trong hồ sơ nhân viên), kết hợp được với dịch vụ /
+  nhóm và thử việc / chính thức. Ưu tiên: riêng nhân viên → dịch vụ → nhóm → mặc định; ở mỗi mức, mức theo chức danh trước
+  mức chung.
+- **Nhân viên giới thiệu** (TC-KT-006): thẻ trên hồ sơ khách, chọn từ nhân viên (không phải CTV); vai trò "Giới thiệu"
+  của dịch vụ lấy người này khi giao dịch không ghi người giới thiệu khác. Tư vấn, thực hiện, giới thiệu, CTV là 4 vai trò
+  riêng; một người giữ được nhiều vai trò trong cùng giao dịch, mỗi vai trò một dòng hoa hồng.
+- **Ghi nhận dịch vụ** nhận thêm "Người tham gia khác" (vai trò, nhân viên, phần %), ghi cùng một giao dịch.
+- **Hoàn tiền** (Thu ngân → Hoàn tiền → "+ Tạo yêu cầu hoàn tiền"): chọn khách → chọn giao dịch (tài khoản, kế hoạch / báo
+  giá, từng dịch vụ đã làm, kèm phiếu) → hoàn toàn bộ hoặc một phần → lý do. Không vượt số còn hoàn được của giao dịch đó
+  (máy chủ chặn). Người khác duyệt mới ra phiếu chi và giảm hoa hồng.
+- **Báo cáo**: trang Báo cáo có mục "Doanh thu & kế toán" (theo ngày, tháng, **dịch vụ**, nhân viên, CTV) và lối sang
+  khách hàng, lịch hẹn, thu ngân, công & hoa hồng, lãi lỗ. Số liệu theo cơ sở đang chọn ở góc trên.
+- **Kế toán → Khóa sổ kỳ / Lịch sử thao tác** (TC-KT-036, 037): kế toán khóa sổ theo kỳ (chọn nhanh hết tháng / quý /
+  năm trước, hoặc một ngày), mở lại phải ghi lý do; ngày đã khóa không ai sửa được tiền, hàng, dịch vụ. Toàn bộ nhật ký
+  thao tác (ai, lúc nào, trước → sau) cho kế toán. Quyền `books.lock`, `audit.view` mặc định: kế toán, kế toán trưởng
+  (theo yêu cầu bổ sung, thay cho mặc định cũ của ma trận Excel); chủ spa bỏ / cấp lại được ở Cài đặt → Phân quyền.
+
+Kiểm thử: `tests/test_workdays_commission.py`. Migration `0033` (bảng tháng hoa hồng có trạng thái duyệt, điều chỉnh,
+thanh toán, sửa công, nhân viên giới thiệu; tháng đã chốt trước đó coi là đã duyệt, không mất dữ liệu cũ), `0034` (mức
+hoa hồng theo chức danh; mức cũ giữ nguyên, áp cho mọi chức danh như trước).
+
+API: `GET /commissions/summary|by-service|by-month|history|export.xlsx`, `POST /commissions/approve|return|payouts|
+adjustments`, `POST /commissions/payouts/{id}/void`, `DELETE /commissions/adjustments/{id}`, `POST /commissions/reopen`
+(cần `reason`), `GET /timesheet`, `PUT /timesheet/day`, `GET /collaborators/overview`, `POST|GET|PATCH /collaborators/{id}`,
+`POST /collaborators/{id}/active`, `GET /collaborators/{id}/transactions`, `PUT /customers/{id}/referrer`,
+`GET /finance/customers/{id}/refund-options`, `GET /reports/revenue/services`, `GET /timesheet/period`,
+`GET|PUT /collaborators/rates`, `DELETE /collaborators/rates/{id}`; `POST /bookings/record` nhận `staff`;
+`PUT /commission-rules` nhận `department` (chức danh).
+
 ## Có gì trong giai đoạn 5: nhắc tái khám
 
 Tab **Tái khám** (chủ, quản lý, lễ tân, telesale) là danh sách khách đến hạn quay lại, dùng cho nguồn doanh thu lặp lại

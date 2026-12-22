@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import InvalidRequest
-from spa.models import Booking, Branch, Customer, Employee, Payment, TreatmentPlan, TreatmentPlanItem
+from spa.models import Booking, Branch, Customer, Employee, Payment, Service, TreatmentPlan, TreatmentPlanItem
 from spa.models.commission import COMMISSION_ROLES, ROLE_LABELS
 from spa.services import commissions, permissions
 from spa.services.receivables import _branches, _linked_bookings
@@ -179,3 +179,35 @@ def by_collaborator(session: Session, ctx: TenantContext, *, start_day: date, en
     rows.sort(key=lambda r: (-r["revenue_vnd"], r["code"] or ""))
     return {"start_day": start_day, "end_day": end_day, "rows": rows,
             "total_vnd": sum(r["revenue_vnd"] for r in rows)}
+
+
+def by_service(session: Session, ctx: TenantContext, *, start_day: date, end_day: date,
+               branch_id: str | None = None) -> dict:
+    """Revenue per service in the range (visits done and plan lines done): how many, how many customers, list price,
+    discount, revenue; for the reports page, linking the revenue to the services and the customers."""
+    branches, bounds = _range(session, ctx, start_day, end_day, branch_id)
+    table: dict[str, dict] = defaultdict(lambda: {"services": 0, "customers": set(), "list_vnd": 0, "revenue_vnd": 0})
+    for v in _visits(session, branches, bounds):
+        row = table[v.service_id]
+        row["services"] += 1
+        row["customers"].add(v.customer_id)
+        row["list_vnd"] += v.price_vnd
+        row["revenue_vnd"] += v.charged_vnd if v.charged_vnd is not None else v.price_vnd
+    for item, _, customer_id in _plan_work(session, branches, bounds):
+        row = table[item.service_id]
+        row["services"] += 1
+        row["customers"].add(customer_id)
+        row["list_vnd"] += item.unit_price_vnd * item.quantity
+        row["revenue_vnd"] += item.amount_vnd
+    names = {s.id: s for s in session.execute(select(Service).where(Service.id.in_(list(table))))
+             .scalars()} if table else {}
+    rows = [{"service_id": sid, "code": names[sid].code if sid in names else None,
+             "service_name": names[sid].name if sid in names else "?",
+             "category": names[sid].category if sid in names else None, "services": r["services"],
+             "customers": len(r["customers"]), "list_vnd": r["list_vnd"],
+             "discount_vnd": r["list_vnd"] - r["revenue_vnd"], "revenue_vnd": r["revenue_vnd"]}
+            for sid, r in table.items()]
+    rows.sort(key=lambda r: (-r["revenue_vnd"], r["service_name"]))
+    return {"start_day": start_day, "end_day": end_day, "rows": rows,
+            "total_vnd": sum(r["revenue_vnd"] for r in rows), "services": sum(r["services"] for r in rows),
+            "customers": len(set().union(*(t["customers"] for t in table.values()))) if table else 0}

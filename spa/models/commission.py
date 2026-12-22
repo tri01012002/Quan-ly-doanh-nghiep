@@ -54,7 +54,10 @@ class CommissionRule(Base):
     service_group: Mapped[str | None] = mapped_column(String(64))
     # Only staff on probation / only official staff on the service day; None: everyone.
     staff_status: Mapped[str | None] = mapped_column(String(16))
-    # "role:service_id|g=group|*:employee_id|*[:status]": one rate per scope (NULLs would defeat a plain unique key).
+    # Only staff of one job title (Employee.department: doctor, technician, assistant ...); None: every title.
+    department: Mapped[str | None] = mapped_column(String(32))
+    # "role:service_id|g=group|*:employee_id|*[:status][:t=department]": one rate per scope (NULLs would defeat a
+    # plain unique key).
     scope_key: Mapped[str] = mapped_column(String(200), nullable=False)
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     # Percent in basis points (1050 = 10.5%), for kind "percent".
@@ -87,6 +90,18 @@ class CommissionRule(Base):
     )
 
 
+# A closed month: the accountant closes (chốt) and sends it for approval (pending, "Chờ duyệt"); the chief
+# accountant, a manager or the owner approves it (approved, "Đã duyệt"); then each person's commission is paid
+# (CommissionPayout, "Đã thanh toán"). Months closed before this workflow existed count as approved.
+PERIOD_STATUSES = ("pending", "approved")
+PERIOD_STATUS_LABELS = {"open": "Chưa chốt", "pending": "Chờ duyệt", "approved": "Đã duyệt", "paid": "Đã thanh toán",
+                        "partly_paid": "Đã trả một phần"}
+# How commission is paid: with the month's salary (payroll already has it), or apart (cash, bank transfer), in
+# which case the payroll gets an "advance" adjustment so it is not paid twice.
+PAYOUT_METHODS = ("salary", "cash", "bank_transfer")
+PAYOUT_METHOD_LABELS = {"salary": "Trả cùng lương tháng", "cash": "Tiền mặt", "bank_transfer": "Chuyển khoản"}
+
+
 class CommissionPeriod(Base):
     """A closed month for one branch: its commission lines are frozen and no longer follow rate changes."""
 
@@ -100,8 +115,69 @@ class CommissionPeriod(Base):
     line_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     closed_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     closed_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", server_default="pending")
+    approved_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    approval_note: Mapped[str | None] = mapped_column(String(500))
 
-    __table_args__ = (UniqueConstraint("branch_id", "month", name="uq_commission_periods_month"),)
+    __table_args__ = (
+        UniqueConstraint("branch_id", "month", name="uq_commission_periods_month"),
+        CheckConstraint("status IN ('pending', 'approved')", name="ck_commission_periods_status"),
+    )
+
+
+class CommissionAdjustment(Base):
+    """A correction to one person's commission in a month (plus or minus), with its reason. Only while the month
+    is open; a closed month is corrected by reopening it or by an adjustment in a later month."""
+
+    __tablename__ = "commission_adjustments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    branch_id: Mapped[str] = mapped_column(ForeignKey("branches.id"), nullable=False)
+    month: Mapped[str] = mapped_column(String(7), nullable=False)
+    employee_id: Mapped[str] = mapped_column(ForeignKey("employees.id"), nullable=False)
+    role: Mapped[str | None] = mapped_column(String(16))  # the role it corrects, if any
+    amount_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+
+    __table_args__ = (
+        CheckConstraint("amount_vnd <> 0", name="ck_commission_adjustments_amount"),
+        CheckConstraint("role IS NULL OR role IN " + ROLES_SQL, name="ck_commission_adjustments_role"),
+        Index("ix_commission_adjustments_month", "branch_id", "month"),
+    )
+
+
+class CommissionPayout(Base):
+    """Commission of an approved month paid to one person (all of it or a part). Cancelled payouts stay, marked."""
+
+    __tablename__ = "commission_payouts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    branch_id: Mapped[str] = mapped_column(ForeignKey("branches.id"), nullable=False)
+    period_id: Mapped[str] = mapped_column(ForeignKey("commission_periods.id"), nullable=False)
+    month: Mapped[str] = mapped_column(String(7), nullable=False)
+    employee_id: Mapped[str] = mapped_column(ForeignKey("employees.id"), nullable=False)
+    amount_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    method: Mapped[str] = mapped_column(String(16), nullable=False)
+    paid_on: Mapped[date] = mapped_column(Date, nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(100))
+    note: Mapped[str | None] = mapped_column(String(500))
+    payroll_adjustment_id: Mapped[str | None] = mapped_column(String(36))  # the "advance" put on the payroll
+    paid_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    voided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    voided_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    void_reason: Mapped[str | None] = mapped_column(String(500))
+
+    __table_args__ = (
+        CheckConstraint("amount_vnd > 0", name="ck_commission_payouts_amount"),
+        CheckConstraint("method IN ('salary', 'cash', 'bank_transfer')", name="ck_commission_payouts_method"),
+        Index("ix_commission_payouts_period", "period_id", "employee_id"),
+    )
 
 
 class CommissionLine(Base):

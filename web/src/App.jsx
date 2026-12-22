@@ -197,7 +197,7 @@ export default function App() {
           {canAttendance && tab('attendance', 'Chấm công')}
           {canLeave && tab('leave', 'Nghỉ phép')}
           {canReports && tab('reports', 'Báo cáo')}
-          {canCommission && tab('commission', 'Hoa hồng')}
+          {canCommission && tab('commission', seesAllCommission(me) ? 'Công & hoa hồng' : 'Hoa hồng')}
           {canPayroll && tab('payroll', 'Lương')}
           {canPayslips && tab('payslips', 'Phiếu lương')}
           {canSettings && tab('settings', 'Cấu hình')}
@@ -270,7 +270,7 @@ export default function App() {
         ) : page === 'payslips' ? (
           <MyPayslipsPage branch={branch} />
         ) : page === 'commission' ? (
-          <CommissionPage key={branch.id} me={me} branch={branch} initialMonth={route.params.month} />
+          <CommissionPage key={branch.id} me={me} branch={branch} initialMonth={route.params.month} initialTab={route.params.tab} />
         ) : page === 'customers' ? (
           <CustomersPage me={me} branch={branch} branches={branches} selectedId={route.id} />
         ) : page === 'inbox' ? (

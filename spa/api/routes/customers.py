@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Response, status
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import (
     CollaboratorIn,
+    ReferrerIn,
     CustomerActivityOut,
     CustomerIn,
     CustomerNoteIn,
@@ -167,4 +168,11 @@ def list_changes(customer_id: str, session: SessionDep, ctx: ContextDep) -> list
 def set_collaborator(customer_id: str, body: CollaboratorIn, session: SessionDep, ctx: ContextDep):
     """Put the CTV who brought the customer, by their code (CTV001), or remove it (code empty)."""
     customer = customers.set_collaborator(session, ctx, customer_id, body.code)
+    return customers.to_out(session, ctx, [customer])[0]
+
+
+@router.put("/{customer_id}/referrer", response_model=CustomerOut)
+def set_referrer(customer_id: str, body: ReferrerIn, session: SessionDep, ctx: ContextDep):
+    """Put the staff member who brought the customer (nhân viên giới thiệu), or remove them (employee_id empty)."""
+    customer = customers.set_referrer(session, ctx, customer_id, body.employee_id)
     return customers.to_out(session, ctx, [customer])[0]

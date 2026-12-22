@@ -1059,6 +1059,85 @@ def _refundable(session: Session, ctx: TenantContext, customer_id: str, plan_id:
     return max(0, paid - int(pending))
 
 
+def _booking_refundable(session: Session, booking: Booking, skip_request: str | None = None) -> int:
+    """What can still be given back for one service: what was paid for it (or else its price), less what was
+    already given back for it and refunds of it waiting for approval."""
+    by_kind = dict(session.execute(select(Payment.kind, func.coalesce(func.sum(Payment.amount_vnd), 0)).where(
+        Payment.booking_id == booking.id, Payment.voided_at.is_(None)).group_by(Payment.kind)).all())
+    paid = int(by_kind.get("payment", 0))
+    base = paid if paid > 0 else (booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd)
+    pending = session.execute(select(func.coalesce(func.sum(RefundRequest.amount_vnd), 0)).where(
+        RefundRequest.booking_id == booking.id, RefundRequest.status == "pending",
+        RefundRequest.id != (skip_request or ""))).scalar_one()
+    return max(0, base - int(by_kind.get("refund", 0)) - int(pending))
+
+
+def refund_options(session: Session, ctx: TenantContext, customer_id: str, branch_id: str | None = None) -> dict:
+    """What a customer can be refunded for, to choose from when asking for a refund: the account as a whole, each
+    plan or quote paid for, each service done (paid or charged), with the receipts behind them, what was already
+    given back and what is waiting for approval."""
+    if not _sees_refunds(session, ctx):
+        raise Forbidden("Your role cannot see refunds", code="permission_denied")
+    customer = _customer(session, ctx, customer_id)
+    total = _refundable(session, ctx, customer.id, None)
+    receipts = session.execute(select(Payment).where(
+        Payment.customer_id == customer.id, Payment.voided_at.is_(None)).order_by(Payment.received_at.desc())
+        .limit(300)).scalars().all()
+    if branch_id is not None:
+        receipts = [p for p in receipts if p.branch_id == branch_id]
+    pending = session.execute(select(RefundRequest).where(RefundRequest.customer_id == customer.id,
+                                                          RefundRequest.status == "pending")).scalars().all()
+
+    def receipt_out(p: Payment) -> dict:
+        return {"payment_id": p.id, "receipt_no": p.receipt_no, "kind": p.kind, "method": p.method,
+                "amount_vnd": p.amount_vnd, "received_at": p.received_at, "purpose": p.purpose}
+
+    options = []
+    plan_ids = {p.plan_id for p in receipts if p.plan_id}
+    plans = {p.id: p for p in session.execute(select(TreatmentPlan).where(
+        TreatmentPlan.id.in_(plan_ids))).scalars()} if plan_ids else {}
+    plan_paid = _plan_paid(session, list(plan_ids)) if plan_ids else {}
+    for plan_id, plan in plans.items():
+        own = [p for p in receipts if p.plan_id == plan_id]
+        waiting = sum(r.amount_vnd for r in pending if r.plan_id == plan_id)
+        options.append({"kind": "plan", "plan_id": plan_id, "booking_id": None,
+                        "label": f"Kế hoạch / báo giá: {plan.title}",
+                        "paid_vnd": sum(p.amount_vnd for p in own if p.kind == "payment"),
+                        "refunded_vnd": sum(p.amount_vnd for p in own if p.kind == "refund"),
+                        "pending_vnd": waiting,
+                        "refundable_vnd": min(total, max(0, plan_paid.get(plan_id, 0) - waiting)),
+                        "receipts": [receipt_out(p) for p in own]})
+    bookings = session.execute(select(Booking, Service.name).join(Service, Service.id == Booking.service_id).where(
+        Booking.customer_id == customer.id, Booking.status == "completed")
+        .order_by(Booking.start_at.desc()).limit(100)).all()
+    for b, service_name in bookings:
+        if branch_id is not None and b.branch_id != branch_id:
+            continue
+        own = [p for p in receipts if p.booking_id == b.id]
+        options.append({"kind": "booking", "plan_id": None, "booking_id": b.id,
+                        "label": f"{service_name} · {b.start_at.astimezone(timeutil.zone(_tz(session, b.branch_id))):%d/%m/%Y}",
+                        "charged_vnd": b.charged_vnd if b.charged_vnd is not None else b.price_vnd,
+                        "paid_vnd": sum(p.amount_vnd for p in own if p.kind == "payment"),
+                        "refunded_vnd": sum(p.amount_vnd for p in own if p.kind == "refund"),
+                        "pending_vnd": sum(r.amount_vnd for r in pending if r.booking_id == b.id),
+                        "refundable_vnd": min(total, _booking_refundable(session, b)),
+                        "receipts": [receipt_out(p) for p in own]})
+    loose = [p for p in receipts if not p.plan_id and not p.booking_id]
+    return {"customer_id": customer.id, "full_name": customer.full_name, "refundable_vnd": total,
+            "pending_vnd": sum(r.amount_vnd for r in pending),
+            "account": {"kind": "account", "plan_id": None, "booking_id": None,
+                        "label": "Tài khoản khách (tiền đặt cọc / trả trước chung)",
+                        "paid_vnd": sum(p.amount_vnd for p in loose if p.kind == "payment"),
+                        "refunded_vnd": sum(p.amount_vnd for p in loose if p.kind == "refund"),
+                        "refundable_vnd": total, "receipts": [receipt_out(p) for p in loose]},
+            "options": [o for o in options if o["refundable_vnd"] > 0 or o["refunded_vnd"] or o["pending_vnd"]]}
+
+
+def _tz(session: Session, branch_id: str) -> str:
+    branch = session.get(Branch, branch_id)
+    return branch.timezone if branch else "Asia/Ho_Chi_Minh"
+
+
 def request_refund(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, amount_vnd: int,
                    method: str, reason: str | None, plan_id: str | None = None,
                    reference: str | None = None, booking_id: str | None = None) -> RefundRequest:
@@ -1084,6 +1163,12 @@ def request_refund(session: Session, ctx: TenantContext, *, branch_id: str, cust
     if amount_vnd > refundable:
         raise Conflict("Cannot refund more than was paid", code="refund_exceeds_paid",
                        details={"paid_vnd": refundable})
+    if booking_id is not None:
+        # Partial or full, but not more than the service chosen: paid for it (or its price), less earlier refunds.
+        cap = _booking_refundable(session, booking)
+        if amount_vnd > cap:
+            raise Conflict("More than this service can be refunded", code="refund_exceeds_transaction",
+                           details={"refundable_vnd": cap})
     request = RefundRequest(organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer_id,
                             plan_id=plan_id, booking_id=booking_id, method=method, amount_vnd=amount_vnd,
                             reason=reason,

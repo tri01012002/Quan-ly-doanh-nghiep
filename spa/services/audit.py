@@ -31,6 +31,8 @@ from spa.models import (
     CategoryLead,
     Certification,
     ChannelAccount,
+    CommissionAdjustment,
+    CommissionPayout,
     CommissionPeriod,
     CommissionRule,
     ConfigChange,
@@ -89,6 +91,8 @@ TRACKED: dict[type, str] = {
     KnowledgeArticle: "knowledge",
     CommissionRule: "commission_rule",
     CommissionPeriod: "commission_month",
+    CommissionAdjustment: "commission_adjustment",
+    CommissionPayout: "commission_payout",
     ReportRecipient: "report_recipient",
     CallAccount: "call_account",
     CallAgent: "call_agent",
@@ -228,6 +232,11 @@ def _label(session: Session, obj) -> str:
     if isinstance(obj, CommissionPeriod):
         year, month = obj.month.split("-")
         return f"Hoa hồng tháng {month}/{year}"
+    if isinstance(obj, CommissionAdjustment | CommissionPayout):
+        year, month = obj.month.split("-")
+        employee = session.get(Employee, obj.employee_id)
+        what = "Điều chỉnh hoa hồng" if isinstance(obj, CommissionAdjustment) else "Chi hoa hồng"
+        return f"{what} tháng {month}/{year} · {employee.full_name if employee else '?'}"
     return getattr(obj, "name", None) or obj.id
 
 

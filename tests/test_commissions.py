@@ -154,14 +154,17 @@ def test_closing_a_month_freezes_it(world, clock):
 
     manager = w.ctx_for("manager")
     with pytest.raises(Forbidden):
-        commissions.reopen_month(w.session, manager, branch_id=w.branch_id, month=MONTH)
-    reopened = commissions.reopen_month(w.session, w.owner, branch_id=w.branch_id, month=MONTH)
+        commissions.reopen_month(w.session, manager, branch_id=w.branch_id, month=MONTH, reason="Sai tỷ lệ")
+    with pytest.raises(InvalidRequest) as err:  # a closed month is not reopened without saying why
+        commissions.reopen_month(w.session, w.owner, branch_id=w.branch_id, month=MONTH)
+    assert err.value.code == "reopen_reason_required"
+    reopened = commissions.reopen_month(w.session, w.owner, branch_id=w.branch_id, month=MONTH, reason="Sai tỷ lệ")
     assert reopened["status"] == "open" and reopened["total_vnd"] == 150_000  # now follows the new 30%
 
     log = [(c.entity_type, c.action) for c in w.session.execute(
         select(ConfigChange).where(ConfigChange.entity_type.like("commission%")).order_by(ConfigChange.id)).scalars()]
     assert log == [("commission_rule", "create"), ("commission_month", "create"),
-                   ("commission_rule", "update"), ("commission_month", "delete")]
+                   ("commission_rule", "update"), ("commission_month", "update"), ("commission_month", "delete")]
 
 
 def test_rate_validation_and_who_may_change_rates(world):

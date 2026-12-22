@@ -156,6 +156,60 @@ function CollaboratorCard({ me, customer, onSaved }) {
   )
 }
 
+/**
+ * Nhân viên giới thiệu (Excel KT-006, TC-KT-006): nhân viên của spa dẫn khách tới, khác CTV (mã CTV) và khác người
+ * tư vấn / thực hiện. Được hoa hồng "Giới thiệu" trên các dịch vụ của khách không ghi người giới thiệu riêng; một người
+ * vẫn có thể vừa giới thiệu vừa tư vấn trong cùng giao dịch.
+ */
+function ReferrerCard({ me, customer, onSaved }) {
+  const [staff, setStaff] = useState(null)
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const canSet = can(me, 'customers.collaborator')
+  const start = () => {
+    setValue(customer.referrer_employee_id || '')
+    api('/employees').then((list) => setStaff(list.filter((e) => e.is_active && e.department !== 'collaborator')))
+      .catch((err) => setError(errorText(err)))
+  }
+  const save = async (employeeId) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api(`/customers/${customer.id}/referrer`, { method: 'PUT', body: { employee_id: employeeId || null } })
+      setStaff(null)
+      onSaved()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card title="Nhân viên giới thiệu"
+          actions={canSet && !staff && (
+            <Button className="!py-0.5 text-xs" onClick={start}>{customer.referrer_employee_id ? 'Đổi' : 'Chọn nhân viên'}</Button>
+          )}>
+      {!staff && (customer.referrer_employee_id
+        ? <p className="text-sm"><span className="font-medium">{customer.referrer_name}</span>{customer.referrer_code ? ` · ${customer.referrer_code}` : ''}
+            <span className="block text-xs text-slate-500">Được hoa hồng “Giới thiệu” trên dịch vụ của khách (nếu giao dịch không ghi người giới thiệu khác).</span></p>
+        : <p className="text-sm text-slate-500">Chưa có nhân viên giới thiệu.</p>)}
+      {staff && (
+        <div className="flex flex-wrap items-center gap-2">
+          <select className={`${inputClass} w-72`} value={value} onChange={(e) => setValue(e.target.value)} aria-label="Nhân viên giới thiệu" autoFocus>
+            <option value="">Chọn nhân viên…</option>
+            {staff.map((e) => <option key={e.id} value={e.id}>{e.code ? `${e.code} · ` : ''}{e.full_name}</option>)}
+          </select>
+          <Button disabled={busy || !value} onClick={() => save(value)}>Lưu</Button>
+          {customer.referrer_employee_id && <Button variant="ghost" disabled={busy} onClick={() => save(null)}>Bỏ</Button>}
+          <Button variant="ghost" onClick={() => { setStaff(null); setError(null) }}>Thôi</Button>
+        </div>
+      )}
+      <ErrorBanner error={error} onClose={() => setError(null)} />
+    </Card>
+  )
+}
+
 const pick = (c) => ({
   full_name: c.full_name, phone: c.phone, email: c.email || '', gender: c.gender || '', date_of_birth: c.date_of_birth || '',
   source: c.source, interest: c.interest || '', lead_status: c.lead_status, tier: c.tier,
@@ -350,6 +404,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
       </Card>
 
       <CollaboratorCard me={me} customer={customer} onSaved={load} />
+      <ReferrerCard me={me} customer={customer} onSaved={load} />
       <RecordsCard me={me} customerId={customerId} />
       <QuotesCard me={me} customerId={customerId} />
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { can } from '../../lib/labels.js'
+import { can, DEPARTMENTS } from '../../lib/labels.js'
 import { todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
 import { Card, SectionHeader, Td, Th, useAction, useLoad } from './common.jsx'
@@ -15,9 +15,9 @@ export const STAFF_STATUSES = { probation: 'Thử việc', official: 'Chính th�
 export const BASES = { revenue: 'Doanh thu', margin: 'Doanh thu − chi phí' }
 const ROLE_KEYS = Object.keys(COMMISSION_ROLES)
 // Same as spa.services.commissions._scope_key.
-const key = (role, serviceId, employeeId, group = null, status = null) =>
-  `${role}:${serviceId || (group ? `g=${group}` : '*')}:${employeeId || '*'}${status ? `:${status}` : ''}`
-const ruleKey = (r) => key(r.role, r.service_id, r.employee_id, r.service_group, r.staff_status)
+const key = (role, serviceId, employeeId, group = null, status = null, department = null) =>
+  `${role}:${serviceId || (group ? `g=${group}` : '*')}:${employeeId || '*'}${status ? `:${status}` : ''}${department ? `:t=${department}` : ''}`
+const ruleKey = (r) => key(r.role, r.service_id, r.employee_id, r.service_group, r.staff_status, r.department)
 /** The version in force today for each scope, plus the next one if a change is already planned. */
 const byScope = (rules, today) => {
   const out = {}
@@ -109,12 +109,15 @@ export default function CommissionSection({ me, branch }) {
   const names = Object.fromEntries((data?.employees || []).map((e) => [e.id, e.full_name]))
   const services = Object.fromEntries((data?.services || []).map((s) => [s.id, s.name]))
   const personal = (data?.rules || []).filter((r) => r.employee_id && names[r.employee_id])
+  const byTitle = (data?.rules || []).filter((r) => r.department)
+    .sort((a, b) => (a.department + a.role + (a.effective_from || '')).localeCompare(b.department + b.role + (b.effective_from || '')))
+  const scopeText = (r) => (r.service_id ? services[r.service_id] || '—' : r.service_group ? `Nhóm ${r.service_group}` : 'Mọi dịch vụ')
 
   return (
     <>
       <SectionHeader
         title="Hoa hồng"
-        description="Năm vai trò được hoa hồng: tư vấn, thực hiện, giới thiệu (dẫn khách), phụ tá và cộng tác viên (theo mã CTV gắn trên khách). Người tham gia được ghi ở lịch hẹn (nút Nhân viên tham gia). Mỗi mức là % trên doanh thu hoặc trên doanh thu − chi phí (vật tư đã dùng và labo của dịch vụ), số tiền cố định, hoặc bậc thang theo tổng doanh thu tháng của người đó. Thứ tự ưu tiên: mức riêng của nhân viên, mức của dịch vụ, mức của nhóm dịch vụ, rồi mức mặc định; mức cho người thử việc / chính thức được ưu tiên hơn mức chung. Chưa đặt mức thì không tính hoa hồng (hệ thống không tự đặt tỷ lệ)."
+        description="Năm vai trò được hoa hồng: tư vấn, thực hiện, giới thiệu (dẫn khách), phụ tá và cộng tác viên (theo mã CTV gắn trên khách). Người tham gia được ghi ở lịch hẹn (nút Nhân viên tham gia). Mỗi mức là % trên doanh thu hoặc trên doanh thu − chi phí (vật tư đã dùng và labo của dịch vụ), số tiền cố định, hoặc bậc thang theo tổng doanh thu tháng của người đó. Thứ tự ưu tiên: mức riêng của nhân viên, mức của dịch vụ, mức của nhóm dịch vụ, rồi mức mặc định; ở mỗi mức, mức theo chức danh (bác sĩ, KTV, phụ tá…) được ưu tiên hơn mức chung, mức cho người thử việc / chính thức được ưu tiên hơn mức chung. Chưa đặt mức thì không tính hoa hồng (hệ thống không tự đặt tỷ lệ)."
       />
       <ErrorBanner error={error || action.error} onClose={() => action.setError(null)} />
       {!shared && (
@@ -175,6 +178,39 @@ export default function CommissionSection({ me, branch }) {
 
           <div>
             <div className="mb-2 flex items-center justify-between">
+              <div>
+                <h2 className="font-medium text-slate-900">Mức theo chức danh</h2>
+                <p className="text-xs text-slate-500">Chức danh lấy từ bộ phận trong hồ sơ nhân viên (Bác sĩ, KTV, Phụ tá…). Dùng chung mọi chi nhánh.</p>
+              </div>
+              {shared && <Button onClick={() => setEditing({ role: 'performer', service_id: null, service_group: null, employee_id: null, department: '' })}>
+                + Thêm mức theo chức danh
+              </Button>}
+            </div>
+            <Card className="overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="border-b border-slate-200 bg-slate-50">
+                  <tr><Th>Chức danh</Th><Th>Vai trò</Th><Th>Dịch vụ</Th><Th>Áp dụng cho</Th><Th>Hiệu lực từ</Th><Th className="text-right">Mức</Th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {byTitle.length === 0 && <tr><Td colSpan={6} className="text-slate-500">Chưa có mức theo chức danh: mọi chức danh tính theo mức chung ở bảng trên.</Td></tr>}
+                  {byTitle.map((r) => (
+                    <tr key={r.id} className={shared ? 'cursor-pointer hover:bg-slate-50' : ''}
+                        onClick={shared ? () => setEditing({ role: r.role, service_id: r.service_id, service_group: r.service_group, employee_id: null, staff_status: r.staff_status, department: r.department, locked: true }) : undefined}>
+                      <Td className="font-medium text-slate-900">{DEPARTMENTS[r.department] || r.department}</Td>
+                      <Td>{COMMISSION_ROLES[r.role]}</Td>
+                      <Td>{scopeText(r)}</Td>
+                      <Td>{r.staff_status ? STAFF_STATUSES[r.staff_status] : 'Mọi nhân viên'}</Td>
+                      <Td>{r.effective_from ? dmy(r.effective_from) : 'Từ đầu'}</Td>
+                      <Td className="text-right font-medium">{rateText(r)}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between">
               <h2 className="font-medium text-slate-900">Mức riêng từng nhân viên · {branch.name}</h2>
               {canEdit && <Button onClick={() => setEditing({ role: 'performer', service_id: null, service_group: null, employee_id: '' })}>
                 + Thêm mức riêng
@@ -222,17 +258,19 @@ const number = (text) => Number(String(text).trim().replace(',', '.'))
 
 function RateDialog({ value, employees, services, groups, scopes, onClose, onSaved }) {
   const personal = value.employee_id !== null // an employee's own rate: employee and service can be chosen
+  const byTitle = !personal && value.department !== undefined // a job title's rate: title, role and service chosen
   const scopeOf = (form) => ({
     serviceId: form.scope.startsWith('g=') ? null : form.scope || null,
     group: form.scope.startsWith('g=') ? form.scope.slice(2) : null,
   })
   const slotFor = (form) => {
     const { serviceId, group } = scopeOf(form)
-    return scopes[key(form.role, serviceId, personal ? form.employee_id || null : null, group, form.staff_status || null)]
+    return scopes[key(form.role, serviceId, personal ? form.employee_id || null : null, group, form.staff_status || null,
+      byTitle ? form.department || null : null)]
   }
   const [form, setForm] = useState(() => {
     const start = {
-      role: value.role, employee_id: value.employee_id || '', staff_status: value.staff_status || '',
+      role: value.role, employee_id: value.employee_id || '', staff_status: value.staff_status || '', department: value.department || '',
       scope: value.service_id || (value.service_group ? `g=${value.service_group}` : ''), effective_from: '',
     }
     const slot = slotFor(start)
@@ -252,10 +290,12 @@ function RateDialog({ value, employees, services, groups, scopes, onClose, onSav
 
   const save = () => run(async () => {
     if (personal && !form.employee_id) { setError('Chọn nhân viên'); return }
+    if (byTitle && !form.department) { setError('Chọn chức danh'); return }
     const { serviceId, group } = scopeOf(form)
     const body = {
       role: form.role, kind: form.kind, service_id: serviceId, service_group: group,
       employee_id: personal ? form.employee_id : null, staff_status: form.staff_status || null,
+      department: byTitle ? form.department : null,
       base: form.kind === 'fixed' ? 'revenue' : form.base,
       effective_from: form.effective_from || (rule?.effective_from ?? null),
     }
@@ -282,7 +322,7 @@ function RateDialog({ value, employees, services, groups, scopes, onClose, onSav
 
   const { serviceId, group } = scopeOf(form)
   const target = serviceId ? services.find((s) => s.id === serviceId)?.name : group ? `nhóm ${group}` : 'mặc định mọi dịch vụ'
-  const title = personal ? 'Mức hoa hồng riêng' : `${COMMISSION_ROLES[value.role]} · ${target}`
+  const title = personal ? 'Mức hoa hồng riêng' : byTitle ? 'Mức hoa hồng theo chức danh' : `${COMMISSION_ROLES[value.role]} · ${target}`
   return (
     <Modal title={title} onClose={onClose} footer={(
       <>
@@ -307,6 +347,28 @@ function RateDialog({ value, employees, services, groups, scopes, onClose, onSav
             </Field>
             <Field label="Dịch vụ">
               <select className={inputClass} value={form.scope} onChange={setScope('scope')} disabled={Boolean(value.employee_id)}>
+                <option value="">Mọi dịch vụ</option>
+                {groups.map((g) => <option key={g} value={`g=${g}`}>Nhóm {g}</option>)}
+                {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </Field>
+          </>
+        )}
+        {byTitle && (
+          <>
+            <Field label="Chức danh">
+              <select className={inputClass} value={form.department} onChange={setScope('department')} disabled={Boolean(value.locked)} aria-label="Chức danh">
+                <option value="">Chọn chức danh…</option>
+                {Object.entries(DEPARTMENTS).filter(([k]) => k !== 'collaborator').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </Field>
+            <Field label="Vai trò">
+              <select className={inputClass} value={form.role} onChange={setScope('role')} disabled={Boolean(value.locked)}>
+                {Object.entries(COMMISSION_ROLES).filter(([k]) => k !== 'collaborator').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </Field>
+            <Field label="Dịch vụ">
+              <select className={inputClass} value={form.scope} onChange={setScope('scope')} disabled={Boolean(value.locked)}>
                 <option value="">Mọi dịch vụ</option>
                 {groups.map((g) => <option key={g} value={`g=${g}`}>Nhóm {g}</option>)}
                 {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

@@ -5,6 +5,10 @@ import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
+import { PeriodLock } from '../cashier/PeriodLock.jsx'
+import ChangesSection from '../settings/ChangesSection.jsx'
+import History from '../commission/History.jsx'
+import { can } from '../../lib/labels.js'
 
 // Owner, managers and accountants of the whole company see it; owner and accountants run it (server checks the same).
 export const ACCOUNTING_ROLES = ['owner', 'manager', 'accountant']
@@ -23,7 +27,8 @@ const TAX_STATUS = {
   draft: ['Chưa lập', 'bg-slate-100 text-slate-700'], prepared: ['Đã lập, chờ kiểm tra', 'bg-amber-50 text-amber-800'],
   checked: ['Đã kiểm tra, chờ duyệt', 'bg-sky-50 text-sky-800'], approved: ['Đã duyệt, khóa số liệu', 'bg-emerald-50 text-emerald-700'],
 }
-const VIEWS = [['sync', 'Đồng bộ'], ['reconcile', 'Đối soát'], ['ledger', 'Sổ kế toán'], ['mapping', 'Ánh xạ trường'], ['tax', 'Khóa số liệu thuế']]
+const VIEWS = [['sync', 'Đồng bộ'], ['reconcile', 'Đối soát'], ['ledger', 'Sổ kế toán'], ['mapping', 'Ánh xạ trường'], ['tax', 'Khóa số liệu thuế'],
+  ['period', 'Khóa sổ kỳ'], ['changes', 'Lịch sử thao tác']]
 const money = (v) => (typeof v === 'number' ? vnd(v) : v ?? '—')
 
 export default function AccountingPage({ me, branch, view, entryId }) {
@@ -47,6 +52,23 @@ export default function AccountingPage({ me, branch, view, entryId }) {
         {conn && current === 'ledger' && <Ledger me={me} initial={entryId} />}
         {conn && current === 'mapping' && <Mapping conn={conn} onChanged={reloadConn} />}
         {current === 'tax' && <TaxLock me={me} branch={branch} />}
+        {current === 'period' && <>
+          {!can(me, 'books.lock') && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              Bạn đang ở chế độ chỉ xem. Khóa / mở khóa sổ cần quyền <b>Khóa sổ</b> (mặc định kế toán, kế toán trưởng, chủ spa); chủ spa cấp
+              tại Cài đặt → Phân quyền.
+            </p>
+          )}
+          <PeriodLock me={me} />
+        </>}
+        {current === 'changes' && (can(me, 'audit.view') ? <ChangesSection branch={branch} /> : <>
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            Toàn bộ nhật ký thao tác cần quyền <b>Xem lịch sử thao tác</b> (mặc định kế toán, kế toán trưởng, chủ spa); chủ spa cấp tại
+            Cài đặt → Phân quyền. Dưới đây là lịch sử thao tác kế toán trong phạm vi bạn quản lý: bảng công, ghi nhận dịch vụ, người tham gia, chốt / duyệt /
+            thanh toán / điều chỉnh hoa hồng, chính sách hoa hồng, CTV.
+          </p>
+          {can(me, 'reports.accounting') && <History branch={branch} />}
+        </>)}
       </div>
     </div>
   )

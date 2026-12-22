@@ -2,9 +2,10 @@
 
 For each employee of a branch and a month:
 
-- days and hours: check-ins (any day with a check-in is a worked day; hours only from closed check-in / check-out
-  pairs), approved leave (annual and personal leave are paid, sick leave is paid by social insurance, unpaid is not)
-  and the public holidays in the payroll settings (paid, Labour Code art. 112);
+- days: the timesheet (timesheet.py): check-ins (a day with a check-in is a worked day), approved leave (annual and
+  personal leave are paid, sick leave is paid by social insurance, unpaid is not), the public holidays in the payroll
+  settings (paid, Labour Code art. 112), and the days the accountant corrected by hand (half a day counts half);
+  hours only from closed check-in / check-out pairs;
 - salary: monthly pay x paid days / standard workdays (capped at a full month), or hourly rate x hours worked plus
   paid days off at ``hours_per_day``;
 - fixed allowances, commission (the month's commission statement), one-off bonuses / allowances;
@@ -44,7 +45,7 @@ from spa.models import (
     User,
 )
 from spa.models.payroll import ADJUSTMENT_KINDS, PAY_TYPES, TAX_MODES
-from spa.services import commissions, expenses, leave
+from spa.services import commissions, expenses, timesheet
 from spa.services.attendance import MAX_SESSION
 from spa.tenancy import TenantContext, load_branch
 
@@ -267,26 +268,32 @@ def _insurance(salary: int, settings: dict, rates: dict) -> dict:
 
 def _slip(employee: Employee, terms: dict, settings: dict, *, month_days: set[date], worked: set[date],
           worked_minutes: int, late_minutes: int, missing_checkout: int, leave_days: dict[date, str],
-          commission_vnd: int, adjustments: list[PayrollAdjustment]) -> dict:
+          commission_vnd: int, adjustments: list[PayrollAdjustment], half_days: set[date] = frozenset(),
+          holidays: set[date] | None = None) -> dict:
+    """``holidays``: the paid holidays from the timesheet (worked ones included); None: from the settings.
+    ``half_days``: worked days that count half (timesheet corrections)."""
     standard = settings["standard_workdays"]
     hired = employee.hired_on
-    holidays = {d for d in (date.fromisoformat(h) for h in settings["holidays"])
-                if d in month_days and (hired is None or d >= hired)}
+    if holidays is None:
+        holidays = {d for d in (date.fromisoformat(h) for h in settings["holidays"])
+                    if d in month_days and (hired is None or d >= hired)}
     paid_leave = {d for d, t in leave_days.items() if t in ("annual", "personal")}
     sick = {d for d, t in leave_days.items() if t == "sick"}
     unpaid = {d for d, t in leave_days.items() if t == "unpaid"}
-    holidays -= sick | unpaid
+    holidays = set(holidays) - sick - unpaid
     paid_days_set = worked | paid_leave | holidays
-    paid_days = len(paid_days_set)
+    # In half days, so that half a day stays exact; without half days this is 2 x the number of paid days.
+    paid_halves = 2 * len(paid_days_set) - len((half_days & worked) - paid_leave - holidays)
+    paid_days = paid_halves // 2 if paid_halves % 2 == 0 else paid_halves / 2
     warnings = []
     if terms.get("missing"):
         warnings.append("no_pay_terms")
 
     pay_type = terms["pay_type"]
     if pay_type == "monthly":
-        counted = min(paid_days, standard)
-        base_pay = terms["base_salary_vnd"] * counted // standard
-        if paid_days > standard:
+        counted = min(paid_halves, 2 * standard)
+        base_pay = terms["base_salary_vnd"] * counted // (2 * standard)
+        if paid_halves > 2 * standard:
             warnings.append("extra_days")
     elif pay_type == "hourly":
         off_paid = len((paid_leave | holidays) - worked)
@@ -331,7 +338,9 @@ def _slip(employee: Employee, terms: dict, settings: dict, *, month_days: set[da
         "employee_id": employee.id, "code": employee.code, "full_name": employee.full_name,
         "department": employee.department,
         "terms": {k: terms[k] for k in PAY_DEFAULTS},
-        "standard_days": standard, "worked_days": len(worked), "worked_minutes": worked_minutes,
+        "standard_days": standard,
+        "worked_days": len(worked) - len(half_days & worked) / 2 if half_days & worked else len(worked),
+        "worked_minutes": worked_minutes,
         "paid_leave_days": len(paid_leave), "holiday_days": len(holidays), "holidays_worked": len(worked & holidays),
         "sick_days": len(sick), "unpaid_days": len(unpaid), "paid_days": paid_days,
         "late_minutes": late_minutes, "missing_checkout": missing_checkout,
@@ -364,7 +373,6 @@ def _compute(session: Session, ctx: TenantContext, branch: Branch, month: str) -
     by_employee = defaultdict(list)
     for r in records:
         by_employee[r.employee_id].append(r)
-    leave_days = leave.approved_days(session, branch.id, first, last)
     adjustments = defaultdict(list)
     for a in session.execute(select(PayrollAdjustment).where(
             PayrollAdjustment.branch_id == branch.id, PayrollAdjustment.month == month)
@@ -376,26 +384,37 @@ def _compute(session: Session, ctx: TenantContext, branch: Branch, month: str) -
         .where(Employee.organization_id == ctx.organization_id, Employee.branch_id == branch.id)
         .order_by(Employee.full_name)
     ).all()
+    # Days come from the timesheet (check-ins, leave, holidays, corrections by hand): the payslip and the timesheet
+    # count the same days.
+    sheet = timesheet.days(session, ctx.organization_id, branch, first, last,
+                           [employee for employee, _ in rows if employee.department != "collaborator"])
     slips = []
     for employee, pay in rows:
         own = by_employee.get(employee.id, [])
-        has_data = own or employee.id in commission_by or employee.id in adjustments
+        sheet_days = sheet.get(employee.id, {})
+        has_data = own or employee.id in commission_by or employee.id in adjustments or \
+            any(e["source"] == "adjustment" for e in sheet_days.values())
         if not has_data and (not employee.is_active or employee.department == "collaborator"):
             continue
         if employee.hired_on and employee.hired_on > last and not has_data:
             continue
+        codes = {d: e["code"] for d, e in sheet_days.items() if e["code"]}
         slips.append(_slip(
             employee, _terms(pay, employee), settings, month_days=month_days,
-            worked={_local_day(r.check_in_at, branch.timezone) for r in own},
+            worked={d for d, c in codes.items() if c in ("work", "half")},
+            half_days={d for d, c in codes.items() if c == "half"},
+            holidays={d for d, c in codes.items() if c == "holiday"}
+            | {d for d, e in sheet_days.items() if e["holiday"] and e["code"] in ("work", "half")},
             worked_minutes=sum(int((r.check_out_at - r.check_in_at).total_seconds() // 60)
                                for r in own if r.check_out_at is not None),
             late_minutes=sum(r.late_minutes for r in own),
             missing_checkout=sum(1 for r in own if r.check_out_at is None and r.check_in_at + MAX_SESSION <= now),
-            leave_days=leave_days.get(employee.id, {}),
+            leave_days={d: c for d, c in codes.items() if c in timesheet.LEAVE_CODES},
             commission_vnd=commission_by.get(employee.id, 0),
             adjustments=adjustments.get(employee.id, []),
         ))
-    return slips, {"commission_status": commission["status"], "settings": settings}
+    return slips, {"commission_status": commission["status"], "commission_approval": commission.get("approval"),
+                   "settings": settings}
 
 
 def _totals(slips: list[dict]) -> dict:
@@ -414,11 +433,12 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
         slips = [json.loads(s.data_json) for s in session.execute(
             select(PayrollSlip).where(PayrollSlip.period_id == period.id)).scalars()]
         slips.sort(key=lambda s: s["full_name"])
-        commission_status = "closed"
+        commission_status, commission_approval = "closed", "approved"
         settings = _settings(session, ctx.organization_id)
     else:
         slips, meta = _compute(session, ctx, branch, month)
         commission_status, settings = meta["commission_status"], meta["settings"]
+        commission_approval = meta["commission_approval"]
     expense = session.get(Expense, period.expense_id) if period and period.expense_id else None
     if expense is not None and expense.voided_at is not None:
         expense = None
@@ -430,6 +450,7 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
         "closed_by": closer.full_name if closer else None,
         "month_over": timeutil.now() >= month_end,
         "commission_status": commission_status,
+        "commission_approval": commission_approval,
         "expense": {"id": expense.id, "voucher_no": expense.voucher_no, "amount_vnd": expense.amount_vnd}
         if expense else None,
         "expense_amount_vnd": _expense_amount(slips),
@@ -455,6 +476,8 @@ def close_month(session: Session, ctx: TenantContext, *, branch_id: str, month: 
     slips, meta = _compute(session, ctx, branch, month)
     if meta["commission_status"] != "closed":
         raise Conflict("Close this month's commission first", code="commission_not_closed")
+    if meta.get("commission_approval") != "approved":
+        raise Conflict("This month's commission is waiting for approval", code="commission_not_approved")
     missing = [s["full_name"] for s in slips if "no_pay_terms" in s["warnings"]]
     if missing:
         raise Conflict("Enter pay terms for every employee first", code="pay_terms_missing",

@@ -735,12 +735,13 @@ def set_people(session: Session, ctx: TenantContext, booking_id: str, *, assista
 def record_service(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str,
                    employee_id: str, service_id: str | None = None, done_at: datetime | None = None,
                    discount_vnd: int = 0, plan_item_id: str | None = None, note: str | None = None,
-                   idempotency_key: str | None = None) -> Booking:
+                   idempotency_key: str | None = None, staff: list[dict] | None = None) -> Booking:
     """Record a service already done, as a completed visit (Excel nghiệp vụ kế toán KT-003: the accountant
     records the service, its price and discount): permission "revenue.record". Nothing is scheduled, so no room
     or shift is checked; the time is now or earlier, in an open period. ``plan_item_id``: the line of the
-    customer's plan or quote that was done (its price and discount apply). The people who took part are then
-    recorded on the visit (PUT /bookings/{id}/staff) and earn their commission like any other visit."""
+    customer's plan or quote that was done (its price and discount apply). ``staff``: the people who took part
+    (tư vấn, thực hiện, giới thiệu, phụ tá, CTV), saved with the visit; they can be changed later
+    (PUT /bookings/{id}/staff) and earn their commission like any other visit."""
     _require_revenue(session, ctx)
     from spa.models import TreatmentPlan, TreatmentPlanItem  # noqa: PLC0415
     from spa.services import finance, inventory, periods  # noqa: PLC0415
@@ -776,10 +777,15 @@ def record_service(session: Session, ctx: TenantContext, *, branch_id: str, cust
         raise InvalidRequest("The discount is between 0 and the price", code="invalid_discount")
     periods.ensure_open(session, ctx.organization_id, done_at, branch.timezone, "recorded service")
     note = (note or "").strip()[:2000] or None
+    staff = [dict(s) for s in staff or []]
+    performers = [s.get("employee_id") for s in staff if s.get("role") == "performer"]
+    if performers and employee.id not in performers:
+        raise InvalidRequest("The person who did the service is one of the performers listed",
+                             code="performer_not_listed")
     key = idempotency_key or f"record:{new_id()}"
     fingerprint = _fingerprint(kind="record", branch_id=branch.id, customer_id=customer.id, service_id=service.id,
                                employee_id=employee.id, done_at=done_at.isoformat(), discount_vnd=discount_vnd,
-                               plan_item_id=plan_item_id)
+                               plan_item_id=plan_item_id, staff=staff)
     replay = _replay(session, ctx, key, fingerprint)
     if replay is not None:
         return replay
@@ -800,6 +806,8 @@ def record_service(session: Session, ctx: TenantContext, *, branch_id: str, cust
     customer_records.mark_status_from_booking(session, booking.customer_id, "customer")
     if plan_line is not None:
         finance.mark_done(session, ctx, *plan_line, booking_id=booking.id)
+    if staff:
+        commissions.apply_staff(session, ctx, booking, staff)
     from spa.services import audit  # noqa: PLC0415
 
     charged = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd

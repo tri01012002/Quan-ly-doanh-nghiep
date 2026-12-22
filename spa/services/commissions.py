@@ -48,7 +48,9 @@ from spa.models import (
     Booking,
     BookingStaff,
     Branch,
+    CommissionAdjustment,
     CommissionLine,
+    CommissionPayout,
     CommissionPeriod,
     CommissionRule,
     Customer,
@@ -62,11 +64,14 @@ from spa.models import (
     TreatmentPlanItem,
     User,
 )
+from spa.models.hr import DEPARTMENT_LABELS, DEPARTMENTS
 from spa.models.commission import (
     ALWAYS,
     BASE_LABELS,
     COMMISSION_ROLES,
     KIND_LABELS,
+    PAYOUT_METHOD_LABELS,
+    PERIOD_STATUS_LABELS,
     ROLE_LABELS,
     RULE_BASES,
     RULE_KINDS,
@@ -89,10 +94,12 @@ BASIS_LABELS = {"paid": "Khi khách trả tiền: trả bao nhiêu trích bấy 
 # --------------------------------------------------------------------------- rates
 
 def _scope_key(role: str, service_id: str | None, employee_id: str | None, group: str | None = None,
-               status: str | None = None) -> str:
+               status: str | None = None, department: str | None = None) -> str:
     service = service_id or (f"g={group}" if group else "*")
     key = f"{role}:{service}:{employee_id or '*'}"
-    return f"{key}:{status}" if status else key
+    if status:
+        key = f"{key}:{status}"
+    return f"{key}:t={department}" if department else key
 
 
 def _tiers(rule: CommissionRule) -> tuple[tuple[int, int], ...]:
@@ -103,6 +110,7 @@ def _rule_out(rule: CommissionRule) -> dict:
     return {
         "id": rule.id, "role": rule.role, "service_id": rule.service_id, "employee_id": rule.employee_id,
         "service_group": rule.service_group, "staff_status": rule.staff_status,
+        "department": rule.department, "department_label": DEPARTMENT_LABELS.get(rule.department) if rule.department else None,
         "kind": rule.kind, "percent": rule.rate_bp / 100 if rule.rate_bp is not None else None,
         "amount_vnd": rule.amount_vnd, "base": rule.base or "revenue",
         "tiers": [{"from_vnd": start, "percent": bp / 100} for start, bp in _tiers(rule)] or None,
@@ -225,14 +233,25 @@ def _parse_tiers(tiers: list[dict] | None) -> str:
 def set_rule(session: Session, ctx: TenantContext, *, role: str, kind: str, service_id: str | None = None,
              employee_id: str | None = None, percent: float | None = None, amount_vnd: int | None = None,
              effective_from: date | None = None, service_group: str | None = None, staff_status: str | None = None,
-             base: str = "revenue", tiers: list[dict] | None = None) -> dict:
+             base: str = "revenue", tiers: list[dict] | None = None, department: str | None = None) -> dict:
     """Create or replace the rate for one scope from a day on (``effective_from``; none: from always). An
     older version of the same scope keeps applying to services done before that day.
 
     The scope: a role, and a service or a commission group of services (none: every service), an employee (none:
-    everyone) and the staff status on the service day (probation, official; none: both). ``base``: the percent is
-    of the revenue, or of the revenue less the service's cost (``margin``)."""
+    everyone) or a job title (``department``: doctor, technician ...; none: every title), and the staff status on
+    the service day (probation, official; none: both). ``base``: the percent is of the revenue, or of the revenue
+    less the service's cost (``margin``)."""
     permissions.require(session, ctx, "commissions.configure")
+    return _put_rule(session, ctx, role=role, kind=kind, service_id=service_id, employee_id=employee_id,
+                     percent=percent, amount_vnd=amount_vnd, effective_from=effective_from, service_group=service_group,
+                     staff_status=staff_status, base=base, tiers=tiers, department=department)
+
+
+def _put_rule(session: Session, ctx: TenantContext, *, role: str, kind: str, service_id: str | None,
+              employee_id: str | None, percent: float | None, amount_vnd: int | None, effective_from: date | None,
+              service_group: str | None, staff_status: str | None, base: str, tiers: list[dict] | None,
+              department: str | None) -> dict:
+    """set_rule once the caller's permission is checked (also used by the CTV module for CTV rates)."""
     if role not in COMMISSION_ROLES:
         raise InvalidRequest("Unknown commission role", code="invalid_commission_role")
     if kind not in RULE_KINDS:
@@ -244,6 +263,10 @@ def set_rule(session: Session, ctx: TenantContext, *, role: str, kind: str, serv
     group = clean_group(service_group)
     if service_id is not None and group is not None:
         raise InvalidRequest("A rate is for one service or one group, not both", code="invalid_rate_scope")
+    if department is not None and department not in DEPARTMENTS:
+        raise InvalidRequest("Unknown job title", code="invalid_department")
+    if department is not None and employee_id is not None:
+        raise InvalidRequest("A rate is for one employee or one job title, not both", code="invalid_rate_scope")
     rate_bp, tiers_json = None, None
     if kind == "percent":
         rate_bp, amount_vnd = _percent_bp(percent), None
@@ -258,7 +281,7 @@ def set_rule(session: Session, ctx: TenantContext, *, role: str, kind: str, serv
         raise Forbidden("Only an owner or a manager of all branches can change shared rates",
                         code="branch_forbidden")
     branch_id = _check_refs(session, ctx, service_id, employee_id)
-    key = _scope_key(role, service_id, employee_id, group, staff_status)
+    key = _scope_key(role, service_id, employee_id, group, staff_status, department)
     day = effective_from or ALWAYS
     if effective_from is not None and effective_from.year < 2001:
         raise InvalidRequest("Effective day is too far back", code="invalid_effective_from")
@@ -268,7 +291,7 @@ def set_rule(session: Session, ctx: TenantContext, *, role: str, kind: str, serv
     if rule is None:
         rule = CommissionRule(organization_id=ctx.organization_id, role=role, service_id=service_id,
                               employee_id=employee_id, branch_id=branch_id, scope_key=key, effective_from=day,
-                              service_group=group, staff_status=staff_status)
+                              service_group=group, staff_status=staff_status, department=department)
         session.add(rule)
     rule.kind, rule.rate_bp, rule.amount_vnd, rule.tiers, rule.base = kind, rate_bp, amount_vnd, tiers_json, base
     rule.updated_at = timeutil.now()
@@ -278,8 +301,13 @@ def set_rule(session: Session, ctx: TenantContext, *, role: str, kind: str, serv
 
 def delete_rule(session: Session, ctx: TenantContext, rule_id: str) -> None:
     permissions.require(session, ctx, "commissions.configure")
+    _delete_rule(session, ctx, rule_id)
+
+
+def _delete_rule(session: Session, ctx: TenantContext, rule_id: str, role: str | None = None) -> None:
+    """delete_rule once the caller's permission is checked; ``role``: only a rate of that role."""
     rule = session.get(CommissionRule, rule_id)
-    if rule is None or rule.organization_id != ctx.organization_id:
+    if rule is None or rule.organization_id != ctx.organization_id or (role is not None and rule.role != role):
         raise NotFound("Commission rate not found")
     if rule.branch_id is None and ctx.branch_id is not None:
         raise Forbidden("Only an owner or a manager of all branches can change shared rates",
@@ -346,18 +374,23 @@ class RateBook:
         return None
 
     def find(self, role: str, service_id: str, employee_id: str, day: date | None = None,
-             group: str | None = None, status: str | None = None) -> Rate:
+             group: str | None = None, status: str | None = None, department: str | None = None) -> Rate:
         levels = [("employee_service", service_id, None, employee_id), ("employee", None, None, employee_id),
                   ("service", service_id, None, None)]
         if group:
             levels.append(("group", None, group, None))
         levels.append(("default", None, None, None))
         for scope, service, grp, employee in levels:
-            # A rate for the person's status that day (probation / official) before one for everyone.
-            for st in ((status, None) if status else (None,)):
-                rule = self._in_force(_scope_key(role, service, employee, grp, st), day)
-                if rule is not None:
-                    return Rate(scope, rule.kind, rule.rate_bp, rule.amount_vnd, rule.base or "revenue", _tiers(rule))
+            # At each level: a rate for the person's job title before one for every title (not for a rate of the
+            # person themselves), and for their status that day (probation / official) before one for everyone.
+            titles = (department, None) if department and employee is None else (None,)
+            for title in titles:
+                for st in ((status, None) if status else (None,)):
+                    rule = self._in_force(_scope_key(role, service, employee, grp, st, title), day)
+                    if rule is not None:
+                        name = ("title" if scope == "default" else f"title_{scope}") if title else scope
+                        return Rate(name, rule.kind, rule.rate_bp, rule.amount_vnd, rule.base or "revenue",
+                                    _tiers(rule))
         return Rate(None)
 
 
@@ -428,7 +461,8 @@ def _month_bookings(session: Session, branch: Branch, month: str) -> tuple[list[
 
 def earners(session: Session, bookings: list[Booking]) -> dict[str, dict[str, list[tuple[str, int]]]]:
     """booking id -> role -> [(employee id, share in basis points)]: the BookingStaff rows of a role, or else
-    the booking's single field for it (performer, assistant, seller) and the customer's CTV (collaborator)."""
+    the booking's single field for it (performer, assistant, seller), the customer's CTV (collaborator) and the
+    staff member who referred the customer (referrer)."""
     if not bookings:
         return {}
     ids = [b.id for b in bookings]
@@ -437,13 +471,18 @@ def earners(session: Session, bookings: list[Booking]) -> dict[str, dict[str, li
     staff: dict[str, dict[str, list[tuple[str, int]]]] = defaultdict(lambda: defaultdict(list))
     for r in rows:
         staff[r.booking_id][r.role].append((r.employee_id, r.share_bp))
-    ctv = dict(session.execute(select(Customer.id, Customer.collaborator_id).where(
-        Customer.id.in_({b.customer_id for b in bookings}), Customer.collaborator_id.is_not(None))).all())
+    ctv, referrer = {}, {}
+    for customer_id, collaborator_id, referrer_id in session.execute(
+            select(Customer.id, Customer.collaborator_id, Customer.referrer_employee_id).where(
+                Customer.id.in_({b.customer_id for b in bookings}),
+                Customer.collaborator_id.is_not(None) | Customer.referrer_employee_id.is_not(None))).all():
+        ctv[customer_id], referrer[customer_id] = collaborator_id, referrer_id
     out = {}
     for b in bookings:
         roles = {role: list(people) for role, people in staff.get(b.id, {}).items()}
         for role, employee_id in (("performer", b.employee_id), ("assistant", b.assistant_employee_id),
-                                  ("seller", b.sales_employee_id), ("collaborator", ctv.get(b.customer_id))):
+                                  ("seller", b.sales_employee_id), ("collaborator", ctv.get(b.customer_id)),
+                                  ("referrer", referrer.get(b.customer_id))):
             if role not in roles and employee_id:
                 roles[role] = [(employee_id, 10000)]
         out[b.id] = roles
@@ -476,17 +515,19 @@ def job_costs(session: Session, bookings: list[Booking]) -> dict[str, int]:
 
 
 def _booking_lines(book: RateBook, b: Booking, roles: dict[str, list[tuple[str, int]]], revenue: int, cost: int,
-                   day: date, group: str | None = None, probation: dict[str, date | None] | None = None) -> list[dict]:
+                   day: date, group: str | None = None, probation: dict[str, date | None] | None = None,
+                   titles: dict[str, str] | None = None) -> list[dict]:
     """Lines of one booking on its whole revenue: per role, per person, with their share. The base of each line is
     the revenue or the revenue less cost, as the rate says."""
     probation = probation or {}
+    titles = titles or {}
     lines = []
     for role in COMMISSION_ROLES:
         people = roles.get(role) or []
         if not people:
             continue
-        rates = [book.find(role, b.service_id, employee_id, day, group, status_on(probation.get(employee_id), day))
-                 for employee_id, _ in people]
+        rates = [book.find(role, b.service_id, employee_id, day, group, status_on(probation.get(employee_id), day),
+                           titles.get(employee_id)) for employee_id, _ in people]
         shares = [share for _, share in people]
         if len(set(rates)) == 1:  # one rate for everyone in the role: worked out once, then split
             base = rates[0].base_of(revenue, cost)
@@ -543,8 +584,10 @@ class _Facts:
         self.groups = dict(session.execute(select(Service.id, Service.commission_group).where(
             Service.id.in_(services))).all()) if services else {}
         employees = {e for roles in self.people.values() for people in roles.values() for e, _ in people}
-        self.probation = dict(session.execute(select(Employee.id, Employee.probation_until).where(
-            Employee.id.in_(employees))).all()) if employees else {}
+        staff = session.execute(select(Employee.id, Employee.probation_until, Employee.department).where(
+            Employee.id.in_(employees))).all() if employees else []
+        self.probation = {e_id: until for e_id, until, _ in staff}
+        self.titles = {e_id: dept for e_id, _, dept in staff}
         self.zones = {br.id: timeutil.zone(br.timezone) for br in session.execute(
             select(Branch).where(Branch.organization_id == organization_id)).scalars()}
 
@@ -553,7 +596,7 @@ class _Facts:
 
     def lines(self, b: Booking, revenue: int) -> list[dict]:
         return _booking_lines(self.book, b, self.people.get(b.id, {}), revenue, self.costs.get(b.id, 0), self.day(b),
-                              self.groups.get(b.service_id), self.probation)
+                              self.groups.get(b.service_id), self.probation, self.titles)
 
 
 def _refunds(session: Session, booking_ids: list[str], before=None, start=None) -> list[Payment]:
@@ -841,8 +884,18 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
     else:
         _, unresolved = _month_bookings(session, branch, month)
         lines = _month_lines(session, ctx.organization_id, branch, month)
+    all_lines = lines
     if employee_id is not None:
         lines = [l for l in lines if l["employee_id"] == employee_id]
+    adjustments = session.execute(select(CommissionAdjustment).where(
+        CommissionAdjustment.branch_id == branch_id, CommissionAdjustment.month == month)
+        .order_by(CommissionAdjustment.created_at)).scalars().all()
+    payouts = session.execute(select(CommissionPayout).where(
+        CommissionPayout.period_id == period.id).order_by(CommissionPayout.created_at)).scalars().all() \
+        if period is not None else []
+    if employee_id is not None:
+        adjustments = [a for a in adjustments if a.employee_id == employee_id]
+        payouts = [p for p in payouts if p.employee_id == employee_id]
 
     booking_ids = {l["booking_id"] for l in lines}
     details = {}
@@ -854,13 +907,30 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
         ).all():
             details[b.id] = {"start_at": b.start_at, "service_id": b.service_id, "service_name": service_name,
                              "customer_name": customer_name, "price_vnd": b.price_vnd}
+    # Who else took part in each service, with their part and commission: for whoever sees everyone's.
+    shown = all_lines if everyone else lines
+    people_ids = {l["employee_id"] for l in shown} | {a.employee_id for a in adjustments} | \
+        {p.employee_id for p in payouts}
     names = {e.id: e for e in session.execute(select(Employee).where(
-        Employee.id.in_({l["employee_id"] for l in lines}))).scalars()} if lines else {}
+        Employee.id.in_(people_ids))).scalars()} if people_ids else {}
+    participants: dict[str, dict[tuple[str, str], dict]] = defaultdict(dict)
+    if everyone:
+        for l in all_lines:
+            if l["booking_id"] not in booking_ids:
+                continue
+            e = names.get(l["employee_id"])
+            p = participants[l["booking_id"]].setdefault((l["employee_id"], l["role"]), {
+                "employee_id": l["employee_id"], "full_name": e.full_name if e else "?", "code": e.code if e else None,
+                "role": l["role"], "role_label": ROLE_LABELS[l["role"]],
+                "share_pct": (l.get("share_bp") or 10000) / 100, "commission_vnd": 0,
+                "percent": l["rate_bp"] / 100 if l["rate_bp"] is not None else None, "kind": l["kind"],
+                "amount_vnd": l["amount_vnd"]})
+            p["commission_vnd"] += l["commission_vnd"]
 
     totals: dict[str, dict] = defaultdict(lambda: {**{f"{r}_vnd": 0 for r in COMMISSION_ROLES},
                                                    "services": 0, "assisted": 0, "sold": 0, "referred": 0,
-                                                   "collaborated": 0, "adjustments_vnd": 0,
-                                                   "base_vnd": 0, "missing_rate": 0})
+                                                   "collaborated": 0, "adjustments_vnd": 0, "manual_vnd": 0,
+                                                   "base_vnd": 0, "missing_rate": 0, "paid_vnd": 0})
     counts = {"performer": "services", "assistant": "assisted", "seller": "sold", "referrer": "referred",
               "collaborator": "collaborated"}
     first, last = parse_month(month)
@@ -885,35 +955,93 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
                           "share_pct": (line.get("share_bp") or 10000) / 100,
                           "basis_label": BASE_LABELS.get(line.get("basis")) if line.get("basis") else None,
                           "kind_label": KIND_LABELS.get(line["kind"]) if line["kind"] else None,
-                          "percent": line["rate_bp"] / 100 if line["rate_bp"] is not None else None})
+                          "percent": line["rate_bp"] / 100 if line["rate_bp"] is not None else None,
+                          "participants": sorted(participants.get(line["booking_id"], {}).values(),
+                                                 key=lambda p: (COMMISSION_ROLES.index(p["role"]), p["full_name"]))})
     out_lines.sort(key=lambda l: (l.get("start_at") or datetime.min, l["role"]))
+    users = {u.id: u.full_name for u in session.execute(select(User).where(User.id.in_(
+        {a.created_by_user_id for a in adjustments} | {p.paid_by_user_id for p in payouts}
+        | {p.voided_by_user_id for p in payouts} - {None}))).scalars()} if adjustments or payouts else {}
+    out_adjustments = []
+    for a in adjustments:
+        totals[a.employee_id]["manual_vnd"] += a.amount_vnd
+        e = names.get(a.employee_id)
+        out_adjustments.append({"id": a.id, "employee_id": a.employee_id, "full_name": e.full_name if e else "?",
+                                "code": e.code if e else None, "role": a.role,
+                                "role_label": ROLE_LABELS.get(a.role) if a.role else None,
+                                "amount_vnd": a.amount_vnd, "reason": a.reason, "created_at": a.created_at,
+                                "created_by": users.get(a.created_by_user_id)})
+    out_payouts = []
+    for p in payouts:
+        if p.voided_at is None:
+            totals[p.employee_id]["paid_vnd"] += p.amount_vnd
+        e = names.get(p.employee_id)
+        out_payouts.append({"id": p.id, "employee_id": p.employee_id, "full_name": e.full_name if e else "?",
+                            "code": e.code if e else None, "amount_vnd": p.amount_vnd, "method": p.method,
+                            "method_label": PAYOUT_METHOD_LABELS[p.method], "paid_on": p.paid_on,
+                            "reference": p.reference, "note": p.note, "created_at": p.created_at,
+                            "paid_by": users.get(p.paid_by_user_id), "voided_at": p.voided_at,
+                            "voided_by": users.get(p.voided_by_user_id), "void_reason": p.void_reason})
     employees = []
     for emp_id, row in totals.items():
         employee = names.get(emp_id)
+        total = sum(row[f"{r}_vnd"] for r in COMMISSION_ROLES) + row["manual_vnd"]
+        state = _employee_state(period, total, row["paid_vnd"])
         employees.append({"employee_id": emp_id, "full_name": employee.full_name if employee else "?",
                           "department": employee.department if employee else None,
                           "code": employee.code if employee else None,
-                          **row, "total_vnd": sum(row[f"{r}_vnd"] for r in COMMISSION_ROLES)})
+                          **row, "total_vnd": total, "remaining_vnd": total - row["paid_vnd"],
+                          "state": state, "state_label": PERIOD_STATUS_LABELS[state]})
     employees.sort(key=lambda r: (-r["total_vnd"], r["full_name"]))
 
     closer = session.get(User, period.closed_by_user_id) if period and period.closed_by_user_id else None
+    approver = session.get(User, period.approved_by_user_id) if period and period.approved_by_user_id else None
     basis = session.get(Organization, ctx.organization_id).commission_basis
+    lines_total = sum(l["commission_vnd"] for l in lines)
+    manual_total = sum(a.amount_vnd for a in adjustments)
+    total = sum(r["total_vnd"] for r in employees)
+    approval = period.status if period else None
     return {
         "branch_id": branch_id,
         "month": month,
         "status": "closed" if period else "open",
+        # Chốt (closed, waiting for approval) -> Đã duyệt; each person's payouts -> Đã thanh toán.
+        "approval": approval,
+        "state": approval or "open",
+        "state_label": PERIOD_STATUS_LABELS[approval or "open"],
         "closed_at": period.closed_at if period else None,
         "closed_by": closer.full_name if closer else None,
+        "closed_by_user_id": period.closed_by_user_id if period else None,
+        "approved_at": period.approved_at if period else None,
+        "approved_by": approver.full_name if approver else None,
+        "approval_note": period.approval_note if period else None,
         "month_over": timeutil.now() >= month_end,
         "unresolved_bookings": unresolved,
-        "total_vnd": sum(r["total_vnd"] for r in employees),
+        "total_vnd": total,
+        "paid_vnd": sum(r["paid_vnd"] for r in employees),
         "employees": employees,
         "lines": out_lines,
+        "adjustments": out_adjustments,
+        "payouts": out_payouts,
+        # Every đồng of the total is in a line or an adjustment, and every line in someone's total.
+        "reconcile": {"lines_vnd": lines_total, "adjustments_vnd": manual_total, "employees_vnd": total,
+                      "ok": lines_total + manual_total == total},
         "role_labels": ROLE_LABELS,
         "basis": basis,
         "basis_label": BASIS_LABELS[basis],
         "status_labels": STATUS_LABELS,
+        "state_labels": PERIOD_STATUS_LABELS,
     }
+
+
+def _employee_state(period: CommissionPeriod | None, total: int, paid: int) -> str:
+    if period is None:
+        return "open"
+    if period.status == "pending":
+        return "pending"
+    if total > 0 and paid >= total:
+        return "paid"
+    return "partly_paid" if paid > 0 else "approved"
 
 
 def close_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str) -> dict:
@@ -930,9 +1058,12 @@ def close_month(session: Session, ctx: TenantContext, *, branch_id: str, month: 
         raise Conflict("Some bookings in this month are still open: mark them completed, no-show or cancelled first",
                        code="month_has_open_bookings", details={"count": unresolved})
     lines = _month_lines(session, ctx.organization_id, branch, month)
+    manual = session.execute(select(CommissionAdjustment.amount_vnd).where(
+        CommissionAdjustment.branch_id == branch_id, CommissionAdjustment.month == month)).scalars().all()
+    # Closed by the accountant (xác nhận): waits for the approval of the chief accountant, a manager or the owner.
     period = CommissionPeriod(organization_id=ctx.organization_id, branch_id=branch_id, month=month,
-                              total_vnd=sum(l["commission_vnd"] for l in lines), line_count=len(lines),
-                              closed_by_user_id=ctx.user_id, closed_at=timeutil.now())
+                              total_vnd=sum(l["commission_vnd"] for l in lines) + sum(manual), line_count=len(lines),
+                              closed_by_user_id=ctx.user_id, closed_at=timeutil.now(), status="pending")
     session.add(period)
     session.flush()
     session.add_all(CommissionLine(organization_id=ctx.organization_id, period_id=period.id, **line) for line in lines)
@@ -940,18 +1071,434 @@ def close_month(session: Session, ctx: TenantContext, *, branch_id: str, month: 
     return statement(session, ctx, branch_id=branch_id, month=month)
 
 
-def reopen_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str) -> dict:
-    """Owner only: unfreeze a month (e.g. a mistake found after closing). It is recalculated live."""
-    ctx.require("owner")
+def reopen_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str, reason: str | None = None) -> dict:
+    """Unfreeze a month (e.g. a mistake found after closing), saying why (permission "commissions.reopen": by
+    default the owner and the chief accountant); it is recalculated live. Not once some of it is paid (cancel the
+    payouts first) or its payroll is closed."""
+    permissions.require(session, ctx, "commissions.reopen")
+    load_branch(session, ctx, branch_id)
+    parse_month(month)
+    reason = (reason or "").strip()[:500]
+    if len(reason) < 3:
+        raise InvalidRequest("Say why the month is reopened", code="reopen_reason_required")
+    period = _period(session, branch_id, month)
+    if period is None:
+        raise Conflict("This month is not closed", code="commission_month_open")
+    _unfreeze(session, ctx, period, f"Mở lại hoa hồng tháng {month}", reason)
+    session.commit()
+    return statement(session, ctx, branch_id=branch_id, month=month)
+
+
+def _unfreeze(session: Session, ctx: TenantContext, period: CommissionPeriod, label: str, reason: str) -> None:
+    """Back to a live month (reopened, or sent back by the approver), logged with the reason."""
+    from spa.models import PayrollPeriod  # noqa: PLC0415
+    from spa.services import audit  # noqa: PLC0415
+
+    if session.execute(select(CommissionPayout.id).where(CommissionPayout.period_id == period.id,
+                                                         CommissionPayout.voided_at.is_(None))).first():
+        raise Conflict("Some of this month's commission is paid: cancel those payouts first", code="commission_paid")
+    if session.execute(select(PayrollPeriod.id).where(PayrollPeriod.branch_id == period.branch_id,
+                                                      PayrollPeriod.month == period.month)).first():
+        raise Conflict("This month's payroll is closed with this commission: reopen the payroll first",
+                       code="payroll_month_closed")
+    audit.note(session, ctx.organization_id, entity_type="commission_month", entity_id=period.id, label=label,
+               branch_id=period.branch_id, changes={"reason": [None, reason]})
+    session.execute(delete(CommissionPayout).where(CommissionPayout.period_id == period.id))
+    session.execute(delete(CommissionLine).where(CommissionLine.period_id == period.id))
+    session.delete(period)
+    session.flush()
+
+
+# --------------------------------------------------------------------------- approval, payment, adjustments
+
+def _closed(session: Session, ctx: TenantContext, branch_id: str, month: str) -> CommissionPeriod:
     load_branch(session, ctx, branch_id)
     parse_month(month)
     period = _period(session, branch_id, month)
     if period is None:
-        raise Conflict("This month is not closed", code="commission_month_open")
-    session.execute(delete(CommissionLine).where(CommissionLine.period_id == period.id))
-    session.delete(period)
+        raise Conflict("This month is not closed yet", code="commission_month_open", details={"month": month})
+    return period
+
+
+def approve_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str,
+                  note: str | None = None) -> dict:
+    """Duyệt the month the accountant closed (chốt): permission "commissions.approve" (chief accountant, manager,
+    owner). Not by whoever closed it, except the owner. Once approved, it can be paid."""
+    permissions.require(session, ctx, "commissions.approve")
+    period = _closed(session, ctx, branch_id, month)
+    if period.status != "pending":
+        raise Conflict("This month is already approved", code="commission_already_approved")
+    if period.closed_by_user_id == ctx.user_id and ctx.role != "owner":
+        raise Forbidden("The month is approved by someone other than who closed it", code="self_approval")
+    period.status = "approved"
+    period.approved_by_user_id = ctx.user_id
+    period.approved_at = timeutil.now()
+    period.approval_note = (note or "").strip()[:500] or None
     session.commit()
     return statement(session, ctx, branch_id=branch_id, month=month)
+
+
+def return_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str, reason: str | None) -> dict:
+    """The approver sends a closed month back to be checked again (it is live again), saying why."""
+    permissions.require(session, ctx, "commissions.approve")
+    period = _closed(session, ctx, branch_id, month)
+    if period.status != "pending":
+        raise Conflict("An approved month is reopened by the owner or the chief accountant",
+                       code="commission_already_approved")
+    reason = (reason or "").strip()[:500]
+    if len(reason) < 3:
+        raise InvalidRequest("Say what is to be checked again", code="return_reason_required")
+    _unfreeze(session, ctx, period, f"Trả lại hoa hồng tháng {month} để kiểm tra lại", reason)
+    session.commit()
+    return statement(session, ctx, branch_id=branch_id, month=month)
+
+
+def _owed(session: Session, period: CommissionPeriod, employee_id: str) -> tuple[int, int]:
+    """(commission of the closed month, already paid) for one person."""
+    lines = sum(session.execute(select(CommissionLine.commission_vnd).where(
+        CommissionLine.period_id == period.id, CommissionLine.employee_id == employee_id)).scalars().all())
+    manual = sum(session.execute(select(CommissionAdjustment.amount_vnd).where(
+        CommissionAdjustment.branch_id == period.branch_id, CommissionAdjustment.month == period.month,
+        CommissionAdjustment.employee_id == employee_id)).scalars().all())
+    paid = sum(session.execute(select(CommissionPayout.amount_vnd).where(
+        CommissionPayout.period_id == period.id, CommissionPayout.employee_id == employee_id,
+        CommissionPayout.voided_at.is_(None))).scalars().all())
+    return lines + manual, paid
+
+
+def record_payout(session: Session, ctx: TenantContext, *, branch_id: str, month: str, employee_id: str,
+                  amount_vnd: int, method: str, paid_on: date | None = None, reference: str | None = None,
+                  note: str | None = None) -> dict:
+    """Pay (part of) someone's commission of an approved month: permission "commissions.pay".
+
+    - ``salary``: paid with the month's payslip (its commission is in the payslip): once that payroll is closed.
+    - ``cash`` / ``bank_transfer``: paid apart; while the month's payroll is open it is put on the payroll as an
+      advance, so that the payslip, which carries the whole commission, does not pay it twice."""
+    from spa.models import PayrollAdjustment, PayrollPeriod  # noqa: PLC0415
+
+    permissions.require(session, ctx, "commissions.pay")
+    period = _closed(session, ctx, branch_id, month)
+    if period.status != "approved":
+        raise Conflict("The month's commission is paid once it is approved", code="commission_not_approved")
+    employee = session.get(Employee, employee_id)
+    if employee is None or employee.organization_id != ctx.organization_id:
+        raise NotFound("Employee not found", code="employee_not_found")
+    if method not in PAYOUT_METHOD_LABELS:
+        raise InvalidRequest("Unknown way of paying", code="invalid_payout_method")
+    total, paid = _owed(session, period, employee.id)
+    if not isinstance(amount_vnd, int) or amount_vnd <= 0:
+        raise InvalidRequest("The amount is above zero", code="invalid_amount")
+    if amount_vnd > total - paid:
+        raise InvalidRequest("More than what is left to pay", code="payout_exceeds_remaining",
+                             details={"remaining_vnd": max(0, total - paid)})
+    branch = session.get(Branch, branch_id)
+    today = timeutil.local_today(branch.timezone)
+    paid_on = paid_on or today
+    if paid_on > today:
+        raise InvalidRequest("A payment is recorded once it is made", code="paid_on_in_future")
+    payroll_closed = session.execute(select(PayrollPeriod.id).where(
+        PayrollPeriod.branch_id == branch_id, PayrollPeriod.month == month)).first() is not None
+    if method == "salary" and not payroll_closed:
+        raise Conflict("Paid with the payslip once the month's payroll is closed", code="payroll_not_closed")
+    if method != "salary" and payroll_closed:
+        raise Conflict("The closed payroll already paid this commission with the payslip: record it as paid "
+                       "with the salary", code="payroll_month_closed")
+    payout = CommissionPayout(organization_id=ctx.organization_id, branch_id=branch_id, period_id=period.id,
+                              month=month, employee_id=employee.id, amount_vnd=amount_vnd, method=method,
+                              paid_on=paid_on, reference=(reference or "").strip()[:100] or None,
+                              note=(note or "").strip()[:500] or None, paid_by_user_id=ctx.user_id,
+                              created_at=timeutil.now())
+    if method != "salary":
+        advance = PayrollAdjustment(organization_id=ctx.organization_id, branch_id=branch_id,
+                                    employee_id=employee.id, month=month, kind="advance", amount_vnd=amount_vnd,
+                                    note=f"Đã chi hoa hồng tháng {month} ({PAYOUT_METHOD_LABELS[method].lower()})",
+                                    created_by_user_id=ctx.user_id)
+        session.add(advance)
+        session.flush()
+        payout.payroll_adjustment_id = advance.id
+    session.add(payout)
+    session.commit()
+    return statement(session, ctx, branch_id=branch_id, month=month, employee_id=None)
+
+
+def void_payout(session: Session, ctx: TenantContext, payout_id: str, reason: str | None) -> dict:
+    """Cancel a payout recorded by mistake, saying why (it stays in the history)."""
+    from spa.models import PayrollAdjustment, PayrollPeriod  # noqa: PLC0415
+
+    permissions.require(session, ctx, "commissions.pay")
+    payout = session.get(CommissionPayout, payout_id)
+    if payout is None or payout.organization_id != ctx.organization_id:
+        raise NotFound("Payout not found", code="payout_not_found")
+    load_branch(session, ctx, payout.branch_id)
+    if payout.voided_at is not None:
+        raise Conflict("This payout is already cancelled", code="payout_voided")
+    reason = (reason or "").strip()[:300]
+    if len(reason) < 3:
+        raise InvalidRequest("Say why the payout is cancelled", code="void_reason_required")
+    if payout.payroll_adjustment_id:
+        if session.execute(select(PayrollPeriod.id).where(PayrollPeriod.branch_id == payout.branch_id,
+                                                          PayrollPeriod.month == payout.month)).first():
+            raise Conflict("The month's payroll is closed with this advance", code="payroll_month_closed")
+        advance = session.get(PayrollAdjustment, payout.payroll_adjustment_id)
+        if advance is not None:
+            session.delete(advance)
+    payout.voided_at = timeutil.now()
+    payout.voided_by_user_id = ctx.user_id
+    payout.void_reason = reason
+    session.commit()
+    return statement(session, ctx, branch_id=payout.branch_id, month=payout.month)
+
+
+def add_adjustment(session: Session, ctx: TenantContext, *, branch_id: str, month: str, employee_id: str,
+                   amount_vnd: int, reason: str | None, role: str | None = None) -> dict:
+    """A correction by hand to someone's commission of a month not closed yet (plus or minus), with the reason:
+    permission "commissions.adjust". A closed month is reopened first: closed figures are not changed freely."""
+    permissions.require(session, ctx, "commissions.adjust")
+    load_branch(session, ctx, branch_id)
+    parse_month(month)
+    if _period(session, branch_id, month) is not None:
+        raise Conflict("This month is closed: it is reopened, with a reason, before it is corrected",
+                       code="commission_month_closed", details={"month": month})
+    employee = session.get(Employee, employee_id)
+    if employee is None or employee.organization_id != ctx.organization_id:
+        raise NotFound("Employee not found", code="employee_not_found")
+    if role is not None and role not in COMMISSION_ROLES:
+        raise InvalidRequest("Unknown role", code="invalid_role")
+    if not isinstance(amount_vnd, int) or amount_vnd == 0 or abs(amount_vnd) > 10_000_000_000:
+        raise InvalidRequest("The amount is not zero", code="invalid_amount")
+    reason = (reason or "").strip()[:500]
+    if len(reason) < 3:
+        raise InvalidRequest("Say why the commission is corrected", code="adjustment_reason_required")
+    session.add(CommissionAdjustment(organization_id=ctx.organization_id, branch_id=branch_id, month=month,
+                                     employee_id=employee.id, role=role, amount_vnd=amount_vnd, reason=reason,
+                                     created_by_user_id=ctx.user_id, created_at=timeutil.now()))
+    session.commit()
+    return statement(session, ctx, branch_id=branch_id, month=month)
+
+
+def delete_adjustment(session: Session, ctx: TenantContext, adjustment_id: str) -> dict:
+    permissions.require(session, ctx, "commissions.adjust")
+    row = session.get(CommissionAdjustment, adjustment_id)
+    if row is None or row.organization_id != ctx.organization_id:
+        raise NotFound("Adjustment not found", code="adjustment_not_found")
+    load_branch(session, ctx, row.branch_id)
+    if _period(session, row.branch_id, row.month) is not None:
+        raise Conflict("This month is closed", code="commission_month_closed", details={"month": row.month})
+    branch_id, month = row.branch_id, row.month
+    session.delete(row)
+    session.commit()
+    return statement(session, ctx, branch_id=branch_id, month=month)
+
+
+# --------------------------------------------------------------------------- summary and reports
+
+def _require_everyone(session: Session, ctx: TenantContext) -> None:
+    if not sees_everyone(session, ctx):
+        permissions.require(session, ctx, "reports.accounting")
+
+
+def _revenue(line: dict) -> int:
+    """The revenue a line stands on: paid in the month (commission on payment) or charged."""
+    return line["paid_vnd"] if line.get("paid_vnd") is not None else (line.get("revenue_vnd") or 0)
+
+
+def summary(session: Session, ctx: TenantContext, *, branch_id: str, month: str, data: dict | None = None) -> dict:
+    """Bảng tổng hợp công và hoa hồng: per staff member, workdays (from the timesheet), services done, the revenue
+    of the services they took part in (each service once, however many roles they had), commission per role,
+    corrections, total, paid, left, and the state (chưa chốt, chờ duyệt, đã duyệt, đã thanh toán)."""
+    from spa.services import timesheet  # noqa: PLC0415
+
+    _require_everyone(session, ctx)
+    data = data or statement(session, ctx, branch_id=branch_id, month=month)
+    branch = session.get(Branch, branch_id)
+    first, last = parse_month(month)
+    staff = timesheet._employees(session, ctx.organization_id, branch.id)
+    days = timesheet.days(session, ctx.organization_id, branch, first, last, staff)
+    revenue: dict[str, dict[tuple, int]] = defaultdict(dict)
+    every: dict[tuple, int] = {}  # the whole branch: each service (and each refund of it) once, however many took part
+    performed: set[str] = set()
+    for l in data["lines"]:
+        key = (l["booking_id"], l.get("refund_payment_id"))
+        revenue[l["employee_id"]][key] = every[key] = _revenue(l)
+        if l["role"] == "performer" and not l.get("refund_payment_id"):
+            performed.add(l["booking_id"])
+    by_id = {r["employee_id"]: r for r in data["employees"]}
+    ids = list(by_id)
+    for e in staff:
+        if e.id not in by_id and (e.is_active or days.get(e.id)):
+            ids.append(e.id)
+    people = {e.id: e for e in session.execute(select(Employee).where(Employee.id.in_(ids))).scalars()} if ids else {}
+    rows = []
+    for emp_id in ids:
+        e, c = people.get(emp_id), by_id.get(emp_id, {})
+        work = timesheet.totals(days.get(emp_id, {})) if emp_id in days else None
+        state = c.get("state") or ("open" if data["state"] == "open" else data["state"] if data["state"] == "pending"
+                                   else "approved")
+        rows.append({
+            "employee_id": emp_id, "code": e.code if e else None, "full_name": e.full_name if e else "?",
+            "department": e.department if e else None, "job_title": e.job_title if e else None,
+            "workdays": work["paid_units"] if work else None,
+            "worked_units": work["worked_units"] if work else None,
+            "services": c.get("services", 0),
+            "revenue_vnd": sum(revenue.get(emp_id, {}).values()),
+            "seller_vnd": c.get("seller_vnd", 0), "performer_vnd": c.get("performer_vnd", 0),
+            "assistant_vnd": c.get("assistant_vnd", 0), "referrer_vnd": c.get("referrer_vnd", 0),
+            "collaborator_vnd": c.get("collaborator_vnd", 0), "manual_vnd": c.get("manual_vnd", 0),
+            "total_vnd": c.get("total_vnd", 0), "paid_vnd": c.get("paid_vnd", 0),
+            "remaining_vnd": c.get("remaining_vnd", 0), "missing_rate": c.get("missing_rate", 0),
+            "state": state, "state_label": PERIOD_STATUS_LABELS[state],
+        })
+    rows.sort(key=lambda r: (r["department"] == "collaborator", -r["total_vnd"], r["full_name"]))
+    keys = ("workdays", "services", "revenue_vnd", "seller_vnd", "performer_vnd", "assistant_vnd", "referrer_vnd",
+            "collaborator_vnd", "manual_vnd", "total_vnd", "paid_vnd", "remaining_vnd")
+    return {
+        "branch_id": branch_id, "month": month, "state": data["state"], "state_label": data["state_label"],
+        "status": data["status"], "closed_by": data["closed_by"], "closed_at": data["closed_at"],
+        "approved_by": data["approved_by"], "approved_at": data["approved_at"], "month_over": data["month_over"],
+        "unresolved_bookings": data["unresolved_bookings"], "reconcile": data["reconcile"],
+        "basis_label": data["basis_label"],
+        "rows": rows,
+        # Revenue and services: the branch's, each service once (adding up the rows would count a service once per
+        # person who took part in it). The other columns add up.
+        "totals": {**{k: sum(r[k] or 0 for r in rows) for k in keys},
+                   "revenue_vnd": sum(every.values()), "services": len(performed)},
+        "can": {"close": permissions.has(session, ctx, "commissions.close"),
+                "approve": permissions.has(session, ctx, "commissions.approve"),
+                "pay": permissions.has(session, ctx, "commissions.pay"),
+                "adjust": permissions.has(session, ctx, "commissions.adjust"),
+                "reopen": permissions.has(session, ctx, "commissions.reopen"),
+                "export": permissions.has(session, ctx, "reports.export")},
+    }
+
+
+def by_service(session: Session, ctx: TenantContext, *, branch_id: str, month: str, data: dict | None = None) -> dict:
+    """Commission per service: how many done, their revenue (each service once), commission per role."""
+    _require_everyone(session, ctx)
+    data = data or statement(session, ctx, branch_id=branch_id, month=month)
+    rows: dict[str, dict] = {}
+    seen: dict[str, dict[tuple, int]] = defaultdict(dict)
+    for l in data["lines"]:
+        key = l.get("service_id") or "?"
+        row = rows.setdefault(key, {"service_id": l.get("service_id"), "service_name": l.get("service_name") or "?",
+                                    "bookings": set(), "revenue_vnd": 0, "total_vnd": 0,
+                                    **{f"{r}_vnd": 0 for r in COMMISSION_ROLES}})
+        if not l["earlier"]:
+            row["bookings"].add(l["booking_id"])
+        seen[key][(l["booking_id"], l.get("refund_payment_id"))] = _revenue(l)
+        row[f"{l['role']}_vnd"] += l["commission_vnd"]
+        row["total_vnd"] += l["commission_vnd"]
+    out = []
+    for key, row in rows.items():
+        out.append({**row, "bookings": len(row["bookings"]), "revenue_vnd": sum(seen[key].values())})
+    out.sort(key=lambda r: (-r["total_vnd"], r["service_name"]))
+    return {"branch_id": branch_id, "month": month, "rows": out,
+            "total_vnd": sum(r["total_vnd"] for r in out), "revenue_vnd": sum(r["revenue_vnd"] for r in out)}
+
+
+def by_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str, months: int = 6) -> dict:
+    """The commission of the months up to ``month``: total, paid, left, state."""
+    _require_everyone(session, ctx)
+    first, _ = parse_month(month)
+    year, mon = first.year, first.month
+    out = []
+    for _ in range(max(1, min(months, 12))):
+        key = f"{year:04d}-{mon:02d}"
+        data = statement(session, ctx, branch_id=branch_id, month=key)
+        out.append({"month": key, "total_vnd": data["total_vnd"], "paid_vnd": data["paid_vnd"],
+                    "remaining_vnd": data["total_vnd"] - data["paid_vnd"], "state": data["state"],
+                    "state_label": data["state_label"], "people": len(data["employees"]),
+                    "lines": len(data["lines"])})
+        mon -= 1
+        if mon == 0:
+            year, mon = year - 1, 12
+    return {"branch_id": branch_id, "month": month, "rows": out}
+
+
+def export_xlsx(session: Session, ctx: TenantContext, *, branch_id: str, month: str) -> bytes:
+    """The month in Excel, for accounting and paying: the summary, every allocation (who, which service, role,
+    part, base, rate, formula, commission), per service, the timesheet totals, corrections and payouts."""
+    from spa.models.hr import DEPARTMENT_LABELS  # noqa: PLC0415
+    from spa.services import timesheet, xlsx  # noqa: PLC0415
+
+    _require_everyone(session, ctx)
+    permissions.require(session, ctx, "reports.export")
+    data = statement(session, ctx, branch_id=branch_id, month=month)
+    total = summary(session, ctx, branch_id=branch_id, month=month, data=data)
+    services = by_service(session, ctx, branch_id=branch_id, month=month, data=data)
+    branch = session.get(Branch, branch_id)
+    year, mon = month.split("-")
+    head = f"{branch.name} · tháng {mon}/{year} · {data['state_label']} · {data['basis_label']}"
+
+    def dept(d):
+        return DEPARTMENT_LABELS.get(d, d) if d else ""
+
+    def formula(l):
+        if l["kind"] == "fixed":
+            return f"{l['amount_vnd']:,}đ × {l['share_pct']:g}%".replace(",", ".")
+        if l["percent"] is None:
+            return "Chưa có tỷ lệ"
+        return f"{l['base_vnd']:,}đ × {l['percent']:g}%".replace(",", ".")
+
+    first, last = parse_month(month)
+    sheet = timesheet.sheet(session, ctx, branch_id=branch_id, start_day=first, end_day=last) \
+        if permissions.has(session, ctx, "reports.accounting") or permissions.has(session, ctx, "timesheet.manage") \
+        else {"employees": []}
+    return xlsx.workbook([
+        {"name": "Tổng hợp", "title": f"Bảng tổng hợp công và hoa hồng · {head}",
+         "header": ["Mã NV", "Họ tên", "Bộ phận", "Tổng số công", "Tổng dịch vụ thực hiện", "Doanh thu liên quan",
+                    "Hoa hồng tư vấn", "Hoa hồng thực hiện", "Hoa hồng phụ tá", "Hoa hồng giới thiệu", "Hoa hồng CTV",
+                    "Điều chỉnh", "Tổng hoa hồng", "Đã chi", "Còn lại", "Trạng thái"],
+         "widths": [10, 26, 14, 12, 12, 16, 14, 14, 14, 14, 14, 12, 14, 14, 14, 16],
+         "rows": [[r["code"], r["full_name"], dept(r["department"]), r["workdays"], r["services"], r["revenue_vnd"],
+                   r["seller_vnd"], r["performer_vnd"], r["assistant_vnd"], r["referrer_vnd"], r["collaborator_vnd"],
+                   r["manual_vnd"], r["total_vnd"], r["paid_vnd"], r["remaining_vnd"], r["state_label"]]
+                  for r in total["rows"]]
+         + [["", "Tổng cộng", "", total["totals"]["workdays"], total["totals"]["services"],
+             total["totals"]["revenue_vnd"], total["totals"]["seller_vnd"], total["totals"]["performer_vnd"],
+             total["totals"]["assistant_vnd"], total["totals"]["referrer_vnd"], total["totals"]["collaborator_vnd"],
+             total["totals"]["manual_vnd"], total["totals"]["total_vnd"], total["totals"]["paid_vnd"],
+             total["totals"]["remaining_vnd"], ""]]},
+        {"name": "Phân bổ chi tiết", "title": f"Phân bổ hoa hồng theo từng dịch vụ · {head}",
+         "header": ["Ngày", "Khách hàng", "Dịch vụ", "Mã NV", "Nhân viên", "Vai trò", "Phần chia (%)",
+                    "Doanh thu dịch vụ", "Doanh thu đã thu (tháng)", "Giá vốn", "Cơ sở tính", "Tỷ lệ (%)",
+                    "Cách tính", "Công thức", "Hoa hồng", "Tháng trước / hoàn tiền", "Cùng tham gia"],
+         "widths": [16, 22, 24, 10, 22, 12, 10, 14, 14, 12, 14, 10, 16, 22, 14, 12, 50],
+         "rows": [[l.get("start_at"), l.get("customer_name"), l.get("service_name"), l["employee_code"],
+                   l["employee_name"], l["role_label"], l["share_pct"], l["revenue_vnd"], l["paid_vnd"],
+                   l["cost_vnd"], l["base_vnd"], l["percent"], l["kind_label"], formula(l), l["commission_vnd"],
+                   l["earlier"],
+                   "; ".join(f"{p['full_name']} – {p['role_label']} {p['share_pct']:g}%: "
+                             f"{p['commission_vnd']:,}đ".replace(",", ".") for p in l.get("participants", []))]
+                  for l in data["lines"]]},
+        {"name": "Theo dịch vụ", "title": f"Hoa hồng theo dịch vụ · {head}",
+         "header": ["Dịch vụ", "Số lượt", "Doanh thu", "Tư vấn", "Thực hiện", "Phụ tá", "Giới thiệu", "CTV",
+                    "Tổng hoa hồng"],
+         "widths": [30, 10, 16, 14, 14, 14, 14, 14, 16],
+         "rows": [[r["service_name"], r["bookings"], r["revenue_vnd"], r["seller_vnd"], r["performer_vnd"],
+                   r["assistant_vnd"], r["referrer_vnd"], r["collaborator_vnd"], r["total_vnd"]]
+                  for r in services["rows"]]},
+        {"name": "Bảng công", "title": f"Bảng công · {head}",
+         "header": ["Mã NV", "Họ tên", "Bộ phận", "Đi làm (công)", "Nghỉ phép có lương", "Nghỉ lễ", "Nghỉ ốm",
+                    "Nghỉ không lương", "Vắng", "Tổng công tính lương", "Ngày có ca", "Đi muộn (phút)",
+                    "Thiếu giờ ra", "Ngày sửa tay"],
+         "widths": [10, 26, 14, 12, 12, 10, 10, 12, 10, 14, 10, 12, 10, 10],
+         "rows": [[e["code"], e["full_name"], dept(e["department"]), e["totals"]["worked_units"],
+                   e["totals"]["paid_leave_days"], e["totals"]["holiday_days"], e["totals"]["sick_days"],
+                   e["totals"]["unpaid_days"], e["totals"]["absent_days"], e["totals"]["paid_units"],
+                   e["totals"]["shift_days"], e["totals"]["late_minutes"], e["totals"]["missing_checkout"],
+                   e["totals"]["adjusted_days"]] for e in sheet["employees"]]},
+        {"name": "Điều chỉnh", "title": f"Điều chỉnh hoa hồng · {head}",
+         "header": ["Ngày", "Mã NV", "Nhân viên", "Vai trò", "Số tiền", "Lý do", "Người điều chỉnh"],
+         "widths": [16, 10, 24, 12, 14, 40, 20],
+         "rows": [[a["created_at"], a["code"], a["full_name"], a["role_label"], a["amount_vnd"], a["reason"],
+                   a["created_by"]] for a in data["adjustments"]]},
+        {"name": "Thanh toán", "title": f"Lịch sử chi hoa hồng · {head}",
+         "header": ["Ngày chi", "Mã NV", "Nhân viên", "Số tiền", "Hình thức", "Chứng từ", "Ghi chú", "Người chi",
+                    "Đã hủy", "Lý do hủy"],
+         "widths": [12, 10, 24, 14, 14, 16, 30, 20, 16, 30],
+         "rows": [[p["paid_on"], p["code"], p["full_name"], p["amount_vnd"], p["method_label"], p["reference"],
+                   p["note"], p["paid_by"], p["voided_at"], p["void_reason"]] for p in data["payouts"]]},
+    ])
 
 
 # --------------------------------------------------------------------------- who took part in a service
@@ -998,6 +1545,13 @@ def set_booking_staff(session: Session, ctx: TenantContext, booking_id: str, sta
     if booking.status in ("cancelled", "expired", "no_show"):
         raise Conflict("Nobody earns on a service that did not happen", code="booking_not_done")
     ensure_month_open(session, booking)
+    after = apply_staff(session, ctx, booking, staff)
+    session.commit()
+    return after
+
+
+def apply_staff(session: Session, ctx: TenantContext, booking: Booking, staff: list[dict]) -> dict:
+    """Check and write who took part in a booking (see set_booking_staff), logged; the caller commits."""
     grouped: dict[str, list[tuple[str, float]]] = defaultdict(list)
     for item in staff:
         role, employee_id = item.get("role"), item.get("employee_id")
@@ -1041,5 +1595,4 @@ def set_booking_staff(session: Session, ctx: TenantContext, booking_id: str, sta
     audit.note(session, ctx.organization_id, entity_type="booking_staff", entity_id=booking.id,
                label=f"Nhân viên tham gia lịch {booking.start_at:%d/%m/%Y}", branch_id=booking.branch_id,
                changes={"staff": [text(before), text(after)]})
-    session.commit()
     return after
