@@ -85,18 +85,22 @@ def _chat(session: Session, organization_id: str, prefix: str) -> str:
     return f'<script src="{html.escape(prefix)}/public/webchat/widget.js" data-widget="{html.escape(key)}" async></script>' if key else ""
 
 
+def policy(session: Session, org: Organization, lang: str, name: str) -> tuple[str, str]:
+    """Title and text of the policy approved in Marketing > Nội dung (channel "Chính sách"). Without one, only what the system
+    really does with the form's data: a wording for the law is the spa's lawyer's to write, not this program's."""
+    item = next((c for wanted in (lang, "vi") for c in session.execute(select(SiteArticle).where(
+        SiteArticle.organization_id == org.id, SiteArticle.language == wanted, SiteArticle.published_version.is_not(None),
+        SiteArticle.channel == POLICY_CHANNEL).order_by(SiteArticle.published_at.desc())).scalars()), None)
+    return (item.published_title, item.published_body) if item else (FOOTER["vi"][0], DEFAULT_POLICY.format(name=name))
+
+
 def render_policy(session: Session, organization_id: str, language: str) -> str:
-    """The policy approved in Marketing > Nội dung (channel "Chính sách"). Without one, only what the system really does with
-    the form's data: a wording for the law is the spa's lawyer's to write, not this program's."""
     org = session.get(Organization, organization_id)
     if org is None or org.status != "active":
         raise NotFound("Unknown site")
     lang = language if language in T else "vi"
     e = html.escape
-    item = next((c for wanted in (lang, "vi") for c in session.execute(select(SiteArticle).where(
-        SiteArticle.organization_id == org.id, SiteArticle.language == wanted, SiteArticle.published_version.is_not(None),
-        SiteArticle.channel == POLICY_CHANNEL).order_by(SiteArticle.published_at.desc())).scalars()), None)
-    title, body = (item.published_title, item.published_body) if item else (FOOTER["vi"][0], DEFAULT_POLICY.format(name=org.name))
+    title, body = policy(session, org, lang, org.name)
     text = "".join(f"<p>{e(p)}</p>" for p in body.split("\n") if p.strip())
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)} · {e(org.name)}</title><link rel="stylesheet" href="/site/assets/site.css"></head><body>

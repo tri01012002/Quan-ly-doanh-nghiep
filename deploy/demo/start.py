@@ -1,4 +1,4 @@
-"""Runs the demo in one container: fresh made-up data, the server and the background jobs.
+"""Runs the demo in one container: fresh made-up data, the CRM (8000), the clinic's website (8001) and the jobs.
 
 The sample shifts and bookings only cover a few days around the day they were made, so by default the data is made
 again on the first start of each day, and at 03:00 the container ends (Docker starts it again) to do that.
@@ -44,6 +44,8 @@ def main() -> int:
     today = demo_day()
     running = [
         subprocess.Popen([sys.executable, "-m", "uvicorn", "demo_app:app", "--host", "0.0.0.0", "--port", "8000",
+                          "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]),
+        subprocess.Popen([sys.executable, "-m", "uvicorn", "spa.website:app", "--host", "0.0.0.0", "--port", "8001",
                           "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]),
         subprocess.Popen([sys.executable, "-m", "spa.jobs", "--interval", "20"], stdout=subprocess.DEVNULL),
     ]

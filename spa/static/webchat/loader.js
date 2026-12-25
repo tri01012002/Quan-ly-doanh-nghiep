@@ -1,6 +1,6 @@
 // Spa web chat loader. Add to the website (before </body>):
 //   <script src="https://<api-domain>/api/v1/public/webchat/widget.js" data-widget="wc_..." async></script>
-// Optional: data-position="left". The site can open the chat from its own button with window.SpaWebchat.open().
+// Optional: data-position="left", data-launcher="none". The site can open the chat from its own button with window.SpaWebchat.open().
 // The chat itself runs in an iframe on the API's domain; this script only draws the launcher button.
 (function () {
   'use strict'
@@ -13,6 +13,7 @@
   var ORIGIN = src.origin
   var BASE = src.href.replace(/widget\.js(\?.*)?$/, '')
   var SIDE = script.getAttribute('data-position') === 'left' ? 'left' : 'right'
+  var HIDDEN = script.getAttribute('data-launcher') === 'none'  // the site opens the chat from its own button
   var mobile = window.matchMedia('(max-width: 480px)')
 
   function css(node, styles) { for (var k in styles) node.style.setProperty(k, styles[k]); return node }
@@ -67,14 +68,14 @@
   function layout() {
     if (mobile.matches) {
       css(panel, { top: '0', bottom: '0', left: '0', right: '0', width: '100%', height: '100%', 'border-radius': '0' })
-      launcher.style.display = isOpen || !ready ? 'none' : 'flex'
+      launcher.style.display = HIDDEN ? 'none' : isOpen || !ready ? 'none' : 'flex'
     } else {
       css(panel, {
         top: 'auto', bottom: '90px', width: '370px', height: 'min(600px, calc(100vh - 110px))', 'border-radius': '16px',
       })
       panel.style.setProperty(SIDE, '20px')
       panel.style.setProperty(SIDE === 'right' ? 'left' : 'right', 'auto')
-      launcher.style.display = ready ? 'flex' : 'none'
+      launcher.style.display = HIDDEN ? 'none' : ready ? 'flex' : 'none'
     }
   }
 

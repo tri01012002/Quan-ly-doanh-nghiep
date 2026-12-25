@@ -21,13 +21,15 @@ services:
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?chay demo.ps1 truoc}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?chay demo.ps1 truoc}
       DEMO_RESET_NIGHTLY: ${DEMO_RESET_NIGHTLY:-true}
-    ports: ["127.0.0.1:${DEMO_PORT:-8000}:8000"]   # chỉ máy này; bên ngoài vào qua Cloudflare
+    ports:   # chỉ máy này; bên ngoài vào qua Cloudflare
+      - "127.0.0.1:${DEMO_PORT:-8000}:8000"   # CRM
+      - "127.0.0.1:${WEB_PORT:-8001}:8001"    # website Danama
     volumes:
       - storage:/app/storage
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; [u.urlopen(f'http://127.0.0.1:{p}/health', timeout=2) for p in (8000, 8001)]"]
       interval: 15s
       timeout: 6s
       retries: 4
@@ -52,6 +54,14 @@ services:
     profiles: [temp]
     restart: unless-stopped
     command: tunnel --no-autoupdate --url http://crm:8000
+    depends_on: [crm]
+    logging: *log
+
+  tunnel-temp-web:
+    image: cloudflare/cloudflared:latest
+    profiles: [temp]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://crm:8001
     depends_on: [crm]
     logging: *log
 

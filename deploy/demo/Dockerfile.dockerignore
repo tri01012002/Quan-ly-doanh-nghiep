@@ -6,6 +6,8 @@
 !spa
 !scripts
 !web/dist
+!websites/danama
+!websites/shared
 !deploy/demo/start.py
 !deploy/demo/demo_app.py
 **/__pycache__

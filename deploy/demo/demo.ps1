@@ -1,4 +1,4 @@
-﻿# Chạy demo CRM 24/7 trên laptop Windows (cần Docker Desktop). Mở PowerShell tại thư mục deploy\demo:
+﻿# Chạy demo website Danama và CRM 24/7 trên laptop Windows (cần Docker Desktop). Mở PowerShell tại thư mục deploy\demo:
 #   powershell -ExecutionPolicy Bypass -File .\demo.ps1            cài hoặc bật
 #   powershell -ExecutionPolicy Bypass -File .\demo.ps1 link       xem link, mật khẩu, trạng thái
 #   powershell -ExecutionPolicy Bypass -File .\demo.ps1 reset      tạo lại dữ liệu demo
@@ -35,24 +35,27 @@ function Read-Settings {
 }
 function Test-Docker { & cmd /c "docker info >nul 2>&1"; return $LASTEXITCODE -eq 0 }
 
+function Get-TempLink([string]$Service) {
+    foreach ($i in 1..20) {
+        $log = (& cmd /c "docker compose --profile temp logs --no-color $Service 2>&1") -join "`n"
+        $found = [regex]::Matches($log, 'https://[a-z0-9-]+\.trycloudflare\.com')
+        if ($found.Count) { return $found[$found.Count - 1].Value }
+        Start-Sleep -Seconds 3
+    }
+}
+
 function Show-Link {
     $s = Read-Settings
     if ($s.Count -eq 0) { Stop-With 'Chưa cài. Chạy demo.ps1 trước.' }
     & docker compose --profile domain --profile temp ps
-    $link = $s['DEMO_LINK']
-    if (-not $s['TUNNEL_TOKEN']) {
-        $link = $null
-        foreach ($i in 1..20) {
-            $log = (& cmd /c "docker compose --profile temp logs --no-color tunnel-temp 2>&1") -join "`n"
-            $found = [regex]::Matches($log, 'https://[a-z0-9-]+\.trycloudflare\.com')
-            if ($found.Count) { $link = $found[$found.Count - 1].Value; break }
-            Start-Sleep -Seconds 3
-        }
-    }
+    if ($s['TUNNEL_TOKEN']) { $link = $s['DEMO_LINK']; $web = $s['WEB_LINK'] }
+    else { $link = Get-TempLink 'tunnel-temp'; $web = Get-TempLink 'tunnel-temp-web' }
+    $webPort = if ($s['WEB_PORT']) { $s['WEB_PORT'] } else { '8001' }
     Write-Host ''
-    if ($link) { Write-Host "  Link cho ban điều hành : $link" -ForegroundColor Green }
-    else { Write-Host '  Chưa lấy được link. Đợi 1 phút rồi chạy: demo.ps1 link' -ForegroundColor Yellow }
-    Write-Host "  Trên laptop này        : http://localhost:$($s['DEMO_PORT'])"
+    if ($web) { Write-Host "  Website Danama         : $web" -ForegroundColor Green }
+    if ($link) { Write-Host "  CRM quản lý            : $link" -ForegroundColor Green }
+    if (-not ($link -and $web)) { Write-Host '  Còn thiếu link. Đợi 1 phút rồi chạy: demo.ps1 link' -ForegroundColor Yellow }
+    Write-Host "  Trên laptop này        : website http://localhost:$webPort , CRM http://localhost:$($s['DEMO_PORT'])"
     Write-Host '  Tài khoản chủ          : owner@spa.demo'
     Write-Host "  Mật khẩu (mọi vai trò) : $($s['DEMO_PASSWORD'])"
     Write-Host ''
@@ -78,10 +81,14 @@ if (-not (Test-Path $EnvFile)) {
     Write-Host 'Có tên miền trên Cloudflare thì dán mã tunnel (xem HUONG_DAN_WINDOWS.md). Chưa có thì nhấn Enter để dùng link tạm.'
     $token = (Read-Host 'Mã tunnel').Trim()
     $link = ''
-    if ($token) { $link = (Read-Host 'Địa chỉ đã đặt, ví dụ https://crm.tenmien.vn').Trim() }
+    $web = ''
+    if ($token) {
+        $web = (Read-Host 'Địa chỉ website đã đặt, ví dụ https://tenmien.vn').Trim()
+        $link = (Read-Host 'Địa chỉ CRM đã đặt, ví dụ https://crm.tenmien.vn').Trim()
+    }
     $lines = @(
         "SECRET_KEY=$(New-Key)", "DATA_ENCRYPTION_KEYS=$(New-Key)", "BACKUP_ENCRYPTION_KEY=$(New-Key)",
-        "DEMO_PASSWORD=$(New-Password)", 'DEMO_PORT=8000', 'DEMO_RESET_NIGHTLY=true', "TUNNEL_TOKEN=$token", "DEMO_LINK=$link")
+        "DEMO_PASSWORD=$(New-Password)", 'DEMO_PORT=8000', 'DEMO_RESET_NIGHTLY=true', "TUNNEL_TOKEN=$token", "DEMO_LINK=$link", 'WEB_PORT=8001', "WEB_LINK=$web")
     # Không BOM: Docker đọc .env sẽ hiểu sai dòng đầu nếu có.
     [IO.File]::WriteAllLines($EnvFile, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
 }

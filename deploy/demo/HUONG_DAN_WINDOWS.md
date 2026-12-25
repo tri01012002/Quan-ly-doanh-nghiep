@@ -1,4 +1,7 @@
-# Chạy demo CRM 24/7 trên laptop Windows
+# Chạy demo website Danama và CRM 24/7 trên laptop Windows
+
+Một lần cài chạy cả hai, mỗi bên một link: **website Danama** cho khách xem và đặt lịch, **CRM** cho nhân viên. Khách đặt trên
+website thì lịch và thông tin vào CRM ngay.
 
 Bản này chỉ có **dữ liệu giả**. Không nhập thông tin khách thật: mã đăng nhập app khách hiện ngay trên màn hình, và dữ liệu
 được làm mới mỗi đêm. Chạy thật thì dùng máy chủ thuê và `docker-compose.prod.yml`.
@@ -28,7 +31,9 @@ Link cố định, làm trước khi cài:
    hướng dẫn của Cloudflare. Chờ đến khi Cloudflare báo Active.
 2. Vào phần **Tunnels** (thuộc Zero Trust / Networks) → tạo tunnel loại **Cloudflared**, đặt tên `danama-demo`.
 3. Ở bước cài đặt, chọn Docker và chép **chuỗi dài sau `--token`**. Không cần chạy lệnh đó. Giữ kín chuỗi này.
-4. Thêm **Public hostname**: subdomain `crm`, chọn tên miền; Service: loại **HTTP**, địa chỉ **`crm:8000`**.
+4. Thêm 2 **Public hostname**, Service đều chọn loại **HTTP**:
+   - Website: để trống subdomain (hoặc `www`), chọn tên miền, địa chỉ **`crm:8001`**.
+   - CRM: subdomain `crm`, địa chỉ **`crm:8000`**.
 
 Tên các mục trên trang Cloudflare có thể thay đổi đôi chút.
 
@@ -41,11 +46,13 @@ powershell -ExecutionPolicy Bypass -File .\demo.ps1
 ```
 
 Script hỏi mã tunnel (Enter nếu dùng link tạm) và hỏi có tắt chế độ ngủ khi cắm sạc không. Lần đầu mất khoảng 5–10 phút.
-Xong, màn hình hiện **link, tài khoản và mật khẩu**. Mật khẩu được tạo riêng cho máy này, dùng chung cho mọi vai trò.
+Xong, màn hình hiện **link website, link CRM, tài khoản và mật khẩu**. Website không cần đăng nhập. Mật khẩu được tạo riêng cho máy này, dùng chung cho mọi vai trò.
 
 ## 4. Kiểm tra trước khi gửi ban điều hành
 
-1. Mở link bằng điện thoại dùng 4G, đăng nhập `owner@spa.demo`.
+1. Mở link CRM bằng điện thoại dùng 4G, đăng nhập `owner@spa.demo`.
+   Mở link website, chọn Tẩy trắng răng, ngày mai, một giờ trống, gửi form. Trong CRM: **Lịch hẹn** có lịch mới (kênh Web),
+   **Marketing → Form trên web** có thông tin khách.
 2. Khởi động lại laptop, đăng nhập Windows, đợi 3 phút, mở lại link. Link tạm sẽ đổi: xem link mới bằng lệnh `link`.
 
 ## 5. Hằng ngày
@@ -62,7 +69,7 @@ Xong, màn hình hiện **link, tài khoản và mật khẩu**. Mật khẩu đ
 - Sau khi Windows cập nhật và khởi động lại, **phải đăng nhập Windows** thì Docker mới chạy. Vào Windows Update → Active hours
   để máy không tự khởi động lại trong giờ xem.
 - Đổi mật khẩu: sửa `DEMO_PASSWORD` trong `.env`, chạy lại `demo.ps1`, rồi `demo.ps1 reset`.
-- Chuyển từ link tạm sang link cố định: chạy `demo.ps1 stop`, điền `TUNNEL_TOKEN` và `DEMO_LINK` trong `.env`, chạy lại `demo.ps1`.
+- Chuyển từ link tạm sang link cố định: chạy `demo.ps1 stop`, điền `TUNNEL_TOKEN`, `DEMO_LINK`, `WEB_LINK` trong `.env`, chạy lại `demo.ps1`.
 - Tệp `.env` chứa khóa và mật khẩu: không gửi cho ai.
 
 ## 6. Khi có lỗi
@@ -72,5 +79,5 @@ Xong, màn hình hiện **link, tài khoản và mật khẩu**. Mật khẩu đ
 | "Docker Desktop chưa chạy" | Mở Docker Desktop, đợi báo Running, chạy lại |
 | Docker báo thiếu WSL hoặc ảo hóa | Chạy `wsl --install` trong PowerShell quyền quản trị, khởi động lại; bật Virtualization trong BIOS |
 | Link báo lỗi 502 hoặc 1033 | Đợi 2 phút (đang khởi động), rồi chạy lệnh `link`; vẫn lỗi thì chạy lại `demo.ps1` |
-| Cổng 8000 đã dùng | Đổi `DEMO_PORT=8010` trong `.env`, chạy lại |
+| Cổng 8000 đã dùng | Đổi `DEMO_PORT=8010` trong `.env`, chạy lại (website: `WEB_PORT`) |
 | Đăng nhập báo khóa | Sai mật khẩu 5 lần: đợi 15 phút |

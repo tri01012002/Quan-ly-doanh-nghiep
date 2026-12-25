@@ -92,6 +92,10 @@ class Settings(BaseSettings):
     FEEDBACK_DELAY_HOURS: int = Field(default=2, ge=0, le=48)
     FEEDBACK_VALID_DAYS: int = Field(default=14, ge=1, le=60)
 
+    # A clinic's own website (spa/website.py): which one this server shows, and its branch when the name is not enough.
+    WEBSITE: str = "danama"
+    WEBSITE_BRANCH_ID: str = ""
+
     # Attendance: minutes of tolerance before a check-in counts as late
     ATTENDANCE_GRACE_MINUTES: int = Field(default=5, ge=0, le=60)
 
