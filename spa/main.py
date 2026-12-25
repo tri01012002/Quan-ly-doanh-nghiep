@@ -19,12 +19,14 @@ from spa.api.routes import (
     operations,
     calendar,
     calls,
+    care,
     customer_app,
     catalog,
     channels,
     commissions,
     customers,
     daily_report,
+    dashboard,
     devices,
     employees,
     feedback,
@@ -36,12 +38,14 @@ from spa.api.routes import (
     inbox,
     knowledge,
     leave,
+    marketing,
     records,
     payroll,
     workspace,
     crm,
     reports,
     schedule,
+    security,
     webchat,
     work,
 )
@@ -95,7 +99,7 @@ def create_app() -> FastAPI:
     for module in (auth, calendar, catalog, employees, customers, schedule, bookings, reports, channels, inbox, knowledge,
                    webchat, audit, commissions, daily_report, calls, devices, leave, feedback, finance,
                    stock, profit, invoices, recalls, customer_app, work, payroll, workspace, crm, records,
-                   business_models, accounting, operations):
+                   business_models, accounting, dashboard, care, marketing, security, operations):
         app.include_router(module.router, prefix=settings.API_PREFIX)
     # Time clocks call /iclock/* at the server root (their firmware fixes the path).
     app.include_router(devices.iclock_router)
@@ -103,7 +107,8 @@ def create_app() -> FastAPI:
     app.include_router(feedback.page_router)
     # The invoice lookup printed on every e-invoice: /tra-cuu/<code>.
     app.include_router(invoices.page_router)
-    # The spa's public web page and contact form: /site/<organization>.
+    # Landing pages with a registration form: /l/<address>. The spa's public web page: /site/<organization>.
+    app.include_router(marketing.page_router)
     app.include_router(operations.page_router)
     if not production and WEB_DIST.joinpath("index.html").is_file():
         # Trying it out on one machine: the built web app from this same server, no Node.js and no proxy needed.

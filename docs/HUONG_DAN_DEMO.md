@@ -319,7 +319,7 @@ nước ngoài thì chuyển nhân viên.
 
 **4. Tự động hóa** – Cấu hình → **Tự động hóa**: tắt "Nhắc lịch hẹn", ghi lý do, bật lại; xem nhật ký; **Quy tắc** chia khách theo ngôn ngữ.
 
-**5. Nội dung nhiều cấp duyệt** – Marketing → Nội dung → "Lấy cao răng định kỳ" đang chờ duyệt cấp 2. Chủ spa **Duyệt cấp 2**, bấm **Xuất bản**
+**5. Nội dung nhiều cấp duyệt** – Marketing → Bài trên web → "Lấy cao răng định kỳ" đang chờ duyệt cấp 2. Chủ spa **Duyệt cấp 2**, bấm **Xuất bản**
 thì bị chặn vì là nội dung y tế; đăng nhập `bacsi@spa.demo` → Marketing → **Duyệt chuyên môn**, rồi chủ spa mới đăng được.
 
 **6. Trợ lý nội bộ** – hỏi "Quy định đổi ca của nhân viên" (trả lời bản đang hiệu lực, có nguồn), "Báo cáo doanh thu hôm nay". Đăng nhập

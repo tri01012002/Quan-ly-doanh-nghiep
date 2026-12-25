@@ -10,8 +10,9 @@
 {$SPA_DOMAIN} {
 	encode zstd gzip
 
-	# API, customer pages (public web page, feedback, invoice lookup, web chat frame): they set their own security headers.
-	@api path /api/* /f/* /tra-cuu/* /site /site/* /health
+	# API, customer pages (public web page, landing pages, feedback, invoice lookup, web chat frame): they set their own
+	# security headers.
+	@api path /api/* /f/* /l/* /tra-cuu/* /site /site/* /health
 	handle @api {
 		reverse_proxy api:8000
 	}

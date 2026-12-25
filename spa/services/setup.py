@@ -103,6 +103,13 @@ def _clean_phone(value: str | None) -> str | None:
     return value
 
 
+def _clean_email(value: str | None) -> str | None:
+    value = _clean(value, 254)
+    if value and ("@" not in value or " " in value):
+        raise InvalidRequest("Invalid email", code="invalid_email")
+    return value
+
+
 def _clean_name(value: str) -> str:
     value = _clean(value, 200)
     if not value:
@@ -151,14 +158,13 @@ def _check_unique_branch(session: Session, organization_id: str, *, name: str | 
 
 
 def create_branch(session: Session, ctx: TenantContext, *, name: str, timezone: str, address: str | None, phone: str | None,
-                  business_models: list[str] | None = None, brand: str | None = None,
-                  opening_hours: dict | None = None) -> Branch:
+                  business_models: list[str] | None = None, opening_hours: dict | None = None) -> Branch:
     ctx.require("owner")
     name, address = _clean_name(name), _clean(address, 500)
     _check_unique_branch(session, ctx.organization_id, name=name, address=address)
     branch = _new_branch(session, ctx.organization_id, name, timezone,
                          address=address, phone=_clean_phone(phone))
-    branch.brand, branch.opening_hours = _clean(brand, 200), hours.clean(opening_hours)
+    branch.opening_hours = hours.clean(opening_hours)
     if business_models is not None:
         business_models_service.set_branch_models(session, ctx, branch, business_models)
     session.commit()
@@ -192,8 +198,6 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
         branch.name = new_name
     if "address" in fields:
         branch.address = new_address
-    if "brand" in fields:
-        branch.brand = _clean(fields["brand"], 200)
     if "opening_hours" in fields:
         branch.opening_hours = hours.clean(fields["opening_hours"])
     if "phone" in fields:
@@ -203,6 +207,14 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
         if url and not url.startswith("https://"):
             raise InvalidRequest("The Google review link must start with https://", code="invalid_review_url")
         branch.google_review_url = url
+    if "email" in fields:
+        branch.email = _clean_email(fields["email"])
+    if "company_id" in fields:
+        if fields["company_id"] is not None:
+            from spa.services import companies  # noqa: PLC0415
+
+            companies.get(session, ctx, fields["company_id"])
+        branch.company_id = fields["company_id"]
     if fields.get("timezone") is not None and fields["timezone"] != branch.timezone:
         ctx.require("owner")
         try:

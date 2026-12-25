@@ -63,6 +63,19 @@ export function zonedIso(day, minutes, tz) {
   return `${day}T${hhmm(minutes)}:00${offset}`
 }
 
+/** <input type="datetime-local"> in the branch's time zone, both ways. */
+export const toLocalInput = (value, tz) => {
+  if (!value) return ''
+  const p = zonedParts(value, tz)
+  return `${p.day}T${pad(p.hour)}:${pad(p.minute)}`
+}
+export const fromLocalInput = (text, tz) => {
+  if (!text) return null
+  const [day, time] = text.split('T')
+  const [h, m] = time.split(':').map(Number)
+  return zonedIso(day, h * 60 + m, tz)
+}
+
 export function relative(value) {
   if (!value) return ''
   const seconds = Math.max(0, (Date.now() - Date.parse(value)) / 1000)

@@ -1,4 +1,4 @@
-"""Automations, website forms and page, marketing, content, tickets, the internal assistant and the system page."""
+"""Automations, website forms, the public page and its articles, results by source, tickets and the system page."""
 
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ from spa.config import settings
 from spa.errors import NotFound
 from spa.models import Organization
 from spa.schemas.operations import (
-    AskIn, ContentActionIn, ContentIn, ContentUpdate, LeadFormIn, MetricIn, RuleIn, TicketIn, TicketMoveIn,
+    ContentActionIn, ContentIn, ContentUpdate, LeadFormIn, MetricIn, RuleIn, TicketIn, TicketMoveIn,
     TicketUpdate, TranslateIn,
 )
 from spa.services import (
-    automation, content, internal_assistant, marketing, site, system_status, tickets, web_leads,
+    automation, site, site_articles, source_report, system_status, tickets, web_leads,
 )
 
 ASSETS = Path(__file__).resolve().parents[2] / "static" / "site"
@@ -105,46 +105,46 @@ def page(organization_id: str, session: SessionDep, request: Request, lang: str 
     return HTMLResponse(site.render(session, organization_id, language, settings.API_PREFIX), headers=SITE_HEADERS)
 
 
-# ---- marketing
+# ---- what each source of customers costs and brings
 @router.get("/marketing/report")
 def marketing_report(month: str, session: SessionDep, ctx: ContextDep) -> dict:
-    return marketing.report(session, ctx, month)
+    return source_report.report(session, ctx, month)
 
 
 @router.put("/marketing/metrics", status_code=status.HTTP_204_NO_CONTENT)
 def save_metric(body: MetricIn, session: SessionDep, ctx: ContextDep) -> None:
-    marketing.save_metric(session, ctx, **body.model_dump())
+    source_report.save_metric(session, ctx, **body.model_dump())
 
 
-# ---- content
-@router.get("/content")
-def list_content(session: SessionDep, ctx: ContextDep, stage: str | None = None, q: str | None = None) -> dict:
-    return content.listing(session, ctx, stage=stage, q=q)
+# ---- articles of the public web page
+@router.get("/site-articles")
+def list_article(session: SessionDep, ctx: ContextDep, stage: str | None = None, q: str | None = None) -> dict:
+    return site_articles.listing(session, ctx, stage=stage, q=q)
 
 
-@router.post("/content", status_code=status.HTTP_201_CREATED)
-def create_content(body: ContentIn, session: SessionDep, ctx: ContextDep) -> dict:
-    return content.create(session, ctx, **body.model_dump())
+@router.post("/site-articles", status_code=status.HTTP_201_CREATED)
+def create_article(body: ContentIn, session: SessionDep, ctx: ContextDep) -> dict:
+    return site_articles.create(session, ctx, **body.model_dump())
 
 
-@router.get("/content/{item_id}")
-def get_content(item_id: str, session: SessionDep, ctx: ContextDep) -> dict:
-    return content.out(session, ctx, item_id)
+@router.get("/site-articles/{item_id}")
+def get_article(item_id: str, session: SessionDep, ctx: ContextDep) -> dict:
+    return site_articles.out(session, ctx, item_id)
 
 
-@router.patch("/content/{item_id}")
-def update_content(item_id: str, body: ContentUpdate, session: SessionDep, ctx: ContextDep) -> dict:
-    return content.update(session, ctx, item_id, **body.model_dump(exclude_unset=True))
+@router.patch("/site-articles/{item_id}")
+def update_article(item_id: str, body: ContentUpdate, session: SessionDep, ctx: ContextDep) -> dict:
+    return site_articles.update(session, ctx, item_id, **body.model_dump(exclude_unset=True))
 
 
-@router.post("/content/{item_id}/actions")
-def act_on_content(item_id: str, body: ContentActionIn, session: SessionDep, ctx: ContextDep) -> dict:
-    return content.act(session, ctx, item_id, body.action, body.note)
+@router.post("/site-articles/{item_id}/actions")
+def act_on_article(item_id: str, body: ContentActionIn, session: SessionDep, ctx: ContextDep) -> dict:
+    return site_articles.act(session, ctx, item_id, body.action, body.note)
 
 
-@router.post("/content/{item_id}/translations", status_code=status.HTTP_201_CREATED)
+@router.post("/site-articles/{item_id}/translations", status_code=status.HTTP_201_CREATED)
 def translate(item_id: str, body: TranslateIn, session: SessionDep, ctx: ContextDep) -> dict:
-    return content.translate(session, ctx, item_id, body.language)
+    return site_articles.translate(session, ctx, item_id, body.language)
 
 
 # ---- tickets
@@ -171,22 +171,6 @@ def update_ticket(ticket_id: str, body: TicketUpdate, session: SessionDep, ctx: 
 @router.post("/tickets/{ticket_id}/move")
 def move_ticket(ticket_id: str, body: TicketMoveIn, session: SessionDep, ctx: ContextDep) -> dict:
     return tickets.move(session, ctx, ticket_id, body.status, body.note)
-
-
-# ---- internal assistant
-@router.get("/assistant")
-def assistant_history(session: SessionDep, ctx: ContextDep) -> list[dict]:
-    return internal_assistant.history(session, ctx)
-
-
-@router.post("/assistant")
-def ask(body: AskIn, session: SessionDep, ctx: ContextDep) -> dict:
-    return internal_assistant.ask(session, ctx, body.question)
-
-
-@router.delete("/assistant/{question_id}", status_code=status.HTTP_204_NO_CONTENT)
-def forget(question_id: str, session: SessionDep, ctx: ContextDep) -> None:
-    internal_assistant.forget(session, ctx, question_id)
 
 
 # ---- system

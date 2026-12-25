@@ -21,6 +21,7 @@ from spa.models import (
     Branch,
     CashClosing,
     Customer,
+    DiscountRequest,
     DocumentCounter,
     Employee,
     Expense,
@@ -261,7 +262,14 @@ def _plans_for(session: Session, plans: list[TreatmentPlan], today: date) -> dic
                                  .order_by(TreatmentPlanVersion.version)).scalars():
             versions[v.plan_id].append({"version": v.version, "reason": v.reason, "total_vnd": v.total_vnd,
                                         "created_at": v.created_at, "valid_until": v.valid_until})
-    return {p.id: {"items": items[p.id], "installments": inst[p.id], "versions": versions[p.id],
+    discounts = _last_discounts(session, [i.id for p in items.values() for i in p])
+    users = _user_names(session, {r.requested_by_user_id for r in discounts.values()}
+                        | {r.decided_by_user_id for r in discounts.values()})
+    decided = {item_id: {
+        "id": r.id, "status": r.status, "discount_vnd": r.discount_vnd, "reason": r.reason,
+        "requested_by": users.get(r.requested_by_user_id), "decided_by": users.get(r.decided_by_user_id),
+        "decided_at": r.decided_at, "decision_note": r.decision_note} for item_id, r in discounts.items()}
+    return {p.id: {"discounts": decided, "items": items[p.id], "installments": inst[p.id], "versions": versions[p.id],
                    "quote_state": quote_state(p, today),
                    "figures": plan_figures(p, items[p.id], inst[p.id], paid[p.id], today)} for p in plans}
 
@@ -297,9 +305,136 @@ def _set_item_fields(ctx: TenantContext, item: TreatmentPlanItem, raw: dict) -> 
     gross = item.unit_price_vnd * (item.quantity or 1)
     if not 0 <= item.discount_vnd <= gross:
         raise InvalidRequest("Discount must be between 0 and the line amount", code="invalid_discount")
-    if item.discount_vnd * 100 > gross * FREE_DISCOUNT_PCT and not ctx.is_manager:
+    # A line whose large discount a manager approved can still get a note or a tooth number from the staff.
+    priced = {"quantity", "unit_price_vnd", "discount_vnd"} & raw.keys()
+    if priced and item.discount_vnd * 100 > gross * FREE_DISCOUNT_PCT and not ctx.is_manager:
         raise Forbidden("A larger discount needs the owner or a manager", code="discount_needs_manager",
                         details={"max_pct": FREE_DISCOUNT_PCT})
+
+
+# ------------------------------------------------------------------ discounts above the free limit
+
+
+def _record_discount(session: Session, ctx: TenantContext, plan: TreatmentPlan, item: TreatmentPlanItem,
+                     reason: str = "Quản lý giảm trực tiếp") -> None:
+    """A manager gave a large discount themself: kept as an approved decision, so every large discount on a quote
+    shows who allowed it. The same figures are not recorded twice."""
+    gross = item.unit_price_vnd * item.quantity
+    if item.discount_vnd <= 0 or item.discount_vnd * 100 <= gross * FREE_DISCOUNT_PCT:
+        return
+    last = _last_discounts(session, [item.id]).get(item.id)
+    if last is not None and last.status == "approved" and (last.gross_vnd, last.discount_vnd) == (gross, item.discount_vnd):
+        return
+    now, user = timeutil.now(), ctx.user_id if ctx.user_id not in (None, "system") else None
+    session.add(DiscountRequest(organization_id=plan.organization_id, branch_id=plan.branch_id, plan_id=plan.id,
+                                item_id=item.id, gross_vnd=gross, discount_vnd=item.discount_vnd, reason=reason,
+                                status="approved", requested_by_user_id=user, decided_by_user_id=user, decided_at=now))
+
+
+def _last_discounts(session: Session, item_ids: list[str]) -> dict[str, DiscountRequest]:
+    if not item_ids:
+        return {}
+    rows = session.execute(select(DiscountRequest).where(DiscountRequest.item_id.in_(item_ids))
+                           .order_by(DiscountRequest.requested_at)).scalars()
+    return {r.item_id: r for r in rows}
+
+
+def request_discount(session: Session, ctx: TenantContext, item_id: str, *, discount_vnd: int, reason: str) -> dict:
+    """Staff ask for more than the free limit on a quote line. The line keeps its price until a manager agrees."""
+    _require_planner(session, ctx)
+    item, plan = _item(session, ctx, item_id)
+    if item.status != "planned" or plan.status in ("completed", "cancelled"):
+        raise Conflict("Only a planned line can be changed", code="plan_item_locked")
+    gross = item.unit_price_vnd * item.quantity
+    if not 0 < discount_vnd <= gross:
+        raise InvalidRequest("Discount must be between 0 and the line amount", code="invalid_discount")
+    reason = _clean(reason, 500)
+    if not reason:
+        raise InvalidRequest("Say why the customer gets this discount", code="discount_reason_required")
+    last = _last_discounts(session, [item.id]).get(item.id)
+    if last is not None and last.status == "pending":
+        raise Conflict("A request for this line is already waiting", code="discount_request_pending")
+    row = DiscountRequest(organization_id=plan.organization_id, branch_id=plan.branch_id, plan_id=plan.id,
+                          item_id=item.id, gross_vnd=gross, discount_vnd=discount_vnd, reason=reason, status="pending",
+                          requested_by_user_id=ctx.user_id)
+    session.add(row)
+    session.flush()
+    if ctx.is_manager:
+        return decide_discount(session, ctx, row.id, approve=True, note=None)
+    from spa.services import notifications  # noqa: PLC0415
+
+    customer = session.get(Customer, plan.customer_id)
+    notifications.send(
+        session, plan.organization_id, notifications.role_users(session, plan.organization_id, MANAGERS, plan.branch_id),
+        "approval", f"Xin giảm {round(100 * discount_vnd / gross)}%: {plan.title}",
+        f"Khách {customer.full_name} · giảm {_vnd(discount_vnd)} trên {_vnd(gross)} · {reason}",
+        link="cashier?view=discounts", skip=ctx.user_id)
+    session.commit()
+    return _discount_rows(session, [row])[0]
+
+
+def decide_discount(session: Session, ctx: TenantContext, request_id: str, *, approve: bool, note: str | None) -> dict:
+    """The owner or a manager answers. Approving puts the discount on the line (a sent quote becomes a new version)."""
+    ctx.require(*MANAGERS)
+    row = session.get(DiscountRequest, request_id)
+    if row is None or row.organization_id != ctx.organization_id:
+        raise NotFound("Discount request not found", code="discount_request_not_found")
+    ctx.check_branch(row.branch_id)
+    if row.status != "pending":
+        raise Conflict("This request is already decided", code="discount_already_decided")
+    note = _clean(note, 500)
+    if not approve and not note:
+        raise InvalidRequest("Say why it is refused", code="discount_reject_reason_required")
+    item, plan = session.get(TreatmentPlanItem, row.item_id), session.get(TreatmentPlan, row.plan_id)
+    if approve:
+        if item.status != "planned" or plan.status in ("completed", "cancelled"):
+            raise Conflict("Only a planned line can be changed", code="plan_item_locked")
+        if item.unit_price_vnd * item.quantity != row.gross_vnd:
+            raise Conflict("The line changed since the request", code="discount_line_changed")
+        item.discount_vnd = row.discount_vnd
+        _revise(plan)
+    row.status = "approved" if approve else "rejected"
+    row.decided_by_user_id, row.decided_at, row.decision_note = ctx.user_id, timeutil.now(), note
+    if row.requested_by_user_id != ctx.user_id:
+        from spa.services import notifications  # noqa: PLC0415
+
+        notifications.send(session, plan.organization_id, {row.requested_by_user_id}, "approval",
+                           f"{'Đã duyệt' if approve else 'Không duyệt'} giảm giá: {plan.title}",
+                           f"{_vnd(row.discount_vnd)}" + (f" · {note}" if note else ""), link=f"cashier/{plan.customer_id}")
+    session.commit()
+    return _discount_rows(session, [row])[0]
+
+
+def _discount_rows(session: Session, rows: list[DiscountRequest]) -> list[dict]:
+    plans = {p.id: p for p in session.execute(select(TreatmentPlan).where(
+        TreatmentPlan.id.in_({r.plan_id for r in rows}))).scalars()} if rows else {}
+    items = {i.id: i for i in session.execute(select(TreatmentPlanItem).where(
+        TreatmentPlanItem.id.in_({r.item_id for r in rows}))).scalars()} if rows else {}
+    services = dict(session.execute(select(Service.id, Service.name).where(
+        Service.id.in_({i.service_id for i in items.values()}))).all()) if items else {}
+    customers = dict(session.execute(select(Customer.id, Customer.full_name).where(
+        Customer.id.in_({p.customer_id for p in plans.values()}))).all()) if plans else {}
+    users = _user_names(session, {r.requested_by_user_id for r in rows} | {r.decided_by_user_id for r in rows})
+    return [{
+        "id": r.id, "plan_id": r.plan_id, "plan_title": plans[r.plan_id].title, "item_id": r.item_id,
+        "service_name": services.get(items[r.item_id].service_id), "customer_id": plans[r.plan_id].customer_id,
+        "customer_name": customers.get(plans[r.plan_id].customer_id), "gross_vnd": r.gross_vnd,
+        "discount_vnd": r.discount_vnd, "pct": round(100 * r.discount_vnd / r.gross_vnd, 1), "reason": r.reason,
+        "status": r.status, "requested_by": users.get(r.requested_by_user_id), "requested_at": r.requested_at,
+        "decided_by": users.get(r.decided_by_user_id), "decided_at": r.decided_at, "decision_note": r.decision_note,
+    } for r in rows]
+
+
+def discount_requests(session: Session, ctx: TenantContext, branch_id: str, status: str | None = None) -> list[dict]:
+    """Large discounts of a branch, waiting ones first: what was asked, by whom, and who decided."""
+    _require_viewer(session, ctx)
+    load_branch(session, ctx, branch_id)
+    query = select(DiscountRequest).where(DiscountRequest.branch_id == branch_id)
+    if status:
+        query = query.where(DiscountRequest.status == status)
+    rows = list(session.execute(query.order_by(DiscountRequest.requested_at.desc()).limit(300)).scalars())
+    rows.sort(key=lambda r: r.status != "pending")
+    return _discount_rows(session, rows)
 
 
 def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, title: str,
@@ -322,6 +457,8 @@ def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, custome
         item = _new_item(session, ctx, raw, order, branch_id)
         item.plan_id = plan.id
         session.add(item)
+        session.flush()
+        _record_discount(session, ctx, plan, item)
     session.commit()
     return plan
 
@@ -363,6 +500,8 @@ def add_item(session: Session, ctx: TenantContext, plan_id: str, raw: dict) -> T
     item = _new_item(session, ctx, raw, count, plan.branch_id)
     item.plan_id = plan.id
     session.add(item)
+    session.flush()
+    _record_discount(session, ctx, plan, item)
     _revise(plan)
     session.commit()
     return item
@@ -376,6 +515,7 @@ def update_item(session: Session, ctx: TenantContext, item_id: str, **fields) ->
     _set_item_fields(ctx, item, {k: v for k, v in fields.items() if v is not None or k in ("tooth", "description")})
     if session.is_modified(item):
         _revise(plan)
+        _record_discount(session, ctx, plan, item)
     session.commit()
     return item
 
@@ -750,7 +890,7 @@ def plan_out(session: Session, plan: TreatmentPlan, data: dict) -> dict:
             "description": i.description, "tooth": i.tooth, "quantity": i.quantity,
             "unit_price_vnd": i.unit_price_vnd, "discount_vnd": i.discount_vnd, "amount_vnd": i.amount_vnd,
             "status": i.status, "done_at": i.done_at, "employee_name": names.get(i.employee_id),
-            "booking_id": i.booking_id,
+            "booking_id": i.booking_id, "discount_request": data.get("discounts", {}).get(i.id),
         } for i in data["items"]],
         "installments": [{"id": i.id, "due_day": i.due_day, "amount_vnd": i.amount_vnd, "note": i.note}
                          for i in data["installments"]],

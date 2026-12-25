@@ -12,6 +12,7 @@ import { RecordServiceDialog } from './RecordService.jsx'
 import { BookingStaff } from '../calendar/BookingStaff.jsx'
 import { INVOICE_ROLES } from '../invoices/common.js'
 import { BuyerDialog, PaymentDialog, ReceiptDialog, VoidDialog } from './PaymentDialogs.jsx'
+import { DiscountDialog, DiscountNote, DiscountRequests } from './Discounts.jsx'
 import { InstallmentsDialog, ItemDoneDialog, PlanDialog, SellPackageDialog } from './PlanDialogs.jsx'
 import { QUOTE_STATE, QuoteVersionDialog, Quotes, SendQuoteDialog } from './QuoteViews.jsx'
 import { Receivables } from './Receivables.jsx'
@@ -30,7 +31,7 @@ const reports = (me) => can(me, 'reports.accounting')
 const refunds = (me) => can(me, 'refunds.request') || can(me, 'refunds.approve') // Thu ngân: Hoàn tiền "Không"
 const VIEWS = [
   ['today', 'Hôm nay', isCashier], ['drawer', 'Chốt két', isCashier], ['debts', 'Công nợ', (me) => isCashier(me) || reports(me)],
-  ['quotes', 'Báo giá', isCashier], ['refunds', 'Hoàn tiền', refunds],
+  ['quotes', 'Báo giá', isCashier], ['discounts', 'Giảm giá', (me) => MANAGER_ROLES.includes(me.role) || reports(me)], ['refunds', 'Hoàn tiền', refunds],
   ['receivables', 'Phải thu', reports], ['revenue', 'Báo cáo doanh thu', reports], ['customer', 'Khách & kế hoạch'],
   ['period', 'Khóa sổ', (me) => PERIOD_ROLES.includes(me.role) || can(me, 'books.lock')],
 ]
@@ -55,10 +56,10 @@ export default function CashierPage({ me, branch, branches = [], customerId, vie
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-lg font-semibold text-slate-900">{accounts ? 'Thu ngân' : 'Kế hoạch điều trị'}</h1>
           {accounts && (
-            <nav className="flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" aria-label="Phần thu ngân">
+            <nav className="flex max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-white p-0.5 text-sm" aria-label="Phần thu ngân">
               {views.map(([key, label]) => (
                 <button key={key} type="button" onClick={() => go(key)} aria-current={view === key ? 'page' : undefined}
-                        className={`rounded-md px-3 py-1 ${view === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                        className={`whitespace-nowrap rounded-md px-3 py-1 ${view === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
                   {label}
                 </button>
               ))}
@@ -70,6 +71,7 @@ export default function CashierPage({ me, branch, branches = [], customerId, vie
         {view === 'drawer' && <Drawer key={tick} me={me} branch={branch} onReceipt={setReceipt} />}
         {view === 'debts' && <Debts key={tick} branch={branch} />}
         {view === 'quotes' && <Quotes key={tick} branch={branch} />}
+        {view === 'discounts' && <DiscountRequests key={tick} me={me} branch={branch} />}
         {view === 'refunds' && <Refunds key={tick} me={me} branch={branch} onReceipt={setReceipt} />}
         {view === 'receivables' && can(me, 'reports.accounting') && <Receivables key={tick} me={me} branch={branch} branches={branches} />}
         {view === 'revenue' && can(me, 'reports.accounting') && <RevenueReports branch={branch} />}
@@ -216,8 +218,8 @@ function Drawer({ me, branch, onReceipt }) {
         </div>
       )}
       {data && (
-        <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0 space-y-4">
             <Card className="p-4">
               <h2 className="text-sm font-medium text-slate-700">
                 Tiền mặt {data.since ? `từ lần chốt ${fmtDateTime(data.since, tz)}` : '(chưa chốt lần nào)'}
@@ -487,6 +489,7 @@ function Account({ me, branch, customerId, onReceipt }) {
                   onPay={() => setDialog({ type: 'pay', planId: p.id })}
                   onDone={(item) => setDialog({ type: 'done', item })}
                   onRecord={(item) => setDialog({ type: 'record', item })}
+                  onDiscount={(item) => setDialog({ type: 'discount', item })}
                   onCancelItem={(item) => act(`/finance/plan-items/${item.id}/cancel`)}
                   onUndo={(item) => act(`/finance/plan-items/${item.id}/undo`)}
                   onExtend={() => setDialog({ type: 'expiry', plan: p })} />
@@ -537,6 +540,7 @@ function Account({ me, branch, customerId, onReceipt }) {
       {dialog?.type === 'pay' && <PaymentDialog branch={branch} customer={c} plans={data.plans} defaultPlanId={dialog.planId}
                                                 onClose={close} onSaved={paid} />}
       {dialog?.type === 'refund' && <PaymentDialog refund branch={branch} customer={c} plans={data.plans} onClose={close} onSaved={saved} />}
+      {dialog?.type === 'discount' && <DiscountDialog me={me} item={dialog.item} onClose={close} onSaved={saved} />}
       {dialog?.type === 'send' && <SendQuoteDialog plan={dialog.plan} tz={tz} onClose={close} onSaved={saved} />}
       {dialog?.type === 'version' && <QuoteVersionDialog planId={dialog.plan.id} version={dialog.version} tz={tz} onClose={close} />}
       {dialog?.type === 'invoice' && <CustomerInvoiceDialog branch={branch} customer={c} onClose={close}
@@ -578,7 +582,7 @@ function packageSessions(items) {
   return [...by.values()]
 }
 
-function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, manager, onAccept, onSend, onVersion, onCancel, onSchedule, onPay, onDone, onRecord, onCancelItem, onUndo, onExtend }) {
+function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, manager, onAccept, onSend, onVersion, onCancel, onSchedule, onPay, onDone, onRecord, onDiscount, onCancelItem, onUndo, onExtend }) {
   const status = p.status === 'draft' || p.quote_state === 'declined' ? QUOTE_STATE[p.quote_state] : PLAN_STATUS[p.status]
   const open = ['draft', 'accepted'].includes(p.status)
   const today = todayIn(tz)
@@ -655,7 +659,7 @@ function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, manager, onAc
                 <Td>{i.tooth || '–'}</Td>
                 <Td className="text-right tabular-nums">{i.quantity}</Td>
                 <Td className="text-right tabular-nums">{vnd(i.unit_price_vnd)}</Td>
-                <Td className="text-right tabular-nums">{i.discount_vnd ? vnd(i.discount_vnd) : '–'}</Td>
+                <Td className="text-right tabular-nums">{i.discount_vnd ? vnd(i.discount_vnd) : '–'}<DiscountNote request={i.discount_request} /></Td>
                 <Td className="text-right font-medium tabular-nums">{vnd(i.amount_vnd)}</Td>
                 <Td className="whitespace-nowrap">
                   {ITEM_STATUS[i.status]}
@@ -664,6 +668,7 @@ function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, manager, onAc
                 <Td className="whitespace-nowrap text-right no-underline">
                   {i.status === 'planned' && p.status === 'accepted' && doer && <Button variant="success" className="!px-2 !py-0.5 text-xs" onClick={() => onDone(i)}>Đã làm</Button>}
                   {i.status === 'planned' && p.status === 'accepted' && !doer && recorder && <Button variant="success" className="!px-2 !py-0.5 text-xs" onClick={() => onRecord(i)}>Ghi nhận đã làm</Button>}
+                  {i.status === 'planned' && open && planner && !isPackage && i.discount_request?.status !== 'pending' && <Button className="ml-1 !px-2 !py-0.5 text-xs" onClick={() => onDiscount(i)}>Giảm giá</Button>}
                   {i.status === 'planned' && open && planner && <Button className="ml-1 !px-2 !py-0.5 text-xs" onClick={() => onCancelItem(i)}>Bỏ</Button>}
                   {i.status === 'done' && manager && <Button className="!px-2 !py-0.5 text-xs" onClick={() => onUndo(i)} title="Đánh dấu nhầm">Hoàn tác</Button>}
                 </Td>

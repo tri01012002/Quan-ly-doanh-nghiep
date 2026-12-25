@@ -19,7 +19,8 @@ from sqlalchemy import select  # noqa: E402
 from spa.db import SessionLocal  # noqa: E402
 from spa.models import Branch, InvoiceSetting, Membership, Ticket, User  # noqa: E402
 from spa.services import (  # noqa: E402
-    automation, content, customers, invoices, knowledge, marketing, permissions, setup, tickets, web_leads, workspace,
+    automation, care, companies, customers, guides, invoices, knowledge, kpi, landing, marketing,
+    permissions, setup, site_articles, source_report, tickets, web_leads, workspace,
 )
 from spa.tenancy import resolve_context  # noqa: E402
 
@@ -46,11 +47,11 @@ def add_operations_demo(session, owner, today: date) -> bool:
     org = owner.organization_id
     if session.execute(select(Ticket.id).where(Ticket.organization_id == org)).first():
         return False
-    everyday = {str(d): ["08:00", "21:00"] for d in range(7)}
+    everyday = {str(d): [["08:00", "21:00"]] for d in range(7)}
     branches = session.execute(select(Branch).where(Branch.organization_id == org).order_by(Branch.created_at)).scalars().all()
     for b in branches:
         setup.update_branch(session, owner, b.id, opening_hours=everyday)
-    main = branches[0]
+    main = next((b for b in branches if b.address), branches[0])
 
     # Automatic invoices, with the test certificate and the simulated tax authority set up by seed_invoices.py.
     if session.execute(select(InvoiceSetting.id).where(InvoiceSetting.organization_id == org)).first():
@@ -81,7 +82,7 @@ def add_operations_demo(session, owner, today: date) -> bool:
 
     month = today.strftime("%Y-%m")
     for source, reach, visits, cost in (("facebook", 48_000, 1_900, 6_500_000), ("google", 21_000, 1_150, 4_200_000), ("tiktok", 65_000, 800, 3_000_000)):
-        marketing.save_metric(session, owner, month=month, source=source, reach=reach, visits=visits, cost_vnd=cost)
+        source_report.save_metric(session, owner, month=month, source=source, reach=reach, visits=visits, cost_vnd=cost)
 
     knowledge.create_article(session, owner, title="Quy định đổi ca", audience="internal", tags="đổi ca nghỉ phép",
                              body="Muốn đổi ca phải báo quản lý trước ít nhất 1 ngày.", effective_to=today - timedelta(days=30))
@@ -102,10 +103,10 @@ def add_operations_demo(session, owner, today: date) -> bool:
     manager = resolve_context(session, by_email["quanly@spa.demo"], None)
 
     def piece(title: str, body: str, steps, **more) -> dict:
-        item = content.create(session, writer, title=title, body=body, brief="Giới thiệu dịch vụ cho khách mới", channel="Website",
+        item = site_articles.create(session, writer, title=title, body=body, brief="Giới thiệu dịch vụ cho khách mới", channel="Website",
                               kpi="20 khách để lại số điện thoại", deadline=today + timedelta(days=5), show_on_site=True, **more)
         for who, action in steps:
-            item = content.act(session, who, item["id"], action)
+            item = site_articles.act(session, who, item["id"], action)
         return item
 
     to_review = [(writer, "plan"), (writer, "produce"), (writer, "submit")]
@@ -113,12 +114,12 @@ def add_operations_demo(session, owner, today: date) -> bool:
     published = piece("Lần đầu chăm sóc da cần chuẩn bị gì?",
                       "Bạn nên tẩy trang nhẹ trước khi đến và cho kỹ thuật viên biết các sản phẩm đang dùng.\n"
                       "Buổi đầu mất khoảng 60 phút. Sau khi làm, tránh nắng gắt trong ngày.", approved + [(owner, "publish")])
-    english = content.translate(session, writer, published["id"], "en")
-    content.update(session, writer, english["id"], title="Your first facial: how to prepare",
+    english = site_articles.translate(session, writer, published["id"], "en")
+    site_articles.update(session, writer, english["id"], title="Your first facial: how to prepare",
                    body="Please remove make-up gently before you come and tell our staff which products you use.\n"
                         "The first visit takes about 60 minutes. Stay out of strong sun for the rest of the day.")
     for who, action in ((writer, "submit"), (manager, "approve"), (owner, "approve"), (owner, "publish")):
-        content.act(session, who, english["id"], action)
+        site_articles.act(session, who, english["id"], action)
     piece("Lấy cao răng định kỳ", "Lấy cao răng định kỳ giúp giữ nướu khỏe. Bác sĩ sẽ tư vấn khoảng cách giữa các lần theo tình trạng răng của bạn.",
           to_review + [(manager, "approve")], is_medical=True)
     piece("Video giới thiệu phòng khám", "Kịch bản: quay lễ tân, phòng điều trị, máy móc. Phụ đề tiếng Việt và tiếng Anh.", to_review[:2], kind="video")
@@ -135,6 +136,32 @@ def add_operations_demo(session, owner, today: date) -> bool:
     change = tickets.create(session, manager, kind="change", title="Ví dụ: thêm báo cáo theo ca làm", module="Báo cáo", clause="17", details={
         "reason": "Quản lý muốn so doanh thu ca sáng và ca chiều", "impact": "Trang Báo cáo", "schedule": "Thêm 3 ngày", "cost_vnd": 0})
     tickets.move(session, manager, change["id"], "pending")
+
+    # Company and brand, KPI targets, a campaign with its content and landing page, call guides, care tasks.
+    company = companies.create(session, owner, name="Công ty TNHH Nha khoa & Spa Mẫu (DỮ LIỆU MẪU)", brand="Danama", tax_code="0000000000")
+    for b in branches:
+        setup.update_branch(session, owner, b.id, company_id=company["id"])
+    for metric, target in (("revenue", 300_000_000), ("new_customers", 60), ("bookings", 150)):
+        kpi.decide(session, owner, kpi.propose(session, manager, month=month, metric=metric, target_value=target).id, approve=True)
+    guides.add_starters(session, owner)
+    care.update_settings(session, owner, auto_tasks=True)
+    plan = marketing.create_campaign(
+        session, writer, name="Nụ cười đón Tết", branch_id=main.id, objective="Tăng khách làm răng trước Tết", audience="Khách 25-45 tuổi tại Đà Nẵng",
+        message="Làm răng sớm, kịp đón Tết", platforms=["facebook", "website"], start_day=today - timedelta(days=5),
+        end_day=today + timedelta(days=30), budget_vnd=20_000_000, target_leads=60, target_bookings=30, target_revenue_vnd=150_000_000)
+    marketing.submit_campaign(session, writer, plan["id"])
+    marketing.decide_campaign(session, owner, plan["id"], approve=True)
+    marketing.move_campaign(session, writer, plan["id"], "running")
+    post = marketing.create_content(session, writer, title="5 việc nên làm trước khi tẩy trắng răng", campaign_id=plan["id"], platforms=["facebook"],
+                                    is_medical=True, body="Khám và lấy cao răng trước, báo bác sĩ nếu răng đang ê buốt.",
+                                    publish_on=today + timedelta(days=2))
+    marketing.move_content(session, writer, post["id"], "submit")
+    marketing.create_content(session, writer, title="Video hậu trường phòng khám", kind="short_video", campaign_id=plan["id"], platforms=["facebook"],
+                             due_on=today + timedelta(days=4))
+    page = landing.save_page(session, writer, None, title="Nụ cười đón Tết", slug="don-tet", branch_id=main.id, campaign_id=plan["id"],
+                             intro="Khám và tư vấn trước Tết, chọn giờ phù hợp với bạn.", show_prices=True,
+                             privacy_text="Tôi đồng ý để cơ sở lưu thông tin này để liên hệ tư vấn.")
+    landing.publish(session, owner, page["id"], True)
 
     # A call-back nobody made, for the overdue alert.
     late = customers.create_customer(session, owner, full_name="Hoàng Thị Lan", phone="0901234576", source="facebook",

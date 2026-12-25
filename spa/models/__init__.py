@@ -22,6 +22,28 @@ from spa.models.commission import (
     CommissionPeriod,
     CommissionRule,
 )
+from spa.models.care import AssignmentRule, CallGuide, CareSetting, CareTask
+from spa.models.governance import (
+    AssistantQuery,
+    Company,
+    DataAccessLog,
+    DiscountRequest,
+    KpiTarget,
+    MetricApproval,
+    SecurityAlert,
+    SecuritySetting,
+)
+from spa.models.marketing import (
+    ContentEvent,
+    ContentItem,
+    ContentMetric,
+    ContentStep,
+    LandingPage,
+    LandingVisit,
+    LeadSubmission,
+    MarketingCampaign,
+    PageComment,
+)
 from spa.models.catalog import Resource, Service, ServiceResourceRequirement
 from spa.models.crm import Customer, CustomerActivity, CustomerMergeRequest, CustomerNote, RecordFile, ServiceRecord
 from spa.models.customer_app import CustomerAppAccount, CustomerAppSetting, CustomerOtp
@@ -64,14 +86,13 @@ from spa.models.hr import (
 from spa.models.payroll import EmployeePay, PayrollAdjustment, PayrollPeriod, PayrollSetting, PayrollSlip
 from spa.models.workspace import ChatMember, ChatMessage, ChatRoom, DriveAccess, DriveFile, DriveFolder, PushSubscription
 from spa.models.operations import (
-    AssistantQuestion,
     AutomationRule,
     AutomationRun,
     BackupRun,
     ChannelMetric,
-    ContentEvent,
-    ContentItem,
     CustomerInvoiceProfile,
+    SiteArticle,
+    SiteArticleEvent,
     Ticket,
     TicketEvent,
     WebLead,
@@ -82,14 +103,34 @@ from spa.models.org import Branch, Membership, Organization, PeriodLockEvent, Ro
 from spa.models.records import BusinessModelConfig, CareRecord, RecordFollowUp, ServiceRecordEntry, ServiceRecordFile
 
 __all__ = [
-    "AssistantQuestion",
+    "AssignmentRule",
+    "AssistantQuery",
     "AutomationRule",
     "AutomationRun",
     "BackupRun",
+    "CallGuide",
+    "CareSetting",
+    "CareTask",
     "ChannelMetric",
+    "Company",
     "ContentEvent",
     "ContentItem",
+    "ContentMetric",
+    "ContentStep",
     "CustomerInvoiceProfile",
+    "DataAccessLog",
+    "DiscountRequest",
+    "KpiTarget",
+    "LandingPage",
+    "LandingVisit",
+    "LeadSubmission",
+    "MarketingCampaign",
+    "MetricApproval",
+    "PageComment",
+    "SecurityAlert",
+    "SecuritySetting",
+    "SiteArticle",
+    "SiteArticleEvent",
     "Ticket",
     "TicketEvent",
     "WebLead",

@@ -454,10 +454,23 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
         "expense": {"id": expense.id, "voucher_no": expense.voucher_no, "amount_vnd": expense.amount_vnd}
         if expense else None,
         "expense_amount_vnd": _expense_amount(slips),
+        # Salary vouchers typed by hand for this month: recording the payroll expense on top counts them twice.
+        "manual_salary": [{"id": e.id, "voucher_no": e.voucher_no, "amount_vnd": e.amount_vnd,
+                           "description": e.description}
+                          for e in _manual_salary(session, branch_id, month, period)],
         "settings": settings,
         "totals": _totals(slips),
         "slips": slips,
     }
+
+
+def _manual_salary(session: Session, branch_id: str, month: str, period: PayrollPeriod | None) -> list[Expense]:
+    """Salary vouchers of the month that were not made by "Ghi chi phí lương"."""
+    query = select(Expense).where(Expense.branch_id == branch_id, Expense.period == month, Expense.category == "salary",
+                                  Expense.voided_at.is_(None))
+    if period is not None and period.expense_id:
+        query = query.where(Expense.id != period.expense_id)
+    return list(session.execute(query.order_by(Expense.paid_at)).scalars())
 
 
 def _expense_amount(slips: list[dict]) -> int:
@@ -514,8 +527,10 @@ def reopen_month(session: Session, ctx: TenantContext, *, branch_id: str, month:
 
 
 def record_expense(session: Session, ctx: TenantContext, *, branch_id: str, month: str,
-                   method: str = "bank_transfer", paid_on: date | None = None) -> dict:
-    """One salary expense for the closed month (gross pay without commission + employer insurance)."""
+                   method: str = "bank_transfer", paid_on: date | None = None,
+                   confirm_duplicate: bool = False) -> dict:
+    """One salary expense for the closed month (gross pay without commission + employer insurance). When salary
+    vouchers were already typed for that month, the caller has to confirm: both would count in the profit report."""
     ctx.require(*PAYROLL_ROLES)
     load_branch(session, ctx, branch_id)
     period = _period(session, branch_id, month)
@@ -531,10 +546,14 @@ def record_expense(session: Session, ctx: TenantContext, *, branch_id: str, mont
     amount = _expense_amount(slips)
     if amount <= 0:
         raise Conflict("Nothing to record", code="payroll_nothing_to_record")
+    typed = _manual_salary(session, branch_id, month, period)
+    if typed and not confirm_duplicate:
+        raise Conflict("Salary vouchers already exist for this month", code="salary_voucher_exists",
+                       details={"vouchers": [e.voucher_no for e in typed], "amount_vnd": sum(e.amount_vnd for e in typed)})
     year, mm = month.split("-")
     expense = expenses.record_expense(
         session, ctx, branch_id=branch_id, category="salary", method=method, paid_on=paid_on, period=month,
-        amount_vnd=amount,
+        amount_vnd=amount, confirm_duplicate=True,
         description=f"Lương tháng {mm}/{year}: {len(slips)} người, gồm BHXH công ty đóng (hoa hồng đã tính riêng)",
     )
     period = _period(session, branch_id, month)

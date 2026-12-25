@@ -99,8 +99,7 @@ class BranchIn(_In):
     address: str | None = None
     phone: str | None = None
     business_models: list[str] | None = None
-    brand: str | None = Field(default=None, max_length=200)
-    opening_hours: dict[str, list[str] | None] | None = None
+    opening_hours: dict[str, list[list[str]]] | None = None
 
 
 class BranchDeleteIn(_In):
@@ -113,11 +112,13 @@ class BranchUpdate(_In):
     address: str | None = Field(default=None, max_length=500)
     phone: str | None = Field(default=None, max_length=32)
     google_review_url: str | None = Field(default=None, max_length=500)
+    email: str | None = Field(default=None, max_length=254)
+    # {"0": [["08:00", "20:00"]], ...}: Monday is 0, no pair is closed. null: not entered.
+    opening_hours: dict[str, list[list[str]]] | None = None
+    company_id: str | None = None
     timezone: str | None = None
     business_models: list[str] | None = None
     is_active: bool | None = None
-    brand: str | None = Field(default=None, max_length=200)
-    opening_hours: dict[str, list[str] | None] | None = None
 
 
 class OrganizationIn(_In):
@@ -151,8 +152,9 @@ class BranchOut(_Out):
     google_review_url: str | None = None
     business_models: str = "dental,aesthetic,therapy"
     is_active: bool
-    brand: str | None = None
-    opening_hours: dict[str, list[str] | None] | None = None
+    email: str | None = None
+    opening_hours: dict[str, list[list[str]]] | None = None
+    company_id: str | None = None
     deleted_at: datetime | None = None
     delete_reason: str | None = None
 
@@ -936,6 +938,8 @@ class ExpenseIn(_In):
     paid_on: date | None = None
     reference: str | None = Field(default=None, max_length=100)
     vat_vnd: int = Field(default=0, ge=0)
+    # A salary voucher for a month whose payroll expense is already recorded: say so on purpose.
+    confirm_duplicate: bool = False
 
 
 class RecurringIn(_In):

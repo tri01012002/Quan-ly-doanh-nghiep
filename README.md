@@ -1161,7 +1161,17 @@ JSON, có trong `SECRET_COLUMNS`), cùng người đọc, cùng luật sửa 24 
 
 ## Có gì trong đợt hoàn thiện theo test nghiệm thu Điều 2–17 (25/12/2026)
 
-Kết quả từng test case: `docs/KET_QUA_TEST_CASE_2026-12-25.xlsx`. Demo trên Mac: `sh scripts/demo.sh --reset`. Migration `0035`.
+Kết quả từng test case: `docs/KET_QUA_TEST_CASE_2026-12-25.xlsx` (tệp nội bộ, không đưa lên GitHub). Demo trên Mac: `sh scripts/demo.sh --reset`.
+Migration `0036`, sau `0035_contract_features`.
+
+Đợt này và đợt "theo hợp đồng" (mục kế tiếp) làm song song ở hai nơi rồi gộp lại. Chỗ trùng nhau đã chọn như sau:
+
+- **Giờ mở cửa**: một định dạng, nhiều khung giờ mỗi ngày (`hours.py`); chặn lịch, chat, `/site` và `/l/` đều dùng chung. **Thương hiệu** nằm ở công ty.
+- **Trợ lý nội bộ**: một trợ lý (`assistant.py`); phần tài liệu lấy từ `assistant_documents.py` theo quyền người hỏi, không gửi tài liệu ra ngoài.
+- **Nội dung**: *Kho nội dung* (`marketing.py`, `content_items`) cho bài đăng mạng xã hội theo chiến dịch; *Bài trên web* (`site_articles.py`,
+  `site_articles`) cho bài hai cấp duyệt và bản dịch hiện ở `/site`. Chung quyền `marketing.*`.
+- **Bình luận Fanpage**: vào Hộp thư để trả lời và vào Marketing → Bình luận để theo dõi; trả lời ở Hộp thư thì bình luận tự đóng.
+- **Chia khách, báo quá hạn**: *Tự động hóa* làm việc đơn giản; khi bật mục tương ứng ở *Chăm sóc tự động* thì phần đó nhường lại, không báo hai lần.
 
 - **Hóa đơn tự động** (`spa/services/auto_invoices.py`): lập, đánh số, ký, gửi khi khách trả đủ hoặc khi làm xong, và hóa đơn tổng mỗi tối.
   Chạy ngay sau khi thu tiền; tác vụ nền quét lại nên không sót. Mỗi dịch vụ chỉ vào một hóa đơn; lỗi ký không chặn việc thu tiền, được
@@ -1169,18 +1179,35 @@ Kết quả từng test case: `docs/KET_QUA_TEST_CASE_2026-12-25.xlsx`. Demo tr�
   `Idempotency-Key`), nhận `{"status": "accepted|rejected|pending", "code", "error_code", "message"}`, tự gửi lại. Đây là khuôn chung:
   **phải chỉnh theo tài liệu kỹ thuật của nơi nhận** trước khi gửi thật.
 - **Tự động hóa** (`automation.py`): tạm dừng từng quy trình, chạy ngay, nhật ký, gửi lại tin lỗi, chia khách mới, cảnh báo và chuyển khách quá hạn gọi lại.
-- **Trang web và form** (`site.py`, `web_leads.py`): `/site/<mã spa>`, 5 ngôn ngữ, chống gửi lặp và rác. **Marketing** (`marketing.py`), **nội dung hai
-  cấp duyệt và bản dịch** (`content.py`), **nghiệm thu, lỗi, yêu cầu thay đổi, bàn giao, sự cố** (`tickets.py`).
+- **Trang web và form** (`site.py`, `web_leads.py`): `/site/<mã spa>`, 5 ngôn ngữ, chống gửi lặp và rác. **Nguồn khách và chi phí** (`source_report.py`), **bài trên web hai
+  cấp duyệt và bản dịch** (`site_articles.py`), **nghiệm thu, lỗi, yêu cầu thay đổi, bàn giao, sự cố** (`tickets.py`).
 - **Trợ lý chat không cần khóa AI** (`spa/ai/rules.py`, `LLM_PROVIDER=rules`): dùng chung công cụ đặt lịch và lớp chặn với trợ lý dùng mô hình; đạt 33/33 hội thoại
   của `evals/chat_agent` (`tests/test_chat_rules.py`). Chuyển nhân viên thì báo chuông; ngoài giờ không hứa "chờ ít phút".
 - **Bình luận Fanpage** trả lời dưới bình luận; **tóm tắt cuộc gọi** không cần AI (`call_notes.py`, chỉ trích nguyên câu); **trang chính sách** `/site/<mã>/policy`
   lấy bài đã duyệt ở kênh "Chính sách"; nhật ký tải và xóa tệp dùng chung.
-- **Trợ lý nội bộ** (`internal_assistant.py`): chỉ đọc tài liệu người hỏi được mở; bài tri thức có ngày hiệu lực, phiên bản, đối tượng.
+- **Tài liệu cho trợ lý nội bộ** (`assistant_documents.py`): chỉ đọc tài liệu người hỏi được mở; bài tri thức có ngày hiệu lực, phiên bản, đối tượng.
 - **Tình trạng hệ thống** (`system_status.py`), đo tải `scripts/load_test.py`.
-- **Cơ sở**: thương hiệu, giờ mở cửa (chặn lịch ngoài giờ), xóa mềm và phục hồi. **Quyền mới**: `staff.manage` (mặc định tắt), `customers.everyone`
-  (bác sĩ, KTV, phụ tá mặc định không có: chỉ thấy khách mình làm), `stock.value`, `automation.manage`, `content.*`, `tickets.*`.
+- **Cơ sở**: giờ mở cửa (chặn lịch ngoài giờ), xóa mềm và phục hồi. **Quyền mới**: `staff.manage` (mặc định tắt), `customers.everyone`
+  (bác sĩ, KTV, phụ tá mặc định không có: chỉ thấy khách mình làm), `stock.value`, `automation.manage`, `tickets.*`.
 - **Đã sửa**: migration cũ không chạy trên PostgreSQL; `docker-compose.prod.yml`: Caddy không khởi động khi để trống `ACME_EMAIL`, sao lưu ban đêm ghi vào ổ chỉ đọc nên luôn lỗi (nay dùng volume `spa_backups`, đổi bằng `BACKUP_HOST_DIR`); Khách 360 không lọc theo chi nhánh và hiện cả khách đã xóa; không lưu được cổng hóa đơn "sandbox";
   tin nhắn mất khi token kênh hết hạn (nay giữ lại chờ token mới).
+## Có gì trong đợt bổ sung theo hợp đồng (Điều 2 đến 10, tháng 12/2026)
+
+Hồ sơ bàn giao theo từng điều khoản: [docs/README.md](docs/README.md). Migration `0035_contract_features` (chỉ thêm bảng và cột).
+
+- **Điều hành** (`services/dashboard.py`, `kpi.py`, `exports.py`): chỉ số theo ngày / tuần / tháng / kỳ, lọc theo công ty, cơ sở, bộ
+  phận, nguồn, dịch vụ; bấm vào số để xem danh sách tạo ra nó; chỉ tiêu KPI chỉ tính khi chủ spa duyệt; cách tính chỉ số nằm ở
+  `METRICS`, đổi công thức thì phải duyệt lại; xuất CSV theo quyền.
+- **Công ty, thương hiệu, giờ mở cửa** (`companies.py`): nhiều công ty trong một hệ thống, mỗi cơ sở thuộc một công ty.
+- **Duyệt giảm giá** (`finance.py`): giảm quá mức cho phép thì chờ quản lý duyệt, giá giữ nguyên tới lúc đó.
+- **Chăm sóc tự động** (`care.py`, `guides.py`): chia khách theo quy tắc, tạo việc, báo quá hạn, chuyển cấp, khách có nguy cơ bị bỏ
+  sót, thang điểm tự đặt, kịch bản cuộc gọi. **Mặc định tắt**, chủ spa bật ở Cấu hình; chạy trong `python -m spa.jobs`. Khách yêu
+  cầu ngừng liên hệ bị loại khỏi mọi danh sách.
+- **Marketing** (`marketing.py`, `landing.py`): kế hoạch truyền thông có duyệt, nội dung 12 bước và 7 trạng thái, bác sĩ kiểm duyệt nội
+  dung y khoa, lịch đăng, bình luận fanpage, trang đăng ký công khai `/l/<địa chỉ>` đổ đơn thẳng vào danh sách khách.
+- **Trợ lý nội bộ** (`assistant.py`): trả lời bằng chính các báo cáo người hỏi được xem, có nguồn; mặc định không gửi gì ra ngoài.
+- **Truy cập dữ liệu** (`security.py`): ghi ai mở hồ sơ, tệp, công nợ, xuất danh sách; báo chủ spa khi bất thường.
+- **Sao lưu** giờ gồm cả phim, ảnh, cam kết của hồ sơ điều trị (`RECORD_FILES_DIR`).
 
 ## Phân quyền
 
@@ -1202,7 +1229,7 @@ máy, gán mã), giờ gửi và gửi thử báo cáo hằng ngày. Quản lý 
 | Telesale | Hộp thư, lịch hẹn, khách hàng; nhắc tái khám (gọi, gửi ZNS); cuộc gọi, hoa hồng và đơn nghỉ phép của mình |
 | Kỹ thuật viên, bác sĩ, phụ tá | Cột lịch, hoa hồng và đơn nghỉ phép của mình; lập kế hoạch điều trị, đánh dấu đã làm và chọn seri implant (không thu tiền); xem kho, định mức, gửi và nhận labo; không thấy số điện thoại khách |
 | Kế toán | Báo cáo, thu tiền, chốt két, công nợ, hoa hồng của mọi người (xem, chốt tháng); sổ chi, chi cố định, nhà cung cấp, nhập kho, kiểm kê, hủy hàng; lãi lỗ; hóa đơn (lập, ký, thay thế, điều chỉnh, ghi mã cơ quan thuế) và báo cáo thuế; tính lương (mức lương, thưởng / tạm ứng, chốt bảng lương, ghi chi lương) |
-| Marketing | Báo cáo (gồm đánh giá của khách, không thấy SĐT khách cần gọi lại). Trước đây được sửa Tri thức cho AI; nay phần đó cũng chỉ chủ sửa |
+| Marketing | Chiến dịch, nội dung, trang đăng ký, bình luận fanpage; báo cáo (gồm đánh giá của khách, không thấy SĐT khách cần gọi lại). Trước đây được sửa Tri thức cho AI; nay phần đó cũng chỉ chủ sửa |
 
 Muốn giao lại quyền chủ (bán spa, đổi người phụ trách): hiện chưa có trên giao diện, làm bằng script có kiểm soát.
 
@@ -1295,6 +1322,7 @@ web/           giao diện quản lý (Vite + React + Tailwind): src/features/au
 Dockerfile, docker-compose.prod.yml, deploy/  chạy thật: API + job + sao lưu, Caddy (HTTPS, giao diện đã build), PostgreSQL
 scripts/       seed_demo.py: dữ liệu mẫu; seed_commission.py: mức hoa hồng + tháng trước, phụ tá và cộng tác viên trên các lượt nha khoa gần đây; seed_calls.py: tổng đài mẫu + một tuần cuộc gọi; seed_time_clock.py: máy chấm công mẫu + bốn ngày ca và lần chấm; seed_leave.py: đơn nghỉ phép mẫu; seed_feedback.py: đánh giá mẫu (một khách chấm thấp); seed_finance.py: dịch vụ nha khoa, kế hoạch điều trị, phiếu thu, chốt két mẫu; seed_stock.py: nhà cung cấp, labo, vật tư và định mức, nhập kho, đơn labo, một tháng phiếu chi; seed_invoices.py: thông tin công ty mẫu, chứng thư thử, hóa đơn tổng ngày trước và một hóa đơn cho khách hôm nay; seed_recalls.py: quy tắc nhắc, khách lấy cao răng khoảng 6 tháng trước; rotate_secrets.py: tạo / đổi khóa mã hóa bí mật; check_llm.py: thử key LLM; backup.py, restore_check.py: sao lưu mã hóa, thử khôi phục; demo_website/: trang giả làm website spa để thử widget chat
 spa/static/webchat/  widget chat nhúng website: loader.js, trang iframe (frame.html/js/css)
+spa/static/landing/  giao diện trang đăng ký công khai (page.css/js), phục vụ ở /l/<địa chỉ>
 spa/static/feedback/ trang khách chấm điểm (page.html/js/css), phục vụ ở /f/<mã>
   api/routes/  một file cho mỗi nhóm API
   core/        copy từ interview: infrastructure, llm provider (OpenAI-compatible), metrics;
@@ -1394,7 +1422,7 @@ Chi tiết từng việc:
 
 ### Trong tháng đầu chạy thật (ưu tiên 2)
 
-1. **Nhật ký truy cập dữ liệu khách**: ghi ai mở hồ sơ, xuất danh sách, xem SĐT, nghe ghi âm (không chỉ ai sửa cấu
+1. **Nhật ký truy cập dữ liệu khách** (đã có: Cấu hình → Truy cập dữ liệu): ghi ai mở hồ sơ, xuất danh sách, xem SĐT, nghe ghi âm (không chỉ ai sửa cấu
    hình); cảnh báo khi một tài khoản xem / xuất bất thường nhiều khách trong thời gian ngắn (dấu hiệu nhân viên lấy
    danh sách khách mang đi). Giới hạn và ghi lại mọi lần tải CSV.
 2. **Giám sát và cảnh báo**: gom log API vào một chỗ, cảnh báo khi đăng nhập sai nhiều, lỗi 401 / 403 tăng đột biến,
@@ -1413,7 +1441,7 @@ Chi tiết từng việc:
 1. Kiểm thử xâm nhập (pentest) bởi bên ngoài trước khi mở rộng nhiều chi nhánh, và sau mỗi thay đổi lớn.
 2. Mã hóa thêm ở mức cột cho dữ liệu nhạy cảm nhất (ghi chú điều trị, ảnh X-quang khi có), tự xóa ghi âm hết hạn.
 3. Đăng nhập một lần (SSO) hoặc khóa bảo mật phần cứng cho chủ spa; chỉ cho đăng nhập trang quản trị từ IP chi nhánh.
-4. Kế hoạch khôi phục sau thảm họa: viết sẵn các bước dựng lại máy chủ từ bản sao lưu, đặt mục tiêu (vd mất tối đa
+4. Kế hoạch khôi phục sau thảm họa (đã viết ở [docs/VAN_HANH.md](docs/VAN_HANH.md), chờ duyệt mục tiêu và diễn tập): viết sẵn các bước dựng lại máy chủ từ bản sao lưu, đặt mục tiêu (vd mất tối đa
    1 ngày dữ liệu, chạy lại trong 4 giờ) và diễn tập mỗi năm.
 
 ### Khi có sự cố

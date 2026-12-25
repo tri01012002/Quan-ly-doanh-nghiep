@@ -11,9 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from spa.errors import NotFound
-from spa.models import Branch, ChannelAccount, ContentItem, InvoiceSetting, Organization, Service
+from spa.models import Branch, ChannelAccount, SiteArticle, InvoiceSetting, Organization, Service
 from spa.models.catalog import CATEGORY_LABELS
-from spa.services import content, hours
+from spa.services import companies, hours, site_articles
 
 POLICY_CHANNEL = "Chính sách"
 DEFAULT_POLICY = """Khi bạn gửi form trên trang này, {name} lưu họ tên, số điện thoại, email, quốc gia, dịch vụ quan tâm và nội dung bạn nhập.
@@ -93,9 +93,9 @@ def render_policy(session: Session, organization_id: str, language: str) -> str:
         raise NotFound("Unknown site")
     lang = language if language in T else "vi"
     e = html.escape
-    item = next((c for wanted in (lang, "vi") for c in session.execute(select(ContentItem).where(
-        ContentItem.organization_id == org.id, ContentItem.language == wanted, ContentItem.published_version.is_not(None),
-        ContentItem.channel == POLICY_CHANNEL).order_by(ContentItem.published_at.desc())).scalars()), None)
+    item = next((c for wanted in (lang, "vi") for c in session.execute(select(SiteArticle).where(
+        SiteArticle.organization_id == org.id, SiteArticle.language == wanted, SiteArticle.published_version.is_not(None),
+        SiteArticle.channel == POLICY_CHANNEL).order_by(SiteArticle.published_at.desc())).scalars()), None)
     title, body = (item.published_title, item.published_body) if item else (FOOTER["vi"][0], DEFAULT_POLICY.format(name=org.name))
     text = "".join(f"<p>{e(p)}</p>" for p in body.split("\n") if p.strip())
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -125,9 +125,10 @@ def render(session: Session, organization_id: str, language: str, prefix: str) -
     articles = "".join(
         f"<article id='{e(a.code)}'><h3>{e(a.published_title or '')}</h3>" + "".join(
             f"<p>{e(p)}</p>" for p in (a.published_body or "").split("\n") if p.strip()) + "</article>"
-        for a in content.published(session, org.id, lang))
+        for a in site_articles.published(session, org.id, lang))
+    brands = companies.brands(session, org.id)
     branch_html = "".join(
-        f"<li><b>{e(b.brand + ' · ' if b.brand else '')}{e(b.name)}</b>{f'<span>{e(b.address)}</span>' if b.address else ''}"
+        f"<li><b>{e(brands[b.id] + ' · ' if brands.get(b.id, b.name) != b.name else '')}{e(b.name)}</b>{f'<span>{e(b.address)}</span>' if b.address else ''}"
         f"{f'<a href=tel:{e(b.phone.replace(chr(32), str()))}>{e(b.phone)}</a>' if b.phone else ''}"
         f"{f'<span>{e(hours.describe(b))}</span>' if b.opening_hours and lang == 'vi' else ''}</li>" for b in branches)
     links = "".join(f"<a href='?lang={k}' lang='{k}'{' aria-current=true' if k == lang else ''}>{v}</a>" for k, v in LANGUAGE_NAMES.items())

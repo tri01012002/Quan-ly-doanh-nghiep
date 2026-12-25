@@ -13,7 +13,7 @@ from sqlalchemy import select
 from spa import jobs
 from spa.errors import Conflict, Forbidden
 from spa.models import CustomerActivity, OutboundMessage, StaffNotification
-from spa.services import automation, channels, customers, outbox, reminders
+from spa.services import automation, care, channels, customers, outbox, reminders
 from tests.conftest import vn
 from tests.test_outbox_reminders import ZNS_CONFIG, FakeChannel, _book
 
@@ -129,3 +129,22 @@ def test_jobs_pass_runs_everything(world):
     out = jobs.run_once(world.session, senders={})
     assert out["automation"] == {"leads_assigned": 0, "callbacks_late": 0} and out["invoices"]["issued"] == 0
     assert timedelta(0) is not None
+
+
+def test_automatic_care_takes_over_sharing_leads_and_late_calls(world):
+    """Two parts of the system can do this: only one of them does, so nobody is given or told the same thing twice."""
+    w = world
+    w.ctx_for("telesale")
+    automation.update_rule(w.session, w.owner, "lead_assign", enabled=True)
+    care.update_settings(w.session, w.owner, auto_assign=True, alerts=True)
+    late = customers.create_customer(w.session, w.owner, full_name="Trễ hẹn", phone="0901234500", source="facebook", branch_id=w.branch_id,
+                                     lead_status="follow_up", next_follow_up_on=date(2026, 12, 1))
+    assert automation.assign_lead(w.session, late) is None
+    assert automation.run_due(w.session) == {"leads_assigned": 0, "callbacks_late": 0}
+    rules = {r["key"]: r["left_to_care"] for r in automation.overview(w.session, w.owner)["rules"]}
+    assert rules["lead_assign"] and rules["callback_alert"] and not rules["booking_reminders"]
+    with pytest.raises(Conflict) as exc:
+        automation.run_now(w.session, w.owner, "lead_assign")
+    assert exc.value.code == "automation_left_to_care"
+    care.update_settings(w.session, w.owner, auto_assign=False, alerts=False)
+    assert automation.run_due(w.session)["callbacks_late"] == 1

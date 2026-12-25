@@ -66,9 +66,9 @@ export const ACTIVITY_KINDS = {
 }
 
 /** The signed-in account has this permission (owner-editable, see Cấu hình > Phân quyền). */
-// The owner has every permission except professional decisions (records.clinical), which the server lists in
+// The owner has every permission except professional decisions (NOT_IMPLICIT_FOR_OWNER), which the server lists in
 // me.permissions only when the owner's account is a doctor's.
-export const can = (me, permission) => (me?.role === 'owner' && !['records.clinical', 'content.medical'].includes(permission))
+export const can = (me, permission) => (me?.role === 'owner' && !['records.clinical', 'marketing.review'].includes(permission))
   || (me?.permissions || []).includes(permission)
 
 export const DEPARTMENTS = {

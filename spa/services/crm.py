@@ -26,7 +26,7 @@ from spa import timeutil
 from spa.config import get_settings
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import (
-    Booking, BookingRating, Branch, Call, Conversation, Customer, CustomerNote, Employee, Membership, Payment,
+    Booking, BookingRating, Branch, Call, Conversation, Customer, CustomerActivity, CustomerNote, Employee, Membership, Payment,
     RecallContact, RecordFile, ServiceRecord, Service, TreatmentPlan, User,
 )
 from spa.models.booking import ACTIVE_STATUSES
@@ -47,6 +47,8 @@ CATEGORY_OF_SERVICE = {"dental": "dental", "aesthetic": "aesthetic", "spa": "aes
                        "therapy": "therapy", "medical": "other", "other": "other"}
 STAGE_LABELS = {"new": "Mới", "contacted": "Đã liên hệ", "consulting": "Đang tư vấn", "booked": "Đã hẹn",
                 "customer": "Đã thành khách", "lost": "Không thành"}
+ACTIVITY_LABELS = {"note": "Ghi chú", "call": "Cuộc gọi", "message": "Nhắn tin", "visit": "Khách đến", "status": "Trạng thái",
+                   "assign": "Người phụ trách", "tier": "Phân loại", "branch": "Chi nhánh", "merge": "Gộp hồ sơ", "quote": "Báo giá"}
 NOTE_LABELS = {"note": "Ghi chú", "call": "Gọi điện", "message": "Nhắn tin", "meeting": "Gặp trực tiếp"}
 
 
@@ -135,7 +137,12 @@ def _aware(value: datetime | None) -> datetime | None:
     return value.replace(tzinfo=timeutil.now().tzinfo)
 
 
-def _temperature(c: Customer, sig: dict) -> tuple[str | None, int, list[str], datetime]:
+def _temperature(c: Customer, sig: dict, rules: dict | None = None) -> tuple[str | None, int, list[str], datetime]:
+    """Hot, warm or cold, from the points of Cấu hình > Chăm sóc khách tự động (the built-in ones without them)."""
+    from spa.services.care import SCORE_LEVELS, SCORE_SIGNALS  # noqa: PLC0415  (it imports the customer services)
+
+    points = (rules or {}).get("points") or {k: v[1] for k, v in SCORE_SIGNALS.items()}
+    levels = (rules or {}).get("levels") or SCORE_LEVELS
     now = timeutil.now()
     last_inbound, last_call = _aware(sig.get("last_inbound")), _aware(sig.get("last_call"))
     activity = max(x for x in (_aware(c.created_at), last_inbound, last_call, _aware(c.last_contacted_at)) if x)
@@ -144,37 +151,35 @@ def _temperature(c: Customer, sig: dict) -> tuple[str | None, int, list[str], da
     if c.do_not_contact:
         return "cold", 0, ["Khách yêu cầu không liên hệ"], activity
     score, why = 0, []
+
+    def add(signal: str, text: str | None) -> None:
+        nonlocal score
+        score += points[signal]
+        if text and points[signal]:
+            why.append(text)
+
     if sig.get("next_booking"):
-        score += 40
-        why.append("Có lịch hẹn sắp tới")
+        add("next_booking", "Có lịch hẹn sắp tới")
     if last_inbound and now - last_inbound <= timedelta(days=2):
-        score += 35
-        why.append("Vừa nhắn tin trong 2 ngày qua")
+        add("inbound_2d", "Vừa nhắn tin trong 2 ngày qua")
     elif last_inbound and now - last_inbound <= timedelta(days=7):
-        score += 20
-        why.append("Nhắn tin trong tuần qua")
+        add("inbound_7d", "Nhắn tin trong tuần qua")
     if last_call and now - last_call <= timedelta(days=7):
-        score += 15
-        why.append("Đã nghe máy trong tuần qua")
+        add("answered_call_7d", "Đã nghe máy trong tuần qua")
     contacted = _aware(c.last_contacted_at)
     if contacted and now - contacted <= timedelta(days=2):
-        score += 15
-        why.append("Vừa trao đổi với nhân viên trong 2 ngày qua")
+        add("contact_2d", "Vừa trao đổi với nhân viên trong 2 ngày qua")
     if c.lead_stage == "consulting":
-        score += 15
-        why.append("Đang được tư vấn")
+        add("consulting", "Đang được tư vấn")
     elif c.lead_stage == "contacted":
-        score += 5
+        add("contacted", None)
     if c.interest:
-        score += 10
-        why.append(f"Quan tâm: {c.interest}")
+        add("has_interest", f"Quan tâm: {c.interest}")
     if c.source == "referral":
-        score += 10
-        why.append("Được người quen giới thiệu")
+        add("referral", "Được người quen giới thiệu")
     if now - activity > timedelta(days=30):
-        score -= 20
-        why.append("Không có tương tác hơn 30 ngày")
-    level = "hot" if score >= 50 else "warm" if score >= 25 else "cold"
+        add("idle_30d", "Không có tương tác hơn 30 ngày")
+    level = "hot" if score >= levels["hot"] else "warm" if score >= levels["warm"] else "cold"
     return level, score, why, activity
 
 
@@ -183,8 +188,14 @@ def _end_of_today() -> datetime:
     return datetime.combine(timeutil.local_today(tz) + timedelta(days=1), time(), tzinfo=timeutil.zone(tz))
 
 
-def _row(c: Customer, sig: dict, names: dict, full: bool) -> dict:
-    level, score, why, activity = _temperature(c, sig)
+def _score_rules(session: Session, ctx: TenantContext) -> dict:
+    from spa.services.care import scoring  # noqa: PLC0415
+
+    return scoring(session, ctx.organization_id)
+
+
+def _row(c: Customer, sig: dict, names: dict, full: bool, rules: dict | None = None) -> dict:
+    level, score, why, activity = _temperature(c, sig, rules)
     follow = _aware(c.follow_up_at)
     return {
         "id": c.id, "full_name": c.full_name, "phone": c.phone if full else _mask(c.phone), "email": c.email if full else None,
@@ -238,7 +249,8 @@ def list_customers(session: Session, ctx: TenantContext, *, q: str | None = None
     customers = list(session.execute(query.limit(2000)).scalars())
     signals = _signals(session, ctx.organization_id, [c.id for c in customers])
     names = _names(session, [c.assigned_user_id for c in customers])
-    rows = [_row(c, signals[c.id], names, True) for c in customers]
+    rules = _score_rules(session, ctx)
+    rows = [_row(c, signals[c.id], names, True, rules) for c in customers]
     if temperature:
         rows = [r for r in rows if r["temperature"] == temperature]
         rows.sort(key=lambda r: -r["score"])
@@ -258,7 +270,8 @@ def pipeline(session: Session, ctx: TenantContext) -> dict:
     open_leads = list(session.execute(select(Customer).where(seen,
                                                              Customer.lead_stage.in_(OPEN_STAGES))).scalars())
     signals = _signals(session, ctx.organization_id, [c.id for c in open_leads])
-    temps = [_temperature(c, signals[c.id])[0] for c in open_leads]
+    rules = _score_rules(session, ctx)
+    temps = [_temperature(c, signals[c.id], rules)[0] for c in open_leads]
     week_ago = timeutil.now() - timedelta(days=7)
     return {
         "stages": {s: counts.get(s, 0) for s in LEAD_STAGES},
@@ -287,7 +300,7 @@ def assignees(session: Session, ctx: TenantContext) -> list[dict]:
 def profile(session: Session, ctx: TenantContext, customer_id: str) -> dict:
     customer, full = _open(session, ctx, customer_id)
     sig = _signals(session, ctx.organization_id, [customer.id])[customer.id]
-    out = _row(customer, sig, _names(session, [customer.assigned_user_id]), full)
+    out = _row(customer, sig, _names(session, [customer.assigned_user_id]), full, _score_rules(session, ctx))
     consent = _health_consent(session, customer)
     can_records = _can_read_records(session, ctx, customer.id)
     out.update({
@@ -451,6 +464,15 @@ def timeline(session: Session, ctx: TenantContext, customer_id: str, *, limit: i
             continue
         items.append({"at": n.created_at, "kind": "note", "note_kind": n.kind, "id": n.id,
                       "title": NOTE_LABELS.get(n.kind, "Cập nhật"), "detail": n.body, "by": names.get(n.author_user_id)})
+    if full:  # care history: results of care tasks, forms from a sign-up page, who the customer was given to
+        from spa.services import permissions  # noqa: PLC0415
+
+        contact = permissions.has(session, ctx, "customers.contact")  # notes may hold contact details, as in customers.activities
+        for a in session.execute(select(CustomerActivity).where(CustomerActivity.customer_id == customer.id)).scalars():
+            items.append({"at": a.created_at, "kind": "note", "note_kind": a.kind, "id": a.id,
+                          "title": ACTIVITY_LABELS.get(a.kind, "Cập nhật"), "by": a.actor_name,
+                          "detail": a.body if contact or a.kind not in ("note", "call", "message", "visit")
+                          else "(ẩn: vai trò của bạn không xem được nội dung ghi chú)"})
     if _can_read_records(session, ctx, customer.id):
         for rec in session.execute(select(ServiceRecord).where(ServiceRecord.customer_id == customer.id)).scalars():
             items.append({"at": datetime.combine(rec.record_day, time(12), tzinfo=timeutil.zone(get_settings().DEFAULT_TIMEZONE)),
@@ -599,6 +621,10 @@ def add_record_file(session: Session, ctx: TenantContext, record_id: str, *, nam
     os.replace(tmp, path)
     session.commit()
     return {"id": f.id, "name": f.name, "content_type": f.content_type, "size_bytes": f.size_bytes}
+
+
+def file_customer_id(session: Session, f: RecordFile) -> str:
+    return session.get(ServiceRecord, f.record_id).customer_id
 
 
 def record_file(session: Session, ctx: TenantContext, file_id: str) -> tuple[Path, RecordFile]:

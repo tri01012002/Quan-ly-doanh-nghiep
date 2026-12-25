@@ -13,7 +13,7 @@ from spa.config import settings
 from spa.errors import Forbidden, InvalidRequest
 from spa.models import ChannelAccount
 from spa.schemas.chat import ChannelAccountIn, ChannelAccountOut, ChannelAccountUpdate
-from spa.services import channels, daily_report
+from spa.services import channels, daily_report, marketing
 
 router = APIRouter(tags=["channels"])
 
@@ -75,12 +75,15 @@ async def messenger_events(request: Request, session: SessionDep, background: Ba
         account = channels.account_by_external(session, "messenger", str(entry.get("id", "")))
         if account is None:
             continue
-        for change in entry.get("changes") or []:
-            value = change.get("value") or {}
-            if change.get("field") != "feed" or value.get("item") != "comment" or value.get("verb") != "add" or \
-                    not value.get("comment_id") or str((value.get("from") or {}).get("id")) == str(entry.get("id")):
+        for change in entry.get("changes") or []:  # comments on the page's posts
+            value = change.get("value")
+            if change.get("field") != "feed" or not isinstance(value, dict):
                 continue
-            channels.receive_comment(session, account, value)
+            # Followed in Marketing > Bình luận until answered; a new one also goes to the inbox, where staff answer it.
+            marketing.receive_comment(session, account, value)
+            if value.get("item") == "comment" and value.get("verb") == "add" and value.get("comment_id") and \
+                    str((value.get("from") or {}).get("id")) != str(entry.get("id")):
+                channels.receive_comment(session, account, value)
         for event in entry.get("messaging") or []:
             message = event.get("message")
             if not isinstance(message, dict):

@@ -116,10 +116,6 @@ class TicketMoveIn(_In):
     note: str | None = Field(default=None, max_length=1000)
 
 
-class AskIn(_In):
-    question: str = Field(min_length=1, max_length=1000)
-
-
 class CallSummaryIn(_In):
     summary: str = Field(max_length=5000)
 

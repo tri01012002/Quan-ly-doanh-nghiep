@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.config import settings
-from spa.models import AutomationRule, Booking, ChannelAccount, Conversation, Message, OutboundMessage
+from spa.models import AutomationRule, Booking, ChannelAccount, Conversation, Message, OutboundMessage, PageComment
 from spa.services.reminders import reminder_is_current
 
 logger = logging.getLogger(__name__)
@@ -131,6 +131,16 @@ def _backoff(attempts: int) -> timedelta:
     return timedelta(seconds=min(3600, 30 * 2 ** (attempts - 1)))
 
 
+def _comment_answered(session: Session, account: ChannelAccount, outbound: OutboundMessage) -> None:
+    """A Facebook comment answered from the inbox is closed in Marketing > Bình luận too."""
+    comment_id = json.loads(outbound.payload_json).get("comment_id")
+    row = session.execute(select(PageComment).where(
+        PageComment.channel_account_id == account.id, PageComment.external_id == str(comment_id),
+        PageComment.status == "new")).scalar_one_or_none() if comment_id else None
+    if row is not None:
+        row.status, row.handled_at, row.note = "replied", timeutil.now(), "Đã trả lời từ Hộp thư"
+
+
 def dispatch_due(session: Session, senders: dict[str, Sender], *, limit: int = 100) -> dict[str, int]:
     """Send pending outbound messages whose time has come. Safe to run from several workers
     only on PostgreSQL with row locks; on SQLite run one worker."""
@@ -177,6 +187,7 @@ def dispatch_due(session: Session, senders: dict[str, Sender], *, limit: int = 1
             if message is not None:
                 message.delivery_status = "sent"
                 message.external_id = message.external_id or outbound.external_id
+            _comment_answered(session, account, outbound)
             counts["sent"] += 1
         except PermanentSendError as exc:
             outbound.status = "failed"

@@ -5,7 +5,7 @@ import { can } from '../../lib/labels.js'
 import { fmtDateTime } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
-import { LANGUAGES } from './common.js'
+import { LANGUAGES } from './site.js'
 
 const KINDS = { article: 'Bài viết', image: 'Ảnh', banner: 'Banner', infographic: 'Infographic', video: 'Video', translation: 'Bản dịch' }
 const TONE = { review1: 'bg-amber-50 text-amber-800', review2: 'bg-amber-50 text-amber-800', approved: 'bg-sky-50 text-sky-800', published: 'bg-emerald-50 text-emerald-700' }
@@ -14,12 +14,12 @@ const ACTIONS = {
   approve_medical: 'Bác sĩ duyệt chuyên môn', return: 'Trả lại', publish: 'Xuất bản', unpublish: 'Gỡ xuống', reviewed_source: 'Rà soát theo bản gốc', archive: 'Lưu trữ',
 }
 const dmy = (d) => (d ? d.split('-').reverse().join('/') : '')
-const go = (id) => { window.location.hash = id ? `#/marketing/${id}?view=content` : '#/marketing?view=content' }
+const go = (id) => { window.location.hash = id ? `#/marketing/${id}?view=site` : '#/marketing?view=site' }
 
-export default function ContentView({ me, branch, itemId }) {
+export default function SiteArticles({ me, branch, itemId }) {
   const [stage, setStage] = useState('')
   const [q, setQ] = useState('')
-  const [data, error, reload] = useLoad(() => api('/content', { params: { stage, q } }), [stage, q])
+  const [data, error, reload] = useLoad(() => api('/site-articles', { params: { stage, q } }), [stage, q])
   const [creating, setCreating] = useState(false)
   if (itemId) return <ContentDetail key={itemId} me={me} branch={branch} id={itemId} people={data?.people || []} />
   const total = Object.values(data?.counts || {}).reduce((a, b) => a + b, 0)
@@ -29,7 +29,7 @@ export default function ContentView({ me, branch, itemId }) {
         <div className="w-56"><input className={inputClass} placeholder="Tìm mã, tiêu đề" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm nội dung" /></div>
         <div className="w-56"><select className={inputClass} value={stage} onChange={(e) => setStage(e.target.value)} aria-label="Trạng thái">
           <option value="">Mọi trạng thái ({total})</option>{Object.entries(data?.stages || {}).map(([k, l]) => <option key={k} value={k}>{l} ({data.counts[k]})</option>)}</select></div>
-        {can(me, 'content.edit') && <Button className="ml-auto" variant="primary" onClick={() => setCreating(true)}>+ Nội dung mới</Button>}
+        {can(me, 'marketing.manage') && <Button className="ml-auto" variant="primary" onClick={() => setCreating(true)}>+ Nội dung mới</Button>}
       </div>
       <ErrorBanner error={error} />
       <Card className="overflow-x-auto">
@@ -39,7 +39,7 @@ export default function ContentView({ me, branch, itemId }) {
             <tbody className="divide-y divide-slate-100">
               {(data?.items || []).map((i) => (
                 <tr key={i.id} className="cursor-pointer hover:bg-slate-50" onClick={() => go(i.id)}>
-                  <Td className="whitespace-nowrap"><a className="font-mono text-xs text-indigo-700 hover:underline" href={`#/marketing/${i.id}?view=content`}>{i.code}</a></Td>
+                  <Td className="whitespace-nowrap"><a className="font-mono text-xs text-indigo-700 hover:underline" href={`#/marketing/${i.id}?view=site`}>{i.code}</a></Td>
                   <Td><div className="font-medium text-slate-900">{i.title}</div><div className="text-xs text-slate-500">{KINDS[i.kind]} · {LANGUAGES[i.language]} · bản {i.version}{i.is_medical && ' · nội dung y tế'}
                     {i.outdated && <span className="font-medium text-rose-700"> · bản gốc đã đổi, cần rà soát</span>}</div></Td>
                   <Td>{i.owner_name || '—'}</Td><Td className={`whitespace-nowrap ${i.late ? 'font-medium text-rose-700' : ''}`}>{dmy(i.deadline) || '—'}</Td>
@@ -87,14 +87,14 @@ function ContentForm({ me, people, onClose, onSaved }) {
   const { busy, error, run } = useAction()
   return (
     <Modal wide title="Nội dung mới" onClose={onClose} footer={<><Button variant="ghost" onClick={onClose}>Thôi</Button>
-      <Button variant="primary" disabled={busy || !form.title.trim()} onClick={() => run(async () => onSaved(await api('/content', { method: 'POST', body: bodyOf(form) })))}>Lưu</Button></>}>
+      <Button variant="primary" disabled={busy || !form.title.trim()} onClick={() => run(async () => onSaved(await api('/site-articles', { method: 'POST', body: bodyOf(form) })))}>Lưu</Button></>}>
       <Inputs form={form} setForm={setForm} people={people} /><ErrorBanner error={error} />
     </Modal>
   )
 }
 
 function ContentDetail({ me, branch, id, people }) {
-  const [item, error, reload] = useLoad(() => api(`/content/${id}`), [id])
+  const [item, error, reload] = useLoad(() => api(`/site-articles/${id}`), [id])
   const [form, setForm] = useState(null)
   const [note, setNote] = useState('')
   const [language, setLanguage] = useState('en')
@@ -103,9 +103,9 @@ function ContentDetail({ me, branch, id, people }) {
   useEffect(() => { setForm(null) }, [item])
   if (error) return <ErrorBanner error={error} />
   if (!item) return <p className="text-sm text-slate-500">Đang tải…</p>
-  const act = (action) => run(async () => { await api(`/content/${id}/actions`, { method: 'POST', body: { action, note: note.trim() || null } }); setNote(''); await reload() })
-  const save = () => run(async () => { await api(`/content/${id}`, { method: 'PATCH', body: { ...bodyOf(form), expected_version: item.version } }); await reload() })
-  const translate = () => run(async () => go((await api(`/content/${id}/translations`, { method: 'POST', body: { language } })).id))
+  const act = (action) => run(async () => { await api(`/site-articles/${id}/actions`, { method: 'POST', body: { action, note: note.trim() || null } }); setNote(''); await reload() })
+  const save = () => run(async () => { await api(`/site-articles/${id}`, { method: 'PATCH', body: { ...bodyOf(form), expected_version: item.version } }); await reload() })
+  const translate = () => run(async () => go((await api(`/site-articles/${id}/translations`, { method: 'POST', body: { language } })).id))
   const { stage } = item
   const edit = item.can_edit && stage !== 'archived'
   const reviewing = ['review1', 'review2'].includes(stage)
@@ -123,7 +123,7 @@ function ContentDetail({ me, branch, id, people }) {
   ].filter(Boolean)
   return (
     <div className="space-y-3">
-      <a href="#/marketing?view=content" className="text-sm text-indigo-700 hover:underline">← Danh sách nội dung</a>
+      <a href="#/marketing?view=site" className="text-sm text-indigo-700 hover:underline">← Danh sách bài trên web</a>
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
         <Card className="space-y-4 p-5">
           <div className="flex flex-wrap items-center gap-2">
@@ -171,7 +171,7 @@ function ContentDetail({ me, branch, id, people }) {
           {!item.source_item_id && (
             <Card className="space-y-2 p-4 text-sm">
               <h3 className="font-semibold text-slate-900">Bản dịch</h3>
-              {item.translations.map((t) => <div key={t.id}><a className="text-indigo-700 hover:underline" href={`#/marketing/${t.id}?view=content`}>{LANGUAGES[t.language]}</a> <span className="text-slate-500">{t.stage_label}</span>{t.outdated && <span className="text-rose-700"> cần rà soát</span>}</div>)}
+              {item.translations.map((t) => <div key={t.id}><a className="text-indigo-700 hover:underline" href={`#/marketing/${t.id}?view=site`}>{LANGUAGES[t.language]}</a> <span className="text-slate-500">{t.stage_label}</span>{t.outdated && <span className="text-rose-700"> cần rà soát</span>}</div>)}
               {edit && (item.approved_version ? (
                 <div className="flex gap-2"><select className={inputClass} value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Ngôn ngữ dịch">{Object.entries(LANGUAGES).filter(([k]) => k !== item.language && !item.translations.some((t) => t.language === k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                   <Button className="whitespace-nowrap" disabled={busy} onClick={translate}>Tạo bản dịch</Button></div>

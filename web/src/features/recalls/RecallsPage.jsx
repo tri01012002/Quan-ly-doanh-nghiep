@@ -78,7 +78,7 @@ export default function RecallsPage({ me, branch }) {
         )}
         <ErrorBanner error={error || actError} onClose={() => setError(null)} />
         {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
-        <Card>
+        <Card className="overflow-x-auto">
           {data?.rows.length === 0 ? (
             <p className="p-6 text-center text-sm text-slate-500">Không có khách nào trong mục này.</p>
           ) : (

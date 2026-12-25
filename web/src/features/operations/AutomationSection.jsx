@@ -47,6 +47,7 @@ export default function AutomationSection({ me, branch }) {
               <div className="min-w-0 flex-1 basis-72">
                 <div className="font-medium text-slate-900">{r.label}</div>
                 <div className="text-xs text-slate-500">{r.hint}</div>
+                {r.left_to_care && <div className="text-xs text-sky-800">Đang do <a className="underline" href="#/settings/care">Chăm sóc tự động</a> làm thay.</div>}
                 {!r.enabled && r.pause_reason && <div className="text-xs text-amber-800">Lý do dừng: {r.pause_reason}{r.changed_by && ` (${r.changed_by})`}</div>}
               </div>
               <div className="text-right text-xs text-slate-600">
@@ -57,7 +58,7 @@ export default function AutomationSection({ me, branch }) {
               {editable && (
                 <div className="flex gap-2">
                   {['lead_assign', 'callback_alert'].includes(r.key) && <Button onClick={() => setDialog({ type: 'config', rule: r })}>Quy tắc</Button>}
-                  {MANUAL.includes(r.key) && <Button disabled={busy || !r.enabled} onClick={() => start(r)}>Chạy ngay</Button>}
+                  {MANUAL.includes(r.key) && <Button disabled={busy || !r.enabled || r.left_to_care} onClick={() => start(r)}>Chạy ngay</Button>}
                 </div>
               )}
             </div>

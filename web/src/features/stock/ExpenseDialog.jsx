@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { api } from '../../lib/api.js'
+import { api, errorText } from '../../lib/api.js'
 import { vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { useAction } from '../settings/common.jsx'
@@ -21,17 +21,25 @@ export function ExpenseDialog({ me, branch, suppliers = [], preset = {}, onClose
   const categories = Object.entries(EXPENSE_CATEGORIES).filter(([k]) => !petty || PETTY_CATEGORIES.includes(k))
   const supplierNeeded = form.category === 'supplier'
 
-  const save = () => run(async () => {
-    const saved = await api('/expenses', {
+  const send = (confirmDuplicate) => api('/expenses', {
       method: 'POST',
       body: {
+        confirm_duplicate: confirmDuplicate,
         branch_id: branch.id, category: form.category, description: form.description.trim(),
         amount_vnd: form.amount_vnd, vat_vnd: supplierNeeded ? 0 : form.vat_vnd, method: form.method, supplier_id: form.supplier_id || null,
         recurring_id: preset.recurring_id || null, period: preset.period || null,
         paid_on: form.method === 'cash' ? null : (form.paid_on || null), reference: form.reference.trim() || null,
       },
     })
-    onSaved(saved)
+  const save = () => run(async () => {
+    try {
+      onSaved(await send(false))
+    } catch (err) {
+      // The month's salary is already recorded from the payroll: only a real extra payment goes on.
+      if (err.code !== 'salary_already_recorded'
+          || !window.confirm(`${errorText(err)}.\n\nVẫn ghi phiếu này (khoản lương, thưởng khác ngoài bảng lương)?`)) throw err
+      onSaved(await send(true))
+    }
   })
 
   return (

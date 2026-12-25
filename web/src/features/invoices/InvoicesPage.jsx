@@ -84,7 +84,7 @@ function List({ me, branch }) {
           {me.role === 'owner' && <a className="underline" href="#/settings/invoices">Đổi cách xuất</a>}
         </div>
       )}
-      <Card>
+      <Card className="overflow-x-auto">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3">
           <div className="w-40"><input type="month" className={inputClass} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Tháng" /></div>
           <div className="w-52">
@@ -267,7 +267,7 @@ function EndOfDay({ me, branch }) {
       {data.days.length === 0 ? (
         <Card className="p-6 text-center text-sm text-slate-500">Mọi dịch vụ đã làm đều đã có hóa đơn.</Card>
       ) : (
-        <Card>
+        <Card className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50"><tr><Th>Ngày</Th><Th className="text-right">Số dịch vụ</Th><Th className="text-right">Tiền</Th><Th /></tr></thead>
             <tbody className="divide-y divide-slate-100">
@@ -322,7 +322,7 @@ function Tax({ branch }) {
   const quarters = [...new Set(months.map((m) => quarterOf(`${m}-01`)))]
   return (
     <>
-      <Card className="space-y-4 p-4">
+      <Card className="space-y-4 overflow-x-auto p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-base font-semibold text-slate-900">Thuế GTGT</h2>
           <div className="w-52">
@@ -356,7 +356,7 @@ function Tax({ branch }) {
         )}
       </Card>
 
-      <Card className="space-y-4 p-4">
+      <Card className="space-y-4 overflow-x-auto p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-base font-semibold text-slate-900">Thuế thu nhập doanh nghiệp tạm tính</h2>
           <div className="w-32">

@@ -40,6 +40,8 @@ def _fresh_webchat_limits():
     webchat.reset_start_limits()
     ratelimit.invoice_lookup.reset()
     ratelimit.feedback_lookup.reset()
+    ratelimit.landing_lookup.reset()
+    ratelimit.landing_forms.reset()
     yield
 
 

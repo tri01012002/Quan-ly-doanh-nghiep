@@ -1,4 +1,4 @@
-import { COUNTRY_NAMES, LANGUAGES, TIMEZONES } from '../marketing/common.js'
+import { COUNTRY_NAMES, LANGUAGES, TIMEZONES } from '../marketing/site.js'
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
@@ -298,7 +298,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
   const assigneeOptions = assignees.filter((a) => canAssign || a.user_id === me.user_id || a.user_id === customer.assigned_user_id)
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-6">
+    <div className="mx-auto max-w-4xl space-y-4 p-3 sm:p-6">
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold text-slate-900">{customer.full_name}</h1>
         {customer.code && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">{customer.code}</span>}
@@ -330,7 +330,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
           </div>
         )}
       >
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Field label="Trạng thái">
             <select className={inputClass} value={form.lead_status} onChange={set('lead_status')} disabled={!canEdit}>
               {Object.entries(LEAD_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -363,7 +363,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
       </Card>
 
       <Card title="Thông tin khách">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Field label="Họ tên">
             <input className={inputClass} value={form.full_name} onChange={set('full_name')} disabled={!canEdit} maxLength={200} />
             <FieldError>{fieldErrors.full_name}</FieldError>

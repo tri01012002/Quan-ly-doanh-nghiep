@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api, ApiError, errorText } from '../../lib/api.js'
 import { can, CUSTOMER_SOURCES, LEAD_STATUS, TIERS } from '../../lib/labels.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { COUNTRY_NAMES, LANGUAGES, TIMEZONES } from '../marketing/common.js'
+import { COUNTRY_NAMES, LANGUAGES, TIMEZONES } from '../marketing/site.js'
 import { ExistingCustomerDialog } from './CustomerLifecycle.jsx'
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/

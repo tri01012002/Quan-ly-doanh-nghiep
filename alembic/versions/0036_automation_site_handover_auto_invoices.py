@@ -1,11 +1,11 @@
-"""Automatic e-invoices, automation rules with a pause switch, website leads, marketing cost, content production,
-acceptance and handover tickets, the internal assistant, backup runs; opening hours, brand and deletion of a branch;
+"""Automatic e-invoices, automation rules with a pause switch, website leads, marketing cost, articles of the public web
+page, acceptance and handover tickets, backup runs; deletion of a branch;
 country, language, time zone and campaign of a customer; call summaries; knowledge with dates and audience.
 
 Nothing starts by itself: automatic invoicing is off until the owner turns it on, automations keep running as before.
 
-Revision ID: 0035
-Revises: 0034
+Revision ID: 0036
+Revises: 0035
 Create Date: 2026-12-25 01:00:00
 
 """
@@ -15,19 +15,19 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision: str = '0035'
-down_revision: Union[str, Sequence[str], None] = '0034'
+revision: str = '0036'
+down_revision: Union[str, Sequence[str], None] = '0035'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 T = sa.DateTime(timezone=True)
-OLD_KINDS = ("new_booking", "changed", "taken_away", "cancelled", "to_assign", "assigned", "customer_change")
+OLD_KINDS = ("new_booking", "changed", "taken_away", "cancelled", "to_assign", "assigned", "customer_change", "lead_assigned",
+             "care_due", "care_escalated", "approval", "content", "comment", "security")
 
 PLAIN_COLUMNS = {
     'invoices': [sa.Column('is_auto', sa.Boolean(), nullable=False, server_default=sa.false()),
                  sa.Column('next_send_at', T)],
-    'branches': [sa.Column('brand', sa.String(200)), sa.Column('opening_hours', sa.String(400)),
-                 sa.Column('deleted_at', T), sa.Column('delete_reason', sa.String(300))],
+    'branches': [sa.Column('deleted_at', T), sa.Column('delete_reason', sa.String(300))],
     'customers': [sa.Column('country', sa.String(2)), sa.Column('language', sa.String(5)),
                   sa.Column('timezone', sa.String(64)), sa.Column('campaign', sa.String(120))],
     'calls': [sa.Column('summary', sa.Text()), sa.Column('summary_source', sa.String(16)),
@@ -137,7 +137,7 @@ def upgrade() -> None:
         sa.Column('updated_at', T, nullable=False),
         sa.UniqueConstraint('organization_id', 'month', 'source', name='uq_channel_metrics'))
     op.create_table(
-        'content_items', _id(), _org(),
+        'site_articles', _id(), _org(),
         sa.Column('code', sa.String(16), nullable=False),
         sa.Column('title', sa.String(300), nullable=False),
         sa.Column('kind', sa.String(16), nullable=False),
@@ -159,7 +159,7 @@ def upgrade() -> None:
         sa.Column('uses_ai', sa.Boolean(), nullable=False),
         sa.Column('license_note', sa.Text()),
         sa.Column('file_id', sa.String(36), sa.ForeignKey('drive_files.id', ondelete='SET NULL')),
-        sa.Column('source_item_id', sa.String(36), sa.ForeignKey('content_items.id')),
+        sa.Column('source_item_id', sa.String(36), sa.ForeignKey('site_articles.id')),
         sa.Column('source_version', sa.Integer()),
         sa.Column('show_on_site', sa.Boolean(), nullable=False),
         sa.Column('published_at', T),
@@ -169,15 +169,15 @@ def upgrade() -> None:
         _user('created_by_user_id'),
         sa.Column('created_at', T, nullable=False),
         sa.Column('updated_at', T, nullable=False),
-        sa.UniqueConstraint('organization_id', 'code', name='uq_content_items_code'),
+        sa.UniqueConstraint('organization_id', 'code', name='uq_site_articles_code'),
         sa.CheckConstraint("kind IN ('article', 'image', 'banner', 'infographic', 'video', 'translation')",
-                           name='ck_content_items_kind'),
+                           name='ck_site_articles_kind'),
         sa.CheckConstraint("stage IN ('idea', 'planned', 'producing', 'review1', 'review2', 'approved', 'published', "
-                           "'archived')", name='ck_content_items_stage'))
-    op.create_index('ix_content_items_stage', 'content_items', ['organization_id', 'stage'])
+                           "'archived')", name='ck_site_articles_stage'))
+    op.create_index('ix_site_articles_stage', 'site_articles', ['organization_id', 'stage'])
     op.create_table(
-        'content_events', _id(),
-        sa.Column('item_id', sa.String(36), sa.ForeignKey('content_items.id', ondelete='CASCADE'), nullable=False),
+        'site_article_events', _id(),
+        sa.Column('item_id', sa.String(36), sa.ForeignKey('site_articles.id', ondelete='CASCADE'), nullable=False),
         sa.Column('seq', sa.Integer(), nullable=False),
         sa.Column('version', sa.Integer(), nullable=False),
         sa.Column('action', sa.String(32), nullable=False),
@@ -186,7 +186,7 @@ def upgrade() -> None:
         sa.Column('body', sa.Text()),
         _user('user_id'),
         sa.Column('created_at', T, nullable=False),
-        sa.UniqueConstraint('item_id', 'seq', name='uq_content_events_seq'))
+        sa.UniqueConstraint('item_id', 'seq', name='uq_site_article_events_seq'))
     op.create_table(
         'tickets', _id(), _org(),
         sa.Column('code', sa.String(16), nullable=False),
@@ -220,15 +220,6 @@ def upgrade() -> None:
         sa.Column('created_at', T, nullable=False),
         sa.UniqueConstraint('ticket_id', 'seq', name='uq_ticket_events_seq'))
     op.create_table(
-        'assistant_questions', _id(), _org(),
-        sa.Column('user_id', sa.String(36), sa.ForeignKey('users.id'), nullable=False),
-        sa.Column('question', sa.String(1000), nullable=False),
-        sa.Column('answer', sa.Text(), nullable=False),
-        sa.Column('found', sa.Boolean(), nullable=False),
-        sa.Column('sources_json', sa.Text(), nullable=False),
-        sa.Column('created_at', T, nullable=False))
-    op.create_index('ix_assistant_questions_user', 'assistant_questions', ['user_id', 'created_at'])
-    op.create_table(
         'backup_runs', _id(),
         sa.Column('ok', sa.Boolean(), nullable=False),
         sa.Column('file', sa.String(200)),
@@ -252,8 +243,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     if _sqlite():
         op.execute("PRAGMA foreign_keys=OFF")
-    for table in ('customer_invoice_profiles', 'backup_runs', 'assistant_questions', 'ticket_events', 'tickets',
-                  'content_events', 'content_items', 'channel_metrics', 'web_leads', 'automation_runs',
+    for table in ('customer_invoice_profiles', 'backup_runs', 'ticket_events', 'tickets',
+                  'site_article_events', 'site_articles', 'channel_metrics', 'web_leads', 'automation_runs',
                   'automation_rules'):
         op.drop_table(table)
     op.execute("DELETE FROM staff_notifications WHERE kind = 'automation'")

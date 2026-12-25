@@ -176,7 +176,7 @@ def test_every_channel_answers_from_approved_data_and_is_kept(client, spa, monke
     runner.reset_llm()
     owner = spa["owner"]
     client.patch(f"{API}/branches/{spa['branch_id']}", headers=owner, json={
-        "address": "12 Lê Lợi", "opening_hours": {str(d): ["00:00", "23:59"] for d in range(7)}})
+        "address": "12 Lê Lợi", "opening_hours": {str(d): [["00:00", "24:00"]] for d in range(7)}})
     client.post(f"{API}/knowledge-articles", headers=owner, json={"title": "Chính sách hủy lịch", "body": "Hủy trước 2 giờ không mất phí.",
                                                                   "tags": "hủy lịch phí"})
     for channel, external in (("messenger", "PAGE-1"), ("zalo_oa", "OA-1")):
@@ -197,7 +197,7 @@ def test_every_channel_answers_from_approved_data_and_is_kept(client, spa, monke
         messages = client.get(f"{API}/conversations/{c['id']}", headers=owner).json()["messages"]
         assert [m["sender_type"] for m in messages] == ["customer", "ai"] * 4
         price, place, policy, unknown = (m["text"] for m in messages if m["sender_type"] == "ai")
-        assert "500.000đ" in price and "12 Lê Lợi" in place and "00:00-23:59" in place
+        assert "500.000đ" in price and "12 Lê Lợi" in place and "00:00–24:00" in place
         assert "2 giờ không mất phí" in policy and "chưa có dịch vụ nối mi" in unknown
 
 
@@ -208,7 +208,7 @@ def test_handoff_rings_the_right_bell_and_does_not_promise_at_night(client, spa,
     monkeypatch.setattr(settings, "LLM_PROVIDER", "rules")
     runner.reset_llm()
     owner = spa["owner"]
-    client.patch(f"{API}/branches/{spa['branch_id']}", headers=owner, json={"opening_hours": {"0": ["08:00", "08:01"]}})
+    client.patch(f"{API}/branches/{spa['branch_id']}", headers=owner, json={"opening_hours": {"0": [["08:00", "08:01"]]}})
     client.post(f"{API}/staff-accounts", headers=owner, json={"email": "desk@spa.test", "full_name": "Lễ tân", "password": "Spa-test-pass-26",
                                                               "role": "receptionist", "branch_id": spa["branch_id"]})
     _channel(client, spa, "messenger", external_id="PAGE-1", access_token="t")
@@ -219,7 +219,7 @@ def test_handoff_rings_the_right_bell_and_does_not_promise_at_night(client, spa,
     assert bell["unread"] == 1 and "chờ trả lời" in bell["items"][0]["title"]
     talk = client.get(f"{API}/conversations", headers=desk, params={"needs_human": True}).json()[0]
     answer = client.get(f"{API}/conversations/{talk['id']}", headers=desk).json()["messages"][1]["text"]
-    assert "08:00-08:01" in answer and "ít phút" not in answer and "một chút" not in answer
+    assert "08:00–08:01" in answer and "ít phút" not in answer and "một chút" not in answer
     assert timeutil.now()
 
 
@@ -242,3 +242,6 @@ def test_page_comment_is_answered_under_the_comment(client, spa):
     with db.SessionLocal() as session:
         assert outbox.dispatch_due(session, fake.senders())["sent"] == 1
     assert fake.requests[0].url.path.endswith("/P_1/comments") and json.loads(fake.requests[0].content) == {"message": "Dạ 500.000đ ạ"}
+    # The same comment is followed in Marketing > Bình luận, and the answer from the inbox closes it there.
+    listed = client.get(f"{API}/marketing/comments", headers=spa["owner"]).json()
+    assert listed["counts"] == {"new": 0, "replied": 1, "ignored": 0} and listed["comments"][0]["note"] == "Đã trả lời từ Hộp thư"

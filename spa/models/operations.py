@@ -1,5 +1,5 @@
-"""Automation rules and their runs, website leads, marketing cost, content production, handover / acceptance tickets,
-questions to the internal assistant, backup runs and the buyer details a customer wants on every e-invoice
+"""Automation rules and their runs, website leads, marketing cost, articles of the public web page, handover / acceptance tickets,
+backup runs and the buyer details a customer wants on every e-invoice
 (acceptance test sheet, Điều 4 to 17)."""
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ from spa.db import Base, UTCDateTime, new_id
 
 RUN_STATUSES = ("done", "skipped", "failed")
 LEAD_FORM_STATUSES = ("accepted", "existing", "spam")
-CONTENT_KINDS = ("article", "image", "banner", "infographic", "video", "translation")
-CONTENT_STAGES = ("idea", "planned", "producing", "review1", "review2", "approved", "published", "archived")
+ARTICLE_KINDS = ("article", "image", "banner", "infographic", "video", "translation")
+ARTICLE_STAGES = ("idea", "planned", "producing", "review1", "review2", "approved", "published", "archived")
 TICKET_KINDS = ("bug", "change", "handover", "incident", "acceptance")
 SEVERITIES = ("blocker", "major", "minor")
 
@@ -115,12 +115,12 @@ class ChannelMetric(Base):
     __table_args__ = (UniqueConstraint("organization_id", "month", "source", name="uq_channel_metrics"),)
 
 
-class ContentItem(Base):
+class SiteArticle(Base):
     """One piece of content from idea to publishing. Two people approve; a change after approval is a new version that
     must be approved again; medical content also needs a doctor. A translation remembers which version of the
     original it was made from."""
 
-    __tablename__ = "content_items"
+    __tablename__ = "site_articles"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
@@ -146,7 +146,7 @@ class ContentItem(Base):
     uses_ai: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     license_note: Mapped[str | None] = mapped_column(Text)
     file_id: Mapped[str | None] = mapped_column(ForeignKey("drive_files.id", ondelete="SET NULL"))
-    source_item_id: Mapped[str | None] = mapped_column(ForeignKey("content_items.id"))
+    source_item_id: Mapped[str | None] = mapped_column(ForeignKey("site_articles.id"))
     source_version: Mapped[int | None] = mapped_column(Integer)
     show_on_site: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     published_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
@@ -158,20 +158,20 @@ class ContentItem(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 
     __table_args__ = (
-        UniqueConstraint("organization_id", "code", name="uq_content_items_code"),
-        CheckConstraint(_in("kind", CONTENT_KINDS), name="ck_content_items_kind"),
-        CheckConstraint(_in("stage", CONTENT_STAGES), name="ck_content_items_stage"),
-        Index("ix_content_items_stage", "organization_id", "stage"),
+        UniqueConstraint("organization_id", "code", name="uq_site_articles_code"),
+        CheckConstraint(_in("kind", ARTICLE_KINDS), name="ck_site_articles_kind"),
+        CheckConstraint(_in("stage", ARTICLE_STAGES), name="ck_site_articles_stage"),
+        Index("ix_site_articles_stage", "organization_id", "stage"),
     )
 
 
-class ContentEvent(Base):
+class SiteArticleEvent(Base):
     """History of a content item: who moved, changed or approved what, and the text of that version."""
 
-    __tablename__ = "content_events"
+    __tablename__ = "site_article_events"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    item_id: Mapped[str] = mapped_column(ForeignKey("content_items.id", ondelete="CASCADE"), nullable=False)
+    item_id: Mapped[str] = mapped_column(ForeignKey("site_articles.id", ondelete="CASCADE"), nullable=False)
     seq: Mapped[int] = mapped_column(Integer, nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     action: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -181,7 +181,7 @@ class ContentEvent(Base):
     user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 
-    __table_args__ = (UniqueConstraint("item_id", "seq", name="uq_content_events_seq"),)
+    __table_args__ = (UniqueConstraint("item_id", "seq", name="uq_site_article_events_seq"),)
 
 
 class Ticket(Base):
@@ -231,23 +231,6 @@ class TicketEvent(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 
     __table_args__ = (UniqueConstraint("ticket_id", "seq", name="uq_ticket_events_seq"),)
-
-
-class AssistantQuestion(Base):
-    """A question to the internal assistant with the documents it answered from (audit)."""
-
-    __tablename__ = "assistant_questions"
-
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
-    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
-    question: Mapped[str] = mapped_column(String(1000), nullable=False)
-    answer: Mapped[str] = mapped_column(Text, nullable=False)
-    found: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    sources_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
-
-    __table_args__ = (Index("ix_assistant_questions_user", "user_id", "created_at"),)
 
 
 class BackupRun(Base):

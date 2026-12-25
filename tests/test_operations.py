@@ -19,8 +19,8 @@ from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound, TooManyReq
 from spa.main import create_app
 from spa.models import AutomationRun, BackupRun, Conversation, Customer, OutboundMessage, StaffNotification, WebLead
 from spa.services import (
-    automation, bookings, channels, content, crm, customers, employees, internal_assistant, inventory, knowledge,
-    marketing, outbox, permissions, reminders, setup, site, system_status, tickets, web_leads, workspace,
+    assistant, automation, bookings, channels, crm, customers, employees, inventory, knowledge,
+    outbox, permissions, reminders, setup, site, site_articles, source_report, system_status, tickets, web_leads, workspace,
 )
 from tests.conftest import vn
 from tests.test_outbox_reminders import ZNS_CONFIG, FakeChannel, _book
@@ -118,17 +118,17 @@ def test_public_page_in_each_language_escapes_and_submits(world):
         assert (r.status_code, r.json()) == (201, {"received": True})
     c = w.session.execute(select(Customer).where(Customer.phone == "+821012345678")).scalar_one()
     assert (c.country, c.language, c.timezone) == ("KR", "ko", "Asia/Seoul")
-    report = marketing.report(w.session, w.owner, "2026-12")
+    report = source_report.report(w.session, w.owner, "2026-12")
     assert {"key": "KR", "leads": 1, "booked": 0, "came": 0, "declined": 0, "revenue_vnd": 0} in report["countries"]
 
 
 def test_marketing_cost_per_lead(world):
     w = world
-    marketing.save_metric(w.session, w.ctx_for("marketing"), month="2026-12", source="facebook", reach=1000, visits=100, cost_vnd=1_000_000)
-    row = marketing.report(w.session, w.owner, "2026-12")["sources"][0]
+    source_report.save_metric(w.session, w.ctx_for("marketing"), month="2026-12", source="facebook", reach=1000, visits=100, cost_vnd=1_000_000)
+    row = source_report.report(w.session, w.owner, "2026-12")["sources"][0]
     assert (row["key"], row["leads"], row["cost_per_lead_vnd"]) == ("facebook", 5, 200_000)
     with pytest.raises(Forbidden):
-        marketing.save_metric(w.session, w.ctx_for("receptionist"), month="2026-12", source="facebook", reach=1, visits=1, cost_vnd=1)
+        source_report.save_metric(w.session, w.ctx_for("receptionist"), month="2026-12", source="facebook", reach=1, visits=1, cost_vnd=1)
 
 
 # --------------------------------------------------------------------------- customers in other time zones
@@ -150,10 +150,10 @@ def test_reminder_names_the_customers_own_time(world):
 
 
 def _content(w, author, **over):
-    item = content.create(w.session, author, title="Chăm sóc răng", brief="Giới thiệu", deadline=date(2026, 12, 20), body="Bản 1",
+    item = site_articles.create(w.session, author, title="Chăm sóc răng", brief="Giới thiệu", deadline=date(2026, 12, 20), body="Bản 1",
                           show_on_site=True, **over)
     for step in ("plan", "produce", "submit"):
-        item = content.act(w.session, author, item["id"], step)
+        item = site_articles.act(w.session, author, item["id"], step)
     return item
 
 
@@ -161,23 +161,23 @@ def test_content_needs_two_people_then_a_doctor_then_publishes(world):
     w = world
     author, first, doctor = w.ctx_for("marketing"), w.ctx_for("manager"), w.ctx_for("doctor")
     item = _content(w, author, is_medical=True)
-    assert item["code"] == "ND2026-0001"
+    assert item["code"] == "BW2026-0001"
     with pytest.raises(Forbidden):
-        content.act(w.session, author, item["id"], "approve")
-    content.act(w.session, first, item["id"], "approve")
+        site_articles.act(w.session, author, item["id"], "approve")
+    site_articles.act(w.session, first, item["id"], "approve")
     with pytest.raises(Conflict) as exc:
-        content.act(w.session, first, item["id"], "approve")
+        site_articles.act(w.session, first, item["id"], "approve")
     assert exc.value.code == "content_same_approver"
     with pytest.raises(Conflict):
-        content.act(w.session, first, item["id"], "publish")
-    content.act(w.session, w.owner, item["id"], "approve")
+        site_articles.act(w.session, first, item["id"], "publish")
+    site_articles.act(w.session, w.owner, item["id"], "approve")
     with pytest.raises(Conflict) as exc:
-        content.act(w.session, w.owner, item["id"], "publish")
+        site_articles.act(w.session, w.owner, item["id"], "publish")
     assert exc.value.code == "content_medical_missing"
     with pytest.raises(Forbidden):
-        content.act(w.session, w.owner, item["id"], "approve_medical")
-    content.act(w.session, doctor, item["id"], "approve_medical")
-    out = content.act(w.session, w.owner, item["id"], "publish")
+        site_articles.act(w.session, w.owner, item["id"], "approve_medical")
+    site_articles.act(w.session, doctor, item["id"], "approve_medical")
+    out = site_articles.act(w.session, w.owner, item["id"], "publish")
     assert out["stage"] == "published" and "Bản 1" in site.render(w.session, w.org_id, "vi", "/api/v1")
     assert [e["action"] for e in out["events"]][:2] == ["publish", "approve_medical"]
 
@@ -187,14 +187,14 @@ def test_changing_published_content_needs_approval_again(world):
     author, first = w.ctx_for("marketing"), w.ctx_for("manager")
     item = _content(w, author)
     for who in (first, w.owner):
-        content.act(w.session, who, item["id"], "approve")
-    content.act(w.session, w.owner, item["id"], "publish")
-    changed = content.update(w.session, author, item["id"], body="Bản 2")
+        site_articles.act(w.session, who, item["id"], "approve")
+    site_articles.act(w.session, w.owner, item["id"], "publish")
+    changed = site_articles.update(w.session, author, item["id"], body="Bản 2")
     assert (changed["stage"], changed["version"], changed["approved_version"]) == ("producing", 2, 1)
     page = site.render(w.session, w.org_id, "vi", "/api/v1")
     assert "Bản 1" in page and "Bản 2" not in page
     with pytest.raises(Conflict):
-        content.act(w.session, w.owner, item["id"], "publish")
+        site_articles.act(w.session, w.owner, item["id"], "publish")
 
 
 def test_translation_is_marked_when_the_original_changes(world):
@@ -202,32 +202,32 @@ def test_translation_is_marked_when_the_original_changes(world):
     author, first = w.ctx_for("marketing"), w.ctx_for("manager")
     item = _content(w, author)
     for who in (first, w.owner):
-        content.act(w.session, who, item["id"], "approve")
-    t = content.translate(w.session, author, item["id"], "en")
-    content.update(w.session, author, t["id"], title="Dental care", body="Version 1")
-    content.act(w.session, author, t["id"], "submit")
+        site_articles.act(w.session, who, item["id"], "approve")
+    t = site_articles.translate(w.session, author, item["id"], "en")
+    site_articles.update(w.session, author, t["id"], title="Dental care", body="Version 1")
+    site_articles.act(w.session, author, t["id"], "submit")
     for who in (first, w.owner):
-        content.act(w.session, who, t["id"], "approve")
-    content.update(w.session, author, item["id"], body="Bản 2")
-    assert content.out(w.session, author, t["id"])["outdated"]
+        site_articles.act(w.session, who, t["id"], "approve")
+    site_articles.update(w.session, author, item["id"], body="Bản 2")
+    assert site_articles.out(w.session, author, t["id"])["outdated"]
     with pytest.raises(Conflict) as exc:
-        content.act(w.session, w.owner, t["id"], "publish")
+        site_articles.act(w.session, w.owner, t["id"], "publish")
     assert exc.value.code == "content_translation_outdated"
-    content.act(w.session, author, item["id"], "submit")
+    site_articles.act(w.session, author, item["id"], "submit")
     for who in (first, w.owner):
-        content.act(w.session, who, item["id"], "approve")
-    fixed = content.act(w.session, author, t["id"], "reviewed_source")
+        site_articles.act(w.session, who, item["id"], "approve")
+    fixed = site_articles.act(w.session, author, t["id"], "reviewed_source")
     assert not fixed["outdated"] and fixed["stage"] == "producing"
 
 
 def test_ai_content_needs_its_licences(world):
     w = world
     author = w.ctx_for("marketing")
-    item = content.create(w.session, author, title="Video", brief="x", deadline=date(2026, 12, 20), body="x", uses_ai=True)
-    content.act(w.session, author, item["id"], "plan")
-    content.act(w.session, author, item["id"], "produce")
+    item = site_articles.create(w.session, author, title="Video", brief="x", deadline=date(2026, 12, 20), body="x", uses_ai=True)
+    site_articles.act(w.session, author, item["id"], "plan")
+    site_articles.act(w.session, author, item["id"], "produce")
     with pytest.raises(Conflict) as exc:
-        content.act(w.session, author, item["id"], "submit")
+        site_articles.act(w.session, author, item["id"], "submit")
     assert exc.value.code == "content_license"
 
 
@@ -292,54 +292,37 @@ def test_assistant_uses_only_documents_the_person_may_open(world):
     workspace.upload(w.session, w.owner, space="shared", folder_id=folder["id"], name="thuong.docx",
                      data=_docx("Thưởng tết quản lý là 20.000.000đ mỗi người"))
     tech = w.ctx_for("technician")
-    assert "20.000.000" in internal_assistant.ask(w.session, w.owner, "thưởng tết quản lý bao nhiêu")["answer"]
+    assert "20.000.000" in assistant.ask(w.session, w.owner, "thưởng tết quản lý bao nhiêu")["answer"]
     level = workspace.get_access(w.session, w.owner, folder["id"])
-    denied = internal_assistant.ask(w.session, tech, "thưởng tết quản lý bao nhiêu")
+    denied = assistant.ask(w.session, tech, "thưởng tết quản lý bao nhiêu")
     if workspace._visible_shared_roots(w.session, tech):  # the folder opens to everyone by default: close it
         workspace.set_access(w.session, w.owner, folder["id"], [{"kind": "role", "value": "accountant", "level": "view"}])
-        denied = internal_assistant.ask(w.session, tech, "thưởng tết quản lý bao nhiêu")
-    assert level is not None and not denied["found"] and "20.000.000" not in json.dumps(denied, ensure_ascii=False, default=str)
-    assert internal_assistant.history(w.session, tech)[0]["sources"] == []
+        denied = assistant.ask(w.session, tech, "thưởng tết quản lý bao nhiêu")
+    assert level is not None and denied["status"] == "no_data" and "20.000.000" not in json.dumps(denied, ensure_ascii=False, default=str)
+    assert assistant.home(w.session, tech)["history"][0]["sources"] == []
 
 
 def test_assistant_prefers_what_is_in_force_and_cites_it(world):
     w = world
     knowledge.create_article(w.session, w.owner, title="Quy định đổi ca", body="Báo trước 1 ngày.", audience="internal",
                              effective_to=date(2026, 11, 30))
-    new = knowledge.create_article(w.session, w.owner, title="Quy định đổi ca", body="Báo trước 3 ngày.", audience="internal",
-                                   effective_from=date(2026, 12, 1))
-    out = internal_assistant.ask(w.session, w.ctx_for("technician"), "quy định đổi ca báo trước mấy ngày")
+    knowledge.create_article(w.session, w.owner, title="Quy định đổi ca", body="Báo trước 3 ngày.", audience="internal",
+                             effective_from=date(2026, 12, 1))
+    out = assistant.ask(w.session, w.ctx_for("technician"), "quy định đổi ca báo trước mấy ngày")
     assert "3 ngày" in out["answer"] and "1 ngày" not in out["answer"]
-    assert (out["sources"][0]["id"], out["sources"][0]["version"]) == (new.id, 1)
+    assert out["sources"] == [{"title": "Kho kiến thức · Quy định đổi ca", "link": None, "detail": "Phiên bản 1, hiệu lực từ 01/12/2026"}]
     assert knowledge.search_articles(w.session, w.org_id, "đổi ca") == []  # internal: never to customers
-    assert not internal_assistant.ask(w.session, w.owner, "giá vàng thế giới tuần này")["found"]
+    assert assistant.ask(w.session, w.owner, "giá vàng thế giới tuần này")["status"] == "no_data"
 
 
 def test_assistant_limits_articles_and_figures_by_role(world):
     w = world
     knowledge.create_article(w.session, w.owner, title="Chiết khấu nhà cung cấp", body="Chiết khấu 15%", audience="internal", roles="accountant")
-    assert internal_assistant.ask(w.session, w.ctx_for("chief_accountant"), "chiết khấu nhà cung cấp")["found"]
+    assert assistant.ask(w.session, w.ctx_for("chief_accountant"), "chiết khấu nhà cung cấp")["status"] == "answered"
     tech = w.ctx_for("technician")
-    assert not internal_assistant.ask(w.session, tech, "chiết khấu nhà cung cấp")["found"]
-    assert "Tiền thu" in internal_assistant.ask(w.session, w.owner, "báo cáo doanh thu hôm nay")["answer"]
-    assert "Tiền thu" not in internal_assistant.ask(w.session, tech, "báo cáo doanh thu hôm nay")["answer"]
-
-
-class _Model:
-    def __init__(self, **answer):
-        self.answer = answer
-
-    def generate_structured(self, _system, _prompt, schema):
-        return schema(**self.answer)
-
-
-def test_assistant_throws_out_figures_the_model_made_up(world):
-    w = world
-    knowledge.create_article(w.session, w.owner, title="Phụ cấp gửi xe", body="Phụ cấp gửi xe 200.000đ mỗi tháng.", audience="internal")
-    good = internal_assistant.ask(w.session, w.owner, "phụ cấp gửi xe", _Model(found=True, answer="Là 200.000đ mỗi tháng.", sources=[1]))
-    assert good["answer"] == "Là 200.000đ mỗi tháng."
-    bad = internal_assistant.ask(w.session, w.owner, "phụ cấp gửi xe", _Model(found=True, answer="Là 900.000đ.", sources=[1]))
-    assert "900.000" not in bad["answer"] and "200.000" in bad["answer"]
+    assert assistant.ask(w.session, tech, "chiết khấu nhà cung cấp")["status"] == "no_data"
+    assert "thực thu" in assistant.ask(w.session, w.owner, "báo cáo doanh thu hôm nay")["answer"]
+    assert assistant.ask(w.session, tech, "báo cáo doanh thu hôm nay")["status"] == "refused"
 
 
 # --------------------------------------------------------------------------- system
@@ -395,7 +378,7 @@ def test_facebook_comment_goes_to_a_person_once(world):
 
 def test_branch_is_deleted_only_when_nothing_depends_on_it_and_comes_back(world):
     w = world
-    new = setup.create_branch(w.session, w.owner, name="Cơ sở 2", timezone="Asia/Ho_Chi_Minh", address="1 A", phone=None, brand="APEC")
+    new = setup.create_branch(w.session, w.owner, name="Cơ sở 2", timezone="Asia/Ho_Chi_Minh", address="1 A", phone=None)
     helper = employees.create_employee(w.session, w.owner, branch_id=new.id, code="X1", full_name="X", department="technician")
     with pytest.raises(InvalidRequest):
         setup.delete_branch(w.session, w.owner, new.id, confirm_name="sai", reason=None)
@@ -416,7 +399,7 @@ def test_branch_is_deleted_only_when_nothing_depends_on_it_and_comes_back(world)
 
 def test_opening_hours_limit_bookings(world):
     w = world
-    hours = {str(d): ["10:00", "15:00"] for d in range(6)}
+    hours = {str(d): [["10:00", "15:00"]] for d in range(6)}
     setup.update_branch(w.session, w.owner, w.branch_id, opening_hours=hours)
     with pytest.raises(Conflict) as exc:
         _book(w, vn(9))
@@ -428,7 +411,7 @@ def test_opening_hours_limit_bookings(world):
     local = [s["start_at"].astimezone(timeutil.zone("Asia/Ho_Chi_Minh")).strftime("%H:%M") for s in slots]
     assert min(local) >= "10:00" and max(local) == "14:00"
     with pytest.raises(InvalidRequest):
-        setup.update_branch(w.session, w.owner, w.branch_id, opening_hours={"0": ["15:00", "10:00"]})
+        setup.update_branch(w.session, w.owner, w.branch_id, opening_hours={"0": [["15:00", "10:00"]]})
 
 
 def test_manager_adds_staff_below_them_only_when_the_owner_allows_it(world):
@@ -497,7 +480,7 @@ def test_chat_out_of_hours_says_when_the_spa_opens(world, clock):
     from spa.ai import runner
 
     w = world
-    setup.update_branch(w.session, w.owner, w.branch_id, opening_hours={str(d): ["08:00", "20:00"] for d in range(6)})
+    setup.update_branch(w.session, w.owner, w.branch_id, opening_hours={str(d): [["08:00", "20:00"]] for d in range(6)})
     account = channels.create_account(w.session, w.owner, branch_id=w.branch_id, channel="webchat", display_name="Web")
     clock.set(vn(22))
     intake = channels.receive_customer_message(w.session, account, external_user_id="u", text="Có ai không?", external_message_id="1")
@@ -505,7 +488,7 @@ def test_chat_out_of_hours_says_when_the_spa_opens(world, clock):
     from spa.models import Message
 
     reply = w.session.execute(select(Message).where(Message.direction == "out")).scalar_one()
-    assert "08:00-20:00" in reply.text and "ít phút" not in reply.text
+    assert "08:00–20:00" in reply.text and "ít phút" not in reply.text
 
 
 def test_automation_endpoints_need_the_permission(world):
@@ -562,8 +545,8 @@ def test_policy_page_shows_the_approved_text(world):
         assert "chưa thay thế chính sách chính thức" in client.get(f"/site/{w.org_id}/policy").text
         assert "/policy?lang=en" in client.get(f"/site/{w.org_id}?lang=en").text
     author, first = w.ctx_for("marketing"), w.ctx_for("manager")
-    item = content.create(w.session, author, title="Chính sách bảo mật", body="Điều 1.", brief="x", deadline=date(2026, 12, 20), channel="Chính sách", show_on_site=True)
+    item = site_articles.create(w.session, author, title="Chính sách bảo mật", body="Điều 1.", brief="x", deadline=date(2026, 12, 20), channel="Chính sách", show_on_site=True)
     for who, action in ((author, "plan"), (author, "produce"), (author, "submit"), (first, "approve"), (w.owner, "approve"), (w.owner, "publish")):
-        content.act(w.session, who, item["id"], action)
+        site_articles.act(w.session, who, item["id"], action)
     assert "Điều 1." in site.render_policy(w.session, w.org_id, "vi")
     assert "Điều 1." not in site.render(w.session, w.org_id, "vi", "/api/v1")

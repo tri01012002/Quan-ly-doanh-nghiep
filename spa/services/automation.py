@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from spa import timeutil
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import (
-    AutomationRule, AutomationRun, ChannelAccount, Customer, CustomerActivity, Membership, Organization,
+    AutomationRule, AutomationRun, CareSetting, ChannelAccount, Customer, CustomerActivity, Membership, Organization,
     OutboundMessage, StaffNotification, User,
 )
 from spa.services import permissions
@@ -71,6 +71,16 @@ def _rule(session: Session, organization_id: str, key: str) -> AutomationRule | 
 def enabled(session: Session, organization_id: str, key: str) -> bool:
     rule = _rule(session, organization_id, key)
     return RULES[key]["default"] if rule is None else rule.enabled
+
+
+CARE_SWITCH = {"lead_assign": "auto_assign", "callback_alert": "alerts"}
+
+
+def left_to_care(session: Session, organization_id: str, key: str) -> bool:
+    """Automatic care (Cấu hình > Chăm sóc tự động) has finer rules for these two. Once it is switched on it does them
+    alone: nobody is given a customer twice or told twice about the same late call."""
+    row = session.get(CareSetting, organization_id) if key in CARE_SWITCH else None
+    return bool(row and getattr(row, CARE_SWITCH[key]))
 
 
 def config(session: Session, organization_id: str, key: str) -> dict:
@@ -157,6 +167,7 @@ def overview(session: Session, ctx: TenantContext) -> dict:
         rules.append({
             "key": key, "label": spec["label"], "hint": spec["hint"],
             "enabled": spec["default"] if rule is None else rule.enabled,
+            "left_to_care": left_to_care(session, org, key),
             "config": config(session, org, key), "pause_reason": rule.pause_reason if rule else None,
             "changed_at": rule.changed_at if rule else None,
             "changed_by": names.get(rule.changed_by_user_id) if rule else None,
@@ -278,7 +289,7 @@ def _give(session: Session, customer: Customer, user_id: str, why: str, expected
 def assign_lead(session: Session, customer: Customer) -> str | None:
     """Give one new customer to someone. Does nothing when the rule is off or somebody already has them."""
     org = customer.organization_id
-    if customer.assigned_user_id or not enabled(session, org, "lead_assign"):
+    if customer.assigned_user_id or not enabled(session, org, "lead_assign") or left_to_care(session, org, "lead_assign"):
         return None
     user_id = _pick(session, customer, config(session, org, "lead_assign"))
     if user_id is None or not _give(session, customer, user_id, "tự chia khách mới", None):
@@ -292,7 +303,7 @@ def assign_lead(session: Session, customer: Customer) -> str | None:
 
 
 def assign_new_leads(session: Session, organization_id: str) -> int:
-    if not enabled(session, organization_id, "lead_assign"):
+    if not enabled(session, organization_id, "lead_assign") or left_to_care(session, organization_id, "lead_assign"):
         return 0
     rows = session.execute(select(Customer).where(
         Customer.organization_id == organization_id, Customer.assigned_user_id.is_(None), Customer.deleted_at.is_(None),
@@ -324,7 +335,7 @@ def overdue_callbacks(session: Session, organization_id: str, today: date) -> li
 def check_callbacks(session: Session, organization_id: str) -> int:
     """Once per customer and call-back day: tell whoever looks after them and the managers. After
     ``reassign_after_days`` hand the customer to somebody else, keeping the history."""
-    if not enabled(session, organization_id, "callback_alert"):
+    if not enabled(session, organization_id, "callback_alert") or left_to_care(session, organization_id, "callback_alert"):
         return 0
     today = timeutil.local_today("Asia/Ho_Chi_Minh")
     limit = config(session, organization_id, "callback_alert")["reassign_after_days"]
@@ -370,6 +381,8 @@ def run_now(session: Session, ctx: TenantContext, key: str) -> dict:
     org = ctx.organization_id
     if not enabled(session, org, key):
         raise Conflict("Turn it on first", code="automation_paused")
+    if left_to_care(session, org, key):
+        raise Conflict("Automatic care does this now", code="automation_left_to_care")
     from spa.services import accounting, auto_invoices, feedback, recalls, records, reminders  # noqa: PLC0415
 
     if key == "lead_assign":

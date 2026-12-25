@@ -114,7 +114,7 @@ function MonthView({ me, branch }) {
           )}
           {closed && !data.expense && (
             <Button variant="success" disabled={action.busy}
-                    onClick={() => post('/payroll/expense', {}, `Ghi một phiếu chi lương ${vnd(data.expense_amount_vnd)} (chuyển khoản, hôm nay) vào Kho & chi? Số này gồm BHXH công ty đóng, không gồm hoa hồng (đã tính riêng trong Lãi lỗ).`)}>
+                    onClick={() => post('/payroll/expense', { confirm_duplicate: data.manual_salary.length > 0 }, `${data.manual_salary.length ? `Tháng này đã có phiếu chi lương ghi tay (${data.manual_salary.map((v) => v.voucher_no).join(', ')}): ghi thêm thì Lãi lỗ tính lương hai lần. Nếu phiếu ghi tay là chính khoản lương này, bấm Hủy rồi hủy phiếu đó ở Kho & chi trước.\n\n` : ''}Ghi một phiếu chi lương ${vnd(data.expense_amount_vnd)} (chuyển khoản, hôm nay) vào Kho & chi? Số này gồm BHXH công ty đóng, không gồm hoa hồng (đã tính riêng trong Lãi lỗ).`)}>
               Ghi chi phí lương
             </Button>
           )}
@@ -141,6 +141,14 @@ function MonthView({ me, branch }) {
       {data?.expense && (
         <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
           Đã ghi phiếu chi {data.expense.voucher_no}: {vnd(data.expense.amount_vnd)}.
+        </p>
+      )}
+
+      {data?.manual_salary.length > 0 && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {data.expense ? 'Lương tháng này có thể đang tính hai lần trong Lãi lỗ' : 'Tháng này đã có phiếu chi lương ghi tay'}:{' '}
+          {data.manual_salary.map((v) => `${v.voucher_no} ${vnd(v.amount_vnd)} (${v.description})`).join('; ')}.{' '}
+          <a className="underline" href="#/stock?view=expenses">Xem ở Kho & chi</a>
         </p>
       )}
 
