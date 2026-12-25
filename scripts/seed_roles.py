@@ -14,6 +14,7 @@ Skipped if the accountant account already exists.
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -30,7 +31,7 @@ from spa.models import Attendance, Branch, Employee, Membership, Service, Shift,
 from spa.services import assignments, catalog, customer_app, employees, payroll, setup, shifts  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
 
-PASSWORD = "Demo-spa-2026"
+PASSWORD = os.environ.get("DEMO_PASSWORD") or "Demo-spa-2026"
 # code -> (pay type, monthly or hourly pay, fixed allowance, insurance salary, tax mode, dependents)
 PAY = {
     "KTV01": ("monthly", 9_000_000, 500_000, 6_000_000, "progressive", 0),

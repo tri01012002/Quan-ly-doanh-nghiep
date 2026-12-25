@@ -22,6 +22,7 @@ Only runs on an empty database. Logins (password Demo-spa-2026), as in the accep
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -40,7 +41,7 @@ from spa.services import (  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
 
 TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-PASSWORD = "Demo-spa-2026"
+PASSWORD = os.environ.get("DEMO_PASSWORD") or "Demo-spa-2026"
 
 
 def main() -> None:

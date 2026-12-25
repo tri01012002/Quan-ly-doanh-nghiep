@@ -9,6 +9,7 @@ approval.
 
 from __future__ import annotations
 
+import os
 import json
 import sys
 from datetime import date, timedelta
@@ -25,7 +26,7 @@ from spa.services import accounting, invoices, setup, tax_periods  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
 
 WRONG_TAX_CODE = "0101234567"  # wrong check digit: the test provider refuses it
-PASSWORD = "Demo-spa-2026"
+PASSWORD = os.environ.get("DEMO_PASSWORD") or "Demo-spa-2026"
 
 
 def _ctx(session, email: str):

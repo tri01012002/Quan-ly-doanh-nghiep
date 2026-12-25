@@ -8,6 +8,7 @@ The acceptance list is only the list of what to check: every line starts as "Ch�
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -24,7 +25,7 @@ from spa.services import (  # noqa: E402
 )
 from spa.tenancy import resolve_context  # noqa: E402
 
-PASSWORD = "Demo-spa-2026"
+PASSWORD = os.environ.get("DEMO_PASSWORD") or "Demo-spa-2026"
 MODULES = [
     ("CRM & phân quyền", "2", "Tạo khách, tìm không dấu, gộp trùng, phân loại, phân quyền theo vai trò và cơ sở"),
     ("Kế toán & hóa đơn điện tử", "3", "Thu tiền, công nợ, hoàn tiền, khóa sổ, tự xuất hóa đơn, đối chiếu"),

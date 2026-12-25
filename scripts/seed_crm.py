@@ -14,6 +14,7 @@ Skipped if the organization already has customer notes.
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
@@ -30,7 +31,7 @@ from spa.models import (  # noqa: E402
 from spa.services import crm, customers, setup  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
 
-PASSWORD = "Demo-spa-2026"
+PASSWORD = os.environ.get("DEMO_PASSWORD") or "Demo-spa-2026"
 
 # name, phone, source, interest, stage, owner (letan / quanly / None), days ago, follow-up (days from today), lost reason
 LEADS = [

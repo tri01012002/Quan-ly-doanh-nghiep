@@ -1,0 +1,59 @@
+# Bản demo chạy 24/7 trên một máy (dữ liệu giả). KHÔNG dùng cho dữ liệu khách thật: xem docker-compose.prod.yml.
+# Không gọi trực tiếp: dùng demo.ps1 (Windows), script này tạo .env và chọn kiểu link.
+name: danama-demo
+
+services:
+  crm:
+    build:
+      context: ../..
+      dockerfile: deploy/demo/Dockerfile
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: development   # mã đăng nhập app khách hiện trên màn hình, chỉ hợp với dữ liệu giả
+      DATABASE_URL: sqlite:////app/storage/demo/demo.db
+      DRIVE_DIR: /app/storage/demo/drive
+      CALL_RECORDINGS_DIR: /app/storage/demo/recordings
+      BACKUP_DIR: /app/storage/demo/backups
+      LLM_PROVIDER: rules
+      TZ: Asia/Ho_Chi_Minh
+      SECRET_KEY: ${SECRET_KEY:?chay demo.ps1 truoc}
+      DATA_ENCRYPTION_KEYS: ${DATA_ENCRYPTION_KEYS:?chay demo.ps1 truoc}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?chay demo.ps1 truoc}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?chay demo.ps1 truoc}
+      DEMO_RESET_NIGHTLY: ${DEMO_RESET_NIGHTLY:-true}
+    ports: ["127.0.0.1:${DEMO_PORT:-8000}:8000"]   # chỉ máy này; bên ngoài vào qua Cloudflare
+    volumes:
+      - storage:/app/storage
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+      start_period: 120s
+    logging: &log
+      options: {max-size: "10m", max-file: "3"}
+
+  # Link cố định: cần tên miền trên Cloudflare và mã tunnel.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [domain]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [crm]
+    logging: *log
+
+  # Link tạm https://....trycloudflare.com: đổi mỗi lần khởi động lại.
+  tunnel-temp:
+    image: cloudflare/cloudflared:latest
+    profiles: [temp]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://crm:8000
+    depends_on: [crm]
+    logging: *log
+
+volumes:
+  storage:

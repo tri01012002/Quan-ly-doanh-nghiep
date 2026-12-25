@@ -1,0 +1,11 @@
+*
+!requirements.txt
+!alembic.ini
+!pyproject.toml
+!alembic
+!spa
+!scripts
+!web/dist
+!deploy/demo/start.py
+!deploy/demo/demo_app.py
+**/__pycache__

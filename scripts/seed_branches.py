@@ -12,6 +12,7 @@ Skipped if a branch named APEC exists.
 
 from __future__ import annotations
 
+import os
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -26,7 +27,7 @@ from spa.models import Branch, Customer, Employee, Membership, Service  # noqa: 
 from spa.services import bookings, catalog, employees, records, setup, shifts  # noqa: E402
 from spa.tenancy import resolve_context  # noqa: E402
 
-PASSWORD = "Demo-spa-2026"
+PASSWORD = os.environ.get("DEMO_PASSWORD") or "Demo-spa-2026"
 
 
 def add_branches_demo(session, owner, today: date) -> bool:
