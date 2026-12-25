@@ -1,0 +1,8 @@
+# Added on top of deploy/demo/docker-compose.yml by lan.ps1: open to the office network, no Internet tunnel.
+services:
+  crm:
+    ports: !override
+      - "${DEMO_PORT:-8000}:8000"   # CRM
+      - "${WEB_PORT:-8011}:8001"    # website Danama
+    volumes:
+      - ../lan/lan_app.py:/demo/demo_app.py:ro
