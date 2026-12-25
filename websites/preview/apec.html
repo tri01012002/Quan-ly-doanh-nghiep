@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nha khoa APEC</title>
+<meta name="claude:search" content="Bản xem trước giao diện mới của website Nha Khoa Quốc Tế APEC tại Đà Nẵng. Người xem bấm vào sơ đồ hàm răng để thấy dịch vụ phù hợp, mở từng dịch vụ để đọc quy trình và thử form đặt lịch. Tông xanh lá thẫm, kem và nâu mận. Dental clinic landing page mock-up.">
+<meta name="description" content="Nha Khoa Quốc Tế APEC, 14 Nguyễn Hữu Thọ, Đà Nẵng. Răng sứ, Veneer, niềng răng, Implant và nha khoa tổng quát.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Cormorant+Garamond:ital,wght@1,500&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Nền chung của hai website. Màu và kiểu chữ lấy từ album Danama. */
+:root{color-scheme:light;--cream:#f6eadc;--paper:#fdf8f1;--sand:#e9d8c1;--plum:#45201a;--ink:#3a2019;--soft:#6d5147;--green:#2a4a35;--sage:#5f7359;--rose:#c98d83;--rose-ink:#94544a;--line:#cdb49c;
+--enamel:#fffaf0;--enamel-2:#eadcc3;--gum:#d79e94;--gum-2:#bd7d73;--metal:#c9c8c2;--metal-2:#a5a49d;--metal-3:#83837c;--deep:var(--green);
+--serif:"Playfair Display",Georgia,serif;--quote:"Cormorant Garamond",Georgia,serif;--sans:Inter,"Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip}
+h1,h2,h3{font-family:var(--serif);line-height:1.2;margin:0;text-wrap:balance}h2{font-size:clamp(30px,4vw,44px)}h3{font-size:24px}
+p{margin:0 0 12px}a{color:inherit}img,svg{max-width:100%;display:block}ul,ol{margin:0;padding:0;list-style:none}small{font-weight:400}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
+.wrap{max-width:1240px;margin-inline:auto;padding-inline:max(16px,4vw)}
+.band{padding-block:clamp(48px,7vw,96px)}
+.preview{background:var(--plum);color:#f6e6d6;font-size:14px;text-align:center;padding:9px 16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 26px;border:0;border-radius:99px;background:var(--plum);color:#fff6ec;font-weight:600;text-decoration:none;white-space:nowrap}
+.btn:hover{background:#5d2f27}.btn.line{background:none;box-shadow:inset 0 0 0 1.5px currentColor;color:var(--plum)}.btn.line:hover{background:rgba(69,32,26,.07)}
+.pill{display:inline-block;border-radius:99px;padding:6px 18px;font-weight:600;background:var(--plum);color:#fff6ec}.pill.price{background:#e3b3aa;color:#45201a}
+.blank{border-bottom:1.5px dashed var(--rose-ink);color:var(--rose-ink)}
+.note{font-size:14px;color:var(--soft)}
+.rule{display:flex;align-items:center;gap:10px;width:120px;margin:18px 0}.rule::before,.rule::after{content:"";height:2px;flex:1;background:var(--sage);opacity:.6}.rule i{width:10px;height:10px;border-radius:50%;background:var(--rose)}
+header.top{position:sticky;top:0;z-index:20;background:var(--cream);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:28px;min-height:72px}
+header.top nav{display:flex;gap:26px;margin-left:auto}header.top nav a{text-decoration:none;padding:10px 0;font-weight:500}header.top nav a:hover{text-decoration:underline;text-underline-offset:6px}
+header.top .btn{min-height:44px;padding-inline:20px}
+.menu{display:none}
+.f{display:grid;gap:6px;align-content:start}.f label,legend{font-weight:600}
+form{display:grid;gap:20px}fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:8px}
+input:not([type=radio],[type=checkbox]),select,textarea{width:100%;min-height:48px;padding:10px 14px;border:1px solid #a88b78;border-radius:8px;background:#fffdf9}
+[aria-invalid=true]{border-color:#a02a1c!important}.err{color:#a02a1c;font-size:14px;margin:4px 0 0}.err:empty{display:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}.times{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}
+.days label,.times label{position:relative}.days input,.times input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.days span,.times span{display:grid;place-items:center;min-height:46px;border:1px solid var(--line);border-radius:8px;background:#fffdf9;font-size:14px;text-align:center}.days span{padding:8px 2px}.days b{font:700 20px/1.2 var(--serif)}
+.days input:checked+span,.times input:checked+span{background:var(--deep);border-color:var(--deep);color:#fff}
+.days input:focus-visible+span,.times input:focus-visible+span{outline:3px solid var(--rose);outline-offset:2px}
+.check{display:flex;gap:12px;align-items:flex-start}.check input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--deep)}
+.done h3{font-size:30px;margin-bottom:12px}.done:focus{outline:0}
+details.q{border-top:1px solid var(--line)}details.q:last-child{border-bottom:1px solid var(--line)}
+details.q summary{cursor:pointer;padding:18px 40px 18px 0;font-weight:600;font-size:17px;list-style:none;position:relative}details.q summary::-webkit-details-marker{display:none}
+details.q summary::after{content:"+";position:absolute;right:6px;top:10px;font:400 28px/1.3 var(--serif);color:var(--rose-ink)}details.q[open] summary::after{content:"–"}details.q p{max-width:62ch;margin-bottom:20px}
+.dock{display:none}
+@media(max-width:900px){header.top nav,header.top .btn{display:none}
+.menu{display:block;margin-left:auto}.menu summary{list-style:none;min-height:44px;padding:9px 18px;border:1px solid var(--line);border-radius:99px;font-weight:600;cursor:pointer}.menu summary::-webkit-details-marker{display:none}
+.menu div{position:absolute;left:0;right:0;top:100%;background:var(--cream);border-bottom:1px solid var(--line);padding:8px 16px 16px;display:grid}.menu a{padding:12px 4px;text-decoration:none;font-weight:500;border-bottom:1px solid var(--sand)}
+.dock{display:flex;gap:10px;position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--cream);border-top:1px solid var(--line);padding:10px 16px}.dock .btn{flex:1;padding-inline:10px}body{padding-bottom:70px}}
+@media(max-width:600px){.two{grid-template-columns:1fr}.days{grid-template-columns:repeat(4,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+</style><style>
+/* APEC: cùng bảng màu album, xanh lá thẫm dẫn dắt; sơ đồ hàm răng bấm được là hình ảnh chính. */
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none;line-height:1.15}.mark{width:52px;height:auto;flex:none}.logo b{font:700 27px/1 var(--serif);color:var(--green);display:block}.logo span{font-size:14px;color:var(--soft)}
+.btn{background:var(--green)}.btn:hover{background:#38604a}.btn.line{color:var(--green)}.btn.rose{background:#e3b3aa;color:#3a2019}.btn.rose:hover{background:#efc8c0}
+.preview{background:#1c3325}.pill{background:var(--green)}
+.hero{background:var(--green);color:#f6eadc;overflow:clip}.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:24px 64px;align-items:center;padding-block:36px}
+.hero h1{font-size:clamp(38px,4.6vw,60px);color:#fff6ea}.say{font:italic 500 26px/1.35 var(--quote);margin:14px 0 26px}
+.zone{background:var(--cream);color:var(--ink);padding:24px 28px;border-radius:4px;min-height:262px}.zone h2{font-size:27px;margin-bottom:6px;color:var(--green)}.zone ul{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.zone li a{display:inline-flex;align-items:center;min-height:44px;padding:6px 16px;border-radius:99px;background:#fffaf2;border:1px solid var(--line);text-decoration:none;font-weight:600;font-size:15px}.zone li a:hover{border-color:var(--green)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.tabs button{min-height:44px;padding:6px 16px;border-radius:99px;border:1px solid #8ba793;background:none;color:#f6eadc;font-weight:500;font-size:15px}.tabs button[aria-pressed=true]{background:#f6d16a;border-color:#f6d16a;color:#3a2019;font-weight:600}
+#jaw{width:100%;height:auto;max-height:640px}#jaw .th{cursor:pointer}#jaw .th path.b{fill:#fffaf0}#jaw .th path.s{fill:#e2d3b8}#jaw .th path.f{fill:none;stroke:#cbb58f;stroke-width:3;stroke-linecap:round}#jaw .th.on path.b{fill:#f6d16a}#jaw .th.on path.s{fill:#d3a43c}#jaw .th.on path.f{stroke:#a87a1e}#jaw .th:hover path.b{fill:#fbe7ad}
+h2{color:var(--green)}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44ch);gap:14px 40px;align-items:end;margin-bottom:36px}.head p{margin:0}
+.svc{border-top:2px solid var(--green)}.svc details{border-bottom:1px solid var(--line)}
+.svc summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:84px minmax(0,5fr) minmax(0,4fr) 40px;gap:24px;align-items:center;padding:14px 0}.svc summary::-webkit-details-marker{display:none}
+.svc summary .art{width:84px;height:84px;border-radius:50%;background:var(--sand)}.svc summary h3{font-size:clamp(22px,2.4vw,30px);color:var(--ink)}.svc summary span{color:var(--soft)}.svc summary::after{content:"+";font:400 34px/1 var(--serif);color:var(--rose-ink);text-align:center}.svc details[open] summary::after{content:"–"}.svc summary:hover h3{color:var(--green)}
+.svc .in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,3fr) minmax(0,5fr);gap:28px 48px;padding:8px 0 40px 108px}.svc h4{font:700 17px/1.3 var(--sans);margin:0 0 12px}.svc .in .btn{margin-top:8px}
+.fit li{padding:0 0 8px 22px;position:relative}.fit li::before{content:"";position:absolute;left:0;top:9px;width:9px;height:9px;border-radius:50%;background:var(--rose)}
+.steps{counter-reset:s}.steps li{counter-increment:s;display:flex;gap:14px;padding-bottom:16px;position:relative}.steps li::before{content:counter(s);flex:none;width:32px;height:32px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:600;font-size:15px;z-index:1}.steps li:not(:last-child)::after{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--line)}
+.steps b,.steps span{display:block}.steps span{font-size:15px;color:var(--soft)}
+.about{background:var(--plum);color:#f3e3d5}.about h2{color:#fdf1e4;max-width:20ch}.about .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:36px 72px}.about .l p{margin-top:20px;font-size:17px}.about dl{margin:0}.about dl div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;border-bottom:1px solid #7c5146;padding:16px 0}.about dl div:first-child{padding-top:0}.about dt{font:700 22px/1.3 var(--serif);color:#e9beb5}.about dd{margin:0}
+.techs{display:grid;grid-template-columns:repeat(6,1fr);gap:20px}.techs li{grid-column:span 2;background:var(--paper);padding:26px 28px;border-radius:4px}.techs li:nth-child(n+4){grid-column:span 3}.techs h3{font-size:23px;color:var(--green)}.techs small{font-size:15px;color:var(--rose-ink);display:block;margin:2px 0 10px}.techs p{margin:0}
+.ster{margin-top:56px;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px 56px}.ster h3{font-size:28px;color:var(--green)}.ster .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}.ster .steps li{flex-direction:column}.ster .steps li:not(:last-child)::after{left:32px;right:-20px;top:15px;bottom:auto;width:auto;height:2px}
+.people{background:var(--sand)}.people .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 64px;align-items:center}.docs{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.docs svg{width:100%;background:var(--cream);border-radius:4px}.docs p{margin:6px 0 0;font-size:15px}.people .l p{margin:18px 0}
+.know{background:var(--paper)}.know .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 72px}.know h2{margin-bottom:24px;font-size:clamp(28px,3vw,38px)}.arts li{border-top:1px solid var(--line);padding:16px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 20px}.arts h3{font-size:20px}.arts p{margin:0;color:var(--soft);font-size:15px}.arts small{color:var(--soft);font-size:14px}
+.go .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px 72px}.go .card{background:var(--paper);padding:clamp(20px,3vw,40px);border-radius:4px}.go .rule{margin:16px 0 28px}.go dl{margin:0 0 24px;display:grid;gap:18px}.go dt{font-weight:600;color:var(--rose-ink)}.go dd{margin:2px 0 0;font-size:17px;overflow-wrap:anywhere}
+footer{background:var(--green);color:#f3e6d6;padding-block:36px}footer .wrap{display:flex;justify-content:space-between;gap:16px 40px;flex-wrap:wrap;align-items:center}footer .say{margin:0;font-size:23px}footer nav{display:flex;gap:20px;flex-wrap:wrap}footer nav a{padding:8px 0}
+@media(max-width:1000px){.hero .wrap,.about .wrap,.people .wrap,.know .wrap,.go .wrap,.ster,.head{grid-template-columns:minmax(0,1fr)}#jaw{max-width:460px;margin-inline:auto}.svc .in{grid-template-columns:1fr 1fr;padding-left:0}.svc .in>:first-child{grid-column:1/-1}.techs li,.techs li:nth-child(n+4){grid-column:span 3}.techs li:last-child{grid-column:1/-1}}
+@media(max-width:640px){.svc summary{grid-template-columns:60px minmax(0,1fr) 28px;gap:14px}.svc summary .art{width:60px;height:60px;grid-row:span 2}.svc summary span{grid-column:2;font-size:15px;margin-top:-10px}.svc summary::after{grid-column:3;grid-row:1}.svc .in{grid-template-columns:minmax(0,1fr)}.techs li,.techs li:nth-child(n+4){grid-column:1/-1}.ster .steps{grid-template-columns:minmax(0,1fr);gap:0}.ster .steps li{flex-direction:row}.ster .steps li:not(:last-child)::after{left:15px;right:auto;top:32px;bottom:0;width:2px;height:auto}.about dl div{grid-template-columns:minmax(0,1fr);gap:4px}.docs{grid-template-columns:1fr 1fr}.docs li:last-child{display:none}.hero .wrap{padding-block:24px}.zone{padding:20px;min-height:0}}
+</style></head><body>
+<p class="preview" style="margin:0">Bản xem trước giao diện. Giờ hẹn là dữ liệu mẫu; chữ gạch chân nét đứt là chỗ chờ APEC bổ sung.</p>
+<header class="top"><div class="wrap"><a class="logo" href="#dau-trang"><svg class="mark" viewBox="-44 -44 540 511" aria-hidden="true"><defs><linearGradient id="au" gradientUnits="userSpaceOnUse" x1="10" x2="440"><stop stop-color="#ffef6c"/><stop offset=".22" stop-color="#ffff8c"/><stop offset=".48" stop-color="#9c7424"/><stop offset=".72" stop-color="#dcc440"/><stop offset=".86" stop-color="#ffff8c"/><stop offset="1" stop-color="#ffef6c"/></linearGradient></defs><rect x="-44" y="-44" width="540" height="511" rx="96" fill="#2a4a35"/><g fill="none" stroke="url(#au)" stroke-width="25"><path d="M50 332C27 270 24 215 24 175C24 85 65 27 127 27C215 27 290 115 340 225C362 272 372 305 372 335C372 378 350 399 318 399C272 399 268 319 226 319S180 399 134 399C102 399 81 375 81 335C81 265 130 165 207 84"/><path d="M247 52C270 35 295 27 324 27C390 27 428 90 428 175C428 225 418 280 402 332"/><path d="M149 234Q226 282 304 234" stroke-linecap="round"/></g></svg>
+<span>Nha khoa quốc tế<b>APEC</b></span></a>
+<nav aria-label="Chính"><a href="#dich-vu">Dịch vụ</a><a href="#gioi-thieu">Giới thiệu</a><a href="#cong-nghe">Công nghệ</a><a href="#bac-si">Bác sĩ</a><a href="#kien-thuc">Kiến thức</a><a href="#lien-he">Liên hệ</a></nav>
+<a class="btn" href="#dat-lich" data-book="">Đặt lịch tư vấn</a>
+<details class="menu"><summary>Danh mục</summary><div><a href="#dich-vu">Dịch vụ</a><a href="#gioi-thieu">Giới thiệu</a><a href="#cong-nghe">Công nghệ</a><a href="#bac-si">Bác sĩ</a><a href="#kien-thuc">Kiến thức</a><a href="#lien-he">Liên hệ</a></div></details></div></header>
+<main id="dau-trang">
+<section class="hero"><div class="wrap"><div><h1>Nha Khoa Quốc Tế APEC</h1><p class="say">Kiến tạo nụ cười, nâng tầm chất lượng cuộc sống.</p>
+<div class="tabs" id="tabs" role="group" aria-label="Chọn vùng răng"></div><div class="zone" id="zone" aria-live="polite"></div></div>
+<svg id="jaw" viewBox="0 0 520 640" role="group" aria-label="Sơ đồ hàm răng, bấm vào răng để xem dịch vụ phù hợp"></svg></div></section>
+<section class="band" id="dich-vu"><div class="wrap"><div class="head"><h2>Dịch vụ nha khoa toàn diện</h2><p>Mỗi phương án được tư vấn theo tình trạng răng miệng và nhu cầu thực tế của bạn. Mở từng dịch vụ để xem quy trình.</p></div><div class="svc" id="svc"></div></div></section>
+<section class="about band" id="gioi-thieu"><div class="wrap"><div class="l"><h2>Nơi sức khỏe và thẩm mỹ nụ cười được trân trọng</h2><p>APEC ở số 14 Nguyễn Hữu Thọ, Đà Nẵng, chăm sóc sức khỏe răng miệng, phục hình và thẩm mỹ nha khoa. Mỗi khách hàng có tình trạng và mong muốn khác nhau, nên thăm khám kỹ, tư vấn rõ ràng và chọn phương án phù hợp luôn là nguyên tắc được đề cao.</p></div><dl id="vals"></dl></div></section>
+<section class="band" id="cong-nghe"><div class="wrap"><div class="head"><h2>Năm công nghệ đang dùng tại APEC</h2><p>Giúp bác sĩ thấy rõ hơn trước khi điều trị và giúp bạn thoải mái hơn trong lúc điều trị.</p></div><ul class="techs" id="tech"></ul>
+<div class="ster"><h3>Vô trùng khép kín cho từng bộ dụng cụ</h3><ol class="steps" id="sterile"></ol></div></div></section>
+<section class="people band" id="bac-si"><div class="wrap"><div class="l"><h2>Bác sĩ Răng Hàm Mặt trực tiếp thăm khám và tư vấn</h2><p>Bác sĩ đánh giá tình trạng răng miệng, giải thích rõ các lựa chọn điều trị, phối hợp hội chẩn khi cần và hướng dẫn bạn chăm sóc lâu dài.</p><a class="btn" href="#dat-lich" data-book="">Đặt lịch cùng bác sĩ</a></div><ul class="docs" id="docs"></ul></div></section>
+<section class="know band" id="kien-thuc"><div class="wrap"><div><h2>Kiến thức nha khoa</h2><ul class="arts" id="arts"></ul></div><div><h2>Câu hỏi thường gặp</h2><div id="faq"></div></div></div></section>
+<section class="go band" id="dat-lich"><div class="wrap"><div id="lien-he"><h2>Liên hệ APEC</h2><div class="rule"><i></i></div><dl><div><dt>Địa chỉ</dt><dd>14 Nguyễn Hữu Thọ, phường Hòa Cường, Đà Nẵng</dd></div><div><dt>Điện thoại và Zalo</dt><dd><a href="tel:0765468899">076 546 8899</a></dd></div><div><dt>Email</dt><dd><a href="mailto:nhakhoaquocteapec@gmail.com">nhakhoaquocteapec@gmail.com</a></dd></div><div><dt>Giờ mở cửa</dt><dd>7:30 đến 17:30, từ thứ 2 đến chủ nhật</dd></div><div><dt>Đơn vị vận hành</dt><dd>Công ty TNHH Thành Long Holdings</dd></div><div><dt>Giấy phép hoạt động</dt><dd><span class="blank">chờ bổ sung số giấy phép</span></dd></div></dl>
+<a class="btn line" href="https://www.google.com/maps/search/?api=1&amp;query=Nha+Khoa+Quốc+Tế+APEC+14+Nguyễn+Hữu+Thọ+Đà+Nẵng" target="_blank" rel="noopener">Mở bản đồ chỉ đường</a></div>
+<div class="card"><h2 style="font-size:32px;margin-bottom:24px">Đặt lịch tư vấn</h2><div id="booking"></div></div></div></section>
+</main>
+<footer><div class="wrap"><p class="say">Kiến tạo nụ cười, nâng tầm chất lượng cuộc sống</p><nav aria-label="Mạng xã hội"><a href="https://www.facebook.com/nhakhoaapec/" target="_blank" rel="noopener">Facebook</a><a href="https://zalo.me/0765468899" target="_blank" rel="noopener">Zalo</a><a href="https://www.tiktok.com/@nhakhoaapec" target="_blank" rel="noopener">TikTok</a><a href="https://www.youtube.com/@nhakhoaapec" target="_blank" rel="noopener">YouTube</a></nav><span>14 Nguyễn Hữu Thọ, Đà Nẵng</span></div></footer>
+<div class="dock"><a class="btn line" href="tel:0765468899">Gọi 076 546 8899</a><a class="btn" href="#dat-lich" data-book="">Đặt lịch</a></div>
+<script>
+// Nội dung lấy từ website APEC cũ (web-apec.onrender.com), biên tập gọn lại và dùng chung cho hai website.
+const SERVICES = [
+  { id: 'rang-su', name: 'Răng sứ thẩm mỹ', group: 'Thẩm mỹ và phục hình', art: 'crown', time: '2–3 lần hẹn (3–5 ngày)', policy: 'Thẻ bảo hành chính hãng',
+    text: 'Khôi phục hình dáng, màu sắc và thẩm mỹ nụ cười. Vật liệu sứ và dáng răng được chọn theo khuôn mặt và tình trạng răng thực tế.',
+    fit: ['Răng nhiễm màu nặng, tẩy trắng không cải thiện', 'Răng sứt mẻ, vỡ lớn hoặc mòn men', 'Răng thưa nhẹ, khấp khểnh mức độ vừa', 'Răng đã điều trị tủy cần bọc bảo vệ'],
+    steps: [['Thăm khám và chụp phim', 'Kiểm tra răng, nướu và cấu trúc chân răng.'], ['Tư vấn, thiết kế nụ cười', 'Chọn dòng sứ, màu sắc và tỷ lệ dáng răng.'], ['Xử lý bề mặt, lấy dấu 3D', 'Bảo tồn tối đa mô răng thật và gắn răng tạm.'], ['Gắn răng sứ hoàn tất', 'Kiểm tra khớp cắn và hướng dẫn chăm sóc.']],
+    note: 'Cần đánh giá kỹ tủy răng và mô nha chu trước khi bọc sứ, sau đó tái khám 6 tháng một lần.' },
+  { id: 'veneer', name: 'Dán sứ Veneer', group: 'Thẩm mỹ và phục hình', art: 'veneer', time: '2 lần hẹn (3–5 ngày)', policy: 'Bảo hành theo vật liệu sứ',
+    text: 'Lớp sứ mỏng dán ở mặt ngoài giúp cải thiện màu sắc và hình dáng răng. Bác sĩ đánh giá mức can thiệp để giữ lại nhiều mô răng nhất.',
+    fit: ['Răng thưa nhẹ ở vùng răng cửa', 'Răng xỉn màu nhẹ, men răng không đều', 'Răng hơi ngắn, sứt mẻ nhỏ ở rìa cắn'],
+    steps: [['Đánh giá men răng, khớp cắn', 'Kiểm tra mức độ phù hợp để bảo tồn mô răng.'], ['Mô phỏng dáng răng', 'Thống nhất tông màu và dáng răng mong muốn.'], ['Sửa soạn tối thiểu, lấy dấu', 'Làm nhám nhẹ mặt ngoài, có ca không cần mài.'], ['Dán mặt sứ', 'Dùng keo dán nha khoa chuyên dụng, kiểm tra độ khít.']],
+    note: 'Không phù hợp với người nghiến răng nặng mà không mang máng bảo vệ, hoặc lệch khớp cắn nghiêm trọng.' },
+  { id: 'nieng-rang', name: 'Niềng răng thẩm mỹ', group: 'Chỉnh nha', art: 'braces', time: '12–24 tháng tùy mức sai lệch', policy: 'Theo dõi và duy trì sau tháo niềng',
+    text: 'Đưa răng về đúng vị trí, cải thiện răng chen chúc, răng thưa và khớp cắn bằng mắc cài hoặc khay trong suốt.',
+    fit: ['Răng chen chúc, khấp khểnh khó vệ sinh', 'Răng thưa, kẽ hở lớn', 'Hô, móm, cắn sâu, cắn chéo, cắn hở'],
+    steps: [['Khám, chụp phim, lấy dấu', 'Chụp Panorama, Cephalo, phân tích xương hàm.'], ['Thống nhất phác đồ', 'Chọn khí cụ và thời gian dự kiến.'], ['Gắn khí cụ, siết định kỳ', 'Tái khám 4–6 tuần một lần.'], ['Tháo niềng, đeo hàm duy trì', 'Ổn định vị trí răng và khớp cắn.']],
+    note: 'Cần đúng lịch tái khám, vệ sinh kỹ quanh mắc cài và đeo hàm duy trì đủ thời gian bác sĩ dặn.' },
+  { id: 'implant', name: 'Trồng răng Implant', group: 'Cấy ghép và phục hồi', art: 'implant', time: 'Đặt trụ 30–45 phút, tích hợp xương 2–4 tháng', policy: 'Theo từng dòng trụ chính hãng',
+    text: 'Đặt trụ vào xương hàm để nâng đỡ răng sứ bên trên, khôi phục ăn nhai, hỗ trợ duy trì xương hàm và hạn chế mài răng bên cạnh.',
+    fit: ['Mất một răng, nhiều răng xen kẽ hoặc mất răng lâu năm', 'Mất răng toàn hàm, muốn phục hình cố định', 'Muốn ăn nhai tốt mà không mài răng bên cạnh'],
+    steps: [['Chụp CT Cone Beam 3D', 'Đo mật độ xương, vị trí dây thần kinh và xoang hàm.'], ['Lập phác đồ cấy ghép', 'Chọn kích thước trụ, xét nghiệm sức khỏe tổng quát.'], ['Đặt trụ Implant', 'Thực hiện trong phòng phẫu thuật kiểm soát nhiễm khuẩn.'], ['Gắn mão sứ trên trụ', 'Khi trụ đã tích hợp vững vào xương.']],
+    note: 'Kết quả và thời gian tích hợp phụ thuộc vào mật độ xương hàm và sức khỏe toàn thân.' },
+  { id: 'tay-trang', name: 'Tẩy trắng răng', group: 'Thẩm mỹ và chăm sóc', art: 'white', time: '45–60 phút tại phòng khám', policy: 'Hướng dẫn duy trì màu tại nhà',
+    text: 'Cải thiện sắc độ răng. Bác sĩ đánh giá răng và nướu trước để chọn cách làm trắng phù hợp và hạn chế ê buốt.',
+    fit: ['Răng xỉn màu do trà, cà phê, thuốc lá, thực phẩm', 'Răng ngả vàng theo thời gian', 'Men răng khỏe, không sâu răng hở tủy'],
+    steps: [['Làm sạch vôi răng, so màu', 'Đánh bóng và ghi lại tông màu ban đầu.'], ['Bảo vệ nướu và môi', 'Che vùng nướu bằng gel chuyên dụng.'], ['Chiếu đèn hoạt hóa thuốc', '2–3 chu kỳ với nồng độ phù hợp.'], ['Kiểm tra màu, bôi chống ê', 'Dặn kiêng thực phẩm có màu trong 48 giờ đầu.']],
+    note: 'Thuốc tẩy trắng chỉ tác dụng trên răng thật, không đổi màu miếng trám cũ hoặc răng sứ.' },
+  { id: 'tong-quat', name: 'Nha khoa tổng quát', group: 'Điều trị và dự phòng', art: 'scale', time: '20–45 phút mỗi lượt khám', policy: 'Theo dõi định kỳ 6 tháng',
+    text: 'Thăm khám, lấy cao răng, đánh bóng và điều trị các bệnh răng miệng thường gặp, phát hiện sớm để giữ răng và nướu lâu dài.',
+    fit: ['Mọi lứa tuổi, kiểm tra định kỳ 6 tháng một lần', 'Có vôi răng, chảy máu chân răng khi chải', 'Ê buốt, đau nhức hoặc có lỗ sâu'],
+    steps: [['Khám răng và nướu', 'Kiểm tra kẽ răng, túi nướu, chụp phim khi cần.'], ['Cạo vôi siêu âm, đánh bóng', 'Loại bỏ mảng bám, hạn chế ảnh hưởng men răng.'], ['Điều trị phát hiện sớm', 'Trám răng sâu, điều trị viêm nướu.'], ['Hẹn tái khám', 'Hướng dẫn chải răng và dùng chỉ nha khoa.']],
+    note: 'Khám định kỳ mỗi 6 tháng giúp phát hiện sớm và bảo tồn răng thật lâu dài.' },
+  { id: 'noi-nha', name: 'Trám răng và điều trị nội nha', group: 'Điều trị bệnh lý', art: 'filling', text: 'Trám lỗ sâu bằng Composite cùng màu răng và điều trị tủy để giữ lại răng thật tối đa.' },
+  { id: 'rang-khon', name: 'Nhổ răng và tiểu phẫu răng khôn', group: 'Điều trị bệnh lý', art: 'wisdom', text: 'Nhổ răng sữa, răng không thể bảo tồn và tiểu phẫu răng khôn mọc lệch, mọc ngầm dựa trên phim X-quang.' },
+  { id: 'thao-lap', name: 'Hàm tháo lắp và phục hình toàn hàm', group: 'Cấy ghép và phục hồi', art: 'denture', text: 'Hàm giả tháo lắp nhựa dẻo, khung kim loại và phục hình toàn hàm hỗ trợ ăn nhai cho người lớn tuổi.' },
+  { id: 'dinh-da', name: 'Gắn đá thẩm mỹ răng', group: 'Thẩm mỹ và chăm sóc', art: 'gem', text: 'Gắn đá nha khoa bằng keo dán chuyên dụng, tạo điểm nhấn cho nụ cười.' },
+]
+const VALUES = [['Chuyên môn', 'Đề cao chất lượng trong từng chỉ định điều trị.'], ['Tận tâm', 'Lắng nghe để thấu hiểu và đồng hành cùng khách hàng.'], ['Minh bạch', 'Tư vấn rõ ràng, giải thích lợi ích, giới hạn và lưu ý cần thiết.'], ['Cải tiến', 'Cập nhật kiến thức, nâng cao quy trình và ứng dụng công nghệ phù hợp.']]
+const TECH = [['CT Cone Beam OSSTEM', 'Hàn Quốc', 'Hình ảnh 3D xương hàm, dây thần kinh và xoang hàm, dùng khi lập kế hoạch Implant và nhổ răng khôn.'],
+  ['Máy scan iTero (Invisalign)', 'Hoa Kỳ', 'Lấy dấu răng 3D trong vài phút, xem trước hướng dịch chuyển của răng trên màn hình.'],
+  ['Piezotome', 'Pháp', 'Sóng siêu âm tác động chọn lọc lên mô cứng, giúp giảm sưng khi nhổ răng khôn.'],
+  ['X-quang và sensor kỹ thuật số', 'Hàn Quốc', 'Thấy hình sau vài giây với liều tia thấp, hỗ trợ phát hiện sâu kẽ và viêm quanh chóp.'],
+  ['Ghế nha khoa OSSTEM', 'Hàn Quốc', 'Nệm êm nâng đỡ tư thế, đèn không hắt bóng, đặt trong phòng điều trị riêng.']]
+const STERILE = [['Phân loại, ngâm khử khuẩn', 'Ngâm dung dịch sát khuẩn ngay sau điều trị.'], ['Rửa siêu âm', 'Làm sạch khớp nối và kẽ dụng cụ nhỏ.'], ['Đóng gói chỉ thị màu', 'Mỗi bộ dụng cụ niêm phong một túi riêng.'], ['Hấp tiệt trùng, lưu trữ', 'Hấp theo chu trình chuẩn, bảo quản tủ tia cực tím.']]
+const ARTICLES = [['Tư vấn điều trị', 'Nên chọn dán sứ Veneer hay bọc răng sứ?', 'Độ mài răng, chỉ định và độ bền của mặt dán sứ so với mão răng toàn sứ.', 4],
+  ['Tư vấn điều trị', 'Trồng răng Implant: quy trình và những điều cần biết', 'Các bước điều trị, điều kiện thực hiện và cách chăm sóc sau phục hình.', 5],
+  ['Tư vấn điều trị', 'Niềng răng trong suốt và mắc cài: nên chọn loại nào?', 'So sánh thẩm mỹ, thời gian điều trị và khả năng vệ sinh.', 5],
+  ['Chăm sóc răng', '5 thói quen giúp răng luôn chắc khỏe', 'Vệ sinh, ăn uống và thăm khám định kỳ để giữ nụ cười lâu dài.', 3],
+  ['Bệnh lý răng miệng', 'Dấu hiệu viêm nướu và cách phòng ngừa sớm', 'Chảy máu khi chải răng là dấu hiệu nhiều người thường bỏ qua.', 4],
+  ['Bệnh lý răng miệng', 'Răng khôn mọc lệch: khi nào phải nhổ?', 'Nhận biết sớm biến chứng do răng khôn đâm ngang răng số 7.', 4]]
+const FAQ = [['Bao lâu nên khám răng một lần?', 'Sáu tháng một lần cho mọi lứa tuổi. Người đang niềng răng tái khám 4–6 tuần một lần.'],
+  ['Tẩy trắng có làm trắng được răng sứ không?', 'Không. Thuốc tẩy trắng chỉ tác dụng trên răng thật, không đổi màu miếng trám cũ hoặc răng sứ.'],
+  ['Trồng răng Implant mất bao lâu?', 'Đặt trụ khoảng 30–45 phút. Sau đó trụ cần khoảng 2–4 tháng để tích hợp với xương rồi mới gắn răng sứ, tùy mật độ xương và sức khỏe mỗi người.'],
+  ['Ai không nên dán sứ Veneer?', 'Người nghiến răng nặng mà không mang máng bảo vệ, hoặc lệch khớp cắn nghiêm trọng. Bác sĩ sẽ khám và gợi ý cách khác.'],
+  ['Gửi form là đã có lịch hẹn chưa?', 'Chưa. Phòng khám sẽ gọi lại để xác nhận giờ hẹn với bạn.']]
+const byId = id => SERVICES.find(s => s.id === id)
+</script><script>
+// Hình minh họa nha khoa vẽ bằng SVG, màu lấy từ biến CSS của từng trang.
+const TOOTH = 'M60 72C58 40 94 34 120 50C146 34 182 40 180 72C180 104 168 120 164 150C160 190 156 226 143 226C130 226 133 172 120 172C107 172 110 226 97 226C84 226 80 190 76 150C72 120 60 104 60 72Z'
+let artId = 0
+function tooth(tx = '', extra = '') {
+  const c = 't' + ++artId
+  return `<g transform="${tx}"><clipPath id="${c}"><path d="${TOOTH}"/></clipPath><path d="${TOOTH}" fill="var(--enamel)"/>
+  <g clip-path="url(#${c})"><path d="M150 30C166 80 146 130 146 240H200V30Z" fill="var(--enamel-2)"/><path d="M76 66C76 54 88 48 98 50" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>${extra}</g></g>`
+}
+const gum = y => `<path d="M0 ${y}C40 ${y - 14} 70 ${y + 14} 120 ${y}S200 ${y - 14} 240 ${y}V300H0Z" fill="var(--gum)"/><path d="M0 ${y}C40 ${y - 14} 70 ${y + 14} 120 ${y}S200 ${y - 14} 240 ${y}" fill="none" stroke="var(--gum-2)" stroke-width="5"/>`
+const ART = {
+  scale: () => tooth('', '<path d="M66 118C90 132 150 132 176 116L172 142C150 152 92 152 72 142Z" fill="#d9b36c"/><path d="M110 122C140 130 160 126 180 112V160H128Z" fill="var(--enamel)"/>') + gum(158) +
+    '<g fill="none" stroke-linecap="round"><path d="M236 34L170 104" stroke="var(--deep)" stroke-width="15"/><path d="M214 57L196 76" stroke="var(--rose)" stroke-width="15" stroke-linecap="butt"/><path d="M168 106C158 114 150 114 144 126" stroke="var(--metal)" stroke-width="6"/></g><g fill="#fff"><circle cx="128" cy="104" r="5"/><circle cx="142" cy="92" r="3.5"/><circle cx="116" cy="90" r="3"/></g>',
+  ct: () => '<g fill="none" stroke="var(--metal)"><ellipse cx="120" cy="140" rx="104" ry="36" stroke-width="12"/></g>' + tooth('translate(18 22) scale(.85)', '<path d="M106 74C116 84 126 84 134 74V130C130 150 132 180 142 200M108 120C108 160 106 180 98 200" fill="none" stroke="var(--rose)" stroke-width="7"/>') +
+    '<path d="M16 140C16 160 62 176 120 176S224 160 224 140" fill="none" stroke="var(--deep)" stroke-width="12"/><rect x="92" y="164" width="56" height="26" rx="7" fill="var(--deep)"/><circle cx="120" cy="177" r="6" fill="var(--rose)"/><g stroke="var(--deep)" stroke-width="2.5" fill="none"><path d="M34 62V34H62M206 62V34H178M34 224V252H62M206 224V252H178"/></g>',
+  filling: () => tooth('translate(0 34)', '<path d="M88 40C96 62 108 66 120 60C132 70 150 62 154 40Z" fill="var(--rose)"/><path d="M96 40C102 56 112 58 120 53C130 60 144 54 147 40Z" fill="#fff8ec"/>') +
+    '<path d="M120 26L88 92H152Z" fill="#8fb7ff" opacity=".45"/><path d="M112 0H128V22L124 32H116L112 22Z" fill="var(--deep)"/><rect x="112" y="6" width="16" height="6" fill="var(--rose)"/>',
+  crown: () => '<path d="M76 268C70 236 84 196 92 168C100 158 140 158 148 168C156 196 170 236 164 268Z" fill="#e6d2b2"/><path d="M130 160C140 160 146 163 148 168C156 196 170 236 164 268H140C148 230 136 190 130 160Z" fill="#cfb48c"/>' + gum(232) +
+    '<g stroke="var(--deep)" stroke-width="2.5" stroke-dasharray="5 6"><path d="M72 132V212M168 132V212"/></g><path d="M58 62C56 30 94 24 120 40C146 24 184 30 182 62C182 88 174 106 170 126C140 138 100 138 70 126C66 106 58 88 58 62Z" fill="var(--enamel)"/><path d="M152 28C176 32 183 44 182 62C182 88 174 106 170 126C162 129 154 131 146 133C158 98 162 62 152 28Z" fill="var(--enamel-2)"/><path d="M70 126C100 138 140 138 170 126C140 116 100 116 70 126Z" fill="#cdb996"/><path d="M76 58C76 46 88 40 98 42" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>',
+  implant: () => gum(122) + '<path d="M0 158C60 148 180 148 240 158V300H0Z" fill="#ead8bd"/><g fill="#d8c09c"><circle cx="30" cy="190" r="6"/><circle cx="58" cy="240" r="8"/><circle cx="198" cy="196" r="7"/><circle cx="216" cy="250" r="6"/><circle cx="176" cy="262" r="5"/><circle cx="24" cy="264" r="5"/></g><path d="M100 128H140L136 250C132 268 108 268 104 250Z" fill="var(--metal)"/><path d="M126 128H140L136 250C134 260 126 264 120 264Z" fill="var(--metal-2)"/>' +
+    [146, 166, 186, 206, 226, 244].map(y => `<path d="M96 ${y + 5}L144 ${y - 5}" stroke="var(--metal-3)" stroke-width="6" stroke-linecap="round"/>`).join('') +
+    '<rect x="108" y="96" width="24" height="36" fill="var(--metal-3)"/><path d="M66 44C66 14 98 10 120 24C142 10 174 14 174 44C174 70 164 86 158 108C140 116 100 116 82 108C76 86 66 70 66 44Z" fill="var(--enamel)"/><path d="M150 14C170 18 175 30 174 44C174 70 164 86 158 108L138 113C152 80 156 46 150 14Z" fill="var(--enamel-2)"/><path d="M82 40C82 30 92 25 100 27" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>',
+  white: () => ['#dcc08d', '#eeddb9', '#fffdf8'].map((f, i) => `<g transform="translate(${8 + i * 76} ${64 - i * 16})"><rect x="24" y="112" width="24" height="74" rx="4" fill="var(--metal)"/><rect x="38" y="112" width="10" height="74" rx="4" fill="var(--metal-2)"/><path d="M8 24C8 4 24 0 36 4C48 0 64 4 64 24C66 66 60 122 36 124C12 122 6 66 8 24Z" fill="${f}"/><path d="M50 3C60 6 64 12 64 24C66 66 60 122 36 124C54 96 56 46 50 3Z" fill="#7a5a34" opacity=".13"/><path d="M18 26C18 16 24 13 30 14" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/></g>`).join('') +
+    '<path d="M10 268H230" stroke="var(--deep)" stroke-width="10" stroke-linecap="round"/><path d="M44 268V240M120 268V224M196 268V210" stroke="var(--deep)" stroke-width="10"/>',
+  braces: () => '<path d="M0 0H240V84C210 60 184 60 160 84C140 60 100 60 80 84C56 60 30 60 0 84Z" fill="var(--gum)"/>' + [-38, 42, 122].map(x => `<path transform="translate(${x} 58)" d="M4 26C6 6 24 0 38 0S70 6 72 26C76 80 74 142 66 150C54 158 22 158 10 150C2 142 0 80 4 26Z" fill="var(--enamel)"/><path transform="translate(${x} 58)" d="M56 4C68 8 71 16 72 26C76 80 74 142 66 150C62 153 56 155 48 156C62 110 64 50 56 4Z" fill="var(--enamel-2)"/>`).join('') + [202].map(x => `<path transform="translate(${x} 58)" d="M4 26C6 6 24 0 38 0V156C22 158 14 154 10 150C2 142 0 80 4 26Z" fill="var(--enamel)"/>`).join('') +
+    '<path d="M-4 136C60 146 180 146 244 136" fill="none" stroke="var(--metal-3)" stroke-width="5"/>' + [0, 80, 160, 236].map(x => `<rect x="${x - 15}" y="124" width="30" height="32" rx="5" fill="var(--metal)"/><rect x="${x - 15}" y="136" width="30" height="8" fill="var(--metal-3)"/><circle cx="${x}" cy="140" r="7" fill="none" stroke="var(--rose)" stroke-width="4"/>`).join('') + '<path d="M0 300V256C80 236 160 236 240 256V300Z" fill="var(--gum-2)"/>',
+  veneer: () => tooth('translate(-14 30)') + '<path d="M176 74C204 66 226 84 224 112C222 150 212 178 198 196C192 200 187 196 189 188C198 150 198 110 176 74Z" fill="#fffdf8"/><path d="M198 74C216 78 226 92 224 112C222 150 212 178 198 196C208 156 212 108 198 74Z" fill="var(--enamel-2)"/><g fill="none" stroke="var(--rose)" stroke-width="4" stroke-linecap="round"><path d="M182 226H146M156 216L146 226L156 236"/></g><path d="M34 34V54M24 44H44M202 34V50M194 42H210" stroke="var(--deep)" stroke-width="4" stroke-linecap="round"/>',
+  wisdom: () => '<path d="M0 112C50 100 90 116 134 106C168 98 204 84 240 84V300H0Z" fill="var(--gum)"/><path d="M0 158C70 146 180 142 240 132V300H0Z" fill="#ead8bd"/>' + tooth('translate(-34 54) scale(.76)') + '<g transform="translate(172 172) rotate(-58) scale(.6) translate(-120 -135)">' + tooth() + '</g><path d="M176 44C160 50 148 62 140 78M140 78L141 60M140 78L156 72" fill="none" stroke="var(--deep)" stroke-width="5" stroke-linecap="round"/>',
+  denture: () => '<g transform="translate(20 26) scale(.83)"><path d="M22 196C22 84 66 40 120 40S218 84 218 196C218 226 176 230 172 200C168 146 152 116 120 116S72 146 68 200C64 230 22 226 22 196Z" fill="var(--gum)"/><path d="M120 40C174 40 218 84 218 196C218 220 192 226 180 214C196 150 178 74 120 40Z" fill="var(--gum-2)" opacity=".6"/>' + [-78, -56, -34, -11.5, 11.5, 34, 56, 78].map((a, i) => `<g transform="rotate(${a} 120 186) translate(120 ${Math.abs(a) > 60 ? 98 : Math.abs(a) > 50 ? 88 : 72})"><rect x="${[-17, -16, -14, -14, -14, -14, -16, -17][i]}" y="-20" width="${[34, 32, 28, 28, 28, 28, 32, 34][i]}" height="44" rx="12" fill="var(--enamel)"/><path d="M4 -20C12 -18 14 -12 14 -8V12C14 20 8 24 2 24C8 8 9 -6 4 -20Z" fill="var(--enamel-2)"/></g>`).join('') + '</g>',
+  gem: () => tooth('translate(0 34)') + '<g transform="translate(132 128)"><path d="M-20 -8L-10 -20H10L20 -8L0 18Z" fill="#cfe6f2"/><path d="M-20 -8H20L0 18Z" fill="#9cc6dc"/><path d="M-8 -8L0 18L8 -8L0 -20Z" fill="#fff" opacity=".75"/></g><g stroke="var(--rose)" stroke-width="4" stroke-linecap="round"><path d="M168 92L180 80M176 118H192M132 84V70"/></g>',
+}
+const art = (kind, label) => `<svg class="art" viewBox="0 0 240 280" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Minh họa ${label}">${ART[kind]()}</svg>`
+</script><script>
+// Form đặt lịch. Bản xem trước: kiểm tra và tóm tắt ngay trên trang, chưa gửi đi đâu.
+function bookingForm(root, clinic, times) {
+  const now = new Date(), days = [...Array(7)].map((_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1 + i))
+  const dow = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7']
+  const full = d => `${dow[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`
+  root.innerHTML = `<form novalidate>
+    <div class="f"><label for="b-service">Dịch vụ</label><select id="b-service"><option value="">Khám và tư vấn, chưa rõ dịch vụ</option>${SERVICES.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select></div>
+    <fieldset><legend>Ngày đến khám</legend><div class="days">${days.map((d, i) => `<label><input type="radio" name="b-day" id="b-day-${i}" value="${i}"${i ? '' : ' checked'}><span>${dow[d.getDay()]}<b>${d.getDate()}/${d.getMonth() + 1}</b></span></label>`).join('')}</div></fieldset>
+    <fieldset><legend>Giờ hẹn <small>(giờ mẫu)</small></legend><div class="times">${times.map((t, i) => `<label><input type="radio" name="b-time" id="b-time-${i}" value="${t}"><span>${t}</span></label>`).join('')}</div><p class="err" id="e-time" role="alert"></p></fieldset>
+    <div class="two"><div class="f"><label for="b-name">Họ và tên</label><input id="b-name" autocomplete="name" maxlength="120"><p class="err" id="e-name" role="alert"></p></div>
+    <div class="f"><label for="b-phone">Số điện thoại</label><input id="b-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"><p class="err" id="e-phone" role="alert"></p></div></div>
+    <div class="f"><label for="b-note">Tình trạng răng hoặc lời nhắn (không bắt buộc)</label><textarea id="b-note" rows="2" maxlength="500"></textarea></div>
+    <label class="check"><input type="checkbox" id="b-ok"><span>Tôi đồng ý để ${clinic} dùng thông tin này để liên hệ và tư vấn.</span></label><p class="err" id="e-ok" role="alert"></p>
+    <button class="btn" type="submit">Gửi yêu cầu đặt lịch</button><p class="note">Gửi yêu cầu chưa phải là lịch đã xác nhận. Phòng khám sẽ gọi lại để chốt giờ.</p></form><div class="done" role="status" tabindex="-1" hidden></div>`
+  const $ = id => root.querySelector('#' + id), form = root.querySelector('form'), done = root.querySelector('.done')
+  form.addEventListener('submit', e => {
+    e.preventDefault()
+    const time = root.querySelector('[name=b-time]:checked'), name = $('b-name').value.trim(), phone = $('b-phone').value.replace(/[\s.-]/g, '')
+    const bad = { time: time ? '' : 'Chọn một giờ hẹn', name: name.length > 1 ? '' : 'Nhập họ và tên', phone: /^(0|\+84)\d{9}$/.test(phone) ? '' : 'Nhập số điện thoại 10 chữ số', ok: $('b-ok').checked ? '' : 'Cần bạn đồng ý để phòng khám liên hệ lại' }
+    for (const k in bad) $('e-' + k).textContent = bad[k]
+    for (const k of ['name', 'phone', 'ok']) $('b-' + k).setAttribute('aria-invalid', !!bad[k])
+    const first = Object.keys(bad).find(k => bad[k])
+    if (first) return (first === 'time' ? $('b-time-0') : $('b-' + first)).focus()
+    const s = byId($('b-service').value), day = days[+root.querySelector('[name=b-day]:checked').value]
+    done.innerHTML = '<h3>Đã nhận yêu cầu của bạn</h3><p></p><p>Phòng khám sẽ gọi lại để xác nhận giờ hẹn.</p><p class="note">Đây là bản xem trước: thông tin chưa được gửi hay lưu lại.</p><button class="btn line" type="button">Đặt lịch khác</button>'
+    done.querySelector('p').textContent = `${s ? s.name : 'Khám và tư vấn'}, ${time.value} ${full(day)}. Người đặt: ${name}.`
+    form.hidden = true; done.hidden = false; done.focus()
+    done.querySelector('button').onclick = () => { form.reset(); done.hidden = true; form.hidden = false; $('b-service').focus() }
+  })
+  // Nút "Đặt lịch" ở mọi nơi trên trang chọn sẵn dịch vụ.
+  document.addEventListener('click', e => { const a = e.target.closest('[data-book]'); if (a) { done.hidden = true; form.hidden = false; $('b-service').value = a.dataset.book } })
+}
+</script>
+<script>{
+const $ = id => document.getElementById(id)
+const steps = a => a.map(([t, d]) => `<li><div><b>${t}</b><span>${d}</span></div></li>`).join('')
+// Sơ đồ hàm răng: 16 răng mỗi hàm, đặt theo chiều dài cung.
+const ZONES = [
+  ['cua', 'Răng cửa, răng nanh', 'Vùng lộ rõ nhất khi cười. Thường gặp: xỉn màu, sứt mẻ, thưa kẽ, chen chúc.', ['veneer', 'rang-su', 'nieng-rang', 'tay-trang']],
+  ['nho', 'Răng cối nhỏ', 'Nằm giữa răng nanh và răng cối lớn. Thường gặp: sâu kẽ, mòn cổ răng, ê buốt.', ['noi-nha', 'rang-su', 'tong-quat']],
+  ['lon', 'Răng cối lớn', 'Nhóm răng nhai chính. Thường gặp: sâu mặt nhai, viêm tủy, vỡ thân răng hoặc đã mất răng.', ['noi-nha', 'rang-su', 'implant']],
+  ['khon', 'Răng khôn', 'Răng mọc cuối cùng, dễ mọc lệch hoặc mọc ngầm. Bác sĩ cần phim X-quang trước khi quyết định nhổ.', ['rang-khon', 'tong-quat']],
+  ['ca', 'Cả hàm', 'Khám định kỳ, vôi răng và viêm nướu, sai khớp cắn hoặc mất nhiều răng.', ['tong-quat', 'nieng-rang', 'implant', 'thao-lap']]]
+const W = [40, 33, 35, 37, 37, 52, 50, 44], D = [27, 26, 32, 40, 42, 52, 50, 44], zoneOf = i => i < 3 ? 'cua' : i < 5 ? 'nho' : i < 7 ? 'lon' : 'khon'
+const cx = 260, A = 176, B = 226, pt = (t, up) => [cx + A * Math.sin(t), up ? 272 - B * Math.cos(t) : 368 + B * Math.cos(t)]
+const at = len => { let s = 0, t = 0; while (s < len && t < 1.62) { t += .002; s += .002 * Math.hypot(A * Math.cos(t), B * Math.sin(t)) } return t }
+let svg = ''
+for (const up of [true, false]) {
+  const gumPath = [...Array(41)].map((_, i) => pt((i - 20) / 20 * 1.52, up).map(n => n.toFixed(1)).join(' ')).join('L')
+  svg += `<path d="M${gumPath}" fill="none" stroke="#b9766b" stroke-width="86" stroke-linecap="round"/><path d="M${gumPath}" fill="none" stroke="#d79e94" stroke-width="74" stroke-linecap="round"/>`
+  let len = 0
+  W.forEach((w, i) => { const k = up ? 1 : .985, t = at((len + w / 2) * k); len += w + .6
+    for (const side of [1, -1]) { const [x, y] = pt(t * side, up), dx = A * Math.cos(t), dy = B * Math.sin(t) * side * (up ? 1 : -1)
+      const rot = Math.atan2(dy, dx) * 180 / Math.PI + (up ? 0 : 180), a = w / 2 - 1, b = D[i] / 2, r = i < 3 ? .5 : .82
+      const body = `M${-a} ${-b * .3}C${-a} ${-b * 1.12} ${-a * .5} ${-b} 0 ${-b}S${a} ${-b * 1.12} ${a} ${-b * .3}L${a * (i < 2 ? .8 : .94)} ${b * r}C${a * .7} ${b * 1.08} ${-a * .7} ${b * 1.08} ${-a * (i < 2 ? .8 : .94)} ${b * r}Z`
+      const shade = `M${-a * .94} ${b * .35}C${-a * .4} ${b * .75} ${a * .4} ${b * .75} ${a * .94} ${b * .35}L${a * (i < 2 ? .8 : .94)} ${b * r}C${a * .7} ${b * 1.08} ${-a * .7} ${b * 1.08} ${-a * (i < 2 ? .8 : .94)} ${b * r}Z`
+      const fissure = i > 4 ? `M${-a * .55} 0H${a * .55}M0 ${-b * .5}V${b * .4}M${-a * .5} ${-b * .35}L${-a * .25} 0M${a * .5} ${-b * .35}L${a * .25} 0` : i > 2 ? `M${-a * .45} 0C${-a * .2} ${b * .2} ${a * .2} ${b * .2} ${a * .45} 0` : ''
+      svg += `<g class="th" data-z="${zoneOf(i)}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(1)})"><path class="b" d="${body}"/><path class="s" d="${shade}"/>${fissure ? `<path class="f" d="${fissure}"/>` : ''}</g>` } })
+}
+$('jaw').innerHTML = svg + '<g fill="#f6eadc" text-anchor="middle" font-family="Playfair Display,Georgia,serif" font-weight="700" pointer-events="none"><text x="260" y="206" font-size="25">Hàm trên</text><text x="260" y="450" font-size="25">Hàm dưới</text></g><g fill="#d5e0d6" text-anchor="middle" font-size="18" font-family="Inter,sans-serif" pointer-events="none"><text x="260" y="316">Bấm vào răng</text><text x="260" y="342">bạn đang quan tâm</text></g>'
+$('tabs').innerHTML = ZONES.map(([k, n]) => `<button type="button" data-z="${k}">${n}</button>`).join('')
+const pick = k => { const [, n, d, s] = ZONES.find(z => z[0] === k)
+  for (const g of $('jaw').querySelectorAll('.th')) g.classList.toggle('on', k === 'ca' || g.dataset.z === k)
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.z === k)
+  $('zone').innerHTML = `<h2>${n}</h2><p>${d}</p><b>Dịch vụ liên quan</b><ul>${s.map(id => `<li><a href="#dv-${id}">${byId(id).name}</a></li>`).join('')}</ul>` }
+$('jaw').addEventListener('click', e => { const g = e.target.closest('.th'); if (g) pick(g.dataset.z) })
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) pick(b.dataset.z) })
+pick('cua')
+$('svc').innerHTML = SERVICES.map((s, i) => `<details id="dv-${s.id}"${i ? '' : ' open'}><summary>${art(s.art, s.name)}<h3>${s.name}</h3><span>${s.time || s.group}</span></summary><div class="in"><div><p>${s.text}</p>${s.policy ? `<p><span class="pill price">${s.policy}</span></p>` : ''}<a class="btn" href="#dat-lich" data-book="${s.id}">Đặt lịch dịch vụ này</a></div>` +
+  (s.steps ? `<div><h4>Trường hợp phù hợp</h4><ul class="fit">${s.fit.map(x => `<li>${x}</li>`).join('')}</ul><p class="note"><b>Bác sĩ lưu ý.</b> ${s.note}</p></div><div><h4>Quy trình thực hiện</h4><ol class="steps">${steps(s.steps)}</ol></div>` : '') + '</div></details>').join('')
+$('zone').addEventListener('click', e => { const a = e.target.closest('a'); if (a) $(a.hash.slice(1)).open = true })
+$('vals').innerHTML = VALUES.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')
+$('tech').innerHTML = TECH.map(([t, o, d]) => `<li><h3>${t}</h3><small>${o}</small><p>${d}</p></li>`).join('')
+$('sterile').innerHTML = steps(STERILE)
+$('docs').innerHTML = [1, 2, 3].map(() => '<li><svg viewBox="0 0 240 280" aria-hidden="true"><path d="M30 280C30 214 70 190 120 190S210 214 210 280Z" fill="#dcc5a8"/><path d="M96 190L120 226L144 190V164H96Z" fill="#cdb393"/><ellipse cx="120" cy="124" rx="46" ry="56" fill="#dcc5a8"/></svg><p><b class="blank">Họ tên bác sĩ</b></p><p><span class="blank">Chuyên môn</span></p><p><span class="blank">Số chứng chỉ</span></p></li>').join('')
+$('arts').innerHTML = ARTICLES.map(([c, t, d, m]) => `<li><h3>${t}</h3><small>${m} phút đọc</small><p>${d}</p></li>`).join('')
+$('faq').innerHTML = FAQ.map(([q, a], i) => `<details class="q"${i ? '' : ' open'}><summary>${q}</summary><p>${a}</p></details>`).join('')
+bookingForm($('booking'), 'APEC', ['07:30', '08:30', '09:30', '10:30', '13:30', '14:30', '15:30', '16:30'])
+for (const a of document.querySelectorAll('.menu a')) a.onclick = () => { document.querySelector('.menu').open = false }
+}</script><script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script></body></html>
