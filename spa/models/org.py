@@ -59,7 +59,15 @@ class Branch(Base):
     # Business models run here, comma-separated: dental, aesthetic, therapy (massage / physiotherapy).
     business_models: Mapped[str] = mapped_column(String(64), nullable=False, default="dental,aesthetic,therapy",
                                                  server_default="dental,aesthetic,therapy")
+    # Brand this branch trades under (a company may run several), printed next to the branch name.
+    brand: Mapped[str | None] = mapped_column(String(200))
+    # Opening hours by weekday, JSON {"0": ["08:00", "20:00"], ..., "6": null}: 0 = Monday, null = closed.
+    # Empty: not set, only the staff's shifts decide when something can be booked.
+    opening_hours: Mapped[str | None] = mapped_column(String(400))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Deleted: out of every list, its history kept (bookings, invoices and payments point to it).
+    deleted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    delete_reason: Mapped[str | None] = mapped_column(String(300))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 
     __table_args__ = (Index("ix_branches_org", "organization_id"),)

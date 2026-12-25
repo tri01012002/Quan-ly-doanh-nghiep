@@ -84,7 +84,8 @@ function Stock({ me, branch }) {
       <ErrorBanner error={error} />
       {data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Tile label="Giá trị tồn kho" value={vnd(data.value_vnd)} sub={`${data.materials.length} loại vật tư`} />
+          {data.sees_value ? <Tile label="Giá trị tồn kho" value={vnd(data.value_vnd)} sub={`${data.materials.length} loại vật tư`} />
+            : <Tile label="Vật tư" value={data.materials.length} sub="loại đang theo dõi" />}
           <Tile label="Sắp hết" value={data.low} tone={data.low ? 'text-amber-700' : ''} sub="dưới mức tối thiểu" />
           <Tile label="Âm kho" value={data.negative} tone={data.negative ? 'text-rose-700' : ''} sub="đã dùng mà chưa nhập phiếu" />
           <Tile label="Hết hạn / sắp hết hạn" value={`${data.expired} / ${data.expiring}`} tone={data.expired ? 'text-rose-700' : ''} sub="trong 30 ngày" />
@@ -139,7 +140,7 @@ function Row({ m, open, onToggle, staff, admin, onDialog }) {
         <Td className="text-right tabular-nums text-slate-500">{qty(m.min_stock)}</Td>
         <Td className="text-right tabular-nums">{qty(m.used_30d)}</Td>
         <Td className="whitespace-nowrap text-right tabular-nums">{m.days_left == null ? '—' : `${m.days_left} ngày`}</Td>
-        <Td className="text-right tabular-nums">{vnd(m.value_vnd)}</Td>
+        <Td className="text-right tabular-nums">{m.value_vnd == null ? '—' : vnd(m.value_vnd)}</Td>
         <Td><Warnings m={m} /></Td>
         <Td className="whitespace-nowrap text-right">
           <span className="inline-flex gap-1">
@@ -161,7 +162,7 @@ function Row({ m, open, onToggle, staff, admin, onDialog }) {
                       <Td className="font-mono text-xs">{l.lot_no || '—'}</Td>
                       <Td className={l.expired ? 'text-rose-700' : ''}>{l.expiry_day ? dmy(l.expiry_day) : '—'}{l.expired && ' (hết hạn)'}</Td>
                       <Td className="text-right tabular-nums">{qty(l.left)}</Td>
-                      <Td className="text-right tabular-nums">{vnd(l.unit_cost_vnd)}</Td>
+                      <Td className="text-right tabular-nums">{l.unit_cost_vnd == null ? '—' : vnd(l.unit_cost_vnd)}</Td>
                       <Td className="text-right">
                         <span className="inline-flex gap-1">
                           <Button className={small} onClick={() => onDialog('trace', { lot: l })}>Truy xuất</Button>
@@ -204,7 +205,7 @@ function Movements({ branch, tz }) {
                 <Td className="whitespace-nowrap">{MOVEMENT_KINDS[m.kind]}{m.service_name && <div className="text-xs text-slate-500">{m.service_name}</div>}</Td>
                 <Td>{m.material}{m.lot_no && <span className="font-mono text-xs text-slate-500"> · {m.lot_no}</span>}</Td>
                 <Td className={`whitespace-nowrap text-right tabular-nums ${m.quantity < 0 ? '' : 'text-emerald-700'}`}>{m.quantity > 0 ? '+' : ''}{qty(m.quantity)} {m.unit}</Td>
-                <Td className="text-right tabular-nums">{vnd(m.cost_vnd)}</Td>
+                <Td className="text-right tabular-nums">{m.cost_vnd == null ? '—' : vnd(m.cost_vnd)}</Td>
                 <Td>{m.customer_id ? <a className="text-indigo-700 hover:underline" href={`#/cashier/${m.customer_id}`}>{m.customer_name}</a> : (m.note || '')}</Td>
                 <Td className="whitespace-nowrap">{m.user}</Td>
               </tr>

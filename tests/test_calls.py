@@ -312,3 +312,45 @@ def test_webhooks_and_recording_over_http(world, clock, recordings):
 def test_review_schema_is_strict_enough():
     schema = CallReview.model_json_schema()
     assert set(schema["required"]) >= {"criteria", "call_result", "summary"}
+
+
+def test_summary_is_corrected_by_hand_and_says_by_whom(world):
+    from spa.models import Call, CallAccount
+
+    w = world
+    account = CallAccount(organization_id=w.org_id, branch_id=w.branch_id, provider="generic", display_name="TĐ", webhook_key="k" * 40)
+    w.session.add(account)
+    w.session.flush()
+    call = Call(organization_id=w.org_id, branch_id=w.branch_id, account_id=account.id, provider_call_id="s1",
+                score_json='{"summary": "Khách hỏi giá"}', score_status="done")
+    w.session.add(call)
+    w.session.commit()
+    before = calls.get_call(w.session, w.owner, call.id)
+    assert (before["summary"], before["summary_source"]) == ("Khách hỏi giá", "ai")
+    after = calls.save_summary(w.session, w.owner, call.id, "Khách hỏi giá niềng răng")
+    assert (after["summary"], after["summary_source"], after["summary_by"]) == ("Khách hỏi giá niềng răng", "edited", "Chủ spa")
+
+
+def test_summary_without_a_model_only_quotes_and_marks_doubt(world):
+    """TC-005-05: typed transcript -> summary; nothing that was not said, doubtful parts marked, staff may correct."""
+    from spa.models import Call, CallAccount
+    from spa.services import call_notes
+
+    w = world
+    account = CallAccount(organization_id=w.org_id, branch_id=w.branch_id, provider="generic", display_name="TĐ", webhook_key="q" * 40)
+    w.session.add(account)
+    w.session.flush()
+    call = Call(organization_id=w.org_id, branch_id=w.branch_id, account_id=account.id, provider_call_id="t1")
+    w.session.add(call)
+    w.session.commit()
+    text = ("Dạ em chào chị, cuộc gọi được ghi âm ạ. Chị muốn hỏi chăm sóc da cho da khô. Dạ chăm sóc da bên em 500.000đ một buổi. "
+            "Hình như bạn chị làm có 350.000đ thôi. Vậy em hẹn chị 3 giờ chiều mai nhé. Ừ chị đồng ý, số chị 0912 345 678.")
+    out = calls.set_transcript(w.session, w.owner, call.id, text)
+    assert out["summary_source"] == "quotes"
+    quoted = __import__("re").findall(r"“(.+?)”", out["summary"])
+    assert quoted and all(q in text for q in quoted)
+    assert "Khách cần: “Chị muốn hỏi chăm sóc da cho da khô.”" in out["summary"]
+    assert "0912345678" in out["summary"] and "350.000đ" in out["summary"].split("Cần kiểm tra lại:")[1]
+    assert "băn khoăn" in out["summary"].split("Không nghe thấy:")[1]
+    assert calls.save_summary(w.session, w.owner, call.id, "Đã sửa")["summary_source"] == "manual"
+    assert call_notes.summarize("", set()) == ""

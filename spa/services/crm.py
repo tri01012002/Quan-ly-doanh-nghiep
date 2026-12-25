@@ -71,7 +71,10 @@ def _open(session: Session, ctx: TenantContext, customer_id: str) -> tuple[Custo
     customer = session.get(Customer, customer_id)
     if customer is None or customer.organization_id != ctx.organization_id:
         raise NotFound("Customer not found", code="customer_not_found")
-    if ctx.role in CRM_ROLES:
+    from spa.services import customers  # noqa: PLC0415  (it imports the booking models this module feeds)
+
+    if ctx.role in CRM_ROLES and session.execute(select(Customer.id).where(
+            Customer.id == customer.id, customers.visible_condition(session, ctx))).first() is not None:
         return customer, True
     if ctx.role == "technician" and _served(session, ctx, customer_id):
         return customer, False
@@ -202,7 +205,9 @@ def list_customers(session: Session, ctx: TenantContext, *, q: str | None = None
                    assigned: str | None = None, source: str | None = None, temperature: str | None = None,
                    follow_up: str | None = None, limit: int = 50, offset: int = 0) -> dict:
     ctx.require(*CRM_ROLES)
-    query = select(Customer).where(Customer.organization_id == ctx.organization_id)
+    from spa.services import customers as customer_service  # noqa: PLC0415
+
+    query = select(Customer).where(customer_service.visible_condition(session, ctx))
     if q and q.strip():
         term = q.strip()
         digits = "".join(ch for ch in term if ch.isdigit())
@@ -242,13 +247,15 @@ def list_customers(session: Session, ctx: TenantContext, *, q: str | None = None
 
 def pipeline(session: Session, ctx: TenantContext) -> dict:
     ctx.require(*CRM_ROLES)
-    counts = dict(session.execute(select(Customer.lead_stage, func.count()).where(
-        Customer.organization_id == ctx.organization_id).group_by(Customer.lead_stage)).all())
+    from spa.services import customers as customer_service  # noqa: PLC0415
+
+    seen = customer_service.visible_condition(session, ctx)
+    counts = dict(session.execute(select(Customer.lead_stage, func.count()).where(seen).group_by(Customer.lead_stage)).all())
     tomorrow = _end_of_today()
     due = select(func.count()).select_from(Customer).where(
-        Customer.organization_id == ctx.organization_id, Customer.lead_stage.in_(OPEN_STAGES),
+        seen, Customer.lead_stage.in_(OPEN_STAGES),
         Customer.follow_up_at.is_not(None), Customer.follow_up_at < tomorrow)
-    open_leads = list(session.execute(select(Customer).where(Customer.organization_id == ctx.organization_id,
+    open_leads = list(session.execute(select(Customer).where(seen,
                                                              Customer.lead_stage.in_(OPEN_STAGES))).scalars())
     signals = _signals(session, ctx.organization_id, [c.id for c in open_leads])
     temps = [_temperature(c, signals[c.id])[0] for c in open_leads]
@@ -260,7 +267,7 @@ def pipeline(session: Session, ctx: TenantContext) -> dict:
         "unassigned_open": sum(1 for c in open_leads if not c.assigned_user_id),
         "hot": temps.count("hot"), "warm": temps.count("warm"), "cold": temps.count("cold"),
         "new_this_week": session.execute(select(func.count()).select_from(Customer).where(
-            Customer.organization_id == ctx.organization_id, Customer.created_at >= week_ago)).scalar(),
+            seen, Customer.created_at >= week_ago)).scalar(),
     }
 
 
@@ -616,7 +623,9 @@ def source_report(session: Session, ctx: TenantContext, *, start_day: date, end_
     tz = timeutil.zone(get_settings().DEFAULT_TIMEZONE)
     start = datetime.combine(start_day, time(), tzinfo=tz)
     end = datetime.combine(end_day + timedelta(days=1), time(), tzinfo=tz)
-    new = list(session.execute(select(Customer).where(Customer.organization_id == ctx.organization_id,
+    from spa.services import customers as customer_service  # noqa: PLC0415
+
+    new = list(session.execute(select(Customer).where(customer_service.visible_condition(session, ctx),
                                                       Customer.created_at >= start, Customer.created_at < end)).scalars())
     ids = [c.id for c in new]
     booked = set(session.execute(select(Booking.customer_id).where(

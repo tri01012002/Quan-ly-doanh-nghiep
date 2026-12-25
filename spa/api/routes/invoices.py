@@ -18,10 +18,11 @@ from spa.schemas.api import (
     CorrectionIn,
     DaySummaryIn,
     InvoiceIn,
+    InvoiceProfileIn,
     InvoiceSettingsIn,
     InvoiceUpdate,
 )
-from spa.services import invoices, tax
+from spa.services import auto_invoices, invoices, tax
 
 router = APIRouter(tags=["invoices"])
 # Public: what the customer opens with the lookup code printed on the invoice.
@@ -102,7 +103,24 @@ def delete_invoice(invoice_id: str, session: SessionDep, ctx: ContextDep) -> Res
 @router.post("/invoices/{invoice_id}/issue")
 def issue(invoice_id: str, session: SessionDep, ctx: ContextDep) -> dict:
     invoices.issue(session, ctx, invoice_id)
+    invoices.transmit(session, invoice_id)  # gateway "api" only
     return invoices.get_invoice(session, ctx, invoice_id)
+
+
+@router.post("/invoices/{invoice_id}/resend")
+def resend(invoice_id: str, session: SessionDep, ctx: ContextDep) -> dict:
+    invoices.resend(session, ctx, invoice_id)
+    return invoices.get_invoice(session, ctx, invoice_id)
+
+
+@router.get("/invoice-profiles/{customer_id}")
+def get_profile(customer_id: str, session: SessionDep, ctx: ContextDep) -> dict:
+    return auto_invoices.get_profile(session, ctx, customer_id)
+
+
+@router.put("/invoice-profiles/{customer_id}")
+def save_profile(customer_id: str, body: InvoiceProfileIn, session: SessionDep, ctx: ContextDep) -> dict:
+    return auto_invoices.save_profile(session, ctx, customer_id, **body.model_dump())
 
 
 @router.post("/invoices/{invoice_id}/authority")

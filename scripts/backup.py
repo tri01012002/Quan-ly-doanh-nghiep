@@ -19,24 +19,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from spa import backup  # noqa: E402
+from spa import backup, models  # noqa: E402,F401
+from spa.db import SessionLocal  # noqa: E402
+from spa.services import system_status  # noqa: E402
 
 log = logging.getLogger("spa.backup")
 
 
 def _once(args) -> int:
-    try:
-        manifest = backup.make_backup(out_dir=args.out, keep_days=args.keep_days)
-    except backup.BackupError as exc:
-        log.error("Backup FAILED: %s", exc)
+    with SessionLocal() as session:  # recorded: Cấu hình > Tình trạng hệ thống shows it, and a failure is notified
+        run = system_status.run_backup(session, out_dir=args.out, keep_days=args.keep_days)
+    if not run.ok:
         return 1
-    rows = ", ".join(f"{t} {n}" for t, n in manifest["row_counts"].items() if n)
-    log.info("Backup ok: %s (%d bytes, migration %s; %s)", manifest["file"], manifest["size"],
-             manifest["alembic_version"], rows)
-    if manifest.get("copied_to"):
-        log.info("Copied to %s", manifest["copied_to"])
-    if manifest["pruned"]:
-        log.info("Removed %d old file(s)", len(manifest["pruned"]))
+    log.info("Backup ok: %s (%d bytes, %d s; %s)", run.file, run.size_bytes, run.seconds, run.message)
     return 0
 
 

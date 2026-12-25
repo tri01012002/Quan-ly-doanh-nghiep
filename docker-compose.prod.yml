@@ -11,8 +11,14 @@ x-app: &app
   environment:
     ENVIRONMENT: production
     DATABASE_URL: postgresql+psycopg://spa:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/spa
+    # Inside the containers backups always go to the volume below: the rest of the file system is read-only.
+    BACKUP_DIR: /backups
+    # "--daily-at 02:00" and the logs in the spa's own time, not UTC.
+    TZ: ${TZ:-Asia/Ho_Chi_Minh}
   volumes:
     - spa_storage:/app/storage
+    # A folder of the server instead: BACKUP_HOST_DIR=/srv/spa-backups, owned by user 10001 (chown 10001 /srv/spa-backups).
+    - ${BACKUP_HOST_DIR:-spa_backups}:/backups
   networks: [backend, app]
   depends_on:
     postgres:
@@ -33,7 +39,8 @@ services:
       - "443:443"
     environment:
       SPA_DOMAIN: ${SPA_DOMAIN:?set SPA_DOMAIN in .env}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      # Caddy refuses to start with an empty address.
+      ACME_EMAIL: ${ACME_EMAIL:-webmaster@${SPA_DOMAIN}}
     volumes:
       - caddy_data:/data
       - caddy_config:/config
@@ -53,7 +60,7 @@ services:
     command: ["python", "scripts/backup.py", "--daily-at", "02:00"]
     volumes:
       - spa_storage:/app/storage:ro
-      - ${BACKUP_DIR:-./backups}:/backups
+      - ${BACKUP_HOST_DIR:-spa_backups}:/backups
 
   postgres:
     image: postgres:16
@@ -78,6 +85,7 @@ networks:
 
 volumes:
   spa_pg:
+  spa_backups:
   spa_storage:
   caddy_data:
   caddy_config:

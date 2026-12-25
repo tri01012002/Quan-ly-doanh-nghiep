@@ -6,7 +6,7 @@ import { usePolling } from '../../components/ui.jsx'
 
 const KIND_DOT = {
   new_booking: 'bg-indigo-500', assigned: 'bg-emerald-500', changed: 'bg-amber-500', taken_away: 'bg-slate-400',
-  cancelled: 'bg-rose-500', to_assign: 'bg-violet-500', customer_change: 'bg-amber-500',
+  cancelled: 'bg-rose-500', to_assign: 'bg-violet-500', customer_change: 'bg-amber-500', automation: 'bg-sky-500',
 }
 
 const ago = (value) => { const r = relative(value); return r === 'vừa xong' ? r : `${r} trước` }

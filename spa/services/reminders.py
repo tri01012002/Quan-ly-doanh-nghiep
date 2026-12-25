@@ -35,6 +35,15 @@ def zns_phone(phone: str) -> str:
     return "84" + phone[1:] if phone.startswith("0") else phone.lstrip("+")
 
 
+def _customer_time(booking: Booking, customer: Customer, local: datetime) -> str:
+    """The visit in the customer's own time zone when it differs from the branch's, always naming the zone."""
+    zone = customer.timezone
+    theirs = booking.start_at.astimezone(timeutil.zone(zone)) if zone else local
+    if theirs.utcoffset() == local.utcoffset():
+        return local.strftime("%H:%M %d/%m/%Y")
+    return f"{theirs:%H:%M %d/%m/%Y} ({zone.split('/')[-1].replace('_', ' ')})"
+
+
 def booking_fields(booking: Booking, customer: Customer, service: Service, branch: Branch) -> dict[str, str]:
     local = booking.start_at.astimezone(timeutil.zone(branch.timezone))
     return {
@@ -43,6 +52,7 @@ def booking_fields(booking: Booking, customer: Customer, service: Service, branc
         "booking_time": local.strftime("%H:%M %d/%m/%Y"),
         "booking_date": local.strftime("%d/%m/%Y"),
         "booking_hour": local.strftime("%H:%M"),
+        "customer_time": _customer_time(booking, customer, local),
         "branch_name": branch.name,
         "branch_address": branch.address or "",
         "booking_code": booking.id[:8].upper(),
@@ -88,11 +98,16 @@ def _due(session: Session, kind: str, offset: timedelta, now: datetime) -> list[
     return rows
 
 
-def enqueue_reminders(session: Session, now: datetime | None = None) -> dict[str, int]:
+def enqueue_reminders(session: Session, now: datetime | None = None, organization_id: str | None = None) -> dict[str, int]:
+    from spa.services import automation  # noqa: PLC0415
+
     now = now or timeutil.now()
     counts = {"queued": 0, "skipped": 0}
     for kind, offset in REMINDERS.items():
         for booking in _due(session, kind, offset, now):
+            if organization_id not in (None, booking.organization_id) or \
+                    not automation.enabled(session, booking.organization_id, "booking_reminders"):
+                continue
             key = reminder_key(booking, kind)
             if session.execute(select(OutboundMessage.id).where(
                 OutboundMessage.organization_id == booking.organization_id, OutboundMessage.idempotency_key == key,

@@ -69,8 +69,10 @@ def _completed_since(session: Session, since: datetime, until: datetime) -> list
     return list(latest.values())
 
 
-def enqueue_requests(session: Session, now: datetime | None = None) -> dict[str, int]:
+def enqueue_requests(session: Session, now: datetime | None = None, organization_id: str | None = None) -> dict[str, int]:
     """Queue one feedback message per customer visit whose last service finished FEEDBACK_DELAY_HOURS ago."""
+    from spa.services import automation  # noqa: PLC0415
+
     now = now or timeutil.now()
     delay = timedelta(hours=settings.FEEDBACK_DELAY_HOURS)
     counts = {"queued": 0, "skipped": 0}
@@ -78,6 +80,9 @@ def enqueue_requests(session: Session, now: datetime | None = None) -> dict[str,
     visits: dict[tuple[str, str, date], list[tuple[Booking, datetime]]] = defaultdict(list)
     zones: dict[str, str] = {}
     for booking, done_at in _completed_since(session, now - delay - LOOKBACK, now):
+        if organization_id not in (None, booking.organization_id) or \
+                not automation.enabled(session, booking.organization_id, "feedback"):
+            continue
         if booking.branch_id not in zones:
             zones[booking.branch_id] = session.get(Branch, booking.branch_id).timezone
         day = booking.start_at.astimezone(timeutil.zone(zones[booking.branch_id])).date()

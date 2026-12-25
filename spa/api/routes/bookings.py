@@ -9,7 +9,7 @@ from fastapi import APIRouter, Response, status
 from spa.api.deps import ContextDep, SessionDep
 from spa.models import Booking
 from spa.schemas.api import BookingIn, BookingOut, BookingPeopleIn, BookingStaffIn, CancelIn, ChargedIn, CompleteIn, RecordServiceIn, RescheduleIn, SlotOut, VersionIn
-from spa.services import bookings, commissions
+from spa.services import auto_invoices, bookings, commissions
 from spa.services import customers as customer_records
 
 router = APIRouter(tags=["bookings"])
@@ -88,8 +88,10 @@ def check_in(booking_id: str, session: SessionDep, ctx: ContextDep):
 def complete(booking_id: str, session: SessionDep, ctx: ContextDep, body: CompleteIn | None = None):
     """Service done. Send ``charged_vnd`` when the customer paid something other than the list price."""
     people = body.model_dump(include={"assistant_employee_id", "sales_employee_id"} & body.model_fields_set) if body else {}
-    return _out(bookings.complete(session, ctx, booking_id, charged_vnd=body.charged_vnd if body else None,
-                                  plan_item_id=body.plan_item_id if body else None, **people))
+    booking = bookings.complete(session, ctx, booking_id, charged_vnd=body.charged_vnd if body else None,
+                                plan_item_id=body.plan_item_id if body else None, **people)
+    auto_invoices.after_change(session, ctx.organization_id, booking.branch_id, booking.customer_id)
+    return _out(booking)
 
 
 @router.post("/bookings/{booking_id}/people", response_model=BookingOut)
@@ -108,7 +110,9 @@ def set_charged(booking_id: str, body: ChargedIn, session: SessionDep, ctx: Cont
 def record_service(body: RecordServiceIn, session: SessionDep, ctx: ContextDep):
     """Record a service already done (accountant, front desk: permission "revenue.record"): a completed visit with
     its price and discount; then PUT /bookings/{id}/staff for the people who took part."""
-    return _out(bookings.record_service(session, ctx, **body.model_dump()))
+    booking = bookings.record_service(session, ctx, **body.model_dump())
+    auto_invoices.after_change(session, ctx.organization_id, booking.branch_id, booking.customer_id)
+    return _out(booking)
 
 
 @router.post("/bookings/{booking_id}/no-show", response_model=BookingOut)

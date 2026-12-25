@@ -32,7 +32,7 @@ from spa.models import (
     User,
 )
 from spa.models.inventory import MATERIAL_CATEGORIES
-from spa.services import commissions, periods
+from spa.services import commissions, periods, permissions
 from spa.services.finance import _next_number
 from spa.tenancy import TenantContext, load_branch
 
@@ -516,8 +516,16 @@ def stock(session: Session, ctx: TenantContext, branch_id: str) -> dict:
                       "unit_cost_vnd": l.unit_cost_vnd, "expired": bool(l.expiry_day and l.expiry_day < today)}
                      for l in mine],
         })
+    total = sum(r["value_vnd"] for r in rows)
+    see_value = permissions.has(session, ctx, "stock.value")
+    if not see_value:  # quantities only: no cost, no total (test sheet: "nhân viên không được xem tiền tổng kho")
+        total = None
+        for r in rows:
+            r["value_vnd"] = r["last_cost_vnd"] = None
+            for lot in r["lots"]:
+                lot["unit_cost_vnd"] = None
     return {
-        "materials": rows, "value_vnd": sum(r["value_vnd"] for r in rows),
+        "materials": rows, "value_vnd": total, "sees_value": see_value,
         "low": len([r for r in rows if r["low"]]), "negative": len([r for r in rows if r["negative"]]),
         "expiring": len([r for r in rows if r["expiring"]]), "expired": len([r for r in rows if r["expired"]]),
     }
@@ -533,7 +541,16 @@ def movements(session: Session, ctx: TenantContext, branch_id: str, start_day: d
     if material_id:
         query = query.where(StockMovement.material_id == material_id)
     rows = session.execute(query.order_by(StockMovement.at.desc()).limit(500)).scalars().all()
-    return _movements_out(session, rows)
+    return _hide_costs(session, ctx, _movements_out(session, rows))
+
+
+def _hide_costs(session: Session, ctx: TenantContext, rows: list[dict]) -> list[dict]:
+    if not permissions.has(session, ctx, "stock.value"):
+        for r in rows:
+            for key in ("cost_vnd", "unit_cost_vnd"):
+                if key in r:
+                    r[key] = None
+    return rows
 
 
 def _movements_out(session: Session, rows: list[StockMovement]) -> list[dict]:

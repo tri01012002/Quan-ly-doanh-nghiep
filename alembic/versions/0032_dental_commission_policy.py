@@ -42,11 +42,17 @@ def _add(table: str, ddl_sqlite: str, column: sa.Column) -> None:
         op.add_column(table, column)
 
 
+def _rebuild() -> str:
+    """SQLite changes a constraint by rebuilding the table; PostgreSQL alters it in place (and refuses to drop a
+    table other tables point to)."""
+    return "always" if op.get_bind().dialect.name == "sqlite" else "never"
+
+
 def upgrade() -> None:
     if _sqlite():
         # Rebuilding commission_rules: SQLite allows it only with foreign keys off, set before the first write.
         op.execute("PRAGMA foreign_keys=OFF")
-    with op.batch_alter_table('commission_rules', recreate='always') as batch:
+    with op.batch_alter_table('commission_rules', recreate=_rebuild()) as batch:
         batch.alter_column('scope_key', existing_type=sa.String(100), type_=sa.String(200), existing_nullable=False)
         batch.add_column(sa.Column('service_group', sa.String(64), nullable=True))
         batch.add_column(sa.Column('staff_status', sa.String(16), nullable=True))
@@ -86,7 +92,7 @@ def downgrade() -> None:
     # Rates the old table cannot hold (tiered, by group, by staff status) go.
     op.execute("DELETE FROM commission_rules WHERE kind = 'tiered' OR service_group IS NOT NULL "
                "OR staff_status IS NOT NULL")
-    with op.batch_alter_table('commission_rules', recreate='always') as batch:
+    with op.batch_alter_table('commission_rules', recreate=_rebuild()) as batch:
         batch.drop_constraint('ck_commission_rules_one_service_scope', type_='check')
         batch.drop_constraint('ck_commission_rules_status', type_='check')
         batch.drop_constraint('ck_commission_rules_base', type_='check')

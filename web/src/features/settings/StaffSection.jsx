@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { BUSINESS_MODELS, CATEGORY_MODEL, DEPARTMENTS, employeeModels, ROLES } from '../../lib/labels.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Td, Th, canEditSettings, toInt, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, canManageStaff, toInt, useAction, useLoad } from './common.jsx'
 
 export const ROLE_FOR_DEPARTMENT = {
   technician: 'technician', doctor: 'doctor', reception: 'receptionist', telesale: 'telesale',
@@ -39,7 +39,7 @@ export default function StaffSection({ me, branch }) {
           <option value="">Mọi bộ phận</option>
           {Object.entries(DEPARTMENTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        {canEditSettings(me) && <Button variant="primary" onClick={() => setCreating(true)}>+ Thêm nhân viên</Button>}
+        {canManageStaff(me) && <Button variant="primary" onClick={() => setCreating(true)}>+ Thêm nhân viên</Button>}
       </SectionHeader>
       <ErrorBanner error={error} />
       <Card className="overflow-hidden">
@@ -145,7 +145,7 @@ function EmployeeDialog({ me, branch, employee, services, account, onClose, onCh
   return (
     <Modal title={`${employee.full_name} · ${employee.code}`} onClose={onClose} wide footer={<Button onClick={onClose}>Đóng</Button>}>
       {/* Read-only for everyone but the owner: a disabled fieldset turns off every input and button inside. */}
-      <fieldset disabled={!canEditSettings(me)} className="min-w-0 space-y-4">
+      <fieldset disabled={!canManageStaff(me)} className="min-w-0 space-y-4">
         <ProfileBlock employee={employee} branch={branch} onChanged={onChanged} />
         {PERFORMERS.includes(employee.department) && (
           <SkillsBlock employee={employee} services={services.filter((sv) => employeeModels(employee, branch).includes(CATEGORY_MODEL[sv.category] || 'therapy'))} />

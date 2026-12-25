@@ -1159,6 +1159,29 @@ JSON, có trong `SECRET_COLUMNS`), cùng người đọc, cùng luật sửa 24 
 - Chưa có: phác đồ điều trị theo từng răng (nối với kế hoạch điều trị và báo giá), vẽ / ghi chú lên ảnh, xem phim X-quang
   DICOM, sơ đồ cơ thể dạng hình vẽ, mẫu phiếu do spa tự tạo thêm.
 
+## Có gì trong đợt hoàn thiện theo test nghiệm thu Điều 2–17 (25/12/2026)
+
+Kết quả từng test case: `docs/KET_QUA_TEST_CASE_2026-12-25.xlsx`. Demo trên Mac: `sh scripts/demo.sh --reset`. Migration `0035`.
+
+- **Hóa đơn tự động** (`spa/services/auto_invoices.py`): lập, đánh số, ký, gửi khi khách trả đủ hoặc khi làm xong, và hóa đơn tổng mỗi tối.
+  Chạy ngay sau khi thu tiền; tác vụ nền quét lại nên không sót. Mỗi dịch vụ chỉ vào một hóa đơn; lỗi ký không chặn việc thu tiền, được
+  ghi nhật ký và báo chủ spa, kế toán. Mặc định tắt. Cổng gửi mới `api`: POST XML tới địa chỉ cấu hình (`Authorization: Bearer`,
+  `Idempotency-Key`), nhận `{"status": "accepted|rejected|pending", "code", "error_code", "message"}`, tự gửi lại. Đây là khuôn chung:
+  **phải chỉnh theo tài liệu kỹ thuật của nơi nhận** trước khi gửi thật.
+- **Tự động hóa** (`automation.py`): tạm dừng từng quy trình, chạy ngay, nhật ký, gửi lại tin lỗi, chia khách mới, cảnh báo và chuyển khách quá hạn gọi lại.
+- **Trang web và form** (`site.py`, `web_leads.py`): `/site/<mã spa>`, 5 ngôn ngữ, chống gửi lặp và rác. **Marketing** (`marketing.py`), **nội dung hai
+  cấp duyệt và bản dịch** (`content.py`), **nghiệm thu, lỗi, yêu cầu thay đổi, bàn giao, sự cố** (`tickets.py`).
+- **Trợ lý chat không cần khóa AI** (`spa/ai/rules.py`, `LLM_PROVIDER=rules`): dùng chung công cụ đặt lịch và lớp chặn với trợ lý dùng mô hình; đạt 33/33 hội thoại
+  của `evals/chat_agent` (`tests/test_chat_rules.py`). Chuyển nhân viên thì báo chuông; ngoài giờ không hứa "chờ ít phút".
+- **Bình luận Fanpage** trả lời dưới bình luận; **tóm tắt cuộc gọi** không cần AI (`call_notes.py`, chỉ trích nguyên câu); **trang chính sách** `/site/<mã>/policy`
+  lấy bài đã duyệt ở kênh "Chính sách"; nhật ký tải và xóa tệp dùng chung.
+- **Trợ lý nội bộ** (`internal_assistant.py`): chỉ đọc tài liệu người hỏi được mở; bài tri thức có ngày hiệu lực, phiên bản, đối tượng.
+- **Tình trạng hệ thống** (`system_status.py`), đo tải `scripts/load_test.py`.
+- **Cơ sở**: thương hiệu, giờ mở cửa (chặn lịch ngoài giờ), xóa mềm và phục hồi. **Quyền mới**: `staff.manage` (mặc định tắt), `customers.everyone`
+  (bác sĩ, KTV, phụ tá mặc định không có: chỉ thấy khách mình làm), `stock.value`, `automation.manage`, `content.*`, `tickets.*`.
+- **Đã sửa**: migration cũ không chạy trên PostgreSQL; `docker-compose.prod.yml`: Caddy không khởi động khi để trống `ACME_EMAIL`, sao lưu ban đêm ghi vào ổ chỉ đọc nên luôn lỗi (nay dùng volume `spa_backups`, đổi bằng `BACKUP_HOST_DIR`); Khách 360 không lọc theo chi nhánh và hiện cả khách đã xóa; không lưu được cổng hóa đơn "sandbox";
+  tin nhắn mất khi token kênh hết hạn (nay giữ lại chờ token mới).
+
 ## Phân quyền
 
 Hệ thống có **một tài khoản chủ spa**: tài khoản tạo lúc cài đặt (`/setup/bootstrap`, chỉ chạy được khi cơ sở dữ liệu trống).

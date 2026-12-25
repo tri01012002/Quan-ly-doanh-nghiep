@@ -16,6 +16,8 @@ function formFrom(data, today) {
     prices_include_vat: data.prices_include_vat ?? true,
     vat_dental: data.vat_dental || 'KCT', vat_spa: data.vat_spa || '10', vat_aesthetic: data.vat_aesthetic || '10', vat_other: data.vat_other || '10',
     cit_rate: data.cit_rate ?? 20, gateway: data.gateway || 'manual', start_day: data.start_day || today,
+    auto_issue: data.auto_issue || 'off', auto_summary: data.auto_summary ?? false, auto_summary_time: data.auto_summary_time || '21:30',
+    api_url: data.api_url || '', api_token: '',
   }
 }
 
@@ -41,6 +43,7 @@ export default function InvoiceSection({ me, branch }) {
   const save = () => action.run(async () => {
     const body = { ...form, cit_rate: Number(form.cit_rate), series_letters: form.series_letters.toUpperCase() }
     for (const k of ['phone', 'email', 'bank_account', 'bank_name']) body[k] = body[k].trim() || null
+    if (!body.api_token) delete body.api_token
     await api('/invoice-settings', { method: 'PUT', body })
     reload()
   })
@@ -116,12 +119,41 @@ export default function InvoiceSection({ me, branch }) {
               Từng dịch vụ có thể đặt thuế riêng ở Dịch vụ & bảng giá. Mức 8% (giảm thuế) chỉ áp dụng khi còn chính sách giảm: hỏi kế toán.
             </p>
 
+            <h2 className="pt-2 text-sm font-semibold text-slate-900">Tự động xuất hóa đơn</h2>
+            <fieldset disabled={!editable} className="space-y-2 text-sm">
+              {[['off', 'Không tự xuất', 'nhân viên bấm xuất từng hóa đơn.'],
+                ['paid', 'Khi khách trả đủ', 'dịch vụ đã làm xong và khách không còn nợ thì hệ thống tự lập, đánh số, ký và gửi ngay.'],
+                ['completed', 'Khi làm xong dịch vụ', 'xuất ngay lúc hoàn thành, kể cả khách chưa trả tiền.']].map(([k, label, text]) => (
+                <label key={k} className="flex items-start gap-2">
+                  <input type="radio" name="auto_issue" className="mt-1" checked={form.auto_issue === k} onChange={() => setForm((f) => ({ ...f, auto_issue: k }))} />
+                  <span><b>{label}</b>: {text}</span>
+                </label>
+              ))}
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Toggle checked={form.auto_summary} disabled={!editable} label="Mỗi tối tự xuất một hóa đơn tổng cho phần còn lại, lúc"
+                        onChange={(v) => setForm((f) => ({ ...f, auto_summary: v }))} />
+                <input type="time" className="rounded-lg border border-slate-300 px-2 py-1" value={form.auto_summary_time} onChange={set('auto_summary_time')} aria-label="Giờ xuất hóa đơn tổng" />
+              </div>
+              <p className="text-xs text-slate-500">Mỗi dịch vụ chỉ vào một hóa đơn. Khách cần hóa đơn công ty: nhập thông tin một lần ở Thu ngân → hồ sơ khách → Thông tin hóa đơn.</p>
+            </fieldset>
+
             <h2 className="pt-2 text-sm font-semibold text-slate-900">Gửi cơ quan thuế</h2>
             <fieldset disabled={!editable} className="space-y-2 text-sm">
               <label className="flex items-start gap-2">
                 <input type="radio" className="mt-1" checked={form.gateway === 'manual'} onChange={() => setForm((f) => ({ ...f, gateway: 'manual' }))} />
                 <span><b>Gửi tay</b>: ký xong, kế toán tải tệp XML, nộp qua tổ chức T-VAN của công ty rồi ghi mã cơ quan thuế vào hóa đơn.</span>
               </label>
+              <label className="flex items-start gap-2">
+                <input type="radio" className="mt-1" checked={form.gateway === 'api'} onChange={() => setForm((f) => ({ ...f, gateway: 'api' }))} />
+                <span><b>Gửi tự động</b>: ký xong hệ thống tự gửi XML đến địa chỉ kết nối, tự gửi lại khi mất mạng và tự ghi mã trả về.
+                  Địa chỉ này do cơ quan thuế cấp khi chấp thuận kết nối trực tiếp, hoặc do tổ chức truyền nhận (T-VAN) cấp.</span>
+              </label>
+              {form.gateway === 'api' && (
+                <div className="ml-6 grid gap-3 sm:grid-cols-2">
+                  <Field label="Địa chỉ kết nối (https)"><input className={inputClass} value={form.api_url} onChange={set('api_url')} maxLength={300} /></Field>
+                  <Field label="Mã truy cập" hint={data.has_api_token ? 'Đã lưu. Để trống nếu không đổi.' : undefined}><input type="password" autoComplete="off" className={inputClass} value={form.api_token} onChange={set('api_token')} /></Field>
+                </div>
+              )}
               <label className="flex items-start gap-2">
                 <input type="radio" className="mt-1" checked={form.gateway === 'demo'} onChange={() => setForm((f) => ({ ...f, gateway: 'demo' }))} />
                 <span><b>Giả lập</b>: cấp mã thử ngay để chạy thử quy trình. Hóa đơn không được gửi thật.</span>

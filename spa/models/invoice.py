@@ -18,6 +18,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from spa import timeutil
@@ -28,7 +29,8 @@ from spa.db import Base, UTCDateTime, new_id
 VAT_RATES = ("KCT", "KKKNT", "0", "5", "8", "10")
 INVOICE_STATUSES = ("draft", "signed", "sent", "coded", "rejected", "replaced")
 INVOICE_KINDS = ("normal", "summary", "replacement", "adjustment")
-GATEWAYS = ("manual", "demo", "sandbox")
+GATEWAYS = ("manual", "demo", "sandbox", "api")
+AUTO_ISSUE = ("off", "paid", "completed")
 
 
 class InvoiceSetting(Base):
@@ -66,9 +68,24 @@ class InvoiceSetting(Base):
     certificate_issuer: Mapped[str | None] = mapped_column(String(500))
     certificate_not_after: Mapped[datetime | None] = mapped_column(UTCDateTime)
     certificate_is_test: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Gateway "api": where the signed XML is posted by itself (the tax authority's own connection once granted, or a
+    # licensed transmitter), and the bearer token for it.
+    api_url: Mapped[str | None] = mapped_column(String(300))
+    api_token: Mapped[str | None] = mapped_column(EncryptedText)
+    # Invoices made, signed and sent without anybody pressing a button (spa.services.auto_invoices): "paid" as soon
+    # as the work is done and the customer owes nothing, "completed" as soon as the work is done, "off" by hand.
+    auto_issue: Mapped[str] = mapped_column(String(16), nullable=False, default="off", server_default="off")
+    # Every evening at this local time, one summary invoice for the day's work nobody took an invoice for.
+    auto_summary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false())
+    auto_summary_time: Mapped[str] = mapped_column(String(5), nullable=False, default="21:30", server_default="21:30")
+    # One automatic run at a time: two workers never invoice the same work twice.
+    auto_lock_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 
-    __table_args__ = (CheckConstraint("gateway IN ('manual', 'demo', 'sandbox')", name="ck_invoice_settings_gateway"),)
+    __table_args__ = (
+        CheckConstraint("gateway IN ('manual', 'demo', 'sandbox', 'api')", name="ck_invoice_settings_gateway"),
+        CheckConstraint("auto_issue IN ('off', 'paid', 'completed')", name="ck_invoice_settings_auto"),
+    )
 
 
 class InvoiceSeries(Base):
@@ -123,6 +140,9 @@ class Invoice(Base):
     gateway_message: Mapped[str | None] = mapped_column(String(500))
     gateway_error_code: Mapped[str | None] = mapped_column(String(48))  # the provider's code when it refused
     lookup_code: Mapped[str] = mapped_column(String(16), nullable=False, unique=True)
+    # Made by the system (automatic issuing); created_by is then the owner, whose certificate signs it.
+    is_auto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false())
+    next_send_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # gateway "api": when to try again
     created_by_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
     signed_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))

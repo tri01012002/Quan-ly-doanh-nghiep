@@ -158,3 +158,87 @@ def test_ai_assistant_report(client, spa):
     assert report["conversations"] == 2 and report["ai_replies"] == 2
     assert report["handoffs_by_reason"] == {"customer_requested_human": 1}
     assert report["handoff_rate_pct"] == 50.0 and report["median_first_response_seconds"] == 0
+
+
+# --------------------------------------------------------------------------- the assistant without a model, on every channel
+
+
+def _zalo(client, text: str, mid: str):
+    raw = json.dumps({"app_id": "zalo-app", "event_name": "user_send_text", "timestamp": "1700000000000", "sender": {"id": "ZU-1"},
+                      "recipient": {"id": "OA-1"}, "message": {"text": text, "msg_id": mid}}).encode()
+    mac = hashlib.sha256(("zalo-app" + raw.decode() + "1700000000000" + "zalo-secret").encode()).hexdigest()
+    assert client.post(f"{API}/webhooks/zalo", content=raw, headers={"X-ZEvent-Signature": f"mac={mac}"}).status_code == 200
+
+
+def test_every_channel_answers_from_approved_data_and_is_kept(client, spa, monkeypatch):
+    """TC-004-01: FAQ, price, address and hours asked on each channel; the right source and the whole talk in the CRM."""
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "rules")
+    runner.reset_llm()
+    owner = spa["owner"]
+    client.patch(f"{API}/branches/{spa['branch_id']}", headers=owner, json={
+        "address": "12 Lê Lợi", "opening_hours": {str(d): ["00:00", "23:59"] for d in range(7)}})
+    client.post(f"{API}/knowledge-articles", headers=owner, json={"title": "Chính sách hủy lịch", "body": "Hủy trước 2 giờ không mất phí.",
+                                                                  "tags": "hủy lịch phí"})
+    for channel, external in (("messenger", "PAGE-1"), ("zalo_oa", "OA-1")):
+        _channel(client, spa, channel, external_id=external, access_token="t")
+    widget = _channel(client, spa, "webchat")["external_id"]
+    questions = ["chăm sóc da giá bao nhiêu", "spa ở đâu, mấy giờ mở cửa", "hủy lịch có mất phí không", "bên em có nối mi không"]
+    for i, q in enumerate(questions):
+        raw, headers = _signed(_messenger_event(q, f"m.{i}"))
+        assert client.post(f"{API}/webhooks/messenger", content=raw, headers=headers).status_code == 200
+        _zalo(client, q, f"z.{i}")
+    started = client.post(f"{API}/public/webchat/{widget}/conversations", json={"display_name": "Khách web"}).json()
+    for i, q in enumerate(questions):
+        client.post(f"{API}/public/webchat/conversations/{started['conversation_id']}/messages",
+                    headers={"X-Chat-Token": started["token"]}, json={"text": q, "client_message_id": f"c-0000000{i}"})
+    inbox = client.get(f"{API}/conversations", headers=owner).json()
+    assert sorted(c["channel"] for c in inbox) == ["messenger", "webchat", "zalo_oa"]
+    for c in inbox:
+        messages = client.get(f"{API}/conversations/{c['id']}", headers=owner).json()["messages"]
+        assert [m["sender_type"] for m in messages] == ["customer", "ai"] * 4
+        price, place, policy, unknown = (m["text"] for m in messages if m["sender_type"] == "ai")
+        assert "500.000đ" in price and "12 Lê Lợi" in place and "00:00-23:59" in place
+        assert "2 giờ không mất phí" in policy and "chưa có dịch vụ nối mi" in unknown
+
+
+def test_handoff_rings_the_right_bell_and_does_not_promise_at_night(client, spa, monkeypatch):
+    """TC-004-02, TC-004-05."""
+    from spa import timeutil
+
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "rules")
+    runner.reset_llm()
+    owner = spa["owner"]
+    client.patch(f"{API}/branches/{spa['branch_id']}", headers=owner, json={"opening_hours": {"0": ["08:00", "08:01"]}})
+    client.post(f"{API}/staff-accounts", headers=owner, json={"email": "desk@spa.test", "full_name": "Lễ tân", "password": "Spa-test-pass-26",
+                                                              "role": "receptionist", "branch_id": spa["branch_id"]})
+    _channel(client, spa, "messenger", external_id="PAGE-1", access_token="t")
+    raw, headers = _signed(_messenger_event("cho mình gặp nhân viên", "m.1"))
+    client.post(f"{API}/webhooks/messenger", content=raw, headers=headers)
+    desk = auth(login(client, "desk@spa.test"))
+    bell = client.get(f"{API}/notifications", headers=desk).json()
+    assert bell["unread"] == 1 and "chờ trả lời" in bell["items"][0]["title"]
+    talk = client.get(f"{API}/conversations", headers=desk, params={"needs_human": True}).json()[0]
+    answer = client.get(f"{API}/conversations/{talk['id']}", headers=desk).json()["messages"][1]["text"]
+    assert "08:00-08:01" in answer and "ít phút" not in answer and "một chút" not in answer
+    assert timeutil.now()
+
+
+def test_page_comment_is_answered_under_the_comment(client, spa):
+    """TC-006-03: a comment arrives by the signed webhook, a person answers it, the answer goes under that comment."""
+    import httpx
+
+    from spa import db
+    from spa.services import outbox
+    from tests.test_outbox_reminders import FakeChannel
+
+    _channel(client, spa, "messenger", external_id="PAGE-1", access_token="t")
+    raw, headers = _signed({"object": "page", "entry": [{"id": "PAGE-1", "time": 1, "changes": [{"field": "feed", "value": {
+        "item": "comment", "verb": "add", "comment_id": "P_1", "message": "Giá sao shop", "from": {"id": "77", "name": "Lan"}}}]}]})
+    for _ in range(2):  # Meta delivers again: still one
+        assert client.post(f"{API}/webhooks/messenger", content=raw, headers=headers).status_code == 200
+    [talk] = client.get(f"{API}/conversations", headers=spa["owner"], params={"needs_human": True}).json()
+    assert client.post(f"{API}/conversations/{talk['id']}/reply", headers=spa["owner"], json={"text": "Dạ 500.000đ ạ"}).status_code == 201
+    fake = FakeChannel(httpx.Response(200, json={"id": "P_2"}))
+    with db.SessionLocal() as session:
+        assert outbox.dispatch_due(session, fake.senders())["sent"] == 1
+    assert fake.requests[0].url.path.endswith("/P_1/comments") and json.loads(fake.requests[0].content) == {"message": "Dạ 500.000đ ạ"}

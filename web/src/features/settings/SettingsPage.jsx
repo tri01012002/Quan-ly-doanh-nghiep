@@ -18,8 +18,10 @@ import ServicesSection from './ServicesSection.jsx'
 import ShiftsSection from './ShiftsSection.jsx'
 import StaffSection from './StaffSection.jsx'
 import TimeClockSection from './TimeClockSection.jsx'
+import AutomationSection from '../operations/AutomationSection.jsx'
+import SystemSection from '../operations/SystemSection.jsx'
 import { can } from '../../lib/labels.js'
-import { canEditSettings } from './common.jsx'
+import { canEditSettings, canManageStaff } from './common.jsx'
 
 // Owners and managers open these screens; only the owner can change anything (canEditSettings). Accounting roles
 // open only the sections their permissions cover (commission policies, the permission matrix, the change log).
@@ -55,6 +57,8 @@ const SECTIONS = [
   { key: 'call-center', label: 'Tổng đài', hint: 'Telesale: cuộc gọi, ghi âm, chấm điểm', Component: CallCenterSection },
   { key: 'channels', label: 'Kênh chat & ZNS', hint: 'Messenger, Zalo, web chat', Component: ChannelsSection },
   { key: 'knowledge', label: 'Tri thức cho AI', hint: 'Chính sách, chăm sóc sau, ưu đãi', Component: KnowledgeSection },
+  { key: 'automation', label: 'Tự động hóa', hint: 'Tạm dừng, chạy lại, nhật ký', Component: AutomationSection },
+  { key: 'system', label: 'Tình trạng hệ thống', hint: 'Sao lưu, kết nối kênh, lỗi', Component: SystemSection },
   { key: 'changes', label: 'Nhật ký thay đổi', hint: 'Ai đổi gì, lúc nào', Component: ChangesSection },
 ]
 
@@ -81,7 +85,8 @@ export default function SettingsPage({ me, branch, branches, section, onBranches
       </aside>
       <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50">
         <div className="mx-auto max-w-6xl p-6">
-          {!canEditSettings(me) && !(current.key === 'shifts' && me.role === 'manager') && (
+          {!canEditSettings(me) && !(current.key === 'shifts' && me.role === 'manager') && !['automation', 'system'].includes(current.key)
+            && !(['staff', 'accounts'].includes(current.key) && canManageStaff(me)) && (
             <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               {current.key === 'commission' && can(me, 'commissions.configure')
                 ? 'Bạn được cấu hình chính sách hoa hồng; các mục khác chỉ chủ spa sửa.'

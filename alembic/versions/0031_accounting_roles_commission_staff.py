@@ -58,13 +58,19 @@ def _add(table: str, ddl_sqlite: str, column: sa.Column, fk: tuple | None = None
             op.create_foreign_key(None, table, fk[0], [column.name], [fk[1]])
 
 
+def _rebuild() -> str:
+    """SQLite changes a constraint by rebuilding the table; PostgreSQL alters it in place (and refuses to drop a
+    table other tables point to)."""
+    return "always" if op.get_bind().dialect.name == "sqlite" else "never"
+
+
 def upgrade() -> None:
     _foreign_keys_off()
-    with op.batch_alter_table('memberships', recreate='always') as batch:
+    with op.batch_alter_table('memberships', recreate=_rebuild()) as batch:
         batch.drop_constraint('ck_memberships_role', type_='check')
         batch.create_check_constraint('ck_memberships_role', f"role IN {_in(NEW_ROLES)}")
 
-    with op.batch_alter_table('commission_rules', recreate='always') as batch:
+    with op.batch_alter_table('commission_rules', recreate=_rebuild()) as batch:
         batch.add_column(sa.Column('effective_from', sa.Date(), nullable=False, server_default='2000-01-01'))
         batch.drop_constraint('ck_commission_rules_role', type_='check')
         batch.create_check_constraint('ck_commission_rules_role', f"role IN {_in(NEW_COMMISSION)}")
@@ -139,12 +145,12 @@ def downgrade() -> None:
     op.drop_index('ix_booking_staff_employee', 'booking_staff')
     op.drop_index('ix_booking_staff_booking', 'booking_staff')
     op.drop_table('booking_staff')
-    with op.batch_alter_table('commission_rules', recreate='always') as batch:
+    with op.batch_alter_table('commission_rules', recreate=_rebuild()) as batch:
         batch.drop_constraint('uq_commission_rules_scope', type_='unique')
         batch.create_unique_constraint('uq_commission_rules_scope', ['organization_id', 'scope_key'])
         batch.drop_constraint('ck_commission_rules_role', type_='check')
         batch.create_check_constraint('ck_commission_rules_role', f"role IN {_in(OLD_COMMISSION)}")
         batch.drop_column('effective_from')
-    with op.batch_alter_table('memberships', recreate='always') as batch:
+    with op.batch_alter_table('memberships', recreate=_rebuild()) as batch:
         batch.drop_constraint('ck_memberships_role', type_='check')
         batch.create_check_constraint('ck_memberships_role', f"role IN {_in(OLD_ROLES)}")

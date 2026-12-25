@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.config import settings
-from spa.models import Booking, ChannelAccount, Conversation, Message, OutboundMessage
+from spa.models import AutomationRule, Booking, ChannelAccount, Conversation, Message, OutboundMessage
 from spa.services.reminders import reminder_is_current
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,14 @@ class PermanentSendError(RuntimeError):
 
 class TransientSendError(RuntimeError):
     """Worth retrying later (network, 5xx, rate limit)."""
+
+
+class TokenError(TransientSendError):
+    """The channel no longer accepts our access token (expired or withdrawn). The message is fine: it waits until the
+    token is replaced, and does not use up its tries."""
+
+
+TOKEN_WAIT = timedelta(minutes=30)
 
 
 class Sender(Protocol):
@@ -40,6 +48,12 @@ def _raise_for(response: httpx.Response) -> dict:
         body = response.json()
     except ValueError as exc:
         raise TransientSendError("non-JSON response") from exc
+    error = body.get("error") if isinstance(body, dict) else None
+    if response.status_code == 401 or (isinstance(error, dict) and (error.get("code") == 190 or error.get("type") == "OAuthException"
+                                                                      and error.get("code") in (102, 190))):
+        raise TokenError(f"token: HTTP {response.status_code}")
+    if isinstance(error, int) and error != 0 and "token" in str(body.get("message") or "").lower():
+        raise TokenError(f"token: Zalo {error}")
     if response.status_code >= 400:
         raise PermanentSendError(f"HTTP {response.status_code}: {str(body)[:300]}")
     return body
@@ -51,6 +65,10 @@ class MessengerSender:
 
     def send(self, account: ChannelAccount, outbound: OutboundMessage) -> str | None:
         payload = json.loads(outbound.payload_json)
+        if payload.get("comment_id"):
+            response = self.client.post(f"{settings.META_GRAPH_URL}/{payload['comment_id']}/comments",
+                                        params={"access_token": account.access_token or ""}, json={"message": payload["text"]})
+            return _raise_for(response).get("id")
         response = self.client.post(
             f"{settings.META_GRAPH_URL}/me/messages",
             params={"access_token": account.access_token or ""},
@@ -125,6 +143,14 @@ def dispatch_due(session: Session, senders: dict[str, Sender], *, limit: int = 1
     )
     if session.bind is not None and session.bind.dialect.name == "postgresql":
         query = query.with_for_update(skip_locked=True)
+    from spa.services import automation  # noqa: PLC0415
+
+    # Messages of a paused automation wait in the queue (and do not use up this pass's limit).
+    for org, key in session.execute(select(AutomationRule.organization_id, AutomationRule.key).where(
+            AutomationRule.enabled.is_(False))).all():
+        for kind in automation.RULES.get(key, {}).get("kinds", ()):
+            matches = OutboundMessage.kind.startswith(kind, autoescape=True) if kind.endswith("_") else OutboundMessage.kind == kind
+            query = query.where(~((OutboundMessage.organization_id == org) & matches))
     counts = {"sent": 0, "failed": 0, "retry": 0}
     for outbound in session.execute(query).scalars().all():
         account = session.get(ChannelAccount, outbound.channel_account_id)
@@ -158,6 +184,17 @@ def dispatch_due(session: Session, senders: dict[str, Sender], *, limit: int = 1
             if message is not None:
                 message.delivery_status = "failed"
             counts["failed"] += 1
+        except TokenError as exc:
+            outbound.last_error = str(exc)[:500]
+            outbound.attempts -= 1
+            outbound.next_attempt_at = now + TOKEN_WAIT
+            counts["retry"] += 1
+            if automation.once(session, outbound.organization_id, "channel_token", f"{account.id}:{now:%Y-%m-%d}",
+                               status="failed", detail=f"Kênh {account.display_name}: mã truy cập hết hạn hoặc bị thu hồi"):
+                automation.notify(session, outbound.organization_id,
+                                  automation.people(session, outbound.organization_id, ("owner", "manager"), account.branch_id),
+                                  f"Mất kết nối kênh {account.display_name}",
+                                  "Mã truy cập hết hạn hoặc bị thu hồi. Tin nhắn đang được giữ lại; vào Cấu hình → Kênh chat & ZNS để nhập mã mới.")
         except (TransientSendError, httpx.HTTPError) as exc:
             outbound.last_error = str(exc)[:500] or exc.__class__.__name__
             if outbound.attempts >= settings.OUTBOX_MAX_ATTEMPTS:

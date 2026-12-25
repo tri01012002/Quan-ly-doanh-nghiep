@@ -10,13 +10,15 @@ marked done (as in the profit page). Each line remembers the work it bills, so n
 from __future__ import annotations
 
 import base64
+import logging
 import html
 import math
 import re
 import secrets
 from collections import defaultdict
-from datetime import date
+from datetime import date, timedelta
 
+import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -36,10 +38,12 @@ from spa.models import (
     TreatmentPlanItem,
 )
 from spa.models.catalog import VAT_GROUP
-from spa.models.invoice import GATEWAYS, VAT_RATES
+from spa.models.invoice import AUTO_ISSUE, GATEWAYS, VAT_RATES
 from spa.services import einvoice_xml
 from spa.services.finance import amount_in_words
 from spa.tenancy import TenantContext, load_branch
+
+logger = logging.getLogger(__name__)
 
 ISSUERS = ("owner", "manager", "accountant", "receptionist")
 CORRECTORS = ("owner", "manager", "accountant")
@@ -55,7 +59,9 @@ KIND_TEXT = {"normal": "Hóa đơn", "summary": "Hóa đơn tổng cuối ngày"
              "adjustment": "Hóa đơn điều chỉnh"}
 SETTING_FIELDS = ("legal_name", "tax_code", "address", "phone", "email", "bank_account", "bank_name",
                   "series_letters", "prices_include_vat", "vat_dental", "vat_spa", "vat_aesthetic", "vat_other",
-                  "cit_rate", "gateway", "start_day")
+                  "cit_rate", "gateway", "start_day", "api_url", "auto_issue", "auto_summary", "auto_summary_time")
+HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+API_URL = re.compile(r"^(https://[^\s/]+|http://(localhost|127\.0\.0\.1)(:\d+)?)(/\S*)?$")
 
 
 def _clean(text: str | None, limit: int) -> str | None:
@@ -100,8 +106,13 @@ def settings_out(setting: InvoiceSetting | None, today: date | None = None) -> d
                         "nhưng mã cấp ra là mã thử, hóa đơn chưa được gửi cơ quan thuế.")
     elif setting.gateway == "manual":
         warnings.append("Gửi thủ công: tải XML đã ký và gửi qua dịch vụ truyền nhận (T-VAN), rồi ghi lại mã cơ quan thuế.")
+    elif setting.gateway == "api":
+        warnings.append("Gửi tự động qua kết nối trực tiếp." if setting.api_url
+                        else "Chưa nhập địa chỉ kết nối: hóa đơn ký xong sẽ nằm chờ gửi.")
+    if setting.auto_issue != "off" and not (has_cert and not expired):
+        warnings.append("Đang bật tự xuất hóa đơn nhưng chưa ký được: hóa đơn sẽ không tự ra cho tới khi có chứng thư số.")
     return {
-        "configured": True, "can_sign": has_cert and not expired,
+        "configured": True, "has_api_token": bool(setting.api_token), "can_sign": has_cert and not expired,
         **{k: getattr(setting, k) for k in SETTING_FIELDS if k != "start_day"},
         "start_day": setting.start_day,
         "symbol_now": _symbol(setting, today or timeutil.now().date()),
@@ -157,9 +168,19 @@ def save_settings(session: Session, ctx: TenantContext, **fields) -> dict:
             raise InvalidRequest("0 to 50", code="invalid_cit_rate")
         elif key == "gateway" and value not in GATEWAYS:
             raise InvalidRequest(f"gateway must be one of {GATEWAYS}", code="invalid_gateway")
+        elif key == "auto_issue" and value not in AUTO_ISSUE:
+            raise InvalidRequest(f"auto_issue must be one of {AUTO_ISSUE}", code="invalid_auto_issue")
+        elif key == "auto_summary_time" and not HHMM.match(value):
+            raise InvalidRequest("A time like 21:30", code="invalid_time")
+        elif key == "api_url":
+            value = value.strip() or None
+            if value and (len(value) > 300 or not API_URL.match(value)):
+                raise InvalidRequest("An https:// address", code="invalid_api_url")
         elif isinstance(value, str):
             value = _clean(value, 200)
         setattr(setting, key, value)
+    if fields.get("api_token"):
+        setting.api_token = fields["api_token"].strip()
     setting.updated_at = timeutil.now()
     session.commit()
     return settings_out(setting)
@@ -427,7 +448,8 @@ def create_for_customer(session: Session, ctx: TenantContext, *, branch_id: str,
     return invoice
 
 
-def create_day_summary(session: Session, ctx: TenantContext, *, branch_id: str, day: date) -> Invoice:
+def create_day_summary(session: Session, ctx: TenantContext, *, branch_id: str, day: date,
+                       exclude_customers: set[str] | None = None) -> Invoice:
     """End of the day: one invoice for the services of everyone who took no invoice."""
     ctx.require(*CORRECTORS, "receptionist")
     branch = load_branch(session, ctx, branch_id)
@@ -435,7 +457,8 @@ def create_day_summary(session: Session, ctx: TenantContext, *, branch_id: str, 
     if day > timeutil.local_today(branch.timezone):
         raise InvalidRequest("That day has not come yet", code="summary_future_day")
     start, end = timeutil.day_bounds(day, branch.timezone)
-    rows = _work(session, branch, setting, start=start, end=end)
+    rows = [r for r in _work(session, branch, setting, start=start, end=end)
+            if r["customer_id"] not in (exclude_customers or ())]
     if not rows:
         raise Conflict("Nothing left to bill for that day", code="summary_nothing")
     invoice = _new_invoice(session, ctx, branch, "summary", summary_day=day, buyer_name=NO_INVOICE_BUYER)
@@ -689,6 +712,7 @@ def _send(session: Session, invoice: Invoice, setting: InvoiceSetting, lines: li
     back in. Every try is kept (send history)."""
     invoice.gateway = setting.gateway
     invoice.gateway_error_code = None
+    invoice.next_send_at = timeutil.now() if setting.gateway == "api" else None  # sent by transmit(), after the commit
     if setting.gateway in ("demo", "sandbox"):
         accepted = session.execute(select(InvoiceSendAttempt).where(
             InvoiceSendAttempt.invoice_id == invoice.id,
@@ -710,6 +734,99 @@ def _send(session: Session, invoice: Invoice, setting: InvoiceSetting, lines: li
         invoice.authority_code = "THU-" + secrets.token_hex(14).upper()
         invoice.gateway_message = "Mã giả lập: hóa đơn chưa được gửi cơ quan thuế."
         _attempt(session, invoice, user_id, setting.gateway, "accepted", authority_code=invoice.authority_code)
+
+
+SEND_TIMEOUT_SECONDS = 20
+MAX_SEND_ATTEMPTS = 12
+
+
+def transmit(session: Session, invoice_id: str, client: httpx.Client | None = None) -> Invoice | None:
+    """Gateway "api": post the signed XML and keep the answer. Outside any other transaction, because it waits on the
+    network. The invoice's lookup code goes along as Idempotency-Key, so a repeat after a lost answer is the same
+    invoice to the other side. Expected answer: {"status": "accepted" | "rejected" | "pending", "code",
+    "error_code", "message"}. Anything else is tried again later, up to MAX_SEND_ATTEMPTS."""
+    invoice = session.get(Invoice, invoice_id)
+    setting = _settings(session, invoice.organization_id) if invoice else None
+    if setting is None or invoice.gateway != "api" or invoice.status not in ("signed", "sent") or not setting.api_url:
+        return invoice
+    # Taken by this worker: another one skips it until the time below.
+    invoice.next_send_at = timeutil.now() + timedelta(minutes=2)
+    session.commit()
+    headers = {"Content-Type": "application/xml; charset=utf-8", "Idempotency-Key": invoice.lookup_code}
+    if setting.api_token:
+        headers["Authorization"] = f"Bearer {setting.api_token}"
+    outcome, answer, error = "error", {}, None
+    try:
+        response = (client or httpx).post(setting.api_url, content=invoice.xml.encode("utf-8"), headers=headers,
+                                          timeout=SEND_TIMEOUT_SECONDS)
+        answer = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
+        answer = answer if isinstance(answer, dict) else {}
+        if answer.get("status") in ("accepted", "rejected", "pending"):
+            outcome = answer["status"]
+        else:
+            error = f"HTTP {response.status_code}"
+    except (httpx.HTTPError, ValueError) as exc:
+        error = exc.__class__.__name__
+    now = timeutil.now()
+    code = str(answer.get("code") or "").strip()[:64]
+    if outcome == "accepted" and not code:
+        outcome, error = "error", "Được nhận nhưng không kèm mã"
+    message = _clean(str(answer.get("message") or ""), 400) or error
+    if outcome == "accepted":
+        invoice.status, invoice.authority_code = "coded", code
+        invoice.sent_at, invoice.coded_at, invoice.next_send_at = invoice.sent_at or now, now, None
+        invoice.gateway_message = message
+    elif outcome == "rejected":
+        invoice.status, invoice.sent_at, invoice.next_send_at = "rejected", now, None
+        invoice.gateway_error_code = str(answer.get("error_code") or "")[:48] or None
+        invoice.gateway_message = message or "Bị từ chối"
+        if invoice.kind == "replacement":
+            original = session.get(Invoice, invoice.related_invoice_id)
+            original.status = "coded" if original.authority_code else "signed"
+    elif outcome == "pending":
+        invoice.status, invoice.sent_at, invoice.next_send_at = "sent", invoice.sent_at or now, now + timedelta(minutes=5)
+    _attempt(session, invoice, None, "api", outcome, error_code=invoice.gateway_error_code, message=message,
+             authority_code=code or None)
+    session.flush()
+    if outcome == "error":
+        tries = session.execute(select(func.count()).select_from(InvoiceSendAttempt).where(
+            InvoiceSendAttempt.invoice_id == invoice.id, InvoiceSendAttempt.outcome == "error")).scalar_one()
+        invoice.gateway_message = f"Chưa gửi được ({message}), đã thử {tries} lần."
+        invoice.next_send_at = now + timedelta(minutes=min(360, 2 ** tries)) if tries < MAX_SEND_ATTEMPTS else None
+    session.commit()
+    return invoice
+
+
+def transmit_due(session: Session, organization_id: str | None = None, client: httpx.Client | None = None) -> int:
+    q = select(Invoice.id).where(Invoice.gateway == "api", Invoice.status.in_(("signed", "sent")),
+                                 Invoice.next_send_at.is_not(None), Invoice.next_send_at <= timeutil.now())
+    if organization_id:
+        q = q.where(Invoice.organization_id == organization_id)
+    ids = session.execute(q.order_by(Invoice.issue_day, Invoice.number).limit(50)).scalars().all()
+    for invoice_id in ids:
+        transmit(session, invoice_id, client)
+    return len(ids)
+
+
+def transmit_in_background(ids: list[str]) -> None:
+    """After the answer to the cashier has gone out: a slow connection never holds up the till."""
+    from spa.db import SessionLocal  # noqa: PLC0415
+
+    for invoice_id in ids:
+        try:
+            with SessionLocal() as session:
+                transmit(session, invoice_id)
+        except Exception:
+            logger.exception("sending an invoice failed")
+
+
+def resend(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
+    """Send a signed invoice again now, after the connection was fixed."""
+    ctx.require(*ISSUERS)
+    invoice = _invoice(session, ctx, invoice_id)
+    if invoice.gateway != "api" or invoice.status not in ("signed", "sent"):
+        raise Conflict("Not waiting to be sent", code="invoice_not_waiting")
+    return transmit(session, invoice.id)
 
 
 def issue(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
@@ -742,7 +859,7 @@ def issue(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
     signer = einvoice_xml.load_signer(setting.certificate_p12, setting.certificate_password)
     invoice.xml = einvoice_xml.sign(einvoice_xml.build(_xml_input(session, invoice, setting, lines)), signer,
                                     timeutil.now())
-    invoice.is_test = setting.certificate_is_test or setting.gateway == "demo"
+    invoice.is_test = setting.certificate_is_test or setting.gateway in ("demo", "sandbox")
     invoice.status = "signed"
     invoice.signed_at = timeutil.now()
     invoice.signed_by_user_id = ctx.user_id
@@ -790,7 +907,7 @@ def invoice_out(session: Session, invoice: Invoice, *, with_lines: bool = True) 
         "template", "symbol", "number", "issue_day", "customer_id", "buyer_name", "buyer_company", "buyer_tax_code",
         "buyer_id_number", "buyer_address", "buyer_email", "buyer_phone", "payment_method", "note", "subtotal_vnd",
         "vat_vnd", "total_vnd", "gateway", "is_test", "authority_code", "gateway_message", "lookup_code", "created_at",
-        "signed_at", "coded_at", "gateway_error_code")}
+        "signed_at", "coded_at", "gateway_error_code", "is_auto", "next_send_at")}
     out["status_text"] = STATUS_TEXT[invoice.status]
     out["kind_text"] = KIND_TEXT[invoice.kind]
     out["number_text"] = f"{invoice.template}{invoice.symbol}-{invoice.number:08d}" if invoice.number else None
@@ -840,7 +957,10 @@ def list_invoices(session: Session, ctx: TenantContext, *, branch_id: str, month
     setting = _settings(session, ctx.organization_id)
     counts = dict(session.execute(select(Invoice.status, func.count()).where(
         Invoice.branch_id == branch.id).group_by(Invoice.status)).all())
-    return {"settings": settings_out(setting), "invoices": [invoice_out(session, i, with_lines=False) for i in rows],
+    unbilled_rows = _work(session, branch, setting) if setting else []
+    return {"settings": settings_out(setting),
+            "unbilled": {"count": len(unbilled_rows), "amount_vnd": sum(r["amount_vnd"] for r in unbilled_rows)},
+            "invoices": [invoice_out(session, i, with_lines=False) for i in rows],
             "waiting": counts.get("signed", 0) + counts.get("sent", 0), "rejected": counts.get("rejected", 0),
             "drafts": counts.get("draft", 0)}
 

@@ -79,6 +79,7 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
                 "employee_id": b.employee_id,
                 "customer_id": b.customer_id,
                 "customer_name": customers[b.customer_id].full_name,
+                "customer_timezone": customers[b.customer_id].timezone,
                 "customer_phone": None if performer else customers[b.customer_id].phone,
                 "service_id": b.service_id,
                 "service_name": services[b.service_id].name,

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from spa import crypto, middleware, models  # noqa: F401  (models registers tables)
 from spa.api.routes import (
@@ -13,6 +16,7 @@ from spa.api.routes import (
     auth,
     bookings,
     business_models,
+    operations,
     calendar,
     calls,
     customer_app,
@@ -43,6 +47,8 @@ from spa.api.routes import (
 )
 from spa.config import DEV_SECRET_KEY, settings
 from spa.errors import DomainError
+
+WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 
 
 def _check_production_settings() -> None:
@@ -89,7 +95,7 @@ def create_app() -> FastAPI:
     for module in (auth, calendar, catalog, employees, customers, schedule, bookings, reports, channels, inbox, knowledge,
                    webchat, audit, commissions, daily_report, calls, devices, leave, feedback, finance,
                    stock, profit, invoices, recalls, customer_app, work, payroll, workspace, crm, records,
-                   business_models, accounting):
+                   business_models, accounting, operations):
         app.include_router(module.router, prefix=settings.API_PREFIX)
     # Time clocks call /iclock/* at the server root (their firmware fixes the path).
     app.include_router(devices.iclock_router)
@@ -97,6 +103,12 @@ def create_app() -> FastAPI:
     app.include_router(feedback.page_router)
     # The invoice lookup printed on every e-invoice: /tra-cuu/<code>.
     app.include_router(invoices.page_router)
+    # The spa's public web page and contact form: /site/<organization>.
+    app.include_router(operations.page_router)
+    if not production and WEB_DIST.joinpath("index.html").is_file():
+        # Trying it out on one machine: the built web app from this same server, no Node.js and no proxy needed.
+        # In production Caddy serves these files with its own security headers.
+        app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
     return app
 
 

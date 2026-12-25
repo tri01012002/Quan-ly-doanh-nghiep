@@ -91,6 +91,8 @@ class Settings(BaseSettings):
     ATTENDANCE_GRACE_MINUTES: int = Field(default=5, ge=0, le=60)
 
     # LLM (used from P1 onward; see spa/core/llm/provider.py)
+    # none: staff answer every chat; rules: the built-in assistant without a model (spa/ai/rules.py, no key, no cost);
+    # anthropic / openai: a language model.
     LLM_PROVIDER: str = "none"
     OPENAI_API_KEY: str = Field(default="", repr=False)
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"

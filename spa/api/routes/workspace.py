@@ -237,6 +237,7 @@ async def upload(space: str, name: str, request: Request, session: SessionDep, c
 @router.get("/drive/files/{file_id}/content")
 def download(file_id: str, session: SessionDep, ctx: ContextDep, inline: bool = False):
     path, f = workspace.download(session, ctx, file_id)
+    workspace.log_download(session, ctx, f)
     disposition = "inline" if inline and f.content_type in workspace.INLINE_TYPES else "attachment"
     return FileResponse(path, media_type=f.content_type, headers={
         "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(f.name)}",

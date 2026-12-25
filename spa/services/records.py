@@ -564,9 +564,11 @@ def _zns_account(session: Session, organization_id: str, branch_id: str):
     return find(session, organization_id, branch_id)
 
 
-def enqueue_follow_up_reminders(session: Session, now: datetime | None = None) -> dict[str, int]:
+def enqueue_follow_up_reminders(session: Session, now: datetime | None = None,
+                                organization_id: str | None = None) -> dict[str, int]:
     """The job: ZNS "follow_up" template the day before each follow-up still scheduled with reminders on.
     One message per (follow-up, day): moving the day sends a new one; pausing stops it."""
+    from spa.services import automation  # noqa: PLC0415
     from spa.services.reminders import zns_phone  # noqa: PLC0415
 
     now = now or timeutil.now()
@@ -574,6 +576,9 @@ def enqueue_follow_up_reminders(session: Session, now: datetime | None = None) -
     rows = session.execute(select(RecordFollowUp).where(RecordFollowUp.status == "scheduled",
                                                         RecordFollowUp.remind.is_(True))).scalars().all()
     for f in rows:
+        if organization_id not in (None, f.organization_id) or \
+                not automation.enabled(session, f.organization_id, "follow_ups"):
+            continue
         branch = session.get(Branch, f.branch_id)
         today = timeutil.local_today(branch.timezone)
         if not today <= f.due_on <= today + timedelta(days=REMIND_DAYS_BEFORE):

@@ -44,7 +44,7 @@ from spa.models import (
     ReportRecipient,
     User,
 )
-from spa.services import (attendance, calls, employees, expenses, finance, inventory, invoices, leave, profit, recalls,
+from spa.services import (attendance, automation, calls, employees, expenses, finance, inventory, invoices, leave, profit, recalls,
                           reports, signin)
 from spa.services.textsearch import fold
 from spa.tenancy import MANAGERS, TenantContext
@@ -495,7 +495,7 @@ def run_due(session: Session, llm=None, now: datetime | None = None) -> int:
     for org in session.execute(select(Organization).where(Organization.status == "active",
                                                           Organization.daily_report_enabled.is_(True))).scalars().all():
         local = now.astimezone(timeutil.zone(_timezone(session, org.id)))
-        if local.strftime("%H:%M") < org.daily_report_time:
+        if local.strftime("%H:%M") < org.daily_report_time or not automation.enabled(session, org.id, "daily_report"):
             continue
         if session.execute(select(DailyReport.id).where(DailyReport.organization_id == org.id,
                                                         DailyReport.day == local.date())).first():

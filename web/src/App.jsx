@@ -32,6 +32,9 @@ import WorkPage from './features/work/WorkPage.jsx'
 import ChatPage from './features/workspace/ChatPage.jsx'
 import DrivePage from './features/workspace/DrivePage.jsx'
 import { disablePush } from './features/workspace/push.jsx'
+import MarketingPage, { canSeeMarketing } from './features/marketing/MarketingPage.jsx'
+import TicketsPage, { canSeeTickets } from './features/operations/TicketsPage.jsx'
+import AssistantPage from './features/operations/AssistantPage.jsx'
 import { ErrorBanner, usePolling } from './components/ui.jsx'
 
 const INBOX_ROLES = ['owner', 'manager', 'receptionist', 'telesale']
@@ -58,6 +61,7 @@ export default function App() {
   const [session, setSession] = useState(null) // { me, branches }
   const [loading, setLoading] = useState(Boolean(getToken()))
   const [error, setError] = useState(null)
+  const [menuOpen, setMenuOpen] = useState(() => localStorage.getItem('spa.menu') !== 'closed' && window.innerWidth >= 900)
   const [branchId, setBranchId] = useState(() => localStorage.getItem('spa.branch') || '')
   const route = useRoute()
 
@@ -136,10 +140,15 @@ export default function App() {
   // Owner and accountant prepare payroll; everyone else linked to an employee sees their own payslips.
   const canPayroll = PAYROLL_ROLES.includes(me.role)
   const canPayslips = !canPayroll && Boolean(me.employee_id)
+  const canMarketing = canSeeMarketing(me)
+  const canTickets = canSeeTickets(me)
   const canWork = work.categories === null || work.categories.length > 0
   const page = route.page === 'account' ? 'account'
     : route.page === 'chat' ? 'chat'
     : route.page === 'drive' ? 'drive'
+    : route.page === 'assistant' ? 'assistant'
+    : route.page === 'marketing' && canMarketing ? 'marketing'
+    : route.page === 'tickets' && canTickets ? 'tickets'
     : route.page === 'settings' && canSettings ? 'settings'
     : route.page === 'customers' && canCustomers ? 'customers'
     // Customer 360 (pipeline, contact notes, service records with charts). Technicians open one customer they
@@ -166,42 +175,39 @@ export default function App() {
 
   const chooseBranch = (id) => { localStorage.setItem('spa.branch', id); setBranchId(id) }
 
-  const tab = (key, label) => (
-    <a
-      href={`#/${key}`}
-      className={`rounded-lg px-3 py-1.5 text-sm font-medium ${page === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-    >
-      {label}
-    </a>
-  )
+  // Grouped like the work, not one long row: whoever has three screens sees three, not empty headings.
+  const menu = [
+    ['Khách hàng', [
+      canInbox && ['inbox', 'Hộp thư'], canCustomers && ['customers', 'Danh sách khách'], canCrm && ['crm', 'Chăm sóc & chốt khách'],
+      canRecalls && ['recalls', 'Tái khám'], canCalls && ['calls', 'Cuộc gọi'], canMarketing && ['marketing', 'Marketing'],
+    ]],
+    ['Lịch và dịch vụ', [
+      ['calendar', 'Lịch hẹn'], canWork && ['work', 'Phân việc'], canRecords && ['records', 'Hồ sơ dịch vụ'],
+      canMyWeek && ['my-week', me.employee_id ? 'Lịch của tôi' : 'Lịch nhân viên'],
+    ]],
+    ['Tiền và hàng', [
+      canCashier && ['cashier', isCashier(me) || can(me, 'reports.accounting') ? 'Thu ngân' : 'Kế hoạch điều trị'],
+      canInvoices && ['invoices', 'Hóa đơn điện tử'], canStock && ['stock', STOCK_ROLES.includes(me.role) ? 'Kho & chi' : 'Kho & labo'],
+      canAccounting && ['accounting', 'Kế toán'], canProfit && ['profit', 'Lãi lỗ'], canReports && ['reports', 'Báo cáo'],
+    ]],
+    ['Nhân sự', [
+      canAttendance && ['attendance', 'Chấm công'], canLeave && ['leave', 'Nghỉ phép'],
+      canCommission && ['commission', seesAllCommission(me) ? 'Công & hoa hồng' : 'Hoa hồng'],
+      canPayroll && ['payroll', 'Lương'], canPayslips && ['payslips', 'Phiếu lương'],
+    ]],
+    ['Nội bộ', [
+      ['chat', 'Tin nhắn'], ['drive', 'Tài liệu'], ['assistant', 'Trợ lý nội bộ'], canTickets && ['tickets', 'Nghiệm thu'], canSettings && ['settings', 'Cấu hình'],
+    ]],
+  ].map(([title, items]) => [title, items.filter(Boolean)]).filter(([, items]) => items.length)
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-4">
-        <div className="font-semibold text-slate-900" title="Thẩm mỹ viện - Nha khoa Quốc tế Danama">Danama · Quản lý</div>
-        <nav className="flex gap-1">
-          {canInbox && tab('inbox', 'Hộp thư')}
-          {canCustomers && tab('customers', 'Khách hàng')}
-          {canCrm && tab('crm', 'Khách 360')}
-          {tab('calendar', 'Lịch hẹn')}
-          {canRecords && tab('records', 'Hồ sơ')}
-          {canMyWeek && tab('my-week', me.employee_id ? 'Lịch của tôi' : 'Lịch nhân viên')}
-          {canWork && tab('work', 'Phân việc')}
-          {canCashier && tab('cashier', isCashier(me) || can(me, 'reports.accounting') ? 'Thu ngân' : 'Kế hoạch điều trị')}
-          {canStock && tab('stock', STOCK_ROLES.includes(me.role) ? 'Kho & chi' : 'Kho & labo')}
-          {canRecalls && tab('recalls', 'Tái khám')}
-          {canInvoices && tab('invoices', 'Hóa đơn')}
-          {canAccounting && tab('accounting', 'Kế toán')}
-          {canProfit && tab('profit', 'Lãi lỗ')}
-          {canCalls && tab('calls', 'Cuộc gọi')}
-          {canAttendance && tab('attendance', 'Chấm công')}
-          {canLeave && tab('leave', 'Nghỉ phép')}
-          {canReports && tab('reports', 'Báo cáo')}
-          {canCommission && tab('commission', seesAllCommission(me) ? 'Công & hoa hồng' : 'Hoa hồng')}
-          {canPayroll && tab('payroll', 'Lương')}
-          {canPayslips && tab('payslips', 'Phiếu lương')}
-          {canSettings && tab('settings', 'Cấu hình')}
-        </nav>
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4">
+        <button type="button" onClick={() => setMenuOpen((v) => { localStorage.setItem('spa.menu', v ? 'closed' : 'open'); return !v })}
+                aria-expanded={menuOpen} aria-controls="main-menu" className="rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-slate-100">
+          {menuOpen ? 'Ẩn menu' : 'Menu'}
+        </button>
+        <div className="hidden truncate font-semibold text-slate-900 sm:block" title="Thẩm mỹ viện - Nha khoa Quốc tế Danama">Danama · Quản lý</div>
         <div className="ml-auto flex items-center gap-3 text-sm">
           {branches.length > 1 ? (
             <select
@@ -215,18 +221,34 @@ export default function App() {
           ) : (
             <span className="text-slate-600">{branch?.name}</span>
           )}
-          <WorkspaceLinks page={page} />
           <NotificationBell />
-          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{ROLES[me.role] || me.role}</span>
-          <a href="#/account" className={`${page === 'account' ? 'text-indigo-700' : 'text-slate-500'} hover:text-slate-800`}
+          <span className="hidden whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 sm:inline">{ROLES[me.role] || me.role}</span>
+          <a href="#/account" className={`${page === 'account' ? 'text-indigo-700' : 'text-slate-500'} whitespace-nowrap hover:text-slate-800`}
              title={me.mfa_enabled ? 'Xác thực hai lớp: đang bật' : 'Xác thực hai lớp: chưa bật'}>
             Tài khoản{!me.mfa_enabled && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500 align-middle" />}
           </a>
-          <button type="button" onClick={logout} className="text-slate-500 hover:text-slate-800">Đăng xuất</button>
+          <button type="button" onClick={logout} className="whitespace-nowrap text-slate-500 hover:text-slate-800">Đăng xuất</button>
         </div>
       </header>
       {error && <div className="p-3"><ErrorBanner error={error} onClose={() => setError(null)} /></div>}
-      <main className="min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1">
+      {menuOpen && (
+        <nav id="main-menu" aria-label="Menu chính" className="w-52 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-2 py-3">
+          {menu.map(([title, items]) => (
+            <div key={title} className="mb-3">
+              <div className="px-3 pb-1 text-xs font-medium text-slate-500">{title}</div>
+              {items.map(([key, label]) => (
+                <a key={key} href={`#/${key}`} aria-current={page === key ? 'page' : undefined}
+                   onClick={() => window.innerWidth < 900 && setMenuOpen(false)}
+                   className={`flex items-center rounded-lg px-3 py-1.5 text-sm ${page === key ? 'bg-indigo-50 font-medium text-indigo-800' : 'text-slate-700 hover:bg-slate-50'}`}>
+                  {label}{key === 'chat' && <UnreadChats />}
+                </a>
+              ))}
+            </div>
+          ))}
+        </nav>
+      )}
+      <main className="min-h-0 min-w-0 flex-1">
         {page === 'account' ? (
           <AccountPage onLoggedOut={() => setSession(null)} onChanged={load} />
         ) : page === 'chat' ? (
@@ -235,6 +257,12 @@ export default function App() {
           <DrivePage me={me} space={['shared', 'mine', 'trash'].includes(route.id) ? route.id : 'shared'} folderId={route.sub || null} />
         ) : !branch ? (
           <div className="p-8 text-sm text-slate-500">Chưa có chi nhánh nào.</div>
+        ) : page === 'assistant' ? (
+          <AssistantPage branch={branch} />
+        ) : page === 'marketing' ? (
+          <MarketingPage me={me} branch={branch} view={route.params.view} itemId={route.id || null} />
+        ) : page === 'tickets' ? (
+          <TicketsPage branch={branch} view={route.params.view} ticketId={route.id || null} />
         ) : page === 'settings' ? (
           <SettingsPage me={me} branch={branch} branches={branches} section={route.id} onBranchesChanged={load} />
         ) : page === 'cashier' ? (
@@ -279,20 +307,15 @@ export default function App() {
           <CalendarPage me={me} branch={branch} branches={branches} initialDay={route.params.day} initialBooking={route.params.booking} />
         )}
       </main>
+      </div>
     </div>
   )
 }
 
-/** Header shortcuts to the internal workspace, with the number of unread chat messages. */
-function WorkspaceLinks({ page }) {
+/** How many internal chat messages are waiting, next to the menu entry. */
+function UnreadChats() {
   const [data] = usePolling(() => api('/chat/unread'), 15000, [])
   const unread = data?.unread || 0
-  const link = (key, label, icon, badge) => (
-    <a href={`#/${key}`} title={label}
-       className={`relative flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 ${page === key ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`}>
-      <span aria-hidden="true">{icon}</span><span>{label}</span>
-      {badge > 0 && <span className="ml-0.5 rounded-full bg-rose-500 px-1.5 text-[11px] font-semibold leading-4 text-white">{badge > 99 ? '99+' : badge}</span>}
-    </a>
-  )
-  return <>{link('chat', 'Tin nhắn', '💬', unread)}{link('drive', 'Tài liệu', '📁', 0)}</>
+  if (!unread) return null
+  return <span className="ml-auto rounded-full bg-rose-600 px-1.5 text-[11px] font-semibold leading-4 text-white">{unread > 99 ? '99+' : unread}</span>
 }

@@ -54,7 +54,7 @@ function Warnings({ settings, me }) {
   )
 }
 
-const SEND_OUTCOME = { accepted: 'Được nhận, có mã', rejected: 'Bị từ chối', already_accepted: 'Đã nhận trước đó, không phát hành lại' }
+const SEND_OUTCOME = { accepted: 'Được nhận, có mã', rejected: 'Bị từ chối', already_accepted: 'Đã nhận trước đó, không phát hành lại', pending: 'Đã nhận, chờ cấp mã', error: 'Chưa gửi được, sẽ tự gửi lại' }
 
 const StatusBadge = ({ status }) => <Badge className={STATUS[status]?.badge}>{STATUS[status]?.label || status}</Badge>
 
@@ -74,6 +74,14 @@ function List({ me, branch }) {
           <Tile label="Chờ mã CQT" value={data.waiting} sub="Đã ký, chưa có mã" tone={data.waiting ? 'text-amber-700' : ''} />
           <Tile label="Bị từ chối" value={data.rejected} sub="Sửa rồi ký lại" tone={data.rejected ? 'text-rose-700' : ''} />
           <Tile label="Đã xuất trong tháng" value={vnd(total)} sub="Gồm thuế" />
+        </div>
+      )}
+      {data?.settings?.configured && (
+        <div role="status" className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-sm ${data.unbilled.count ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
+          <span>{data.unbilled.count ? `Còn ${data.unbilled.count} dịch vụ đã làm chưa có hóa đơn, ${vnd(data.unbilled.amount_vnd)}.` : 'Mọi dịch vụ đã làm đều có hóa đơn.'}</span>
+          <span>{data.settings.auto_issue === 'paid' ? 'Đang tự xuất khi khách trả đủ.' : data.settings.auto_issue === 'completed' ? 'Đang tự xuất khi làm xong dịch vụ.' : 'Chưa bật tự xuất hóa đơn.'}
+            {data.settings.auto_summary && ` Phần còn lại tự gom lúc ${data.settings.auto_summary_time}.`}</span>
+          {me.role === 'owner' && <a className="underline" href="#/settings/invoices">Đổi cách xuất</a>}
         </div>
       )}
       <Card>
@@ -98,7 +106,7 @@ function List({ me, branch }) {
                     {i.is_test && <Badge className="ml-1 bg-amber-100 text-amber-800">Thử</Badge>}</Td>
                   <Td className="tabular-nums">{dmy(i.issue_day) || '—'}</Td>
                   <Td>{i.buyer_company || i.buyer_name || '—'}{i.summary_day && <span className="block text-xs text-slate-500">Dịch vụ ngày {dmy(i.summary_day)}</span>}</Td>
-                  <Td>{i.kind_text}</Td>
+                  <Td>{i.kind_text}{i.is_auto && <span className="block text-xs text-slate-500">Tự động</span>}</Td>
                   <Td className="text-right tabular-nums">{vnd(i.total_vnd)}</Td>
                   <Td className="text-right tabular-nums">{vnd(i.vat_vnd)}</Td>
                   <Td><StatusBadge status={i.status} /></Td>
@@ -148,7 +156,7 @@ function Detail({ me, branch, invoiceId }) {
         <Card className="space-y-3 p-4 text-sm">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-xs uppercase tracking-wide text-slate-500">{inv.kind_text}</div>
+              <div className="text-xs text-slate-500">{inv.kind_text}{inv.is_auto && ', hệ thống tự xuất'}</div>
               <div className="text-lg font-semibold text-slate-900">{inv.number ? inv.number_text : 'Chưa có số (nháp)'}</div>
             </div>
             <StatusBadge status={inv.status} />
@@ -172,7 +180,7 @@ function Detail({ me, branch, invoiceId }) {
               <div className="text-slate-500">Lịch sử gửi</div>
               <ol className="space-y-0.5 text-xs">
                 {inv.send_history.map((h) => (
-                  <li key={h.attempt} className={h.outcome === 'rejected' ? 'text-rose-700' : 'text-emerald-700'}>
+                  <li key={h.attempt} className={['rejected', 'error'].includes(h.outcome) ? 'text-rose-700' : 'text-emerald-700'}>
                     Lần {h.attempt} · {fmtDateTime(h.at, tz)} · {SEND_OUTCOME[h.outcome] || h.outcome}
                     {h.error_code && <> · mã lỗi <span className="font-mono">{h.error_code}</span></>}
                     {h.message && <span className="text-slate-600"> · {h.message}</span>}
@@ -201,6 +209,7 @@ function Detail({ me, branch, invoiceId }) {
           {editable && <Button disabled={busy} onClick={() => setDialog('edit')}>Sửa</Button>}
           {inv.status === 'draft' && <Button variant="danger" disabled={busy} onClick={remove}>Xóa nháp</Button>}
           {waiting && <Button variant="primary" onClick={() => setDialog('authority')}>Ghi kết quả CQT</Button>}
+          {inv.gateway === 'api' && ['signed', 'sent'].includes(inv.status) && <Button variant="primary" disabled={busy} onClick={() => run(async () => { await api(`/invoices/${inv.id}/resend`, { method: 'POST' }); refresh() })}>Gửi lại ngay</Button>}
           <Button disabled={!page} onClick={() => frame.current?.contentWindow?.print()}>In</Button>
           {inv.has_xml && <Button disabled={busy} onClick={downloadXml}>Tải XML</Button>}
           {inv.has_xml && <Button disabled={busy} onClick={verify}>Kiểm tra chữ ký</Button>}

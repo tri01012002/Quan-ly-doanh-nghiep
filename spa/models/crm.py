@@ -64,6 +64,12 @@ class Customer(Base):
     delete_reason: Mapped[str | None] = mapped_column(String(500))
     merged_into_id: Mapped[str | None] = mapped_column(ForeignKey("customers.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    # International customers: ISO country, language to speak to them in, their own time zone; and the campaign
+    # (utm_campaign) that brought them.
+    country: Mapped[str | None] = mapped_column(String(2))
+    language: Mapped[str | None] = mapped_column(String(5))
+    timezone: Mapped[str | None] = mapped_column(String(64))
+    campaign: Mapped[str | None] = mapped_column(String(120))
     # Lead pipeline.
     # (kept in step with lead_status by spa.services.lead_sync: one pipeline, two vocabularies)
     lead_stage: Mapped[str] = mapped_column(String(16), nullable=False, default="new", server_default="new")

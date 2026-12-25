@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api, ApiError, errorText } from '../../lib/api.js'
 import { can, CUSTOMER_SOURCES, LEAD_STATUS, TIERS } from '../../lib/labels.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { COUNTRY_NAMES, LANGUAGES, TIMEZONES } from '../marketing/common.js'
 import { ExistingCustomerDialog } from './CustomerLifecycle.jsx'
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -12,7 +13,9 @@ export function customerFieldErrors(form) {
   const errors = {}
   if (!form.full_name?.trim()) errors.full_name = 'Nhập họ tên'
   const digits = (form.phone || '').replace(/[^\d+]/g, '').replace(/^\+84/, '0').replace(/^84(?=\d{9}$)/, '0')
-  if (!/^0\d{9,10}$/.test(digits)) errors.phone = 'Số điện thoại gồm 10-11 chữ số, bắt đầu bằng 0 (hoặc +84)'
+  const foreign = /^(\+|00)(?!84)[1-9]\d{7,14}$/.test((form.phone || '').replace(/[^\d+]/g, ''))
+    || (form.country && form.country !== 'VN' && /^\d{6,14}$/.test(digits))
+  if (!foreign && !/^0\d{9,10}$/.test(digits)) errors.phone = 'Số điện thoại gồm 10-11 chữ số, bắt đầu bằng 0 (hoặc +84). Số nước ngoài: thêm + và mã nước'
   if (form.email && !EMAIL.test(form.email.trim())) errors.email = 'Email không đúng định dạng'
   if (form.date_of_birth) {
     const dob = new Date(form.date_of_birth)
@@ -29,6 +32,7 @@ export default function NewCustomerDialog({ me, branch, assignees, onClose, onCr
   const [form, setForm] = useState({
     full_name: '', phone: '', email: '', gender: '', date_of_birth: '', source: 'phone', interest: '',
     lead_status: 'new', tier: 'normal', assigned_user_id: me.user_id, marketing_consent: false, notes: '',
+    country: 'VN', language: 'vi', timezone: '',
   })
   const [touched, setTouched] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -45,7 +49,7 @@ export default function NewCustomerDialog({ me, branch, assignees, onClose, onCr
     setError(null)
     try {
       const body = { ...form, branch_id: branch.id }
-      for (const k of ['email', 'gender', 'date_of_birth', 'interest', 'notes']) if (!body[k]) body[k] = null
+      for (const k of ['email', 'gender', 'date_of_birth', 'interest', 'notes', 'timezone']) if (!body[k]) body[k] = null
       if (!body.assigned_user_id) body.assigned_user_id = null
       onCreated(await api('/customers', { method: 'POST', body }))
     } catch (err) {
@@ -123,6 +127,21 @@ export default function NewCustomerDialog({ me, branch, assignees, onClose, onCr
           <select className={inputClass} value={form.assigned_user_id || ''} onChange={set('assigned_user_id')}>
             <option value="">Chưa giao</option>
             {assignees.filter((a) => canAssign || a.user_id === me.user_id).map((a) => <option key={a.user_id} value={a.user_id}>{a.full_name}</option>)}
+          </select>
+        </Field>
+        <Field label="Quốc gia">
+          <select className={inputClass} value={form.country} onChange={set('country')}>
+            {Object.entries(COUNTRY_NAMES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </Field>
+        <Field label="Ngôn ngữ trao đổi">
+          <select className={inputClass} value={form.language} onChange={set('language')}>
+            {Object.entries(LANGUAGES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </Field>
+        <Field label="Múi giờ của khách" hint="Để báo giờ hẹn theo giờ nơi khách ở">
+          <select className={inputClass} value={form.timezone} onChange={set('timezone')}>
+            {TIMEZONES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </Field>
       </div>

@@ -28,7 +28,7 @@ from spa.core.llm.provider import LLMProvider, LLMProviderError
 from spa.errors import DomainError
 from spa.models import Booking, Branch, Customer, Employee, Message, Organization, Service
 from spa.services import business_models, customer_lifecycle
-from spa.services import bookings, customers, knowledge
+from spa.services import bookings, customers, hours, knowledge
 from spa.tenancy import TenantContext
 
 ACTIONS = (
@@ -301,6 +301,9 @@ def _prompt(session, conversation, state: dict, branch: Branch, observations: li
         f"BÂY GIỜ: {WEEKDAYS[now.weekday()]} {now:%Y-%m-%d %H:%M} (giờ chi nhánh)",
         f"CHI NHÁNH: {branch.name}" + (f" — {branch.address}" if getattr(branch, "address", None) else "")
         + (f" — hotline {branch.phone}" if getattr(branch, "phone", None) else ""),
+        f"GIỜ MỞ CỬA: {hours.describe(branch) or 'chưa khai báo, đừng tự đoán'}"
+        + ("" if hours.is_open(branch, timeutil.now()) else
+           " — HIỆN NGOÀI GIỜ: nói rõ giờ mở cửa, ghi nhận nhu cầu, không hứa khi nào nhân viên trả lời"),
         f"ĐÃ CÓ TÊN + SĐT KHÁCH: {'có' if conversation.customer_id else 'chưa'}",
     ]
     hold = state.get("hold")

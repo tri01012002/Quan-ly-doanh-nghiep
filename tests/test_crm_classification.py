@@ -184,13 +184,17 @@ def test_search_ignores_accents(client, spa):
 # ---- TC-002-03 / TC-002-15 / TC-002-20: permissions and branch scope, enforced by the API
 def test_roles_contact_masking_and_export(client, spa):
     cid = new_customer(client, spa["reception"], email="ngoc@example.com", notes="Dị ứng tinh dầu")["id"]
-    # Technician: can see the record, but not contact details, and cannot edit.
+    # Technician: only customers they serve or were given (acceptance sheet, "Hướng dẫn"), nobody else.
+    assert client.get(f"{API}/customers/{cid}", headers=spa["tech"]).status_code == 404
+    assert client.get(f"{API}/customers", headers=spa["tech"]).json() == []
+    client.patch(f"{API}/customers/{cid}", headers=spa["owner"], json={"assigned_user_id": spa["tech_id"]})
+    # Then the record, but not contact details, and no editing.
     seen = client.get(f"{API}/customers/{cid}", headers=spa["tech"]).json()
     assert seen["phone"] == "091****678" and seen["email"] is None and seen["notes"] is None and seen["contact_hidden"]
     listed = client.get(f"{API}/customers", headers=spa["tech"]).json()
     assert listed[0]["phone"] == "091****678"
     notes = client.get(f"{API}/customers/{cid}/activities", headers=spa["tech"]).json()
-    assert "Dị ứng" not in notes[0]["body"]
+    assert not any("Dị ứng" in n["body"] for n in notes)
     res = client.patch(f"{API}/customers/{cid}", headers=spa["tech"], json={"full_name": "x"})
     assert res.status_code == 403 and res.json()["error"]["code"] == "permission_denied"
 

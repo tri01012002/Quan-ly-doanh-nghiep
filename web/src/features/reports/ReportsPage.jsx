@@ -5,6 +5,7 @@ import { can, CHANNELS, DEPARTMENTS, HANDOFF_REASONS, sourceLabel } from '../../
 import { addDays, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import BookingReport from './BookingReport.jsx'
 import { RevenueReports } from '../cashier/RevenueReports.jsx'
 
 export const REPORT_ROLES = ['owner', 'manager', 'marketing', 'accountant', 'chief_accountant']
@@ -70,6 +71,11 @@ export default function ReportsPage({ branch, me }) {
               ))}
             </div>
             <RevenueReports branch={branch} />
+          </Section>
+        )}
+        {can(me, 'reports.accounting') && (
+          <Section title="Chi tiết lịch hẹn" hint="Lọc cùng lúc theo ngày, cơ sở, dịch vụ, người làm và trạng thái; tải đúng những dòng đang xem">
+            <BookingReport me={me} branch={branch} />
           </Section>
         )}
         <Fill data={fill} error={fillError} future={future} />

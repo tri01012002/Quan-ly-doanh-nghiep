@@ -44,7 +44,7 @@ from spa.models import (
     User,
 )
 from spa.models.booking import ACTIVE_STATUSES, BOOKING_CHANNELS
-from spa.services import business_models, commissions, crm, notifications
+from spa.services import business_models, commissions, crm, hours, notifications
 from spa.services.catalog import required_resource_types
 from spa.tenancy import EVERYONE, FRONT_DESK, TenantContext, load_branch
 
@@ -191,6 +191,7 @@ class _Planner:
                 self.resources_by_type[resource.resource_type].append(resource)
         resource_ids = [r.id for rs in self.resources_by_type.values() for r in rs]
         self.resource_busy = _busy(self.session, self.organization_id, "resource", resource_ids, *args)
+        self.branch = self.session.get(Branch, self.branch_id)
         self.customer_busy = (
             _busy(self.session, self.organization_id, "customer", [self.customer_id], *args).get(self.customer_id, [])
             if self.customer_id
@@ -208,6 +209,8 @@ class _Planner:
         """Best assignment for a booking starting at ``start``, or (None, reason)."""
         end = start + self.duration
         block_end = end + self.buffer
+        if not hours.is_open(self.branch, start, end):
+            return None, "outside_opening_hours"
         if not _free(self.customer_busy, start, end):
             return None, "customer_busy"
         resources: dict[str, str] = {}
@@ -302,6 +305,7 @@ def _check_start(start: datetime, now: datetime) -> datetime:
 
 
 _REASON_MESSAGES = {
+    "outside_opening_hours": "The branch is closed at this time",
     "customer_busy": "The customer already has another booking at this time",
     "resource_unavailable": "No free room/equipment for this service at this time",
     "employee_not_on_shift": "No qualified employee is on shift at this time",

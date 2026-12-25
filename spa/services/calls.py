@@ -44,8 +44,9 @@ from spa import timeutil
 from spa.ai import guardrails
 from spa.config import settings
 from spa.errors import Forbidden, InvalidRequest, NotFound
-from spa.models import Booking, Call, CallAccount, CallAgent, CallScript, Customer, Employee, Service
+from spa.models import Booking, Call, CallAccount, CallAgent, CallScript, Customer, Employee, Service, User
 from spa.models.calls import CALL_PROVIDERS
+from spa.services import call_notes
 from spa.services.customers import normalize_phone
 from spa.services.textsearch import fold
 from spa.tenancy import MANAGERS, TenantContext, load_branch
@@ -895,6 +896,13 @@ def get_call(session: Session, ctx: TenantContext, call_id: str) -> dict:
         "review": json.loads(call.score_json) if call.score_json else None, "score_model": call.score_model,
         "scored_at": call.scored_at, "processing_note": call.processing_note,
     })
+    writer = session.get(User, call.summary_by_user_id) if call.summary_by_user_id else None
+    row["summary"] = call.summary or (row["review"] or {}).get("summary")
+    row["summary_source"] = call.summary_source or ("ai" if row["summary"] else None)
+    if not row["summary"] and call.transcript:  # no model: the customer's and staff's own sentences
+        row["summary"] = call_notes.summarize(call.transcript, set(_prices(session, call.organization_id).values())) or None
+        row["summary_source"] = "quotes" if row["summary"] else None
+    row["summary_by"] = writer.full_name if writer else None
     return row
 
 
@@ -903,6 +911,35 @@ def recording_path(session: Session, ctx: TenantContext, call_id: str) -> Path:
     if call.recording_status != "stored" or not call.recording_path or not Path(call.recording_path).is_file():
         raise NotFound("No recording for this call", code="no_recording")
     return Path(call.recording_path)
+
+
+def save_summary(session: Session, ctx: TenantContext, call_id: str, text: str) -> dict:
+    """Correct the AI's summary, or write one for a call without a recording. Who wrote it stays visible."""
+    call = _load_call(session, ctx, call_id)
+    text = (text or "").strip()
+    had_ai = bool(call.score_json)
+    call.summary = text[:5000] or None
+    call.summary_source = ("edited" if had_ai else "manual") if text else None
+    call.summary_by_user_id = ctx.user_id if text else None
+    session.commit()
+    return get_call(session, ctx, call_id)
+
+
+def set_transcript(session: Session, ctx: TenantContext, call_id: str, text: str) -> dict:
+    """The words of a call typed or pasted in (no speech-to-text service, or one that failed). The checks made by code run
+    on it at once, scoring follows if an AI model is configured."""
+    ctx.require(*MANAGERS)
+    call = _load_call(session, ctx, call_id)
+    text = (text or "").strip()
+    if len(text) < 20:
+        raise InvalidRequest("Too short to be a transcript", code="transcript_too_short")
+    call.transcript, call.transcript_status = text[:50_000], "done"
+    call.flags_json = json.dumps(transcript_flags(call.transcript, set(_prices(session, call.organization_id).values())))
+    call.score_json = call.score_pct = None
+    call.score_status = "pending"
+    call.summary = call.summary_source = call.summary_by_user_id = None
+    session.commit()
+    return get_call(session, ctx, call_id)
 
 
 def rescore(session: Session, ctx: TenantContext, call_id: str) -> dict:

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime
 
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 
 class _In(BaseModel):
@@ -98,6 +99,13 @@ class BranchIn(_In):
     address: str | None = None
     phone: str | None = None
     business_models: list[str] | None = None
+    brand: str | None = Field(default=None, max_length=200)
+    opening_hours: dict[str, list[str] | None] | None = None
+
+
+class BranchDeleteIn(_In):
+    confirm_name: str = Field(min_length=1, max_length=200)
+    reason: str | None = Field(default=None, max_length=300)
 
 
 class BranchUpdate(_In):
@@ -108,6 +116,8 @@ class BranchUpdate(_In):
     timezone: str | None = None
     business_models: list[str] | None = None
     is_active: bool | None = None
+    brand: str | None = Field(default=None, max_length=200)
+    opening_hours: dict[str, list[str] | None] | None = None
 
 
 class OrganizationIn(_In):
@@ -141,6 +151,15 @@ class BranchOut(_Out):
     google_review_url: str | None = None
     business_models: str = "dental,aesthetic,therapy"
     is_active: bool
+    brand: str | None = None
+    opening_hours: dict[str, list[str] | None] | None = None
+    deleted_at: datetime | None = None
+    delete_reason: str | None = None
+
+    @field_validator("opening_hours", mode="before")
+    @classmethod
+    def _hours(cls, value):
+        return json.loads(value) if isinstance(value, str) and value else value or None
 
 
 class StaffAccountIn(_In):
@@ -324,6 +343,9 @@ class CustomerIn(_In):
     assigned_user_id: str | None = None
     branch_id: str | None = None
     next_follow_up_on: date | None = None
+    country: str | None = Field(default=None, max_length=2)
+    language: str | None = Field(default=None, max_length=5)
+    timezone: str | None = Field(default=None, max_length=64)
 
 
 class CustomerUpdate(_In):
@@ -342,6 +364,9 @@ class CustomerUpdate(_In):
     assigned_user_id: str | None = None
     branch_id: str | None = None
     next_follow_up_on: date | None = None
+    country: str | None = Field(default=None, max_length=2)
+    language: str | None = Field(default=None, max_length=5)
+    timezone: str | None = Field(default=None, max_length=64)
 
 
 class CustomerOut(_Out):
@@ -369,6 +394,10 @@ class CustomerOut(_Out):
     last_activity_at: datetime | None = None
     contact_hidden: bool = False
     hidden: bool = False
+    country: str | None = None
+    language: str | None = None
+    timezone: str | None = None
+    campaign: str | None = None
     merged_into_id: str | None = None
     collaborator_id: str | None = None
     collaborator_code: str | None = None
@@ -1038,8 +1067,22 @@ class InvoiceSettingsIn(_In):
     vat_aesthetic: str | None = Field(default=None, pattern=_RATE)
     vat_other: str | None = Field(default=None, pattern=_RATE)
     cit_rate: int | None = Field(default=None, ge=0, le=50)
-    gateway: str | None = Field(default=None, pattern=r"^(manual|demo)$")
+    gateway: str | None = Field(default=None, pattern=r"^(manual|demo|sandbox|api)$")
     start_day: date | None = None
+    api_url: str | None = Field(default=None, max_length=300)
+    api_token: str | None = Field(default=None, max_length=2000)
+    auto_issue: str | None = Field(default=None, pattern=r"^(off|paid|completed)$")
+    auto_summary: bool | None = None
+    auto_summary_time: str | None = Field(default=None, max_length=5)
+
+
+class InvoiceProfileIn(_In):
+    buyer_name: str | None = Field(default=None, max_length=200)
+    buyer_company: str | None = Field(default=None, max_length=400)
+    buyer_tax_code: str | None = Field(default=None, max_length=14)
+    buyer_address: str | None = Field(default=None, max_length=400)
+    buyer_email: str | None = Field(default=None, max_length=200)
+    auto_invoice: bool = True
 
 
 class CertificateIn(_In):

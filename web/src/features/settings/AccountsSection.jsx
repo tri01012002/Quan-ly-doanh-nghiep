@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { ROLES } from '../../lib/labels.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Td, Th, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, canManageStaff, SUBORDINATE_ROLES, useAction, useLoad } from './common.jsx'
 
 const ALL = ''
 // Roles that must use two-step login when the system runs in production (MFA_REQUIRED_ROLES).
@@ -18,7 +18,8 @@ export default function AccountsSection({ me, branches }) {
   const [creating, setCreating] = useState(false)
   const branchName = (id) => (id ? branches.find((b) => b.id === id)?.name || 'Chi nhánh khác' : 'Tất cả chi nhánh')
   // The owner edits every account but their own; there is one owner, so nobody edits theirs.
-  const canEdit = (a) => canEditSettings(me) && a.user_id !== me.user_id && a.role !== 'owner'
+  const canEdit = (a) => canManageStaff(me) && a.user_id !== me.user_id && a.role !== 'owner'
+    && (me.role === 'owner' || SUBORDINATE_ROLES.includes(a.role))
 
   return (
     <>
@@ -26,7 +27,7 @@ export default function AccountsSection({ me, branches }) {
         title="Tài khoản đăng nhập"
         description="Vai trò quyết định ai xem được gì: kỹ thuật viên và bác sĩ chỉ thấy lịch của mình, không thấy số điện thoại khách. Nhân viên nghỉ việc thì khóa tài khoản ngay hôm đó (máy nào đang đăng nhập cũng bị đăng xuất), không xóa, để giữ lịch sử. Mỗi người một tài khoản, không dùng chung."
       >
-        {canEditSettings(me) && <Button variant="primary" onClick={() => setCreating(true)}>+ Tạo tài khoản</Button>}
+        {canManageStaff(me) && <Button variant="primary" onClick={() => setCreating(true)}>+ Tạo tài khoản</Button>}
       </SectionHeader>
       <ErrorBanner error={error} />
       <Card className="overflow-hidden">
@@ -82,7 +83,7 @@ export default function AccountsSection({ me, branches }) {
 }
 
 function roleOptions(me) {
-  return Object.entries(ROLES).filter(([k]) => k !== 'owner')  // one owner: the account that set the system up
+  return Object.entries(ROLES).filter(([k]) => k !== 'owner' && (me.role === 'owner' || SUBORDINATE_ROLES.includes(k)))  // one owner: the account that set the system up
 }
 
 function BranchSelect({ me, branches, value, onChange }) {

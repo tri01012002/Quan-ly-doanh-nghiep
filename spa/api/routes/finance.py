@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, BackgroundTasks, Response, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import (
@@ -25,7 +25,7 @@ from spa.schemas.api import (
     VoidIn,
 )
 from spa.errors import InvalidRequest
-from spa.services import finance, packages, periods, receivables
+from spa.services import auto_invoices, finance, invoices, packages, periods, receivables
 from spa.tenancy import load_branch
 
 router = APIRouter(prefix="/finance", tags=["finance"])
@@ -105,6 +105,8 @@ def cancel_item(item_id: str, session: SessionDep, ctx: ContextDep) -> dict:
 @router.post("/plan-items/{item_id}/done")
 def complete_item(item_id: str, body: ItemDone, session: SessionDep, ctx: ContextDep) -> dict:
     item = finance.complete_item(session, ctx, item_id, **body.model_dump())
+    plan = finance._plan(session, ctx, item.plan_id)
+    auto_invoices.after_change(session, ctx.organization_id, plan.branch_id, plan.customer_id)
     return _plan(session, ctx, item.plan_id)
 
 
@@ -125,11 +127,13 @@ def debts(branch_id: str, session: SessionDep, ctx: ContextDep) -> dict:
 
 
 @router.post("/payments", status_code=status.HTTP_201_CREATED)
-def record_payment(body: PaymentIn, session: SessionDep, ctx: ContextDep) -> dict:
+def record_payment(body: PaymentIn, session: SessionDep, ctx: ContextDep, background: BackgroundTasks) -> dict:
     if body.kind == "refund":
         # Refunds go through /finance/refund-requests: one person asks, another approves.
         raise InvalidRequest("Refunds need a request and an approval", code="refund_needs_approval")
     payment = finance.record_payment(session, ctx, **body.model_dump())
+    made = auto_invoices.after_change(session, ctx.organization_id, payment.branch_id, payment.customer_id)
+    background.add_task(invoices.transmit_in_background, made)
     return finance.receipt(session, ctx, payment.id)
 
 

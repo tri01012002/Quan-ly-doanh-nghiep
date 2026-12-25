@@ -1031,7 +1031,10 @@ def receipt(session: Session, ctx: TenantContext, payment_id: str) -> dict:
         plan = {"title": p.title, "value_vnd": figures["value_vnd"], "paid_vnd": figures["paid_vnd"],
                 "remaining_vnd": figures["remaining_vnd"]}
     balance = balances(session, ctx.organization_id, [customer.id]).get(customer.id, {"balance": 0})["balance"]
-    return {**out, "amount_in_words": amount_in_words(payment.amount_vnd), "spa_name": org.name,
+    from spa.services import auto_invoices  # noqa: PLC0415  (it imports this module)
+
+    return {**out, "invoice": auto_invoices.for_payment(session, payment) if payment.kind == "payment" else None,
+            "amount_in_words": amount_in_words(payment.amount_vnd), "spa_name": org.name,
             "branch_name": branch.name, "branch_address": branch.address, "branch_phone": branch.phone,
             "customer_phone": customer.phone, "customer_code": customer.code, "plan": plan,
             "balance_after_vnd": balance}

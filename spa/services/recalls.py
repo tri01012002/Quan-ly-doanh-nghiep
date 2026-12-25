@@ -421,17 +421,20 @@ def send_message(session: Session, ctx: TenantContext, *, customer_id: str, rule
     return {"id": contact.id, "result": contact.result}
 
 
-def enqueue_due(session: Session, now: datetime | None = None) -> dict[str, int]:
+def enqueue_due(session: Session, now: datetime | None = None, organization_id: str | None = None) -> dict[str, int]:
     """Background job: the first message days_before the due day, one follow-up if they have not booked."""
+    from spa.services import automation  # noqa: PLC0415
+
     now = now or timeutil.now()
     counts = {"queued": 0, "waiting": 0}
     rules = session.execute(select(RecallRule).where(RecallRule.is_active.is_(True),
                                                      RecallRule.auto_send.is_(True))).scalars().all()
     by_org: dict[str, list[RecallRule]] = defaultdict(list)
     for r in rules:
-        by_org[r.organization_id].append(r)
-    for organization_id, org_rules in by_org.items():
-        for row in due_list(session, organization_id, rules=org_rules, horizon=max(r.days_before for r in org_rules)):
+        if organization_id in (None, r.organization_id) and automation.enabled(session, r.organization_id, "recalls"):
+            by_org[r.organization_id].append(r)
+    for org_id, org_rules in by_org.items():
+        for row in due_list(session, org_id, rules=org_rules, horizon=max(r.days_before for r in org_rules)):
             branch = session.get(Branch, row.branch_id)
             today = timeutil.local_today(branch.timezone)
             sent = row.messages

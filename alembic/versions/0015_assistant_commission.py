@@ -27,6 +27,12 @@ def _foreign_keys_off() -> None:
         op.execute("PRAGMA foreign_keys=OFF")
 
 
+def _rebuild() -> str:
+    """SQLite changes a constraint by rebuilding the table; PostgreSQL alters it in place (and refuses to drop a
+    table other tables point to)."""
+    return "always" if op.get_bind().dialect.name == "sqlite" else "never"
+
+
 def upgrade() -> None:
     _foreign_keys_off()
     # Plain ADD COLUMN: bookings is referenced by many tables.
@@ -35,10 +41,10 @@ def upgrade() -> None:
     else:
         op.add_column("bookings", sa.Column("assistant_employee_id", sa.String(length=36), nullable=True))
         op.create_foreign_key(None, "bookings", "employees", ["assistant_employee_id"], ["id"])
-    with op.batch_alter_table("commission_rules", recreate="always") as batch_op:
+    with op.batch_alter_table("commission_rules", recreate=_rebuild()) as batch_op:
         batch_op.drop_constraint("ck_commission_rules_role", type_="check")
         batch_op.create_check_constraint("ck_commission_rules_role", "role IN ('performer', 'assistant', 'seller')")
-    with op.batch_alter_table("employees", recreate="always") as batch_op:
+    with op.batch_alter_table("employees", recreate=_rebuild()) as batch_op:
         batch_op.drop_constraint("ck_employees_department", type_="check")
         batch_op.create_check_constraint("ck_employees_department", f"department IN ({NEW_DEPARTMENTS})")
 
@@ -48,11 +54,11 @@ def downgrade() -> None:
     op.execute("DELETE FROM commission_rules WHERE role = 'assistant'")
     op.execute("UPDATE employees SET department = 'technician' WHERE department = 'assistant'")
     op.execute("UPDATE employees SET department = 'telesale' WHERE department = 'collaborator'")
-    with op.batch_alter_table("employees", recreate="always") as batch_op:
+    with op.batch_alter_table("employees", recreate=_rebuild()) as batch_op:
         batch_op.drop_constraint("ck_employees_department", type_="check")
         batch_op.create_check_constraint("ck_employees_department", f"department IN ({OLD_DEPARTMENTS})")
-    with op.batch_alter_table("commission_rules", recreate="always") as batch_op:
+    with op.batch_alter_table("commission_rules", recreate=_rebuild()) as batch_op:
         batch_op.drop_constraint("ck_commission_rules_role", type_="check")
         batch_op.create_check_constraint("ck_commission_rules_role", "role IN ('performer', 'seller')")
-    with op.batch_alter_table("bookings", recreate="always") as batch_op:
+    with op.batch_alter_table("bookings", recreate=_rebuild()) as batch_op:
         batch_op.drop_column("assistant_employee_id")

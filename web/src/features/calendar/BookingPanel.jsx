@@ -122,6 +122,9 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
         <dl className="divide-y divide-slate-100">
           <Row label="Giờ">{fmtTime(b.start_at, tz)}–{fmtTime(b.end_at, tz)}</Row>
           <Row label="Ngày">{fmtDateTime(b.start_at, tz).split(' ')[1]}</Row>
+          {b.customer_timezone && fmtDateTime(b.start_at, b.customer_timezone) !== fmtDateTime(b.start_at, tz) && (
+            <Row label="Giờ của khách">{fmtDateTime(b.start_at, b.customer_timezone)} ({b.customer_timezone.split('/').pop().replace('_', ' ')})</Row>
+          )}
           <Row label="Giá">{vnd(b.price_vnd)}</Row>
           {b.status === 'completed' && (
             <Row label="Thành tiền">

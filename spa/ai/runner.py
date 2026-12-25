@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from datetime import timedelta
 
@@ -16,11 +17,12 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from spa import timeutil
-from spa.ai import guardrails
+from spa.ai import guardrails, rules
 from spa.ai.agent import run_turn
 from spa.config import settings
 from spa.core.llm.provider import LLMProvider, OpenAIProvider, OpenAISettings
-from spa.models import ChannelAccount, Conversation, Message
+from spa.models import Branch, ChannelAccount, Conversation, Customer, Message
+from spa.services import automation, hours
 from spa.services.conversations import add_outbound
 
 logger = logging.getLogger(__name__)
@@ -78,6 +80,15 @@ def get_llm() -> LLMProvider | None:
     return None
 
 
+def get_chat_llm() -> LLMProvider | rules.RuleAssistant | None:
+    """Who answers customers: the configured model, or the rule-based assistant (LLM_PROVIDER=rules). The other uses of
+    a model (call scoring, reports) go through ``get_llm`` and stay off with rules."""
+    llm = get_llm()
+    if llm is None and not _llm_override_set and settings.LLM_PROVIDER == "rules":
+        return rules.RuleAssistant()
+    return llm
+
+
 def _claim(session: Session, conversation_id: str) -> str | None:
     now = timeutil.now()
     token = str(uuid.uuid4())
@@ -115,6 +126,33 @@ def _hand_off(conversation: Conversation, reason: str) -> None:
     conversation.handoff_reason = reason
 
 
+REASON_TEXT = {"customer_requested_human": "Khách muốn gặp nhân viên", "medical_question": "Câu hỏi về sức khỏe", "complaint": "Khiếu nại",
+               "existing_booking_change": "Hỏi, đổi hoặc hủy lịch đã đặt", "out_of_scope": "Trợ lý chưa trả lời được"}
+
+
+def _tell_staff(session: Session, conversation: Conversation, reason: str) -> None:
+    """Ring the bell of whoever should answer: the customer's own person, else the front desk (a complaint: managers)."""
+    if reason not in REASON_TEXT:
+        return
+    customer = session.get(Customer, conversation.customer_id) if conversation.customer_id else None
+    owner = customer.assigned_user_id if customer else None
+    roles = ("manager",) if reason == "complaint" else ("receptionist", "manager")
+    to = {owner} if owner and reason != "complaint" else automation.people(session, conversation.organization_id, roles, conversation.branch_id)
+    name = conversation.display_name or (customer.full_name if customer else "Khách")
+    automation.notify(session, conversation.organization_id, to, f"{name} đang chờ trả lời trong Hộp thư", REASON_TEXT[reason])
+
+
+_SOON = re.compile(r",? ?(?:anh/chị )?chờ (?:em )?(?:ít phút|một chút)[^.]*\.")
+
+
+def _outside_hours(session: Session, conversation: Conversation, reply: str) -> str:
+    """Nobody is there to answer "in a few minutes": say when the spa opens instead."""
+    branch = session.get(Branch, conversation.branch_id)
+    if hours.is_open(branch, timeutil.now()) or not _SOON.search(reply):
+        return reply
+    return _SOON.sub(f". Hiện spa ngoài giờ làm việc, nhân viên sẽ xem khi spa mở cửa (giờ mở cửa: {hours.describe(branch)}) ạ.", reply)
+
+
 def _answer(session: Session, conversation: Conversation, pending: list[Message], llm: LLMProvider | None) -> None:
     account = session.get(ChannelAccount, conversation.channel_account_id)
     text = "\n".join(m.text for m in pending)
@@ -123,18 +161,26 @@ def _answer(session: Session, conversation: Conversation, pending: list[Message]
     if reason is not None:
         reply = guardrails.HANDOFF_REPLIES[reason]
         meta = {"handoff": reason, "source": "inbound_rule"}
-    elif llm is None or account is None or not account.ai_enabled:
+    elif llm is None or account is None or not account.ai_enabled or \
+            not automation.enabled(session, conversation.organization_id, "chat_ai"):
         reason = "ai_unavailable"
         reply = "Dạ spa đã nhận được tin nhắn, nhân viên sẽ trả lời anh/chị trong ít phút ạ."
+        branch = session.get(Branch, conversation.branch_id)
+        if not hours.is_open(branch, timeutil.now()):
+            reply = (f"Dạ hiện {branch.name} ngoài giờ làm việc (giờ mở cửa: {hours.describe(branch)}). Spa đã ghi nhận "
+                     "tin nhắn, nhân viên sẽ xem khi spa mở cửa ạ.")
         meta = {"handoff": reason}
     else:
-        result = run_turn(session, conversation, llm)
+        result = rules.run_turn(session, conversation, json.loads(conversation.state_json or "{}"), text) \
+            if isinstance(llm, rules.RuleAssistant) else run_turn(session, conversation, llm)
         session.refresh(conversation)
         conversation.state_json = json.dumps(result.state, ensure_ascii=False)
         reply, reason = result.reply, result.handoff_reason
         meta = {"trace": result.trace, "handoff": reason, "model": getattr(llm, "model", None)}
     if reason is not None:
         _hand_off(conversation, reason)
+        reply = _outside_hours(session, conversation, reply)
+        _tell_staff(session, conversation, reason)
     add_outbound(session, conversation, text=reply, sender_type="ai", meta=meta)
     now = timeutil.now()
     for message in pending:
@@ -149,7 +195,7 @@ def process_conversation(session: Session, conversation_id: str, llm: LLMProvide
     if token is None:
         return False
     if llm is None and use_configured_llm:
-        llm = get_llm()
+        llm = get_chat_llm()
     try:
         for _ in range(MAX_ROUNDS):
             pending = _pending(session, conversation_id)

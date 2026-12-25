@@ -676,6 +676,23 @@ def download(session: Session, ctx: TenantContext, file_id: str) -> tuple[Path, 
     return path, f
 
 
+def log_download(session: Session, ctx: TenantContext, f: DriveFile) -> None:
+    """Shared files only (brand originals, contracts...): who took a copy, in the change log, once per person and hour."""
+    if f.scope != "shared":
+        return
+    from spa.models import ConfigChange  # noqa: PLC0415
+    from spa.services import audit  # noqa: PLC0415
+
+    if session.execute(select(ConfigChange.id).where(
+            ConfigChange.organization_id == ctx.organization_id, ConfigChange.entity_type == "drive_file",
+            ConfigChange.entity_id == f.id, ConfigChange.user_id == ctx.user_id, ConfigChange.changes_json.like('%"downloaded"%'),
+            ConfigChange.created_at >= timeutil.now() - timedelta(hours=1))).first():
+        return
+    audit.note(session, ctx.organization_id, entity_type="drive_file", entity_id=f.id, label=f.name,
+               changes={"downloaded": [None, f"{f.size_bytes:,} byte".replace(",", ".")]})
+    session.commit()
+
+
 def rename_file(session: Session, ctx: TenantContext, file_id: str, name: str) -> dict:
     f = _file(session, ctx, file_id)
     if f.scope == "chat" or _file_level(session, ctx, f) != "edit":
@@ -692,6 +709,11 @@ def delete_file(session: Session, ctx: TenantContext, file_id: str) -> None:
     if f.scope == "chat" or _file_level(session, ctx, f) != "edit":
         raise Forbidden("You cannot delete this file", code="file_view_only")
     f.deleted_at, f.deleted_by_user_id = timeutil.now(), ctx.user_id
+    if f.scope == "shared":
+        from spa.services import audit  # noqa: PLC0415
+
+        audit.note(session, ctx.organization_id, entity_type="drive_file", entity_id=f.id, label=f.name,
+                   changes={"deleted": [None, "vào thùng rác"]})
     session.commit()
 
 

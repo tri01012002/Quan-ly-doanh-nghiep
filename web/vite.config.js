@@ -20,6 +20,8 @@ export default defineConfig({
       '/f/': 'http://127.0.0.1:8000',
       // The invoice lookup page printed on every e-invoice: /tra-cuu/<code>.
       '/tra-cuu/': 'http://127.0.0.1:8000',
+      // The spa's public web page and contact form.
+      '/site': 'http://127.0.0.1:8000',
     },
   },
 })

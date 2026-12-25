@@ -30,6 +30,12 @@ def _sqlite() -> bool:
     return op.get_bind().dialect.name == "sqlite"
 
 
+def _rebuild() -> str:
+    """SQLite changes a constraint by rebuilding the table; PostgreSQL alters it in place (and refuses to drop a
+    table other tables point to)."""
+    return "always" if op.get_bind().dialect.name == "sqlite" else "never"
+
+
 def upgrade() -> None:
     if _sqlite():
         # Rebuilding commission_periods (referenced by commission_lines): foreign keys off, before the first write.
@@ -40,7 +46,7 @@ def upgrade() -> None:
         op.create_foreign_key('fk_customers_referrer_employee', 'customers', 'employees',
                               ['referrer_employee_id'], ['id'])
 
-    with op.batch_alter_table('commission_periods', recreate='always') as batch:
+    with op.batch_alter_table('commission_periods', recreate=_rebuild()) as batch:
         batch.add_column(sa.Column('status', sa.String(16), nullable=False, server_default='pending'))
         batch.add_column(sa.Column('approved_by_user_id', sa.String(36), nullable=True))
         batch.add_column(sa.Column('approved_at', T, nullable=True))
@@ -120,7 +126,7 @@ def downgrade() -> None:
     op.drop_table('commission_payouts')
     op.drop_index('ix_commission_adjustments_month', 'commission_adjustments')
     op.drop_table('commission_adjustments')
-    with op.batch_alter_table('commission_periods', recreate='always') as batch:
+    with op.batch_alter_table('commission_periods', recreate=_rebuild()) as batch:
         batch.drop_constraint('ck_commission_periods_status', type_='check')
         batch.drop_constraint('fk_commission_periods_approved_by', type_='foreignkey')
         batch.drop_column('approval_note')

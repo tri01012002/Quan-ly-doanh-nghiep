@@ -7,6 +7,7 @@ import { Badge, Button, ErrorBanner } from '../../components/ui.jsx'
 import { Card, SectionHeader } from './common.jsx'
 
 const TYPES = {
+  drive_file: 'Tệp tài liệu chung',
   service: 'Dịch vụ & giá',
   employee: 'Nhân viên',
   certification: 'Chứng chỉ',
@@ -47,6 +48,9 @@ const ACTIONS = {
   delete: { label: 'Xóa', badge: 'bg-rose-50 text-rose-700' },
 }
 const FIELDS = {
+  downloaded: 'Tải xuống', deleted: 'Đã xóa', brand: 'Thương hiệu', opening_hours: 'Giờ mở cửa', country: 'Quốc gia', language: 'Ngôn ngữ', campaign: 'Chiến dịch',
+  auto_issue: 'Tự xuất hóa đơn', auto_summary: 'Hóa đơn tổng mỗi tối', auto_summary_time: 'Giờ xuất hóa đơn tổng', api_url: 'Địa chỉ gửi hóa đơn',
+  audience: 'Ai được dùng', roles: 'Vai trò được xem', effective_from: 'Hiệu lực từ', effective_to: 'Hiệu lực đến',
   name: 'Tên', code: 'Mã', category: 'Nhóm', description: 'Mô tả', duration_minutes: 'Thời lượng',
   buffer_minutes: 'Dọn phòng', price_vnd: 'Giá', is_active: 'Đang dùng', resource_types: 'Cần phòng/máy',
   resource_type: 'Loại', full_name: 'Họ tên', phone: 'Điện thoại', department: 'Bộ phận', job_title: 'Chức danh',

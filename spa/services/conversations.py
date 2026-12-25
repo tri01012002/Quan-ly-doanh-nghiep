@@ -132,11 +132,17 @@ def add_outbound(
     )
     session.add(message)
     session.flush()
+    payload = {"text": text}
+    if conversation.external_user_id.startswith("comment:"):
+        # A Page comment is answered under the comment itself: the last one this person wrote.
+        payload["comment_id"] = session.execute(
+            select(Message.external_id).where(Message.conversation_id == conversation.id, Message.direction == "in",
+                                              Message.external_id.is_not(None)).order_by(Message.seq.desc())).scalars().first()
     if external:
         session.add(OutboundMessage(
             organization_id=conversation.organization_id, channel_account_id=conversation.channel_account_id,
             channel=conversation.channel, recipient=conversation.external_user_id, kind="chat_reply",
-            payload_json=json.dumps({"text": text}, ensure_ascii=False), message_id=message.id,
+            payload_json=json.dumps(payload, ensure_ascii=False), message_id=message.id,
             idempotency_key=f"msg:{message.id}", next_attempt_at=now,
         ))
     conversation.last_message_at = now
@@ -144,7 +150,8 @@ def add_outbound(
 
 
 def _check_reply_window(conversation: Conversation) -> None:
-    if conversation.channel != "messenger" or conversation.last_inbound_at is None:
+    if conversation.channel != "messenger" or conversation.last_inbound_at is None or \
+            conversation.external_user_id.startswith("comment:"):  # the 24 hours are for Messenger, not for comments
         return
     window = timedelta(hours=settings.MESSENGER_REPLY_WINDOW_HOURS)
     if timeutil.now() - conversation.last_inbound_at > window:

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from spa import timeutil
@@ -137,6 +137,14 @@ class KnowledgeArticle(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     tags: Mapped[str] = mapped_column(String(500), nullable=False, default="")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # In force from / to (inclusive); outside those days neither the chat nor the internal assistant uses it.
+    effective_from: Mapped[date | None] = mapped_column(Date)
+    effective_to: Mapped[date | None] = mapped_column(Date)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    # "public": the chat may quote it to customers. "internal": staff only; ``roles`` then limits it further
+    # (comma-separated role names, empty: every member of staff).
+    audience: Mapped[str] = mapped_column(String(16), nullable=False, default="public", server_default="public")
+    roles: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
 
     __table_args__ = (Index("ix_knowledge_articles_org", "organization_id", "is_active"),)

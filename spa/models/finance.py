@@ -265,6 +265,6 @@ class DocumentCounter(Base):
     __tablename__ = "document_counters"
 
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), primary_key=True)
-    doc_type: Mapped[str] = mapped_column(String(8), primary_key=True)
+    doc_type: Mapped[str] = mapped_column(String(16), primary_key=True)
     year: Mapped[int] = mapped_column(Integer, primary_key=True)
     last_number: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

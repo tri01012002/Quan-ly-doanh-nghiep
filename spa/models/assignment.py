@@ -25,6 +25,7 @@ NOTIFICATION_KINDS = (
     "to_assign",     # (leads) a customer booked "anyone": check the person picked
     "assigned",      # a lead gave you this booking
     "customer_change",  # (leads) a customer moved or cancelled a booking in your category from the app
+    "automation",    # an automation needs a person: a lead given to you, a call-back overdue, a failure
 )
 
 

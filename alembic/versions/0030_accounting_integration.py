@@ -20,6 +20,12 @@ depends_on: Union[str, Sequence[str], None] = None
 T = sa.DateTime(timezone=True)
 
 
+def _rebuild() -> str:
+    """SQLite changes a constraint by rebuilding the table; PostgreSQL alters it in place (and refuses to drop a
+    table other tables point to)."""
+    return "always" if op.get_bind().dialect.name == "sqlite" else "never"
+
+
 def upgrade() -> None:
     op.create_table(
         'accounting_connections',
@@ -129,14 +135,14 @@ def upgrade() -> None:
         sa.UniqueConstraint('invoice_id', 'attempt', name='uq_invoice_send_attempt'),
     )
     op.add_column('invoices', sa.Column('gateway_error_code', sa.String(48), nullable=True))
-    with op.batch_alter_table('invoice_settings', recreate='always') as batch:
+    with op.batch_alter_table('invoice_settings', recreate=_rebuild()) as batch:
         batch.drop_constraint('ck_invoice_settings_gateway', type_='check')
         batch.create_check_constraint('ck_invoice_settings_gateway', "gateway IN ('manual', 'demo', 'sandbox')")
 
 
 def downgrade() -> None:
     op.execute("UPDATE invoice_settings SET gateway = 'demo' WHERE gateway = 'sandbox'")
-    with op.batch_alter_table('invoice_settings', recreate='always') as batch:
+    with op.batch_alter_table('invoice_settings', recreate=_rebuild()) as batch:
         batch.drop_constraint('ck_invoice_settings_gateway', type_='check')
         batch.create_check_constraint('ck_invoice_settings_gateway', "gateway IN ('manual', 'demo')")
     op.drop_column('invoices', 'gateway_error_code')

@@ -2,10 +2,11 @@ import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
 import { Button, ErrorBanner, Field, inputClass } from '../../components/ui.jsx'
+import { ROLES } from '../../lib/labels.js'
 import { fmtDateTime } from '../../lib/time.js'
 import { Card, SectionHeader, StatusBadge, canEditSettings, useAction, useLoad } from './common.jsx'
 
-const EMPTY = { id: null, title: '', tags: '', body: '', is_active: true }
+const EMPTY = { id: null, title: '', tags: '', body: '', is_active: true, audience: 'public', roles: '', effective_from: '', effective_to: '' }
 
 export default function KnowledgeSection({ me, branch }) {
   const canEdit = canEditSettings(me)
@@ -17,11 +18,13 @@ export default function KnowledgeSection({ me, branch }) {
 
   const q = query.trim().toLowerCase()
   const shown = (articles || []).filter((a) => !q || `${a.title} ${a.tags}`.toLowerCase().includes(q))
-  const open = (a) => { setSaved(false); setDraft({ id: a.id, title: a.title, tags: a.tags, body: a.body, is_active: a.is_active }) }
+  const open = (a) => { setSaved(false); setDraft({ id: a.id, title: a.title, tags: a.tags, body: a.body, is_active: a.is_active, version: a.version,
+    audience: a.audience, roles: a.roles, effective_from: a.effective_from || '', effective_to: a.effective_to || '' }) }
   const set = (key) => (e) => { setSaved(false); setDraft((d) => ({ ...d, [key]: e.target.value })) }
 
   const save = () => run(async () => {
-    const body = { title: draft.title.trim(), tags: draft.tags.trim(), body: draft.body.trim() }
+    const body = { title: draft.title.trim(), tags: draft.tags.trim(), body: draft.body.trim(), audience: draft.audience,
+      roles: draft.audience === 'internal' ? draft.roles : '', effective_from: draft.effective_from || null, effective_to: draft.effective_to || null }
     const article = draft.id
       ? await api(`/knowledge-articles/${draft.id}`, { method: 'PATCH', body: { ...body, is_active: draft.is_active } })
       : await api('/knowledge-articles', { method: 'POST', body })
@@ -55,7 +58,7 @@ export default function KnowledgeSection({ me, branch }) {
                   className={`block w-full px-3 py-2 text-left hover:bg-slate-50 ${draft?.id === a.id ? 'bg-indigo-50' : ''}`}
                 >
                   <div className={`text-sm font-medium ${a.is_active ? 'text-slate-900' : 'text-slate-400 line-through'}`}>{a.title}</div>
-                  <div className="truncate text-xs text-slate-500">{a.tags || 'chưa gắn thẻ'} · sửa {fmtDateTime(a.updated_at, branch.timezone)}</div>
+                  <div className="truncate text-xs text-slate-500">{a.audience === 'internal' ? 'Nội bộ · ' : ''}bản {a.version} · {a.tags || 'chưa gắn thẻ'} · sửa {fmtDateTime(a.updated_at, branch.timezone)}</div>
                 </button>
               </li>
             ))}
@@ -70,6 +73,27 @@ export default function KnowledgeSection({ me, branch }) {
               <Field label="Từ khóa" hint="Cách nhau bằng dấu phẩy. Giúp AI tìm đúng bài khi khách hỏi.">
                 <input className={inputClass} value={draft.tags} onChange={set('tags')} placeholder="laser, sau triệt, kiêng nắng" />
               </Field>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label="Ai được dùng">
+                  <select className={inputClass} value={draft.audience} onChange={set('audience')}>
+                    <option value="public">Trả lời khách và nhân viên</option><option value="internal">Chỉ nội bộ</option>
+                  </select>
+                </Field>
+                <Field label="Hiệu lực từ"><input type="date" className={inputClass} value={draft.effective_from} onChange={set('effective_from')} /></Field>
+                <Field label="Đến hết ngày"><input type="date" className={inputClass} value={draft.effective_to} onChange={set('effective_to')} /></Field>
+              </div>
+              {draft.audience === 'internal' && (
+                <fieldset>
+                  <legend className="mb-1 text-sm font-medium text-slate-700">Chỉ những vai trò này (không chọn: mọi nhân viên)</legend>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    {Object.entries(ROLES).filter(([k]) => k !== 'owner').map(([k, label]) => {
+                      const chosen = draft.roles.split(',').filter(Boolean)
+                      return <label key={k} className="flex items-center gap-1.5"><input type="checkbox" checked={chosen.includes(k)}
+                        onChange={(e) => { setSaved(false); setDraft((d) => ({ ...d, roles: (e.target.checked ? [...chosen, k] : chosen.filter((x) => x !== k)).join(',') })) }} />{label}</label>
+                    })}
+                  </div>
+                </fieldset>
+              )}
               <Field label="Nội dung">
                 <textarea className={`${inputClass} font-[inherit] leading-relaxed`} rows={14} value={draft.body} onChange={set('body')} />
               </Field>

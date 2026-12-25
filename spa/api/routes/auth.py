@@ -16,6 +16,7 @@ from spa.schemas.api import (
     MfaSetupOut,
     PasswordChangeIn,
     BootstrapIn,
+    BranchDeleteIn,
     BranchIn,
     BranchOut,
     BranchUpdate,
@@ -182,6 +183,21 @@ def update_branch(branch_id: str, body: BranchUpdate, session: SessionDep, ctx: 
 @router.post("/branches", response_model=BranchOut, status_code=status.HTTP_201_CREATED)
 def create_branch(body: BranchIn, session: SessionDep, ctx: ContextDep):
     return setup.create_branch(session, ctx, **body.model_dump())
+
+
+@router.get("/branches/deleted", response_model=list[BranchOut])
+def deleted_branches(session: SessionDep, ctx: ContextDep):
+    return setup.deleted_branches(session, ctx)
+
+
+@router.post("/branches/{branch_id}/delete", status_code=status.HTTP_204_NO_CONTENT)
+def delete_branch(branch_id: str, body: BranchDeleteIn, session: SessionDep, ctx: ContextDep) -> None:
+    setup.delete_branch(session, ctx, branch_id, **body.model_dump())
+
+
+@router.post("/branches/{branch_id}/restore", response_model=BranchOut)
+def restore_branch(branch_id: str, session: SessionDep, ctx: ContextDep):
+    return setup.restore_branch(session, ctx, branch_id)
 
 
 @router.post("/staff-accounts", response_model=UserOut, status_code=status.HTTP_201_CREATED)

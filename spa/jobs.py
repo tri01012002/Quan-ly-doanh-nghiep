@@ -21,7 +21,7 @@ from spa import models  # noqa: F401  (registers tables)
 from spa.ai import runner
 from spa.db import SessionLocal
 from spa.models import Branch
-from spa.services import accounting, customer_app, bookings, notifications, calls, daily_report, feedback, outbox, recalls, records, reminders, signin, workspace
+from spa.services import accounting, auto_invoices, automation, customer_app, bookings, notifications, calls, daily_report, feedback, outbox, recalls, records, reminders, signin, workspace
 
 logger = logging.getLogger("spa.jobs")
 
@@ -49,12 +49,14 @@ def run_once(session: Session, senders: dict | None = None, llm=None) -> dict:
     asked = feedback.enqueue_requests(session)
     follow_ups = records.enqueue_follow_up_reminders(session)
     recalled = recalls.enqueue_due(session)
+    automated = automation.run_due(session)
+    invoiced = auto_invoices.run_due(session)
     synced = accounting.run_due(session)
     reports_made = daily_report.run_due(session, llm)
     call_work = calls.process_due(session, llm=llm if llm is not None else runner.get_llm())
     delivered = outbox.dispatch_due(session, senders if senders is not None else outbox.default_senders())
     _prune_hourly(session)
-    return {"conversations_answered": answered, "reminders": queued, "feedback": asked, "follow_ups": follow_ups, "recalls": recalled, "accounting_synced": synced, "daily_reports": reports_made,
+    return {"conversations_answered": answered, "reminders": queued, "feedback": asked, "follow_ups": follow_ups, "recalls": recalled, "automation": automated, "invoices": invoiced, "accounting_synced": synced, "daily_reports": reports_made,
             "calls": call_work,
             "outbox": delivered}
 

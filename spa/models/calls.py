@@ -130,6 +130,10 @@ class Call(Base):
     score_json: Mapped[str | None] = mapped_column(Text)
     score_model: Mapped[str | None] = mapped_column(String(64))
     scored_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # What was said, in a few lines: written by the AI from the transcript or by hand, and always editable.
+    summary: Mapped[str | None] = mapped_column(Text)
+    summary_source: Mapped[str | None] = mapped_column(String(16))  # "ai", "edited" or "manual"
+    summary_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     # Why a step stopped: "no_stt_configured", "ai_error: ...", "too_short", ...
     processing_note: Mapped[str | None] = mapped_column(String(300))
 

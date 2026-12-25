@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { api, getToken } from '../../lib/api.js'
 import { addDays, fmtDateTime, todayIn } from '../../lib/time.js'
-import { Badge, Button, Empty, ErrorBanner } from '../../components/ui.jsx'
+import { Badge, Button, Empty, ErrorBanner, inputClass } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 
 const MANAGERS = ['owner', 'manager']
@@ -208,7 +208,6 @@ function CallDetail({ id, tz, manager, onClose, onChanged }) {
             <h3 className="font-medium text-slate-900">Chấm theo kịch bản</h3>
             <span className={`text-2xl font-semibold ${scoreStyle(call.score_pct)}`}>{call.score_pct ?? '–'}%</span>
           </div>
-          <p className="text-slate-700">{review.summary}</p>
           <p className="text-xs text-slate-500">
             Khách cần: {review.customer_need} · Kết quả: {CALL_RESULT[review.call_result] || review.call_result}
           </p>
@@ -235,11 +234,13 @@ function CallDetail({ id, tz, manager, onClose, onChanged }) {
           {call.processing_note && !call.status_note && <span className="block text-xs text-slate-500">{call.processing_note}</span>}
         </p>
       )}
+      <CallSummary call={call} onSaved={() => { reload(); onChanged() }} />
       {manager && (call.has_recording || call.transcript) && (
         <Button disabled={action.busy} onClick={rescore}>Chấm lại</Button>
       )}
       <ErrorBanner error={action.error} onClose={() => action.setError(null)} />
 
+      {manager && <TranscriptBox call={call} onSaved={() => { reload(); onChanged() }} />}
       {call.transcript && (
         <details>
           <summary className="cursor-pointer font-medium text-slate-900">Bản ghi lời nói</summary>
@@ -247,6 +248,42 @@ function CallDetail({ id, tz, manager, onClose, onChanged }) {
           <p className="mt-1 text-xs text-slate-400">Máy chuyển giọng nói thành chữ, có thể sai từ.</p>
         </details>
       )}
+    </div>
+  )
+}
+
+const SUMMARY_FROM = { quotes: 'Trích nguyên câu trong bản ghi lời nói, không thêm gì. Kiểm tra và sửa lại nếu cần', ai: 'AI tóm tắt từ bản ghi, có thể sai: hãy đối chiếu và sửa', edited: 'Đã sửa lại', manual: 'Ghi tay' }
+
+function CallSummary({ call, onSaved }) {
+  const [text, setText] = useState(null)
+  const { busy, error, run } = useAction()
+  const save = () => run(async () => { await api(`/calls/${call.id}/summary`, { method: 'PUT', body: { summary: text } }); setText(null); onSaved() })
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between"><h3 className="font-medium text-slate-900">Tóm tắt cuộc gọi</h3>
+        {text === null && <button type="button" className="text-xs text-indigo-700 hover:underline" onClick={() => setText(call.summary || '')}>{call.summary ? 'Sửa' : 'Ghi tóm tắt'}</button>}</div>
+      {text === null ? <p className="whitespace-pre-wrap text-slate-700">{call.summary || 'Chưa có.'}</p> : (
+        <><textarea className={inputClass} rows={4} value={text} onChange={(e) => setText(e.target.value)} maxLength={5000} aria-label="Tóm tắt" />
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setText(null)}>Thôi</Button><Button variant="primary" disabled={busy} onClick={save}>Lưu</Button></div></>
+      )}
+      {call.summary_source && text === null && <p className="text-xs text-slate-500">{SUMMARY_FROM[call.summary_source]}{call.summary_by && `: ${call.summary_by}`}</p>}
+      <ErrorBanner error={error} />
+    </div>
+  )
+}
+
+function TranscriptBox({ call, onSaved }) {
+  const [text, setText] = useState(null)
+  const { busy, error, run } = useAction()
+  if (text === null) return <Button onClick={() => setText(call.transcript || '')}>{call.transcript ? 'Sửa bản ghi lời nói' : 'Nhập bản ghi lời nói'}</Button>
+  return (
+    <div className="space-y-1.5">
+      <textarea className={inputClass} rows={8} value={text} onChange={(e) => setText(e.target.value)} maxLength={50000} aria-label="Bản ghi lời nói"
+                placeholder="Gõ hoặc dán nội dung cuộc gọi" />
+      <p className="text-xs text-slate-500">Lưu lại thì kết quả chấm và tóm tắt cũ bị thay bằng kết quả từ bản mới.</p>
+      <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setText(null)}>Thôi</Button>
+        <Button variant="primary" disabled={busy || text.trim().length < 20} onClick={() => run(async () => { await api(`/calls/${call.id}/transcript`, { method: 'PUT', body: { transcript: text } }); setText(null); onSaved() })}>Lưu bản ghi</Button></div>
+      <ErrorBanner error={error} />
     </div>
   )
 }

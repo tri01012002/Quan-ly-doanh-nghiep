@@ -16,6 +16,8 @@ Only runs on an empty database. Logins (password Demo-spa-2026), as in the accep
     thungan@spa.demo     thu ngân (chi nhánh Danama): thu tiền, phiếu thu, chốt két
     bacsi.apec@spa.demo  bác sĩ chi nhánh APEC (chỉ nha khoa)
     letan.apec@spa.demo  lễ tân chi nhánh APEC
+    telesale@spa.demo    telesale (nhận khách mới tự chia)
+    marketing@spa.demo   marketing (soạn nội dung, chi phí quảng cáo)
 """
 
 from __future__ import annotations
@@ -317,6 +319,10 @@ def main() -> None:
     from scripts.seed_accounting import add_accounting_demo
 
     add_accounting_demo(session, owner, today)  # accounting sync, a hand-changed entry, a refused e-invoice, VAT to approve
+
+    from scripts.seed_operations import add_operations_demo
+
+    add_operations_demo(session, owner, today)  # automatic invoices, automations, website forms, content, acceptance
 
     print(f"Demo data created for {today}. Log in as owner@spa.demo / {PASSWORD}")
 

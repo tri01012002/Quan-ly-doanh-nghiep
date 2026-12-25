@@ -13,6 +13,10 @@ from spa.config import settings
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 # Interactive docs (development only) load Swagger UI from a CDN: no CSP there.
 DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+# The built web app when this server also serves it (development / demo only; Caddy does it in production).
+SERVER_PATHS = (settings.API_PREFIX, "/iclock", "/health")
+WEB_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+           "media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
 HSTS = "max-age=31536000; includeSubDomains"
 
 
@@ -45,7 +49,8 @@ class SecurityHeaders:
                 if not path.startswith(DOCS_PATHS):
                     if b"content-security-policy" not in present:
                         add("x-frame-options", "DENY")
-                    add("content-security-policy", API_CSP)
+                    web = settings.ENVIRONMENT != "production" and not path.startswith(SERVER_PATHS)
+                    add("content-security-policy", WEB_CSP if web else API_CSP)
                 if path.startswith(settings.API_PREFIX):
                     add("cache-control", "no-store")  # customer data must not sit in shared caches
                 if settings.ENVIRONMENT == "production":

@@ -63,12 +63,36 @@ from spa.models.hr import (
 )
 from spa.models.payroll import EmployeePay, PayrollAdjustment, PayrollPeriod, PayrollSetting, PayrollSlip
 from spa.models.workspace import ChatMember, ChatMessage, ChatRoom, DriveAccess, DriveFile, DriveFolder, PushSubscription
+from spa.models.operations import (
+    AssistantQuestion,
+    AutomationRule,
+    AutomationRun,
+    BackupRun,
+    ChannelMetric,
+    ContentEvent,
+    ContentItem,
+    CustomerInvoiceProfile,
+    Ticket,
+    TicketEvent,
+    WebLead,
+)
 from spa.models.package import ServicePackage, ServicePackageItem
 
 from spa.models.org import Branch, Membership, Organization, PeriodLockEvent, RolePermission, ScheduleLock, User
 from spa.models.records import BusinessModelConfig, CareRecord, RecordFollowUp, ServiceRecordEntry, ServiceRecordFile
 
 __all__ = [
+    "AssistantQuestion",
+    "AutomationRule",
+    "AutomationRun",
+    "BackupRun",
+    "ChannelMetric",
+    "ContentEvent",
+    "ContentItem",
+    "CustomerInvoiceProfile",
+    "Ticket",
+    "TicketEvent",
+    "WebLead",
     "AccountingConnection",
     "InvoiceSendAttempt",
     "LedgerRecord",

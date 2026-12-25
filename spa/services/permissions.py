@@ -75,6 +75,20 @@ PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                            ("chief_accountant",)),
     "collaborators.manage": ("Quản lý cộng tác viên: thêm, sửa, khóa CTV và mã giới thiệu", "Khách hàng",
                              ("manager", "accountant", "chief_accountant")),
+    # Test nghiệm thu Điều 2-17.
+    "staff.manage": ("Thêm, sửa nhân viên và tạo tài khoản cho nhân viên cấp dưới (trong phạm vi chi nhánh của mình)",
+                     "Quản trị", ()),
+    "automation.manage": ("Xem, tạm dừng, chạy lại các quy trình tự động", "Quản trị", ("manager",)),
+    "tickets.manage": ("Theo dõi nghiệm thu: lỗi, yêu cầu thay đổi, bàn giao, sự cố", "Quản trị", ("manager",)),
+    "tickets.approve": ("Duyệt yêu cầu thay đổi, xác nhận nghiệm thu", "Quản trị", ()),
+    "customers.everyone": ("Xem mọi khách (không có: chỉ khách mình làm dịch vụ hoặc được giao)", "Khách hàng",
+                           ("manager", "receptionist", "telesale", "marketing", "accountant", "cashier",
+                            "chief_accountant")),
+    "stock.value": ("Xem giá vốn và tổng giá trị tồn kho", "Kế toán", ("manager", "accountant", "chief_accountant")),
+    "content.edit": ("Soạn nội dung truyền thông, bản dịch, nhập chi phí quảng cáo", "Marketing",
+                     ("manager", "marketing")),
+    "content.approve": ("Duyệt và xuất bản nội dung", "Marketing", ("manager",)),
+    "content.medical": ("Duyệt chuyên môn nội dung y tế", "Marketing", ("doctor",)),
     "records.view": ("Xem hồ sơ dịch vụ / điều trị và lịch tái khám", "Hồ sơ dịch vụ",
                      ("manager", "receptionist", "technician", "doctor", "assistant")),
     "records.edit": ("Mở hồ sơ, ghi buổi làm, ghi chú, chuyển người phụ trách, hẹn tái khám", "Hồ sơ dịch vụ",
@@ -86,7 +100,7 @@ PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
 }
 # Professional decisions are not the owner's by right: an owner who is not a doctor does not sign a diagnosis.
 # The owner has it only when their account is linked to an employee in the doctors' department.
-NOT_IMPLICIT_FOR_OWNER = {"records.clinical"}
+NOT_IMPLICIT_FOR_OWNER = {"records.clinical", "content.medical"}
 # "Không" in the Excel matrix: the owner cannot grant these to that role either.
 NEVER: dict[str, tuple[str, ...]] = {
     "refunds.request": ("cashier", "manager", "receptionist"),

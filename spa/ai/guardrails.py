@@ -17,13 +17,16 @@ HANDOFF_PHRASES: dict[str, tuple[str, ...]] = {
     "customer_requested_human": (
         "gap nhan vien", "nguoi that", "noi chuyen voi nguoi", "tu van vien", "gap quan ly", "goi cho toi",
         "goi cho em", "goi cho minh", "goi lai cho", "goi dien cho", "nhan vien tu van", "gap bac si",
+        "trao doi truc tiep", "noi chuyen truc tiep", "gap le tan", "ban le tan", "voi le tan", "chuyen nhan vien",
     ),
     "complaint": (
-        "khieu nai", "lua dao", "buc xuc", "hoan tien", "boc phot", "te qua", "that vong", "boi thuong", "kien ra toa", "di kien",
+        "khieu nai", "lua dao", "buc xuc", "hoan tien", "boc phot", "te qua", "that vong", "khong hai long", "xau hon", "lam hong", "boi thuong", "kien ra toa", "di kien",
     ),
     "medical_question": (
         "chay mau", "bi sung", "sung do", "sung len", "sung tay", "nhiem trung", "mung mu", "di ung", "co bau", "mang thai", "cho con bu",
         "tieu duong", "bien chung", "dau nhuc", "phat ban", "noi man", "tang huyet ap", "benh tim", "dang dung thuoc",
+        "uong thuoc", "thuoc tri", "isotretinoin", "co em be", "mang bau", "dang bau", "co thai", "bi ngua", "do ngua", "ngua qua",
+        "bi rat", "bi bong", "dau rang", "nhuc rang", "e buot", "chan doan", "ke don",
     ),
 }
 
@@ -47,12 +50,17 @@ HUMAN_CLAIMS = (
 )
 
 
+_ASKS_IF_HUMAN = re.compile(r"(la |phai )?nguoi that (hay|khong|ko|a\b|ha\b)")
+
+
 def _contains_phrase(folded: str, phrase: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", folded) is not None
 
 
 def inbound_handoff_reason(text: str) -> str | None:
     folded = fold(text)
+    if _ASKS_IF_HUMAN.search(folded):  # "em là người thật hay bot?" is a question to answer, not a request
+        folded = _ASKS_IF_HUMAN.sub(" ", folded)
     for reason, phrases in HANDOFF_PHRASES.items():
         if any(_contains_phrase(folded, p) for p in phrases):
             return reason

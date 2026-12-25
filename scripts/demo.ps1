@@ -38,6 +38,7 @@ if (-not (Test-Path web\node_modules)) {
 Write-Host '3/4 Chuẩn bị dữ liệu demo...' -ForegroundColor Cyan
 $env:DATABASE_URL = 'sqlite:///./storage/demo_live.db'
 $env:PYTHONIOENCODING = 'utf-8'
+if (-not $env:LLM_PROVIDER) { $env:LLM_PROVIDER = 'rules' }  # trợ lý chat không cần khóa AI
 if ($Reset) { Remove-Item storage\demo_live.db* -ErrorAction SilentlyContinue }
 .\.venv\Scripts\python -m alembic upgrade head
 .\.venv\Scripts\python scripts\seed_demo.py
@@ -45,7 +46,7 @@ if ($LASTEXITCODE) { Stop-Demo 'Tạo dữ liệu demo không được: xem lỗ
 $spa = (.\.venv\Scripts\python -c "from sqlalchemy import select; from spa.db import SessionLocal; from spa.models import Organization; print(SessionLocal().execute(select(Organization.id)).scalar())")
 
 Write-Host '4/4 Mở máy chủ (2 cửa sổ mới, giữ nguyên trong lúc demo)...' -ForegroundColor Cyan
-$api = "`$env:DATABASE_URL='sqlite:///./storage/demo_live.db'; `$env:PYTHONIOENCODING='utf-8'; .\.venv\Scripts\python -m uvicorn spa.main:app --port 8000"
+$api = "`$env:DATABASE_URL='sqlite:///./storage/demo_live.db'; `$env:PYTHONIOENCODING='utf-8'; `$env:LLM_PROVIDER='$env:LLM_PROVIDER'; .\.venv\Scripts\python -m uvicorn spa.main:app --port 8000"
 Start-Process powershell -WorkingDirectory $root -ArgumentList '-NoExit', '-Command', $api
 $web = if ($Phone) { 'npm run dev -- --host' } else { 'npm run dev' }
 Start-Process powershell -WorkingDirectory (Join-Path $root 'web') -ArgumentList '-NoExit', '-Command', $web

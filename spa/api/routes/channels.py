@@ -75,6 +75,12 @@ async def messenger_events(request: Request, session: SessionDep, background: Ba
         account = channels.account_by_external(session, "messenger", str(entry.get("id", "")))
         if account is None:
             continue
+        for change in entry.get("changes") or []:
+            value = change.get("value") or {}
+            if change.get("field") != "feed" or value.get("item") != "comment" or value.get("verb") != "add" or \
+                    not value.get("comment_id") or str((value.get("from") or {}).get("id")) == str(entry.get("id")):
+                continue
+            channels.receive_comment(session, account, value)
         for event in entry.get("messaging") or []:
             message = event.get("message")
             if not isinstance(message, dict):

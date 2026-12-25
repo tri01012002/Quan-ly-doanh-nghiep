@@ -28,3 +28,10 @@ storage/drive/
 storage/drive_*/
 # Web Push signing key made on first use (a secret)
 storage/vapid_private.pem
+
+# scripts/demo.sh (macOS / Linux)
+storage/demo_run.*
+storage/demo_backups/
+storage/demo_recordings/
+storage/demo_jobs.log
+.DS_Store

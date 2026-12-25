@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -114,6 +114,10 @@ class ArticleIn(_In):
     title: str = Field(min_length=1, max_length=300)
     body: str = Field(min_length=1, max_length=20000)
     tags: str = Field(default="", max_length=500)
+    effective_from: date | None = None
+    effective_to: date | None = None
+    audience: str = "public"
+    roles: str = Field(default="", max_length=200)
 
 
 class ArticleUpdate(_In):
@@ -121,6 +125,10 @@ class ArticleUpdate(_In):
     body: str | None = Field(default=None, min_length=1, max_length=20000)
     tags: str | None = Field(default=None, max_length=500)
     is_active: bool | None = None
+    effective_from: date | None = None
+    effective_to: date | None = None
+    audience: str | None = None
+    roles: str | None = Field(default=None, max_length=200)
 
 
 class ArticleOut(_Out):
@@ -129,6 +137,11 @@ class ArticleOut(_Out):
     body: str
     tags: str
     is_active: bool
+    effective_from: date | None = None
+    effective_to: date | None = None
+    version: int = 1
+    audience: str = "public"
+    roles: str = ""
     updated_at: datetime
 
 

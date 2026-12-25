@@ -14,14 +14,14 @@ import secrets
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.config import settings
 from spa.errors import InvalidRequest, NotFound
-from spa.models import ChannelAccount, Conversation, Message
+from spa.models import ChannelAccount, Conversation, Message, OutboundMessage
 from spa.models.conversation import CHANNELS
 from spa.services.conversations import next_seq
 from spa.tenancy import MANAGERS, TenantContext, load_branch
@@ -86,6 +86,9 @@ def update_account(session: Session, ctx: TenantContext, account_id: str, **fiel
         account.config_json = json.dumps(config)
     for name, value in fields.items():
         setattr(account, name, value)
+    if fields.get("access_token"):  # connected again: what was waiting goes out now
+        session.execute(update(OutboundMessage).where(OutboundMessage.channel_account_id == account.id,
+                                                      OutboundMessage.status == "pending").values(next_attempt_at=timeutil.now()))
     session.commit()
     return account
 
@@ -227,6 +230,20 @@ def receive_customer_message(
         session.rollback()  # concurrent duplicate delivery
         return Intake(conversation, None, False)
     return Intake(conversation, message, True)
+
+
+def receive_comment(session: Session, account: ChannelAccount, value: dict) -> None:
+    """A comment under a Page post: into the inbox for a person. The assistant never answers in public."""
+    sender = value.get("from") or {}
+    intake = receive_customer_message(
+        session, account, external_user_id=f"comment:{sender.get('id') or value['comment_id']}"[:128],
+        text=f"[Bình luận bài viết] {value.get('message') or '(không có chữ)'}",
+        external_message_id=str(value["comment_id"])[:128], display_name=sender.get("name"))
+    if intake.should_process:
+        intake.message.processed_at = timeutil.now()
+        intake.conversation.mode, intake.conversation.needs_human = "human", True
+        intake.conversation.handoff_reason = "comment"
+        session.commit()
 
 
 def record_page_echo(session: Session, account: ChannelAccount, *, external_user_id: str, text: str,

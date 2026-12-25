@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from spa.api.deps import ContextDep, SessionDep
 from spa.errors import Forbidden, InvalidRequest, NotFound
 from spa.schemas.api import CallAccountIn, CallAccountUpdate, CallAgentIn, CallScriptIn
+from spa.schemas.operations import CallSummaryIn, CallTranscriptIn
 from spa.services import calls
 
 router = APIRouter(tags=["call centre"])
@@ -91,6 +92,16 @@ def recording(call_id: str, session: SessionDep, ctx: ContextDep):
     path = calls.recording_path(session, ctx, call_id)
     return FileResponse(path, media_type=_MEDIA.get(path.suffix, "application/octet-stream"),
                         headers={"Cache-Control": "no-store"})
+
+
+@router.put("/calls/{call_id}/summary")
+def save_summary(call_id: str, body: CallSummaryIn, session: SessionDep, ctx: ContextDep) -> dict:
+    return calls.save_summary(session, ctx, call_id, body.summary)
+
+
+@router.put("/calls/{call_id}/transcript")
+def set_transcript(call_id: str, body: CallTranscriptIn, session: SessionDep, ctx: ContextDep) -> dict:
+    return calls.set_transcript(session, ctx, call_id, body.transcript)
 
 
 @router.post("/calls/{call_id}/rescore")

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import Branch, Certification, Employee, EmployeeSkill, Service
 from spa.models.hr import DEPARTMENTS
-from spa.services import audit, business_models
+from spa.services import audit, business_models, staff_access
 from spa.tenancy import EVERYONE, MANAGERS, TenantContext, load_branch
 
 
@@ -24,7 +24,7 @@ def get_employee(session: Session, ctx: TenantContext, employee_id: str) -> Empl
 
 
 def create_employee(session: Session, ctx: TenantContext, **fields) -> Employee:
-    ctx.require_settings_editor()
+    staff_access.require(session, ctx)
     if fields.get("department") not in DEPARTMENTS:
         raise InvalidRequest(f"department must be one of {DEPARTMENTS}")
     load_branch(session, ctx, fields["branch_id"])
@@ -41,7 +41,7 @@ def create_employee(session: Session, ctx: TenantContext, **fields) -> Employee:
 
 
 def update_employee(session: Session, ctx: TenantContext, employee_id: str, **fields) -> Employee:
-    ctx.require_settings_editor()
+    staff_access.require(session, ctx)
     employee = get_employee(session, ctx, employee_id)
     if "department" in fields and fields["department"] not in DEPARTMENTS:
         raise InvalidRequest(f"department must be one of {DEPARTMENTS}")
@@ -87,7 +87,7 @@ def list_employees(
 
 def set_skills(session: Session, ctx: TenantContext, employee_id: str, skills: list[tuple[str, int]]) -> list[EmployeeSkill]:
     """Replace the employee's skill list with (service_id, level) pairs."""
-    ctx.require_settings_editor()
+    staff_access.require(session, ctx)
     employee = get_employee(session, ctx, employee_id)
     service_ids = {service_id for service_id, _ in skills}
     if len(service_ids) != len(skills):
@@ -129,7 +129,7 @@ def list_certifications(session: Session, ctx: TenantContext, employee_id: str) 
 
 
 def add_certification(session: Session, ctx: TenantContext, employee_id: str, **fields) -> Certification:
-    ctx.require_settings_editor()
+    staff_access.require(session, ctx)
     employee = get_employee(session, ctx, employee_id)
     issued_on, expires_on = fields.get("issued_on"), fields.get("expires_on")
     if issued_on and expires_on and expires_on < issued_on:

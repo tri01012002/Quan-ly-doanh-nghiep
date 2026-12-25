@@ -606,9 +606,13 @@ def run_now(session: Session, ctx: TenantContext) -> dict:
 
 def run_due(session: Session) -> int:
     """Background job: every enabled connection, retries only when their time has come."""
+    from spa.services import automation  # noqa: PLC0415
+
     total = 0
     for org in session.execute(select(AccountingConnection.organization_id).where(
             AccountingConnection.enabled.is_(True))).scalars().all():
+        if not automation.enabled(session, org, "accounting_sync"):
+            continue
         total += run(session, org)["sent"]
     return total
 

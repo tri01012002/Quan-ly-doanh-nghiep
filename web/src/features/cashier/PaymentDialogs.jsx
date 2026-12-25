@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { fmtDateTime, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { useAction } from '../settings/common.jsx'
+import { useAction, useLoad } from '../settings/common.jsx'
 import { CustomerPicker } from '../calendar/NewBookingDialog.jsx'
 import { METHODS, MoneyInput } from './common.jsx'
 
@@ -158,8 +158,46 @@ export function ReceiptDialog({ receipt: r, tz, onClose }) {
             <div className="h-14" />{r.received_by}
           </div>
         </div>
-        <p className="text-center text-[11px] text-slate-500">Phiếu này không phải hóa đơn giá trị gia tăng.</p>
+        <p className="text-center text-[11px] text-slate-500">
+          {r.invoice?.lookup_code ? <>Hóa đơn điện tử {r.invoice.number_text}. Tra cứu tại {window.location.origin}/tra-cuu/{r.invoice.lookup_code}</>
+            : 'Phiếu này không phải hóa đơn giá trị gia tăng.'}
+        </p>
       </div>
+    </Modal>
+  )
+}
+
+/** What this customer wants on every invoice; used by automatic invoicing. */
+export function BuyerDialog({ customer, onClose }) {
+  const [data, error] = useLoad(() => api(`/invoice-profiles/${customer.id}`), [customer.id])
+  const [edited, setEdited] = useState(null)
+  const { busy, error: actError, run } = useAction()
+  const form = edited || data
+  const set = (k) => (e) => setEdited({ ...form, [k]: e.target.value })
+  const save = () => run(async () => {
+    const body = Object.fromEntries(['buyer_name', 'buyer_company', 'buyer_tax_code', 'buyer_address', 'buyer_email'].map((k) => [k, (form[k] || '').trim() || null]))
+    await api(`/invoice-profiles/${customer.id}`, { method: 'PUT', body: { ...body, auto_invoice: form.auto_invoice } })
+    onClose()
+  })
+  return (
+    <Modal title={`Thông tin hóa đơn · ${customer.full_name}`} onClose={onClose}
+           footer={<><Button variant="ghost" onClick={onClose}>Thôi</Button><Button variant="primary" disabled={busy || !form} onClick={save}>Lưu</Button></>}>
+      <ErrorBanner error={error} />
+      {form && (
+        <>
+          <p className="text-sm text-slate-600">Dùng cho mọi hóa đơn về sau của khách này. Khách cá nhân thì để trống, hệ thống lấy tên khách.</p>
+          <Field label="Tên công ty"><input className={inputClass} value={form.buyer_company || ''} onChange={set('buyer_company')} maxLength={400} /></Field>
+          <Field label="Mã số thuế"><input className={inputClass} value={form.buyer_tax_code || ''} onChange={set('buyer_tax_code')} maxLength={14} inputMode="numeric" /></Field>
+          <Field label="Địa chỉ công ty"><input className={inputClass} value={form.buyer_address || ''} onChange={set('buyer_address')} maxLength={400} /></Field>
+          <Field label="Người mua hàng"><input className={inputClass} value={form.buyer_name || ''} onChange={set('buyer_name')} maxLength={200} placeholder={customer.full_name} /></Field>
+          <Field label="Email nhận hóa đơn"><input type="email" className={inputClass} value={form.buyer_email || ''} onChange={set('buyer_email')} maxLength={200} /></Field>
+          {form.auto_issue !== 'off' && (
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={form.auto_invoice} onChange={(e) => setEdited({ ...form, auto_invoice: e.target.checked })} />
+              <span>Tự xuất hóa đơn cho khách này. Bỏ chọn thì nhân viên tự bấm xuất, hệ thống không động tới.</span></label>
+          )}
+        </>
+      )}
+      <ErrorBanner error={actError} />
     </Modal>
   )
 }

@@ -1,3 +1,4 @@
+import { COUNTRY_NAMES, LANGUAGES, TIMEZONES } from '../marketing/common.js'
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
@@ -215,6 +216,7 @@ const pick = (c) => ({
   source: c.source, interest: c.interest || '', lead_status: c.lead_status, tier: c.tier,
   assigned_user_id: c.assigned_user_id || '', branch_id: c.branch_id || '', next_follow_up_on: c.next_follow_up_on || '',
   marketing_consent: c.marketing_consent, do_not_contact: c.do_not_contact,
+  country: c.country || 'VN', language: c.language || 'vi', timezone: c.timezone || '',
 })
 
 export default function CustomerDetail({ me, branches, customerId, assignees, onChanged }) {
@@ -303,6 +305,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
         <Badge className={LEAD_STATUS[customer.lead_status]?.badge}>{LEAD_STATUS[customer.lead_status]?.label}</Badge>
         <Badge className={TIERS[customer.tier]?.badge}>{TIERS[customer.tier]?.label}</Badge>
         {customer.do_not_contact && <Badge className="bg-rose-100 text-rose-800">Không liên hệ</Badge>}
+        {customer.campaign && <span className="text-xs text-slate-500">Chiến dịch: {customer.campaign}</span>}
         <span className="ml-auto text-sm text-slate-500">
           {customer.phone}{customer.branch_name && ` · ${customer.branch_name}`}
         </span>
@@ -387,6 +390,21 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
               {CUSTOMER_SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </Field>
+          <Field label="Quốc gia">
+          <select className={inputClass} value={form.country} onChange={set('country')} disabled={!canEdit}>
+            {Object.entries(COUNTRY_NAMES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </Field>
+          <Field label="Ngôn ngữ trao đổi">
+          <select className={inputClass} value={form.language} onChange={set('language')} disabled={!canEdit}>
+            {Object.entries(LANGUAGES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </Field>
+          <Field label="Múi giờ của khách" hint="Để báo giờ hẹn theo giờ nơi khách ở">
+          <select className={inputClass} value={form.timezone} onChange={set('timezone')} disabled={!canEdit}>
+            {TIMEZONES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </Field>
         </div>
         <div className="flex flex-wrap gap-6 text-sm">
           <label className="flex items-center gap-2">

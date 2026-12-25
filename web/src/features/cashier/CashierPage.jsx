@@ -11,7 +11,7 @@ import {
 import { RecordServiceDialog } from './RecordService.jsx'
 import { BookingStaff } from '../calendar/BookingStaff.jsx'
 import { INVOICE_ROLES } from '../invoices/common.js'
-import { PaymentDialog, ReceiptDialog, VoidDialog } from './PaymentDialogs.jsx'
+import { BuyerDialog, PaymentDialog, ReceiptDialog, VoidDialog } from './PaymentDialogs.jsx'
 import { InstallmentsDialog, ItemDoneDialog, PlanDialog, SellPackageDialog } from './PlanDialogs.jsx'
 import { QUOTE_STATE, QuoteVersionDialog, Quotes, SendQuoteDialog } from './QuoteViews.jsx'
 import { Receivables } from './Receivables.jsx'
@@ -464,6 +464,7 @@ function Account({ me, branch, customerId, onReceipt }) {
           {['owner', 'manager', 'receptionist'].includes(me.role) && <Button onClick={() => setDialog({ type: 'package' })}>+ Bán gói</Button>}
           {planner && <Button onClick={() => setDialog({ type: 'plan' })}>{doer ? '+ Kế hoạch điều trị' : '+ Báo giá / giao dịch'}</Button>}
           {cashier && INVOICE_ROLES.includes(me.role) && <Button onClick={() => setDialog({ type: 'invoice' })}>Xuất hóa đơn</Button>}
+          {cashier && <Button onClick={() => setDialog({ type: 'buyer' })}>Thông tin hóa đơn</Button>}
         </div>
       </Card>
       <ErrorBanner error={actError} />
@@ -540,6 +541,7 @@ function Account({ me, branch, customerId, onReceipt }) {
       {dialog?.type === 'version' && <QuoteVersionDialog planId={dialog.plan.id} version={dialog.version} tz={tz} onClose={close} />}
       {dialog?.type === 'invoice' && <CustomerInvoiceDialog branch={branch} customer={c} onClose={close}
                                                            onSaved={(inv) => { window.location.hash = `#/invoices/${inv.id}` }} />}
+      {dialog?.type === 'buyer' && <BuyerDialog customer={c} onClose={close} />}
       {dialog?.type === 'plan' && <PlanDialog branch={branch} customer={c} me={me} onClose={close} onSaved={saved} />}
       {dialog?.type === 'package' && <SellPackageDialog branch={branch} customer={c} me={me} onClose={close} onSaved={saved} />}
       {dialog?.type === 'expiry' && <ExpiryDialog plan={dialog.plan} onClose={close} onSaved={saved} />}

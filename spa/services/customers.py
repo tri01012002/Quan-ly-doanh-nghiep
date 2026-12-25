@@ -16,12 +16,14 @@ import re
 import unicodedata
 from datetime import date
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import Conflict, InvalidRequest, NotFound
-from spa.models import Branch, ConfigChange, Customer, CustomerActivity, Employee, Membership, User
+from spa.models import (
+    Booking, Branch, CareRecord, ConfigChange, Customer, CustomerActivity, Employee, Membership, TreatmentPlan, User,
+)
 from spa.models.crm import LEAD_SOURCES, LEAD_STATUSES, TIERS
 from spa.services import permissions
 from spa.tenancy import TenantContext
@@ -39,9 +41,27 @@ VALUE_LABELS = {"lead_status": STATUS_LABELS, "tier": TIER_LABELS, "source": SOU
 CONTACT_FIELDS = ("email", "date_of_birth", "notes")
 
 
-def normalize_phone(raw: str) -> str:
-    """Normalize Vietnamese phone numbers to 0xxxxxxxxx so duplicates are caught."""
+# Dialling codes of the countries offered on the website form, for a number typed without "+".
+DIAL_CODES = {"VN": "84", "US": "1", "CA": "1", "AU": "61", "NZ": "64", "GB": "44", "FR": "33", "DE": "49", "KR": "82",
+              "JP": "81", "CN": "86", "TW": "886", "HK": "852", "SG": "65", "MY": "60", "TH": "66", "KH": "855",
+              "LA": "856", "PH": "63", "ID": "62", "IN": "91", "RU": "7", "AE": "971", "NL": "31", "SE": "46",
+              "NO": "47", "DK": "45", "CH": "41", "IT": "39", "ES": "34"}
+LANGUAGES = ("vi", "en", "ko", "ja", "zh", "fr", "ru")
+
+
+def normalize_phone(raw: str, country: str | None = None) -> str:
+    """One form per number so duplicates are caught: Vietnamese numbers as 0xxxxxxxxx, others as +<country><number>.
+    ``country`` (ISO code) completes a foreign number typed without its country code."""
     digits = re.sub(r"[^\d+]", "", (raw or "").strip())
+    if digits.startswith("00"):
+        digits = "+" + digits[2:]
+    if country and country != "VN" and country in DIAL_CODES and not digits.startswith("+"):
+        code = DIAL_CODES[country]
+        digits = "+" + (digits if digits.startswith(code) and len(digits) > 10 else code + digits.lstrip("0"))
+    if digits.startswith("+") and not digits.startswith("+84"):
+        if not re.fullmatch(r"\+[1-9]\d{7,14}", digits):
+            raise InvalidRequest("Invalid phone number", code="invalid_phone")
+        return digits
     if digits.startswith("+84"):
         digits = "0" + digits[3:]
     elif digits.startswith("84") and len(digits) == 11:
@@ -83,6 +103,17 @@ def _clean_fields(fields: dict) -> dict:
         dob = fields["date_of_birth"]
         if dob > timeutil.now().date() or dob < date(1900, 1, 1):
             raise InvalidRequest("Date of birth is not valid", code="invalid_date_of_birth")
+    if fields.get("country"):
+        fields["country"] = fields["country"].strip().upper()
+        if not re.fullmatch(r"[A-Z]{2}", fields["country"]):
+            raise InvalidRequest("Country: two letters", code="invalid_country")
+    if fields.get("language") and fields["language"] not in LANGUAGES:
+        raise InvalidRequest(f"language must be one of {LANGUAGES}", code="invalid_language")
+    if fields.get("timezone"):
+        try:
+            timeutil.zone(fields["timezone"])
+        except ValueError as exc:
+            raise InvalidRequest(str(exc), code="invalid_timezone") from exc
     if "interest" in fields:
         fields["interest"] = ((fields["interest"] or "").strip() or None)
         if fields["interest"]:
@@ -132,7 +163,44 @@ def _visible_branch_ids(session: Session, ctx: TenantContext) -> list[str] | Non
     return []
 
 
+def _own_only(session: Session, ctx: TenantContext) -> bool:
+    """True for whoever only sees customers they serve (doctors, technicians, assistants by default)."""
+    return not permissions.has(session, ctx, "customers.everyone")
+
+
+def _mine(ctx: TenantContext):
+    """Customers this person was given, serves or served (a visit, a care record, a treatment plan)."""
+    conditions = [Customer.assigned_user_id == ctx.user_id]
+    if ctx.employee_id:
+        me = ctx.employee_id
+        conditions += [
+            Customer.id.in_(select(Booking.customer_id).where(
+                or_(Booking.employee_id == me, Booking.assistant_employee_id == me),
+                Booking.status.notin_(("expired", "cancelled")))),
+            Customer.id.in_(select(CareRecord.customer_id).where(CareRecord.owner_employee_id == me)),
+            Customer.id.in_(select(TreatmentPlan.customer_id).where(TreatmentPlan.doctor_employee_id == me)),
+        ]
+    return or_(*conditions)
+
+
+def visible_condition(session: Session, ctx: TenantContext):
+    """SQL condition for the customers this account may see: not hidden, its branches, and its own ones only
+    without "customers.everyone". Shared by the customer list and Customer 360."""
+    parts = [Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_(None)]
+    if _own_only(session, ctx):
+        return and_(*parts, _mine(ctx))  # whoever serves a customer sees them, whichever branch the record is in
+    branches = _visible_branch_ids(session, ctx)
+    if branches is not None:
+        scope = [Customer.branch_id.is_(None), Customer.assigned_user_id == ctx.user_id]
+        if branches:
+            scope.append(Customer.branch_id.in_(branches))
+        parts.append(or_(*scope))
+    return and_(*parts)
+
+
 def can_see(session: Session, ctx: TenantContext, customer: Customer) -> bool:
+    if _own_only(session, ctx):
+        return session.execute(select(Customer.id).where(Customer.id == customer.id, _mine(ctx))).first() is not None
     branches = _visible_branch_ids(session, ctx)
     if branches is None or customer.branch_id is None or customer.branch_id in branches:
         return True
@@ -184,6 +252,7 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
             "assigned_user_id": c.assigned_user_id, "assigned_name": users.get(c.assigned_user_id),
             "branch_id": c.branch_id, "branch_name": branches.get(c.branch_id),
             "next_follow_up_on": c.next_follow_up_on, "last_activity_at": c.last_activity_at,
+            "country": c.country, "language": c.language, "timezone": c.timezone, "campaign": c.campaign,
             "contact_hidden": False, "hidden": c.deleted_at is not None, "merged_into_id": c.merged_into_id,
             "collaborator_id": c.collaborator_id,
             "collaborator_code": ctvs[c.collaborator_id].code if c.collaborator_id in ctvs else None,
@@ -319,7 +388,7 @@ def _exists_details(session: Session, ctx: TenantContext, existing: Customer) ->
 def create_customer(session: Session, ctx: TenantContext, **fields) -> Customer:
     permissions.require(session, ctx, "customers.edit")
     fields = _clean_fields(dict(fields))
-    phone = normalize_phone(fields.pop("phone"))
+    phone = normalize_phone(fields.pop("phone"), fields.get("country"))
     existing = find_by_phone(session, ctx, phone)
     if existing is not None:
         raise Conflict("A customer with this phone number already exists", code="customer_exists",
@@ -364,7 +433,7 @@ def update_customer(session: Session, ctx: TenantContext, customer_id: str, **fi
     if "branch_id" in fields:
         _check_branch(session, ctx, fields["branch_id"])
     if "phone" in fields:
-        fields["phone"] = normalize_phone(fields["phone"])
+        fields["phone"] = normalize_phone(fields["phone"], fields.get("country", customer.country))
         other = find_by_phone(session, ctx, fields["phone"])
         if other is not None and other.id != customer.id:
             raise Conflict("Another customer has this phone number", code="customer_exists",
@@ -438,7 +507,10 @@ def _filtered(session: Session, ctx: TenantContext, *, q: str | None = None, lea
               tier: str | None = None, source: str | None = None, assigned: str | None = None,
               branch_id: str | None = None, follow_up_due: bool = False):
     query = select(Customer).where(Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_(None))
-    branches = _visible_branch_ids(session, ctx)
+    own_only = _own_only(session, ctx)
+    if own_only:
+        query = query.where(_mine(ctx))
+    branches = None if own_only else _visible_branch_ids(session, ctx)
     exact_phone = None
     if q:
         term = q.strip()
@@ -534,7 +606,8 @@ FIELD_LABELS = {"full_name": "Họ tên", "phone": "Số điện thoại", "emai
                 "date_of_birth": "Ngày sinh", "source": "Nguồn", "marketing_consent": "Đồng ý nhận tin",
                 "do_not_contact": "Không liên hệ", "notes": "Ghi chú", "lead_status": "Trạng thái",
                 "tier": "Phân loại", "interest": "Nhu cầu", "assigned_user_id": "Người phụ trách",
-                "branch_id": "Chi nhánh", "next_follow_up_on": "Ngày gọi lại", "consent_updated_at": None}
+                "branch_id": "Chi nhánh", "next_follow_up_on": "Ngày gọi lại", "consent_updated_at": None,
+                "country": "Quốc gia", "language": "Ngôn ngữ", "timezone": "Múi giờ", "campaign": "Chiến dịch"}
 
 
 def changes(session: Session, ctx: TenantContext, customer_id: str) -> list[dict]:

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
 from spa.api.deps import ContextDep, SessionDep
-from spa.services import reports, revenue_reports
+from spa.services import booking_report, reports, revenue_reports
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -56,3 +56,20 @@ def revenue_by_collaborator(start_day: date, end_day: date, session: SessionDep,
                             branch_id: str | None = None) -> dict:
     """Revenue of the customers each CTV brought."""
     return revenue_reports.by_collaborator(session, ctx, start_day=start_day, end_day=end_day, branch_id=branch_id)
+
+
+@router.get("/bookings")
+def bookings_report(start_day: date, end_day: date, session: SessionDep, ctx: ContextDep, branch_id: str | None = None,
+                    service_id: str | None = None, employee_id: str | None = None, status: str | None = None) -> dict:
+    """Bookings filtered by period, branch, service, person and status together."""
+    return booking_report.report(session, ctx, start_day=start_day, end_day=end_day, branch_id=branch_id,
+                                 service_id=service_id, employee_id=employee_id, status=status)
+
+
+@router.get("/bookings/export")
+def bookings_export(start_day: date, end_day: date, session: SessionDep, ctx: ContextDep, branch_id: str | None = None,
+                    service_id: str | None = None, employee_id: str | None = None, status: str | None = None) -> Response:
+    text = booking_report.export_csv(session, ctx, start_day=start_day, end_day=end_day, branch_id=branch_id,
+                                     service_id=service_id, employee_id=employee_id, status=status)
+    return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="lich-hen-{start_day}-{end_day}.csv"'})

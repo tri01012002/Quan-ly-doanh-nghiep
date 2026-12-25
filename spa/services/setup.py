@@ -25,7 +25,7 @@ from spa.models import (
 from spa.models.org import ROLES
 from spa.security import hash_password
 from spa.services import business_models as business_models_service
-from spa.services import signin
+from spa.services import hours, signin, staff_access
 from spa.tenancy import MANAGERS, TenantContext
 
 
@@ -137,7 +137,8 @@ def _same_text(value: str | None) -> str:
 def _check_unique_branch(session: Session, organization_id: str, *, name: str | None, address: str | None,
                          exclude_id: str | None = None) -> None:
     """Two branches with the same name or the same address would be mixed up by staff, the AI and reports."""
-    others = session.execute(select(Branch).where(Branch.organization_id == organization_id)).scalars()
+    others = session.execute(select(Branch).where(Branch.organization_id == organization_id,
+                                                  Branch.deleted_at.is_(None))).scalars()
     for other in others:
         if other.id == exclude_id:
             continue
@@ -150,12 +151,14 @@ def _check_unique_branch(session: Session, organization_id: str, *, name: str | 
 
 
 def create_branch(session: Session, ctx: TenantContext, *, name: str, timezone: str, address: str | None, phone: str | None,
-                  business_models: list[str] | None = None) -> Branch:
+                  business_models: list[str] | None = None, brand: str | None = None,
+                  opening_hours: dict | None = None) -> Branch:
     ctx.require("owner")
     name, address = _clean_name(name), _clean(address, 500)
     _check_unique_branch(session, ctx.organization_id, name=name, address=address)
     branch = _new_branch(session, ctx.organization_id, name, timezone,
                          address=address, phone=_clean_phone(phone))
+    branch.brand, branch.opening_hours = _clean(brand, 200), hours.clean(opening_hours)
     if business_models is not None:
         business_models_service.set_branch_models(session, ctx, branch, business_models)
     session.commit()
@@ -164,7 +167,8 @@ def create_branch(session: Session, ctx: TenantContext, *, name: str, timezone: 
 
 def list_branches(session: Session, ctx: TenantContext, *, include_inactive: bool = False) -> list[Branch]:
     """Active branches; owners and managers may also ask for turned-off ones (to turn them back on)."""
-    query = select(Branch).where(Branch.organization_id == ctx.organization_id).order_by(Branch.name)
+    query = select(Branch).where(Branch.organization_id == ctx.organization_id,
+                                 Branch.deleted_at.is_(None)).order_by(Branch.name)
     if ctx.branch_id:
         query = query.where(Branch.id == ctx.branch_id)
     if not (include_inactive and ctx.role in MANAGERS):
@@ -178,7 +182,7 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
     """
     ctx.require_settings_editor()
     branch = session.get(Branch, branch_id)
-    if branch is None or branch.organization_id != ctx.organization_id:
+    if branch is None or branch.organization_id != ctx.organization_id or branch.deleted_at is not None:
         raise NotFound("Branch not found")
     ctx.check_branch(branch_id)
     new_name = _clean_name(fields["name"]) if "name" in fields else None
@@ -188,6 +192,10 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
         branch.name = new_name
     if "address" in fields:
         branch.address = new_address
+    if "brand" in fields:
+        branch.brand = _clean(fields["brand"], 200)
+    if "opening_hours" in fields:
+        branch.opening_hours = hours.clean(fields["opening_hours"])
     if "phone" in fields:
         branch.phone = _clean_phone(fields["phone"])
     if "google_review_url" in fields:
@@ -214,6 +222,50 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
         if not fields["is_active"]:
             _check_can_close(session, branch)
         branch.is_active = fields["is_active"]
+    session.commit()
+    return branch
+
+
+def delete_branch(session: Session, ctx: TenantContext, branch_id: str, *, confirm_name: str, reason: str | None) -> None:
+    """Take a branch out of every list. Its history (bookings, receipts, invoices, attendance) points to it and has to
+    be kept by law, so the row stays, marked deleted, and the owner can bring it back. Refused while people or
+    upcoming bookings still depend on it."""
+    ctx.require("owner")
+    branch = session.get(Branch, branch_id)
+    if branch is None or branch.organization_id != ctx.organization_id or branch.deleted_at is not None:
+        raise NotFound("Branch not found")
+    if _same_text(confirm_name) != _same_text(branch.name):
+        raise InvalidRequest("Type the branch name to confirm", code="branch_name_mismatch")
+    if branch.is_active:
+        _check_can_close(session, branch)
+    staff = session.execute(select(func.count()).select_from(Employee).where(
+        Employee.branch_id == branch.id, Employee.is_active.is_(True))).scalar_one()
+    accounts = session.execute(select(func.count()).select_from(Membership).where(
+        Membership.branch_id == branch.id, Membership.status == "active")).scalar_one()
+    if staff or accounts:
+        raise Conflict("Move the staff to another branch first", code="branch_has_staff",
+                       details={"employees": staff, "accounts": accounts})
+    branch.is_active = False
+    branch.deleted_at = timeutil.now()
+    branch.delete_reason = _clean(reason, 300)
+    session.commit()
+
+
+def deleted_branches(session: Session, ctx: TenantContext) -> list[Branch]:
+    ctx.require("owner")
+    return list(session.execute(select(Branch).where(
+        Branch.organization_id == ctx.organization_id, Branch.deleted_at.is_not(None))
+        .order_by(Branch.deleted_at.desc())).scalars())
+
+
+def restore_branch(session: Session, ctx: TenantContext, branch_id: str) -> Branch:
+    ctx.require("owner")
+    branch = session.get(Branch, branch_id)
+    if branch is None or branch.organization_id != ctx.organization_id or branch.deleted_at is None:
+        raise NotFound("Branch not found")
+    _check_unique_branch(session, branch.organization_id, name=branch.name, address=branch.address, exclude_id=branch.id)
+    branch.deleted_at = branch.delete_reason = None
+    branch.is_active = True
     session.commit()
     return branch
 
@@ -250,7 +302,7 @@ def create_staff_account(
     employee_id: str | None,
 ) -> User:
     """Create a login for a staff member and optionally link it to their employee record."""
-    ctx.require_settings_editor()
+    staff_access.require(session, ctx, role)
     if role not in ROLES:
         raise InvalidRequest(f"Unknown role: {role}")
     if role == "owner":
@@ -323,9 +375,10 @@ def update_staff_account(
     (lost phone). A new password, a lock or a 2FA reset ends every session of that account.
 
     Only the owner changes accounts (settings are owner-only); nobody changes their own account
-    here (no accidental lock-out), and nobody else can be made an owner.
+    here (no accidental lock-out), and nobody else can be made an owner. A manager given "staff.manage" may do it
+    for the roles below them, in their own branch.
     """
-    ctx.require_settings_editor()
+    staff_access.require(session, ctx, role)
     if user_id == ctx.user_id:
         raise InvalidRequest("You cannot change your own account here", code="cannot_change_self")
     membership = session.execute(
@@ -333,6 +386,7 @@ def update_staff_account(
     ).scalar_one_or_none()
     if membership is None:
         raise NotFound("Account not found")
+    staff_access.require(session, ctx, membership.role)
     if membership.branch_id is not None:
         ctx.check_branch(membership.branch_id)
     elif ctx.branch_id is not None:
