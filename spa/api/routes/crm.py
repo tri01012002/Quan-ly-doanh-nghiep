@@ -9,9 +9,9 @@ from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import FileResponse
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from spa.api.deps import ContextDep, SessionDep
+from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.api.routes.workspace import _body
-from spa.services import charts, crm
+from spa.services import charts, crm, security
 
 router = APIRouter(prefix="/crm", tags=["crm"])
 
@@ -74,8 +74,10 @@ def assignees(session: SessionDep, ctx: ContextDep) -> list[dict]:
 
 
 @router.get("/customers/{customer_id}")
-def profile(customer_id: str, session: SessionDep, ctx: ContextDep) -> dict:
-    return crm.profile(session, ctx, customer_id)
+def profile(customer_id: str, request: Request, session: SessionDep, ctx: ContextDep) -> dict:
+    out = crm.profile(session, ctx, customer_id)
+    security.record(session, ctx, "customer", customer_id, ip=client_ip(request))
+    return out
 
 
 @router.patch("/customers/{customer_id}/lead")
@@ -94,13 +96,17 @@ def timeline(customer_id: str, session: SessionDep, ctx: ContextDep) -> list[dic
 
 
 @router.get("/customers/{customer_id}/records")
-def list_records(customer_id: str, session: SessionDep, ctx: ContextDep) -> list[dict]:
-    return crm.list_records(session, ctx, customer_id)
+def list_records(customer_id: str, request: Request, session: SessionDep, ctx: ContextDep) -> list[dict]:
+    out = crm.list_records(session, ctx, customer_id)
+    security.record(session, ctx, "record", customer_id, ip=client_ip(request))
+    return out
 
 
 @router.get("/customers/{customer_id}/charts")
-def customer_charts(customer_id: str, session: SessionDep, ctx: ContextDep) -> dict:
-    return crm.customer_charts(session, ctx, customer_id)
+def customer_charts(customer_id: str, request: Request, session: SessionDep, ctx: ContextDep) -> dict:
+    out = crm.customer_charts(session, ctx, customer_id)
+    security.record(session, ctx, "record", customer_id, ip=client_ip(request))
+    return out
 
 
 @router.get("/chart-options")
@@ -124,8 +130,9 @@ async def add_record_file(record_id: str, name: str, request: Request, session: 
 
 
 @router.get("/record-files/{file_id}/content")
-def record_file(file_id: str, session: SessionDep, ctx: ContextDep, inline: bool = False):
+def record_file(file_id: str, request: Request, session: SessionDep, ctx: ContextDep, inline: bool = False):
     path, f = crm.record_file(session, ctx, file_id)
+    security.record(session, ctx, "file", crm.file_customer_id(session, f), label=f"Tệp {f.id[:8]}", ip=client_ip(request))
     disposition = "inline" if inline and f.content_type != "image/heic" else "attachment"
     return FileResponse(path, media_type=f.content_type, headers={
         "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(f.name)}",

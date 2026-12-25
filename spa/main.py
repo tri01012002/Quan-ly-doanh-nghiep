@@ -15,12 +15,14 @@ from spa.api.routes import (
     business_models,
     calendar,
     calls,
+    care,
     customer_app,
     catalog,
     channels,
     commissions,
     customers,
     daily_report,
+    dashboard,
     devices,
     employees,
     feedback,
@@ -32,12 +34,14 @@ from spa.api.routes import (
     inbox,
     knowledge,
     leave,
+    marketing,
     records,
     payroll,
     workspace,
     crm,
     reports,
     schedule,
+    security,
     webchat,
     work,
 )
@@ -89,7 +93,7 @@ def create_app() -> FastAPI:
     for module in (auth, calendar, catalog, employees, customers, schedule, bookings, reports, channels, inbox, knowledge,
                    webchat, audit, commissions, daily_report, calls, devices, leave, feedback, finance,
                    stock, profit, invoices, recalls, customer_app, work, payroll, workspace, crm, records,
-                   business_models, accounting):
+                   business_models, accounting, dashboard, care, marketing, security):
         app.include_router(module.router, prefix=settings.API_PREFIX)
     # Time clocks call /iclock/* at the server root (their firmware fixes the path).
     app.include_router(devices.iclock_router)
@@ -97,6 +101,8 @@ def create_app() -> FastAPI:
     app.include_router(feedback.page_router)
     # The invoice lookup printed on every e-invoice: /tra-cuu/<code>.
     app.include_router(invoices.page_router)
+    # Landing pages with a registration form: /l/<address>.
+    app.include_router(marketing.page_router)
     return app
 
 

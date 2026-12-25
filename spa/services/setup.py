@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 
@@ -103,6 +104,50 @@ def _clean_phone(value: str | None) -> str | None:
     return value
 
 
+DAY_NAMES = ("Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật")
+_TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$|^24:00$")
+
+
+def clean_hours(hours: dict | None) -> str | None:
+    """{"0": [["08:00", "12:00"], ["13:30", "20:00"]], ..., "6": []}: Monday is 0, an empty list is closed."""
+    if hours is None:
+        return None
+    result = {}
+    for day in range(7):
+        spans = hours.get(str(day)) or []
+        previous = ""
+        for span in spans:
+            if not (isinstance(span, list | tuple) and len(span) == 2 and all(isinstance(t, str) and _TIME.match(t) for t in span)
+                    and span[0] < span[1] and span[0] >= previous):
+                raise InvalidRequest("Opening hours are pairs like 08:00 - 20:00, in order", code="invalid_opening_hours",
+                                     details={"day": DAY_NAMES[day]})
+            previous = span[1]
+        result[str(day)] = [list(span) for span in spans]
+    return json.dumps(result) if any(result.values()) else None
+
+
+def hours_text(branch: Branch) -> str | None:
+    """"Thứ 2 - Thứ 7: 08:00–20:00; Chủ nhật: nghỉ", for the AI, landing pages and reports."""
+    if not branch.opening_hours:
+        return None
+    hours = json.loads(branch.opening_hours)
+    texts = [", ".join(f"{a}–{b}" for a, b in hours[str(d)]) or "nghỉ" for d in range(7)]
+    parts, start = [], 0
+    for day in range(1, 8):
+        if day == 7 or texts[day] != texts[start]:
+            name = DAY_NAMES[start] if day - 1 == start else f"{DAY_NAMES[start]} - {DAY_NAMES[day - 1]}"
+            parts.append(f"{name}: {texts[start]}")
+            start = day
+    return "; ".join(parts)
+
+
+def _clean_email(value: str | None) -> str | None:
+    value = _clean(value, 254)
+    if value and ("@" not in value or " " in value):
+        raise InvalidRequest("Invalid email", code="invalid_email")
+    return value
+
+
 def _clean_name(value: str) -> str:
     value = _clean(value, 200)
     if not value:
@@ -195,6 +240,16 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
         if url and not url.startswith("https://"):
             raise InvalidRequest("The Google review link must start with https://", code="invalid_review_url")
         branch.google_review_url = url
+    if "email" in fields:
+        branch.email = _clean_email(fields["email"])
+    if "opening_hours" in fields:
+        branch.opening_hours = clean_hours(fields["opening_hours"])
+    if "company_id" in fields:
+        if fields["company_id"] is not None:
+            from spa.services import companies  # noqa: PLC0415
+
+            companies.get(session, ctx, fields["company_id"])
+        branch.company_id = fields["company_id"]
     if fields.get("timezone") is not None and fields["timezone"] != branch.timezone:
         ctx.require("owner")
         try:

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
+from pydantic import Field
 
-from spa.api.deps import ContextDep, SessionDep
+from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.schemas.api import (
     ClosingIn,
     DecisionIn,
@@ -23,9 +24,10 @@ from spa.schemas.api import (
     QuoteSend,
     RefundRequestIn,
     VoidIn,
+    _In,
 )
 from spa.errors import InvalidRequest
-from spa.services import finance, packages, periods, receivables
+from spa.services import finance, packages, periods, receivables, security
 from spa.tenancy import load_branch
 
 router = APIRouter(prefix="/finance", tags=["finance"])
@@ -115,8 +117,10 @@ def undo_item(item_id: str, session: SessionDep, ctx: ContextDep) -> dict:
 
 
 @router.get("/customers/{customer_id}")
-def customer_account(customer_id: str, session: SessionDep, ctx: ContextDep) -> dict:
-    return finance.customer_account(session, ctx, customer_id)
+def customer_account(customer_id: str, request: Request, session: SessionDep, ctx: ContextDep) -> dict:
+    account = finance.customer_account(session, ctx, customer_id)
+    security.record(session, ctx, "account", customer_id, ip=client_ip(request))
+    return account
 
 
 @router.get("/debts")
@@ -191,6 +195,36 @@ def quotes(branch_id: str, session: SessionDep, ctx: ContextDep, state: str | No
     return finance.quotes(session, ctx, branch_id, state)
 
 
+# ---------------------------------------------------------------- discounts above the free limit
+
+
+class DiscountIn(_In):
+    discount_vnd: int = Field(gt=0, le=10_000_000_000)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@router.get("/discount-requests")
+def discount_requests(branch_id: str, session: SessionDep, ctx: ContextDep, status: str | None = None) -> list[dict]:
+    """Large discounts: what was asked, why, by whom, and who decided."""
+    return finance.discount_requests(session, ctx, branch_id, status or None)
+
+
+@router.post("/plan-items/{item_id}/discount-request", status_code=status.HTTP_201_CREATED)
+def request_discount(item_id: str, body: DiscountIn, session: SessionDep, ctx: ContextDep) -> dict:
+    row = finance.request_discount(session, ctx, item_id, **body.model_dump())
+    return _plan(session, ctx, row["plan_id"])
+
+
+@router.post("/discount-requests/{request_id}/approve")
+def approve_discount(request_id: str, body: DecisionIn, session: SessionDep, ctx: ContextDep) -> dict:
+    return finance.decide_discount(session, ctx, request_id, approve=True, note=body.note)
+
+
+@router.post("/discount-requests/{request_id}/reject")
+def reject_discount(request_id: str, body: DecisionIn, session: SessionDep, ctx: ContextDep) -> dict:
+    return finance.decide_discount(session, ctx, request_id, approve=False, note=body.note)
+
+
 # ---------------------------------------------------------------- refunds with approval
 
 
@@ -234,9 +268,10 @@ def receivables_report(start: date, end: date, session: SessionDep, ctx: Context
 
 
 @router.get("/receivables/export")
-def receivables_export(start: date, end: date, session: SessionDep, ctx: ContextDep,
+def receivables_export(start: date, end: date, request: Request, session: SessionDep, ctx: ContextDep,
                        branch_id: str | None = None) -> Response:
     text = receivables.export_csv(session, ctx, start_day=start, end_day=end, branch_id=branch_id)
+    security.record(session, ctx, "export", label="Công nợ phải thu", rows=max(0, text.count("\n") - 1), ip=client_ip(request))
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="phai-thu-{start}-{end}.csv"'})
 @router.post("/packages/sell", status_code=status.HTTP_201_CREATED)

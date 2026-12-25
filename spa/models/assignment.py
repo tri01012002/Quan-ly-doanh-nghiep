@@ -25,6 +25,13 @@ NOTIFICATION_KINDS = (
     "to_assign",     # (leads) a customer booked "anyone": check the person picked
     "assigned",      # a lead gave you this booking
     "customer_change",  # (leads) a customer moved or cancelled a booking in your category from the app
+    "lead_assigned",  # a new customer was given to you by a rule
+    "care_due",      # a care task of yours is late
+    "care_escalated",  # (managers) someone's care task is late for too long
+    "approval",      # something waits for your decision, or yours was decided
+    "content",       # a piece of content was given to you, sent back or approved
+    "comment",       # a new comment on the fanpage
+    "security",      # (owner) unusual access to customer data
 )
 
 
@@ -61,6 +68,8 @@ class StaffNotification(Base):
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     body: Mapped[str | None] = mapped_column(Text)
+    # Where a click goes when it is not about a booking: "crm/<customer id>", "care", "marketing?view=content".
+    link: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
     read_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 

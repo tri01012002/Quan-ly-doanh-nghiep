@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
-from spa.models import Branch, Expense, GoodsReceipt, LabOrder, RecurringExpense, Supplier, User
+from spa.models import Branch, Expense, GoodsReceipt, LabOrder, PayrollPeriod, RecurringExpense, Supplier, User
 from spa.models.finance import PAYMENT_METHODS
 from spa.models.inventory import EXPENSE_CATEGORIES, SUPPLIER_KINDS
 from spa.services import commissions, periods
@@ -159,9 +159,10 @@ def supplier_statement(session: Session, ctx: TenantContext, supplier_id: str) -
 def record_expense(session: Session, ctx: TenantContext, *, branch_id: str, category: str, description: str,
                    amount_vnd: int, method: str, supplier_id: str | None = None, recurring_id: str | None = None,
                    period: str | None = None, paid_on: date | None = None, reference: str | None = None,
-                   vat_vnd: int = 0) -> Expense:
+                   vat_vnd: int = 0, confirm_duplicate: bool = False) -> Expense:
     """Record money paid out. The front desk may pay small costs in cash; everything else is the owner,
-    a manager or the accountant. Cash is today's (it leaves the drawer now); transfers can be entered later."""
+    a manager or the accountant. Cash is today's (it leaves the drawer now); transfers can be entered later.
+    A salary voucher for a month whose payroll expense is already recorded needs ``confirm_duplicate``."""
     if ctx.role in PETTY_ROLES:
         if method != "cash" or category not in PETTY_CATEGORIES or amount_vnd > PETTY_LIMIT_VND:
             raise Forbidden("The front desk only pays small costs in cash", code="petty_cash_only",
@@ -198,6 +199,13 @@ def record_expense(session: Session, ctx: TenantContext, *, branch_id: str, cate
     period = period or f"{day.year:04d}-{day.month:02d}"
     if len(period) != 7 or period[4] != "-":
         raise InvalidRequest("Period is YYYY-MM", code="invalid_period")
+    if category == "salary" and not confirm_duplicate:
+        recorded = session.execute(select(Expense).join(PayrollPeriod, PayrollPeriod.expense_id == Expense.id).where(
+            PayrollPeriod.branch_id == branch_id, PayrollPeriod.month == period,
+            Expense.voided_at.is_(None))).scalar_one_or_none()
+        if recorded is not None:
+            raise Conflict("The payroll expense of this month is already recorded", code="salary_already_recorded",
+                           details={"voucher_no": recorded.voucher_no, "amount_vnd": recorded.amount_vnd})
     if vat_vnd and (vat_vnd < 0 or vat_vnd >= amount_vnd):
         raise InvalidRequest("VAT must be part of the amount", code="invalid_vat_amount")
     if vat_vnd and category == "supplier":

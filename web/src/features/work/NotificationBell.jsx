@@ -7,11 +7,13 @@ import { usePolling } from '../../components/ui.jsx'
 const KIND_DOT = {
   new_booking: 'bg-indigo-500', assigned: 'bg-emerald-500', changed: 'bg-amber-500', taken_away: 'bg-slate-400',
   cancelled: 'bg-rose-500', to_assign: 'bg-violet-500', customer_change: 'bg-amber-500',
+  lead_assigned: 'bg-emerald-500', care_due: 'bg-amber-500', care_escalated: 'bg-rose-500', approval: 'bg-violet-500',
+  content: 'bg-indigo-500', comment: 'bg-sky-500', security: 'bg-rose-500',
 }
 
 const ago = (value) => { const r = relative(value); return r === 'vừa xong' ? r : `${r} trước` }
 
-/** The bell in the header: new, moved, cancelled bookings and work to assign. Checks every 30 seconds;
+/** The bell in the header: bookings, work to assign, care tasks, things to approve, alerts. Checks every 30 seconds;
  *  with the browser's permission, also pops a notification on the computer or phone. */
 export default function NotificationBell() {
   const [open, setOpen] = useState(false)
@@ -48,6 +50,7 @@ export default function NotificationBell() {
     if (!n.read_at) markRead([n.id])
     setOpen(false)
     if (n.booking_day) window.location.hash = `#/calendar?day=${n.booking_day}&booking=${n.booking_id}`
+    else if (n.link) window.location.hash = `#/${n.link}`
   }
   const askPermission = async () => setPermission(await Notification.requestPermission())
   const unread = data?.unread || 0

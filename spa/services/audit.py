@@ -22,12 +22,15 @@ from sqlalchemy.orm import Session
 from spa.db import new_id
 from spa.models import (
     AccountingConnection,
+    AssignmentRule,
     AttendanceDevice,
-    ServicePackage,
     Branch,
+    BusinessModelConfig,
     CallAccount,
     CallAgent,
+    CallGuide,
     CallScript,
+    CareSetting,
     CategoryLead,
     Certification,
     ChannelAccount,
@@ -35,28 +38,35 @@ from spa.models import (
     CommissionPayout,
     CommissionPeriod,
     CommissionRule,
+    Company,
     ConfigChange,
     Customer,
     CustomerMergeRequest,
     DeviceUser,
-    RefundRequest,
-    BusinessModelConfig,
-    TreatmentPlan,
-    EmployeePay,
-    PayrollPeriod,
-    PayrollSetting,
-    ReportRecipient,
+    DiscountRequest,
     Employee,
+    EmployeePay,
+    InvoiceSetting,
     KnowledgeArticle,
+    KpiTarget,
+    LandingPage,
+    MarketingCampaign,
     Membership,
+    MetricApproval,
     Organization,
     Payment,
+    PayrollPeriod,
+    PayrollSetting,
+    RecallRule,
+    RefundRequest,
+    ReportRecipient,
     Resource,
     RolePermission,
-    InvoiceSetting,
-    RecallRule,
+    SecuritySetting,
     Service,
+    ServicePackage,
     Shift,
+    TreatmentPlan,
     User,
 )
 from spa.models.catalog import CATEGORY_LABELS
@@ -69,7 +79,10 @@ DEVICE_STATUS = {"last_seen_at", "last_seen_ip", "rejected_count", "last_rejecte
 LOGIN_STATUS = {"mfa_last_step", "token_version", "password_changed_at"}
 # Bookkeeping of the accounting sync run, not a configuration change.
 SYNC_STATUS = {"sync_lock_until", "last_run_at"}
-SKIP = {"id", "organization_id", "created_at", "updated_at", "scope_key", "last_activity_at"} | DEVICE_STATUS | LOGIN_STATUS | SYNC_STATUS
+# Whose turn it is in an assignment rule moves with every new customer.
+TURN = {"position"}
+SKIP = ({"id", "organization_id", "created_at", "updated_at", "scope_key", "last_activity_at"} | DEVICE_STATUS | LOGIN_STATUS
+        | SYNC_STATUS | TURN)
 SECRET = {"password_hash": "password", "access_token": "access_token", "signing_secret": "signing_secret",
           "api_key_secret": "api_key_secret", "webhook_key": "webhook_key", "certificate_p12": "certificate",
           "certificate_password": "certificate_password", "mfa_secret": "mfa_secret"}
@@ -113,12 +126,22 @@ TRACKED: dict[type, str] = {
     EmployeePay: "employee_pay",
     PayrollSetting: "payroll_settings",
     PayrollPeriod: "payroll_month",
+    Company: "company",
+    KpiTarget: "kpi_target",
+    MetricApproval: "metric_approval",
+    DiscountRequest: "discount_request",
+    CareSetting: "care_settings",
+    AssignmentRule: "assignment_rule",
+    CallGuide: "call_guide",
+    SecuritySetting: "security_settings",
+    MarketingCampaign: "campaign",
+    LandingPage: "landing_page",
 }
 # Pay is confidential: only the owner sees these changes in the log.
-OWNER_ONLY_TYPES = ("employee_pay", "payroll_settings", "payroll_month")
+OWNER_ONLY_TYPES = ("employee_pay", "payroll_settings", "payroll_month", "security_settings")
 # Changes a branch-limited manager may see besides their own branch's: shared by all branches.
 SHARED_TYPES = ("organization", "service", "service_package", "knowledge", "invoice_settings", "recall_rule", "permission",
-                "accounting_connection")
+                "accounting_connection", "company", "care_settings", "assignment_rule", "call_guide", "metric_approval")
 
 
 def set_actor(session: Session, ctx: TenantContext) -> None:
@@ -237,6 +260,21 @@ def _label(session: Session, obj) -> str:
         employee = session.get(Employee, obj.employee_id)
         what = "Điều chỉnh hoa hồng" if isinstance(obj, CommissionAdjustment) else "Chi hoa hồng"
         return f"{what} tháng {month}/{year} · {employee.full_name if employee else '?'}"
+    if isinstance(obj, KpiTarget):
+        from spa.services.dashboard import METRICS  # noqa: PLC0415
+
+        return f"Chỉ tiêu {METRICS[obj.metric][0] if obj.metric in METRICS else obj.metric} tháng {obj.month[5:]}/{obj.month[:4]}"
+    if isinstance(obj, MetricApproval):
+        return f"Duyệt công thức chỉ số lần {obj.version}"
+    if isinstance(obj, DiscountRequest):
+        plan = session.get(TreatmentPlan, obj.plan_id)
+        return f"Giảm giá {obj.discount_vnd:,} đ · {plan.title if plan else '?'}".replace(",", ".")
+    if isinstance(obj, CareSetting):
+        return "Chăm sóc khách tự động"
+    if isinstance(obj, SecuritySetting):
+        return "Cảnh báo truy cập dữ liệu"
+    if isinstance(obj, CallGuide | LandingPage):
+        return obj.title
     return getattr(obj, "name", None) or obj.id
 
 
@@ -254,6 +292,8 @@ def _columns(obj) -> list[str]:
 
 
 def _entity_id(obj) -> str:
+    if isinstance(obj, CareSetting | SecuritySetting):
+        return obj.organization_id  # one row per spa, without an id of its own
     return obj.user_id if isinstance(obj, Membership) else obj.id
 
 
@@ -298,7 +338,7 @@ def _record_changes(session: Session) -> None:
     for obj in list(session.new):
         if type(obj) not in TRACKED:
             continue
-        if getattr(obj, "id", None) is None:
+        if getattr(obj, "id", "none") is None:
             obj.id = new_id()  # the log needs the id before the INSERT assigns it
         for column in inspect(obj).mapper.columns:
             # Plain defaults (status "planned", is_active True) would only be filled in by the

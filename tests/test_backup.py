@@ -80,3 +80,20 @@ def test_documents_are_backed_up_once_and_restore(db_url, tmp_path, monkeypatch)
     assert (tmp_path / "back" / "org1" / "file-a").read_text(encoding="utf-8") == "Hợp đồng thuê mặt bằng"
     with pytest.raises(backup.BackupError):
         backup.restore_drive(out, tmp_path / "again", key=backup.new_key())
+
+
+def test_files_of_treatment_records_are_backed_up(db_url, tmp_path, monkeypatch):
+    """X-rays and signed consents (RECORD_FILES_DIR) come back too, apart from the staff documents."""
+    records = tmp_path / "record_files"
+    (records / "org1").mkdir(parents=True)
+    (records / "org1" / "xray").write_bytes(b"\x89PNG x-ray")
+    monkeypatch.setattr(backup.settings, "DRIVE_DIR", str(tmp_path / "none"))
+    monkeypatch.setattr(backup.settings, "RECORD_FILES_DIR", str(records))
+    key, out = backup.new_key(), tmp_path / "backups"
+    first = backup.make_backup(url=db_url, out_dir=out, key=key, copy_dir=tmp_path / "copy", keep_days=30)
+    assert (first["drive_files_added"], first["record_files_added"]) == (0, 1)
+    assert b"x-ray" not in (out / "records" / "org1" / "xray.enc").read_bytes()
+    assert (tmp_path / "copy" / "records" / "org1" / "xray.enc").exists()
+    assert backup.make_backup(url=db_url, out_dir=out, key=key, keep_days=30)["record_files_added"] == 0
+    assert backup.restore_drive(out, tmp_path / "back", key=key, folder="records") == 1
+    assert (tmp_path / "back" / "org1" / "xray").read_bytes() == b"\x89PNG x-ray"

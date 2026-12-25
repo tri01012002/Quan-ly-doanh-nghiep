@@ -450,6 +450,10 @@ def _file(session: Session, ctx: TenantContext, file_id: str) -> tuple[ServiceRe
     return row, record
 
 
+def file_customer_id(session: Session, row: ServiceRecordFile) -> str:
+    return session.get(CareRecord, row.record_id).customer_id
+
+
 def read_file(session: Session, ctx: TenantContext, file_id: str) -> tuple[ServiceRecordFile, bytes]:
     row, _ = _file(session, ctx, file_id)
     path = _files_dir() / row.storage_key

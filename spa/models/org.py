@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from spa import timeutil
@@ -61,6 +61,12 @@ class Branch(Base):
                                                  server_default="dental,aesthetic,therapy")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    email: Mapped[str | None] = mapped_column(String(254))
+    # {"0": [["08:00", "20:00"]], ..., "6": []}: Monday is 0, an empty list is closed, None is not entered yet.
+    opening_hours: Mapped[str | None] = mapped_column(Text)
+    # The company that runs the branch. No database foreign key: branches is referenced by most tables, and adding
+    # one means rebuilding it on SQLite (like treatment_plans.package_id).
+    company_id: Mapped[str | None] = mapped_column(String(36))
 
     __table_args__ = (Index("ix_branches_org", "organization_id"),)
 

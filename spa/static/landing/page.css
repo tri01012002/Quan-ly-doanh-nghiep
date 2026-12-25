@@ -1,0 +1,54 @@
+:root { color-scheme: light; --ink: #1f2937; --muted: #6b7280; --line: #e5e7eb; --paper: #fff; }
+.dental { --accent: #2f7d4f; --deep: #1f5a38; --soft: #eef7f0; }
+.aesthetic { --accent: #b83b6b; --deep: #86284c; --soft: #fdf1f5; }
+.therapy { --accent: #8a5a34; --deep: #633e22; --soft: #f8f2ea; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--soft); color: var(--ink); font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.25rem; }
+.top { background: var(--paper); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4rem; }
+.brand { font-weight: 700; color: var(--deep); font-size: 1.1rem; }
+.top a { color: var(--deep); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.hero { padding: 3rem 0 2.5rem; }
+.wrap.hero { padding-left: 20px; padding-right: 20px; }
+.grid { display: grid; gap: 2rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 56rem) { .grid { grid-template-columns: minmax(0, 1fr) 23rem; align-items: start; } .form-card { position: sticky; top: 1.5rem; } }
+h1 { margin: 0 0 .75rem; font-size: clamp(1.8rem, 4.5vw, 2.7rem); line-height: 1.2; color: var(--deep); text-wrap: balance; }
+.intro { font-size: 1.15rem; margin: 0 0 1.5rem; max-width: 40rem; }
+h2 { margin: 2.25rem 0 .75rem; font-size: 1.35rem; color: var(--deep); }
+.text p { margin: 0 0 1rem; max-width: 42rem; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; margin-bottom: .6rem; }
+.list .row { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; }
+.list .price { color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.list p { margin: .25rem 0 0; color: var(--muted); font-size: .95rem; }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .6rem; list-style: none; margin: 0; padding: 0; }
+.people li { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; font-weight: 600; }
+.people span { display: block; font-weight: 400; color: var(--muted); font-size: .9rem; }
+.form-card { background: var(--paper); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 14px; padding: 1.25rem; }
+.form-card h2 { margin: 0 0 1rem; }
+label { display: block; font-size: .92rem; font-weight: 600; margin-bottom: .85rem; }
+label.check { display: flex; gap: .55rem; font-weight: 400; align-items: flex-start; }
+label.check input { width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; flex: none; }
+input, select, textarea { display: block; width: 100%; margin-top: .3rem; padding: .7rem .75rem; font: inherit; font-weight: 400; color: inherit; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+textarea { min-height: 5rem; resize: vertical; }
+button { width: 100%; padding: .85rem 1rem; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+button:hover { background: var(--deep); }
+button:disabled { opacity: .6; cursor: default; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.error { color: #b91c1c; margin: 0 0 .75rem; font-size: .95rem; }
+.done { font-size: 1.1rem; font-weight: 600; }
+details { margin: 0 0 .85rem; font-size: .92rem; }
+summary { cursor: pointer; color: var(--deep); font-weight: 600; }
+details div { white-space: pre-line; color: var(--muted); margin-top: .4rem; }
+footer { background: var(--paper); border-top: 1px solid var(--line); margin-top: 3rem; padding: 1.75rem 0; font-size: .92rem; color: var(--muted); }
+footer p { margin: 0 0 .5rem; white-space: pre-line; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* On a phone the form is under the text: a button at the top goes straight to it. */
+.jump { display: none; }
+@media (max-width: 860px) {
+  .jump { display: inline-block; margin: 4px 0 12px; padding: 12px 20px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
+}

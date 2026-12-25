@@ -13,7 +13,7 @@ from spa.config import settings
 from spa.errors import Forbidden, InvalidRequest
 from spa.models import ChannelAccount
 from spa.schemas.chat import ChannelAccountIn, ChannelAccountOut, ChannelAccountUpdate
-from spa.services import channels, daily_report
+from spa.services import channels, daily_report, marketing
 
 router = APIRouter(tags=["channels"])
 
@@ -75,6 +75,9 @@ async def messenger_events(request: Request, session: SessionDep, background: Ba
         account = channels.account_by_external(session, "messenger", str(entry.get("id", "")))
         if account is None:
             continue
+        for change in entry.get("changes") or []:  # comments on the page's posts
+            if change.get("field") == "feed" and isinstance(change.get("value"), dict):
+                marketing.receive_comment(session, account, change["value"])
         for event in entry.get("messaging") or []:
             message = event.get("message")
             if not isinstance(message, dict):

@@ -52,6 +52,7 @@ class MonthIn(_In):
 class ExpenseIn(MonthIn):
     method: str = "bank_transfer"
     paid_on: date | None = None
+    confirm_duplicate: bool = False
 
 
 @router.get("/payroll/settings")

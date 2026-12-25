@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, errorText } from '../../lib/api.js'
 import { branchModels, can } from '../../lib/labels.js'
 import { relative } from '../../lib/time.js'
-import { Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { BackToList, Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { CustomerPicker } from '../calendar/NewBookingDialog.jsx'
 import { useAction } from '../settings/common.jsx'
 import RecordDetail from './RecordDetail.jsx'
@@ -46,12 +46,12 @@ export default function RecordsPage({ me, branch, selectedId, view }) {
   const late = (due || []).filter((d) => d.days_left < 0).length
   return (
     <div className="flex h-full min-h-0">
-      <aside className="flex w-[26rem] shrink-0 flex-col border-r border-slate-200 bg-white">
+      <aside className={`${selectedId ? 'hidden lg:flex' : 'flex'} w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-[26rem]`}>
         <div className="space-y-2 border-b border-slate-100 p-3">
           <div className="flex gap-2">
             <input className={inputClass} placeholder="Tìm mã hồ sơ, tên khách, số điện thoại" value={filters.q}
                    onChange={(e) => set('q', e.target.value)} />
-            {can(me, 'records.edit') && <Button variant="primary" onClick={() => setCreating(true)}>Mở hồ sơ</Button>}
+            {can(me, 'records.edit') && <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => setCreating(true)}>Mở hồ sơ</Button>}
           </div>
           <div className="flex flex-wrap gap-2">
             <select className={selectClass} value={filters.status} onChange={(e) => set('status', e.target.value)} aria-label="Trạng thái">
@@ -74,7 +74,8 @@ export default function RecordsPage({ me, branch, selectedId, view }) {
           {showDue ? <DueList rows={due} selectedId={selectedId} /> : <RecordList rows={rows} selectedId={selectedId} />}
         </div>
       </aside>
-      <section className="min-h-0 flex-1 overflow-y-auto bg-slate-50">
+      <section className={`${selectedId ? '' : 'hidden lg:block'} min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-50`}>
+        {selectedId && <BackToList href={showDue ? '#/records?view=follow-ups' : '#/records'} />}
         {selectedId && schema ? (
           <RecordDetail key={selectedId} me={me} recordId={selectedId} schema={schema} employees={employees} tz={branch.timezone}
                         onChanged={() => setTick((t) => t + 1)} />

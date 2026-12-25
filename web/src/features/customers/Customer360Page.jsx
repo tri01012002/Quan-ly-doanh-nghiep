@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 
 import { api, apiBlob, fileSize } from '../../lib/api.js'
-import { addDays, fmtDateTime, relative, todayIn, vnd, zonedIso, zonedParts } from '../../lib/time.js'
+import { addDays, fmtDateTime, fromLocalInput, relative, todayIn, toLocalInput, vnd, zonedIso } from '../../lib/time.js'
 import { BOOKING_STATUS, CHANNELS, CUSTOMER_SOURCES, ROLES, sourceLabel } from '../../lib/labels.js'
 import { Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
+import { CustomerTasks } from '../care/CarePage.jsx'
+import { canSeeCare } from '../care/common.jsx'
 import { ChartEditor, ChartView, CustomerCharts } from './Charts.jsx'
 
 /** Who has the "Khách hàng" tab. Technicians open a customer they served from the calendar (limited view). */
@@ -42,18 +44,6 @@ function TempBadge({ row }) {
 }
 
 /** A datetime-local value in the branch's time zone, and back to an ISO string with its offset. */
-const toLocalInput = (iso, tz) => {
-  if (!iso) return ''
-  const p = zonedParts(iso, tz)
-  return `${p.day}T${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`
-}
-const fromLocalInput = (value, tz) => {
-  if (!value) return null
-  const [day, time] = value.split('T')
-  const [h, m] = time.split(':').map(Number)
-  return zonedIso(day, h * 60 + m, tz)
-}
-
 export default function Customer360Page({ me, branch, customerId, view }) {
   if (customerId) return <CustomerProfile me={me} branch={branch} customerId={customerId} />
   return <CustomerList me={me} branch={branch} view={view === 'sources' ? 'sources' : 'list'} />
@@ -371,6 +361,7 @@ function CustomerProfile({ me, branch, customerId }) {
           </div>
 
           <div className="space-y-4">
+            {canSeeCare(me) && c.full_view && <CustomerTasks key={`tasks-${tick}`} me={me} customer={c} tz={tz} onChanged={changed} />}
             <NoteForm c={c} tz={tz} canFollowUp={c.can_edit_lead} onSaved={changed} />
             <div className="flex gap-1 border-b border-slate-200">
               {[['timeline', 'Dòng thời gian'], ...(c.can_read_records ? [['records', `Hồ sơ dịch vụ (${c.records_count})`], ['charts', 'Sơ đồ & biểu đồ']] : [])].map(([k, l]) => (
@@ -556,7 +547,7 @@ const KIND_STYLE = {
   rating: ['⭐', 'bg-amber-100'], recall: ['🔁', 'bg-teal-100'], plan: ['📋', 'bg-slate-100'], note: ['📝', 'bg-slate-100'],
   record: ['🩺', 'bg-rose-100'],
 }
-const NOTE_ICON = { call: '📞', message: '💬', meeting: '🤝', note: '📝', stage: '➡️' }
+const NOTE_ICON = { call: '📞', message: '💬', meeting: '🤝', note: '📝', stage: '➡️', status: '➡️', assign: '👤', visit: '🚶', quote: '📄' }
 const RECALL_RESULT = { booked: 'Khách hẹn lịch', call_back: 'Hẹn gọi lại', no_answer: 'Không nghe máy', declined: 'Khách không muốn', wrong_number: 'Sai số', opted_out: 'Yêu cầu không liên hệ', told: 'Đã nhắc', sent: 'Đã gửi tin' }
 
 function Timeline({ customerId, tz, tick }) {

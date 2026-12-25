@@ -117,3 +117,8 @@ export function ConfirmDialog({ title, children, confirmLabel = 'Đồng ý', ca
     </Modal>
   )
 }
+
+/** In a list-and-detail page on a phone only one of them shows: this goes from the detail back to the list. */
+export function BackToList({ href, className = 'lg:hidden', children = 'Danh sách' }) {
+  return <a href={href} className={`block border-b border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-indigo-700 ${className}`}>← {children}</a>
+}

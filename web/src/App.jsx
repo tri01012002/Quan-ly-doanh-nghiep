@@ -6,7 +6,14 @@ import LoginPage from './features/auth/LoginPage.jsx'
 import AccountPage from './features/account/AccountPage.jsx'
 import MfaSetup from './features/account/MfaSetup.jsx'
 import AttendancePage, { ATTENDANCE_ROLES } from './features/attendance/AttendancePage.jsx'
+import AssistantPage, { canUseAssistant } from './features/assistant/AssistantPage.jsx'
 import CalendarPage from './features/calendar/CalendarPage.jsx'
+import CarePage from './features/care/CarePage.jsx'
+import { canSeeCare } from './features/care/common.jsx'
+import DashboardPage from './features/dashboard/DashboardPage.jsx'
+import { canSeeDashboard } from './features/dashboard/common.jsx'
+import MarketingPage from './features/marketing/MarketingPage.jsx'
+import { canSeeMarketing } from './features/marketing/common.jsx'
 import CallsPage, { canSeeCalls } from './features/calls/CallsPage.jsx'
 import CashierPage from './features/cashier/CashierPage.jsx'
 import StockPage from './features/stock/StockPage.jsx'
@@ -59,6 +66,7 @@ export default function App() {
   const [loading, setLoading] = useState(Boolean(getToken()))
   const [error, setError] = useState(null)
   const [branchId, setBranchId] = useState(() => localStorage.getItem('spa.branch') || '')
+  const [menu, setMenu] = useState(false)  // the drawer on phones and tablets
   const route = useRoute()
 
   const load = useCallback(async () => {
@@ -84,6 +92,12 @@ export default function App() {
     window.addEventListener('spa:logout', onLogout)
     return () => window.removeEventListener('spa:logout', onLogout)
   }, [load])
+
+  // On a phone the open tab of a page may be out of sight in its row: bring it in.
+  useEffect(() => {
+    const timer = setTimeout(() => document.querySelector('main [aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), 150)
+    return () => clearTimeout(timer)
+  }, [route])
 
   if (!session) {
     if (loading) return <div className="p-8 text-sm text-slate-500">Đang tải…</div>
@@ -161,70 +175,113 @@ export default function App() {
     : route.page === 'payslips' && canPayslips ? 'payslips'
     : route.page === 'commission' && canCommission ? 'commission'
     : route.page === 'records' && canRecords ? 'records'
+    : route.page === 'dashboard' && canSeeDashboard(me) ? 'dashboard'
+    // A link to the telesales report opens a telesale's own results.
+    : (route.page === 'care' || (route.page === 'dashboard' && route.params.view === 'telesales')) && canSeeCare(me) ? 'care'
+    : route.page === 'marketing' && canSeeMarketing(me) ? 'marketing'
+    : route.page === 'assistant' && canUseAssistant(me) ? 'assistant'
     : route.page === 'inbox' && canInbox ? 'inbox'
       : route.page === 'calendar' || !canInbox ? 'calendar' : 'inbox'
 
   const chooseBranch = (id) => { localStorage.setItem('spa.branch', id); setBranchId(id) }
 
-  const tab = (key, label) => (
-    <a
-      href={`#/${key}`}
-      className={`rounded-lg px-3 py-1.5 text-sm font-medium ${page === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-    >
-      {label}
-    </a>
-  )
+  const tabs = [
+    canSeeDashboard(me) && ['dashboard', 'Điều hành'],
+    canInbox && ['inbox', 'Hộp thư'],
+    canCustomers && ['customers', 'Khách hàng'],
+    canCrm && ['crm', 'Khách 360'],
+    canSeeCare(me) && ['care', 'Chăm sóc'],
+    ['calendar', 'Lịch hẹn'],
+    canRecords && ['records', 'Hồ sơ'],
+    canMyWeek && ['my-week', me.employee_id ? 'Lịch của tôi' : 'Lịch nhân viên'],
+    canWork && ['work', 'Phân việc'],
+    canCashier && ['cashier', isCashier(me) || can(me, 'reports.accounting') ? 'Thu ngân' : 'Kế hoạch điều trị'],
+    canStock && ['stock', STOCK_ROLES.includes(me.role) ? 'Kho & chi' : 'Kho & labo'],
+    canRecalls && ['recalls', 'Tái khám'],
+    canInvoices && ['invoices', 'Hóa đơn'],
+    canAccounting && ['accounting', 'Kế toán'],
+    canProfit && ['profit', 'Lãi lỗ'],
+    canCalls && ['calls', 'Cuộc gọi'],
+    canSeeMarketing(me) && ['marketing', 'Marketing'],
+    canAttendance && ['attendance', 'Chấm công'],
+    canLeave && ['leave', 'Nghỉ phép'],
+    canReports && ['reports', 'Báo cáo'],
+    canCommission && ['commission', seesAllCommission(me) ? 'Công & hoa hồng' : 'Hoa hồng'],
+    canPayroll && ['payroll', 'Lương'],
+    canPayslips && ['payslips', 'Phiếu lương'],
+    canUseAssistant(me) && ['assistant', 'Trợ lý'],
+    canSettings && ['settings', 'Cấu hình'],
+  ].filter(Boolean)
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-4">
-        <div className="font-semibold text-slate-900" title="Thẩm mỹ viện - Nha khoa Quốc tế Danama">Danama · Quản lý</div>
-        <nav className="flex gap-1">
-          {canInbox && tab('inbox', 'Hộp thư')}
-          {canCustomers && tab('customers', 'Khách hàng')}
-          {canCrm && tab('crm', 'Khách 360')}
-          {tab('calendar', 'Lịch hẹn')}
-          {canRecords && tab('records', 'Hồ sơ')}
-          {canMyWeek && tab('my-week', me.employee_id ? 'Lịch của tôi' : 'Lịch nhân viên')}
-          {canWork && tab('work', 'Phân việc')}
-          {canCashier && tab('cashier', isCashier(me) || can(me, 'reports.accounting') ? 'Thu ngân' : 'Kế hoạch điều trị')}
-          {canStock && tab('stock', STOCK_ROLES.includes(me.role) ? 'Kho & chi' : 'Kho & labo')}
-          {canRecalls && tab('recalls', 'Tái khám')}
-          {canInvoices && tab('invoices', 'Hóa đơn')}
-          {canAccounting && tab('accounting', 'Kế toán')}
-          {canProfit && tab('profit', 'Lãi lỗ')}
-          {canCalls && tab('calls', 'Cuộc gọi')}
-          {canAttendance && tab('attendance', 'Chấm công')}
-          {canLeave && tab('leave', 'Nghỉ phép')}
-          {canReports && tab('reports', 'Báo cáo')}
-          {canCommission && tab('commission', seesAllCommission(me) ? 'Công & hoa hồng' : 'Hoa hồng')}
-          {canPayroll && tab('payroll', 'Lương')}
-          {canPayslips && tab('payslips', 'Phiếu lương')}
-          {canSettings && tab('settings', 'Cấu hình')}
-        </nav>
-        <div className="ml-auto flex items-center gap-3 text-sm">
-          {branches.length > 1 ? (
-            <select
-              className="rounded-lg border border-slate-300 px-2 py-1"
-              value={branch?.id}
-              onChange={(e) => chooseBranch(e.target.value)}
-              aria-label="Chi nhánh"
-            >
-              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          ) : (
-            <span className="text-slate-600">{branch?.name}</span>
-          )}
-          <WorkspaceLinks page={page} />
-          <NotificationBell />
-          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{ROLES[me.role] || me.role}</span>
-          <a href="#/account" className={`${page === 'account' ? 'text-indigo-700' : 'text-slate-500'} hover:text-slate-800`}
-             title={me.mfa_enabled ? 'Xác thực hai lớp: đang bật' : 'Xác thực hai lớp: chưa bật'}>
-            Tài khoản{!me.mfa_enabled && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500 align-middle" />}
-          </a>
-          <button type="button" onClick={logout} className="text-slate-500 hover:text-slate-800">Đăng xuất</button>
+      <header className="shrink-0 border-b border-slate-200 bg-white">
+        <div className="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
+          <button type="button" onClick={() => setMenu(true)} aria-label="Mở menu" aria-expanded={menu}
+                  className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <div className="hidden whitespace-nowrap font-semibold text-slate-900 sm:block" title="Thẩm mỹ viện - Nha khoa Quốc tế Danama">Danama · Quản lý</div>
+          <div className="truncate font-semibold text-slate-900 sm:hidden">{tabs.find(([key]) => key === page)?.[1] || 'Danama'}</div>
+          <div className="ml-auto flex min-w-0 items-center gap-2 text-sm sm:gap-3">
+            {branches.length > 1 ? (
+              <select
+                className="min-w-0 max-w-[8.5rem] truncate rounded-lg border border-slate-300 px-2 py-1 sm:max-w-none"
+                value={branch?.id}
+                onChange={(e) => chooseBranch(e.target.value)}
+                aria-label="Chi nhánh"
+              >
+                {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            ) : (
+              <span className="truncate text-slate-600">{branch?.name}</span>
+            )}
+            <WorkspaceLinks page={page} />
+            <NotificationBell />
+            <span className="hidden whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 md:inline">{ROLES[me.role] || me.role}</span>
+            <a href="#/account" className={`hidden whitespace-nowrap lg:inline ${page === 'account' ? 'text-indigo-700' : 'text-slate-500'} hover:text-slate-800`}
+               title={me.mfa_enabled ? 'Xác thực hai lớp: đang bật' : 'Xác thực hai lớp: chưa bật'}>
+              Tài khoản{!me.mfa_enabled && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500 align-middle" />}
+            </a>
+            <button type="button" onClick={logout} className="hidden whitespace-nowrap text-slate-500 hover:text-slate-800 lg:inline">Đăng xuất</button>
+          </div>
         </div>
+        <nav className="hidden flex-wrap gap-1 px-3 pb-2 lg:flex" aria-label="Chức năng">
+          {tabs.map(([key, label]) => (
+            <a key={key} href={`#/${key}`} aria-current={page === key ? 'page' : undefined}
+               className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium ${page === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+              {label}
+            </a>
+          ))}
+        </nav>
       </header>
+      {menu && (
+        <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onMouseDown={() => setMenu(false)}>
+          <nav className="flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-xl" aria-label="Chức năng" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <div>
+                <div className="font-semibold text-slate-900">Danama · Quản lý</div>
+                <div className="text-xs text-slate-500">{me.full_name} · {ROLES[me.role] || me.role}</div>
+              </div>
+              <button type="button" onClick={() => setMenu(false)} className="p-1 text-slate-400 hover:text-slate-600" aria-label="Đóng menu">✕</button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
+              {tabs.map(([key, label]) => (
+                <a key={key} href={`#/${key}`} onClick={() => setMenu(false)} aria-current={page === key ? 'page' : undefined}
+                   className={`block rounded-lg px-3 py-2.5 text-sm font-medium ${page === key ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
+                  {label}
+                </a>
+              ))}
+            </div>
+            <div className="flex justify-between border-t border-slate-200 px-4 py-3 text-sm">
+              <a href="#/account" onClick={() => setMenu(false)} className="text-slate-600">Tài khoản</a>
+              <button type="button" onClick={logout} className="text-slate-600">Đăng xuất</button>
+            </div>
+          </nav>
+        </div>
+      )}
       {error && <div className="p-3"><ErrorBanner error={error} onClose={() => setError(null)} /></div>}
       <main className="min-h-0 flex-1">
         {page === 'account' ? (
@@ -273,6 +330,14 @@ export default function App() {
           <CommissionPage key={branch.id} me={me} branch={branch} initialMonth={route.params.month} initialTab={route.params.tab} />
         ) : page === 'customers' ? (
           <CustomersPage me={me} branch={branch} branches={branches} selectedId={route.id} />
+        ) : page === 'dashboard' ? (
+          <DashboardPage me={me} branch={branch} branches={branches} params={route.params} />
+        ) : page === 'care' ? (
+          <CarePage key={branch.id} me={me} branch={branch} params={route.page === 'dashboard' ? { view: 'results' } : route.params} />
+        ) : page === 'marketing' ? (
+          <MarketingPage me={me} branch={branch} branches={branches} id={route.id || null} params={route.params} />
+        ) : page === 'assistant' ? (
+          <AssistantPage branch={branch} />
         ) : page === 'inbox' ? (
           <InboxPage me={me} branch={branch} selectedId={route.id} />
         ) : (
@@ -290,7 +355,7 @@ function WorkspaceLinks({ page }) {
   const link = (key, label, icon, badge) => (
     <a href={`#/${key}`} title={label}
        className={`relative flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 ${page === key ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`}>
-      <span aria-hidden="true">{icon}</span><span>{label}</span>
+      <span aria-hidden="true">{icon}</span><span className="hidden xl:inline">{label}</span>
       {badge > 0 && <span className="ml-0.5 rounded-full bg-rose-500 px-1.5 text-[11px] font-semibold leading-4 text-white">{badge > 99 ? '99+' : badge}</span>}
     </a>
   )

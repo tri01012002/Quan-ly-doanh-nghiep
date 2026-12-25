@@ -8,7 +8,12 @@ A backup is two files in BACKUP_DIR:
 * ``spa-<time>.json``: what was in it (migration version, row counts, SHA-256 of the encrypted file), so a
   restore can be checked against it. It holds no customer data;
 * ``drive/<organization>/<file id>.enc``: staff documents and chat files (DRIVE_DIR), each encrypted once with the
-  same key. Files never change after upload, so each backup only adds the new ones (``restore_drive`` puts them back).
+  same key. Files never change after upload, so each backup only adds the new ones (``restore_drive`` puts them back);
+* ``records/<organization>/<file id>.enc``: X-rays, photos and signed consents of the treatment records
+  (RECORD_FILES_DIR), kept the same way (``restore_drive(..., folder="records")``).
+
+Call recordings are left out on purpose: they are deleted after each call centre's retention period, and a copy here
+would outlive it.
 
 A restore check decrypts into a temporary place, never over the live database, and compares.
 """
@@ -140,6 +145,7 @@ def make_backup(*, url: str | None = None, out_dir: str | Path | None = None, ke
     _write_private(out / f"{PREFIX}{stamp}.json", json.dumps(manifest, indent=2).encode())
     second = copy_dir if copy_dir is not None else settings.BACKUP_COPY_DIR
     manifest["drive_files_added"] = backup_drive(out, fernet, second)
+    manifest["record_files_added"] = backup_drive(out, fernet, second, settings.RECORD_FILES_DIR, folder="records")
     if second:
         Path(second).mkdir(parents=True, exist_ok=True)
         for f in (name, f"{PREFIX}{stamp}.json"):
@@ -150,8 +156,8 @@ def make_backup(*, url: str | None = None, out_dir: str | Path | None = None, ke
 
 
 def backup_drive(out: Path, fernet: Fernet, second: str | Path | None = None,
-                 drive_dir: str | Path | None = None) -> int:
-    """Encrypt each document not yet backed up into ``out/drive`` (and the second place). Returns how many."""
+                 drive_dir: str | Path | None = None, *, folder: str = "drive") -> int:
+    """Encrypt each document not yet backed up into ``out/<folder>`` (and the second place). Returns how many."""
     source = Path(drive_dir or settings.DRIVE_DIR)
     if not source.is_dir():
         return 0
@@ -159,7 +165,7 @@ def backup_drive(out: Path, fernet: Fernet, second: str | Path | None = None,
     for path in source.glob("*/*"):
         if not path.is_file() or path.suffix == ".part":
             continue
-        rel = Path("drive") / path.parent.name / f"{path.name}.enc"
+        rel = Path(folder) / path.parent.name / f"{path.name}.enc"
         if (out / rel).exists():
             continue
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -171,11 +177,12 @@ def backup_drive(out: Path, fernet: Fernet, second: str | Path | None = None,
     return added
 
 
-def restore_drive(backup_dir: str | Path, target: str | Path, *, key: str | None = None) -> int:
-    """Decrypt the backed-up documents into ``target`` (an empty or missing folder, then point DRIVE_DIR at it)."""
+def restore_drive(backup_dir: str | Path, target: str | Path, *, key: str | None = None, folder: str = "drive") -> int:
+    """Decrypt the backed-up documents into ``target`` (an empty or missing folder, then point DRIVE_DIR at it;
+    ``folder="records"``: the files of treatment records, then RECORD_FILES_DIR)."""
     fernet, target = _fernet(key), Path(target)
     restored = 0
-    for path in (Path(backup_dir) / "drive").glob("*/*.enc"):
+    for path in (Path(backup_dir) / folder).glob("*/*.enc"):
         dest = target / path.parent.name / path.name[:-4]
         dest.parent.mkdir(parents=True, exist_ok=True)
         try:

@@ -6,9 +6,9 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Request, Response, status
 
-from spa.api.deps import ContextDep, SessionDep
+from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.schemas.api import EntryIn, FileRemoveIn, FollowUpIn, FollowUpUpdate, RecordIn, RecordUpdate
-from spa.services import records
+from spa.services import records, security
 
 router = APIRouter(tags=["records"])
 
@@ -43,9 +43,10 @@ def update_follow_up(follow_up_id: str, body: FollowUpUpdate, session: SessionDe
 
 
 @router.get("/records/files/{file_id}")
-def read_file(file_id: str, session: SessionDep, ctx: ContextDep) -> Response:
+def read_file(file_id: str, request: Request, session: SessionDep, ctx: ContextDep) -> Response:
     """The file itself, after the permission and branch checks: there is no other URL to it."""
     row, data = records.read_file(session, ctx, file_id)
+    security.record(session, ctx, "file", records.file_customer_id(session, row), label=f"Tệp {row.id[:8]}", ip=client_ip(request))
     return Response(content=data, media_type=row.content_type, headers={
         "Content-Disposition": f"inline; filename*=UTF-8''{quote(row.filename)}",
         "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
@@ -57,8 +58,10 @@ def remove_file(file_id: str, body: FileRemoveIn, session: SessionDep, ctx: Cont
 
 
 @router.get("/records/{record_id}")
-def get_record(record_id: str, session: SessionDep, ctx: ContextDep) -> dict:
-    return records.get_record(session, ctx, record_id)
+def get_record(record_id: str, request: Request, session: SessionDep, ctx: ContextDep) -> dict:
+    out = records.get_record(session, ctx, record_id)
+    security.record(session, ctx, "record", out["customer"]["id"], label=f"Hồ sơ {record_id[:8]}", ip=client_ip(request))
+    return out
 
 
 @router.patch("/records/{record_id}")

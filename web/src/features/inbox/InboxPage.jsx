@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api, errorText } from '../../lib/api.js'
 import { CHANNELS, conversationName, HANDOFF_REASONS } from '../../lib/labels.js'
 import { relative } from '../../lib/time.js'
-import { Badge, Empty, ErrorBanner, usePolling } from '../../components/ui.jsx'
+import { BackToList, Badge, Empty, ErrorBanner, usePolling } from '../../components/ui.jsx'
 import ConversationView from './ConversationView.jsx'
 
 const FILTERS = [
@@ -21,7 +21,7 @@ export default function InboxPage({ me, branch, selectedId }) {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-[360px] shrink-0 flex-col border-r border-slate-200 bg-white">
+      <aside className={`${selectedId ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-slate-200 bg-white md:w-[360px]`}>
         <div className="space-y-2 border-b border-slate-200 p-3">
           <div className="flex gap-1" role="tablist">
             {FILTERS.map((f) => (
@@ -80,9 +80,10 @@ export default function InboxPage({ me, branch, selectedId }) {
           ))}
         </ul>
       </aside>
-      <section className="min-w-0 flex-1">
+      <section className={`${selectedId ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col`}>
+        {selectedId && <BackToList href="#/inbox" className="md:hidden" />}
         {selectedId
-          ? <ConversationView key={selectedId} id={selectedId} me={me} branch={branch} onChanged={reload} />
+          ? <div className="min-h-0 flex-1"><ConversationView key={selectedId} id={selectedId} me={me} branch={branch} onChanged={reload} /></div>
           : <Empty>Chọn một hội thoại để xem.</Empty>}
       </section>
     </div>

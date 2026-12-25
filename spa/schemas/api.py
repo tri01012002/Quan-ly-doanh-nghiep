@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime
 
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 
 class _In(BaseModel):
@@ -105,6 +106,10 @@ class BranchUpdate(_In):
     address: str | None = Field(default=None, max_length=500)
     phone: str | None = Field(default=None, max_length=32)
     google_review_url: str | None = Field(default=None, max_length=500)
+    email: str | None = Field(default=None, max_length=254)
+    # {"0": [["08:00", "20:00"]], ...}: Monday is 0, no pair is closed. null: not entered.
+    opening_hours: dict[str, list[list[str]]] | None = None
+    company_id: str | None = None
     timezone: str | None = None
     business_models: list[str] | None = None
     is_active: bool | None = None
@@ -141,6 +146,14 @@ class BranchOut(_Out):
     google_review_url: str | None = None
     business_models: str = "dental,aesthetic,therapy"
     is_active: bool
+    email: str | None = None
+    opening_hours: dict[str, list[list[str]]] | None = None
+    company_id: str | None = None
+
+    @field_validator("opening_hours", mode="before")
+    @classmethod
+    def _hours(cls, value):
+        return json.loads(value) if isinstance(value, str) else value
 
 
 class StaffAccountIn(_In):
@@ -907,6 +920,8 @@ class ExpenseIn(_In):
     paid_on: date | None = None
     reference: str | None = Field(default=None, max_length=100)
     vat_vnd: int = Field(default=0, ge=0)
+    # A salary voucher for a month whose payroll expense is already recorded: say so on purpose.
+    confirm_duplicate: bool = False
 
 
 class RecurringIn(_In):

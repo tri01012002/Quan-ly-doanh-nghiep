@@ -113,7 +113,7 @@ function Stock({ me, branch }) {
           </table>
         </Card>
       ))}
-      <Movements branch={branch} tz={tz} />
+      {staff && <Movements branch={branch} tz={tz} />}
       {dialog?.type === 'material' && <MaterialDialog material={dialog.material} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.type === 'receive' && data && suppliers && (
         <GoodsReceiptDialog branch={branch} materials={data.materials} suppliers={suppliers} onClose={() => setDialog(null)} onSaved={done} />

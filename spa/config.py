@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     LOGIN_MAX_FAILURES_PER_IP: int = Field(default=20, ge=1, le=1000)
     LOGIN_LOCK_MINUTES: int = Field(default=15, ge=1, le=24 * 60)
     LOGIN_ATTEMPT_RETENTION_DAYS: int = Field(default=180, ge=7)
+    # Who opened which customer or record, and lists taken out: kept this long.
+    ACCESS_LOG_DAYS: int = Field(default=365, ge=30)
+    # The internal assistant answers from its own rules. True: Claude/OpenAI may also word the answer, seeing only the
+    # question (phone numbers and emails removed) and summary figures. Turn on only once the spa approved sending these out.
+    ASSISTANT_USE_AI: bool = False
     # Two-step login: required for these roles when enforced. None = enforced in production only.
     MFA_ENFORCE: bool | None = None
     MFA_REQUIRED_ROLES: list[str] = ["owner", "manager", "accountant", "chief_accountant"]

@@ -11,7 +11,7 @@ import History from '../commission/History.jsx'
 import { can } from '../../lib/labels.js'
 
 // Owner, managers and accountants of the whole company see it; owner and accountants run it (server checks the same).
-export const ACCOUNTING_ROLES = ['owner', 'manager', 'accountant']
+export const ACCOUNTING_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
 export const canSeeAccounting = (me) => ACCOUNTING_ROLES.includes(me.role) && (!me.branch_id || me.role === 'owner')
 
 const STATUS_BADGE = {
@@ -39,7 +39,7 @@ export default function AccountingPage({ me, branch, view, entryId }) {
       <div className="mx-auto max-w-6xl space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-lg font-semibold text-slate-900">Tích hợp kế toán</h1>
-          <nav className="flex rounded-lg border border-slate-200 bg-white p-0.5 text-sm" aria-label="Xem">
+          <nav className="flex max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-white p-0.5 text-sm" aria-label="Xem">
             {VIEWS.map(([key, label]) => (
               <a key={key} href={`#/accounting?view=${key}`} aria-current={current === key ? 'page' : undefined}
                  className={`whitespace-nowrap rounded-md px-3 py-1 ${current === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{label}</a>
@@ -300,7 +300,7 @@ function Ledger({ me, initial }) {
         </div>
         <ErrorBanner error={error} />
         {rows && (rows.length === 0 ? <p className="text-sm text-slate-500">Chưa có bút toán nào.</p> : (
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead className="bg-slate-50"><tr><Th>Mã bên kế toán</Th><Th>Loại</Th><Th>Chứng từ</Th><Th className="text-right">Số tiền</Th><Th>Bản</Th><Th>Cập nhật</Th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((r) => (
@@ -314,7 +314,7 @@ function Ledger({ me, initial }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ))}
       </Card>
       {initial && <TraceDialog me={me} remoteId={initial} onClose={() => { window.location.hash = '#/accounting?view=ledger' }} />}
@@ -430,7 +430,7 @@ function Mapping({ conn, onChanged }) {
       </div>
       <p className="text-xs text-slate-500">Trường bắt buộc mà để trống, hay sai định dạng, thì bản ghi bị giữ lại kèm lý do; dữ liệu gốc trong CRM không bị đổi.</p>
       <ErrorBanner error={error || previewError} />
-      <table className="w-full text-sm">
+      <div className="overflow-x-auto"><table className="w-full text-sm">
         <thead className="bg-slate-50"><tr><Th>Trường CRM</Th><Th>Trường bên kế toán</Th><Th>Bắt buộc</Th>{preview && <Th>Giá trị mẫu ({preview.source_ref})</Th>}<Th /></tr></thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((r, n) => {
@@ -451,7 +451,7 @@ function Mapping({ conn, onChanged }) {
             )
           })}
         </tbody>
-      </table>
+      </table></div>
       {conn.can_operate && (
         <div className="flex flex-wrap items-center gap-2">
           {free.length > 0 && (

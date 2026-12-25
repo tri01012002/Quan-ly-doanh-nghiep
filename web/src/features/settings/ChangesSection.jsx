@@ -40,6 +40,16 @@ const TYPES = {
   commission_payout: 'Thanh toán hoa hồng',
   commission_adjustment: 'Điều chỉnh hoa hồng',
   collaborator: 'Cộng tác viên',
+  company: 'Công ty',
+  discount_request: 'Duyệt giảm giá',
+  kpi_target: 'Chỉ tiêu KPI',
+  metric_approval: 'Duyệt cách tính chỉ số',
+  care_settings: 'Chăm sóc tự động',
+  assignment_rule: 'Quy tắc chia khách',
+  call_guide: 'Kịch bản cuộc gọi',
+  security_settings: 'Cảnh báo truy cập',
+  campaign: 'Chiến dịch',
+  landing_page: 'Trang đăng ký',
 }
 const ACTIONS = {
   create: { label: 'Thêm', badge: 'bg-emerald-50 text-emerald-700' },
@@ -78,15 +88,30 @@ const FIELDS = {
   service_group: 'Nhóm dịch vụ', staff_status: 'Áp dụng cho', base: 'Tính trên', tiers: 'Bậc thang', kind: 'Cách tính',
   rate_bp: 'Tỷ lệ (phần vạn)', effective_from: 'Hiệu lực từ',
   day_kind: 'Ngày công', staff: 'Người tham gia', referrer_employee_id: 'Nhân viên giới thiệu', collaborator_id: 'Mã CTV',
-  service_id: 'Dịch vụ', approved_at: 'Lúc duyệt', approval_note: 'Ghi chú duyệt', voided_at: 'Hủy lúc', void_reason: 'Lý do hủy',
+  service_id: 'Dịch vụ', approval_note: 'Ghi chú duyệt', voided_at: 'Hủy lúc', void_reason: 'Lý do hủy',
   paid_on: 'Ngày chi', month: 'Tháng', total_vnd: 'Tổng', charged_vnd: 'Thực thu',
+  company_id: 'Công ty', opening_hours: 'Giờ mở cửa', brand: 'Thương hiệu', website: 'Website',
+  gross_vnd: 'Giá trị dòng', discount_vnd: 'Giảm', metric: 'Chỉ số', target_value: 'Mục tiêu', approved_at: 'Lúc duyệt',
+  auto_assign: 'Tự chia khách', auto_tasks: 'Tự tạo nhiệm vụ', alerts: 'Báo quá hạn', reassign: 'Chuyển người khi quá hạn',
+  first_contact_minutes: 'Gọi khách mới trong (phút)', escalate_after_minutes: 'Báo quản lý sau (phút)', retry_hours: 'Gọi lại sau (giờ)',
+  max_attempts: 'Số lần gọi', no_reply_days: 'Nhắc báo giá sau (ngày)', after_visit_days: 'Hỏi thăm sau (ngày)', at_risk_days: 'Nguy cơ bỏ sót sau (ngày)',
+  scoring_json: 'Thang điểm', scoring_approved_at: 'Duyệt thang điểm lúc', priority: 'Thứ tự', interest_words: 'Từ khóa nhu cầu', user_ids: 'Giao cho',
+  stage: 'Giai đoạn', language: 'Ngôn ngữ', sort_order: 'Thứ tự hiện', alerts_enabled: 'Bật cảnh báo',
+  max_customers_per_hour: 'Số khách mở mỗi giờ', max_export_rows: 'Số dòng xuất tệp', max_failed_logins: 'Số lần đăng nhập sai',
+  work_start_hour: 'Giờ làm bắt đầu', work_end_hour: 'Giờ làm kết thúc',
+  objective: 'Mục tiêu', audience: 'Khách hướng tới', positioning: 'Định vị', message: 'Thông điệp', platforms: 'Kênh', end_day: 'Kết thúc',
+  budget_vnd: 'Ngân sách', resources: 'Nguồn lực', target_leads: 'Mục tiêu khách mới', target_bookings: 'Mục tiêu lịch hẹn',
+  target_revenue_vnd: 'Mục tiêu doanh thu', owner_user_id: 'Người phụ trách',
+  slug: 'Địa chỉ trang', intro: 'Lời giới thiệu', theme: 'Màu trang', is_published: 'Đang mở', service_ids: 'Dịch vụ trên trang',
+  show_prices: 'Hiện giá', show_team: 'Hiện đội ngũ', legal_text: 'Thông tin pháp lý', privacy_text: 'Thông báo về dữ liệu', button_label: 'Chữ trên nút',
+  thank_you: 'Lời cảm ơn',
 }
 // Internal links between records: not useful to read in the log.
 const HIDDEN = new Set(['employee_id', 'user_id', 'device_id', 'account_id', 'customer_id', 'plan_id', 'payment_id',
   'requested_by_user_id', 'decided_by_user_id', 'sent_by_user_id', 'created_by_user_id', 'doctor_employee_id', 'updated_by_user_id',
-  'deleted_by_user_id', 'snapshot_json'])
+  'deleted_by_user_id', 'approved_by_user_id', 'scoring_approved_by_user_id', 'item_id', 'campaign_id', 'definitions_hash', 'snapshot_json'])
 // Only the fact that these changed is logged, never the value.
-const SECRETS = new Set(['password', 'access_token', 'certificate_p12', 'certificate_password'])
+const SECRETS = new Set(['password', 'access_token', 'certificate_p12', 'certificate_password', 'scoring_json'])
 const STATUS = { planned: 'Đã xếp', cancelled: 'Đã hủy', active: 'Đang hoạt động', disabled: 'Đã khóa' }
 const PAGE = 50
 

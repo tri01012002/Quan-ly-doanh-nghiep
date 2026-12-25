@@ -1,0 +1,118 @@
+# Hướng dẫn sử dụng theo vai trò
+
+Phần mềm chạy trên trình duyệt, dùng được trên máy tính, máy tính bảng và điện thoại. Đã kiểm thử trên Chrome và Edge; Safari và Firefox chưa kiểm thử. Trên điện thoại, bấm nút ☰ ở góc trái để mở danh sách màn hình.
+
+Mỗi người chỉ thấy màn hình của vai trò mình. Chủ spa có thể đổi quyền ở **Cấu hình → Phân quyền**, nên màn hình thật có thể nhiều hoặc ít hơn danh sách dưới đây.
+
+## Việc chung cho mọi người
+
+- **Đăng nhập**: email và mật khẩu do chủ spa cấp. Sai 5 lần thì tài khoản khóa 15 phút.
+- **Bật xác thực hai lớp**: bấm **Tài khoản**, quét mã bằng ứng dụng tạo mã (Google Authenticator, Microsoft Authenticator…), cất các mã dự phòng. Khi chạy thật, chủ spa, quản lý và kế toán bắt buộc phải bật.
+- **Đổi mật khẩu, đăng xuất mọi thiết bị**: cũng ở **Tài khoản**. Mất điện thoại thì đăng xuất mọi thiết bị ngay.
+- **Chuông 🔔**: việc mới được giao, khách đặt lịch, yêu cầu chờ duyệt. Bấm vào dòng để mở đúng chỗ cần làm.
+- **Tin nhắn, Tài liệu**: trao đổi nội bộ và tệp dùng chung.
+- **Trợ lý**: gõ câu hỏi như "Doanh thu tháng này bao nhiêu?". Câu trả lời luôn ghi nguồn và chỉ dùng dữ liệu anh/chị được xem. Trợ lý không trả lời về lương người khác, thông tin riêng của khách và chuyên môn y khoa.
+
+## Chủ spa
+
+| Muốn | Vào |
+|---|---|
+| Xem tình hình chung, lọc theo ngày, công ty, cơ sở, nguồn, dịch vụ | **Điều hành → Tổng quan**. Bấm vào một con số để xem danh sách tạo ra nó |
+| So sánh cơ sở, nhân sự, nguồn khách, dịch vụ, telesale | **Điều hành**, các tab tiếp theo |
+| Duyệt chỉ tiêu KPI | **Điều hành → Chỉ tiêu KPI**. Chỉ tiêu do quản lý lập chỉ có hiệu lực sau khi duyệt |
+| Duyệt cách tính chỉ số | **Điều hành → Cách tính chỉ số**. Khi công thức trong phần mềm đổi, trang này báo phải duyệt lại |
+| Thêm công ty, thương hiệu, cơ sở, giờ mở cửa | **Cấu hình → Spa & chi nhánh** |
+| Đổi giá dịch vụ | **Cấu hình → Dịch vụ & bảng giá** (có lịch sử giá) |
+| Bật chia khách, tạo việc, cảnh báo tự động | **Cấu hình → Chăm sóc tự động**. Mọi mục mặc định tắt |
+| Duyệt thang điểm khách tiềm năng | Cùng trang trên, phần **Chấm điểm khách tiềm năng** |
+| Cấp tài khoản, khóa tài khoản, đổi vai trò | **Cấu hình → Tài khoản đăng nhập** |
+| Xem ai mở dữ liệu khách, xử lý cảnh báo | **Cấu hình → Truy cập dữ liệu** |
+| Xem ai đổi gì | **Cấu hình → Nhật ký thay đổi** |
+| Duyệt nội dung truyền thông, mở trang đăng ký | **Marketing** |
+
+Chủ spa không ghi chẩn đoán và không kiểm duyệt nội dung y khoa thay bác sĩ.
+
+## Quản lý
+
+- **Đầu ngày**: mở **Điều hành** xem khách chưa được chăm sóc, rồi mở **Chăm sóc → Quá hạn** để đôn đốc.
+- **Duyệt giảm giá**: **Thu ngân → Giảm giá**. Giá báo cho khách giữ nguyên tới khi duyệt; từ chối phải ghi lý do.
+- **Lập chỉ tiêu KPI**: **Điều hành → Chỉ tiêu KPI**, chọn tháng, cơ sở, bộ phận hoặc nhân viên, rồi gửi chủ spa duyệt.
+- **Quy tắc chia khách**: **Cấu hình → Chăm sóc tự động**. Quy tắc xét từ trên xuống, dùng quy tắc đầu tiên khớp.
+- **Kịch bản cuộc gọi**: **Cấu hình → Kịch bản cuộc gọi**. Nhân viên chỉ thấy kịch bản đã duyệt.
+- **Lịch, ca, chấm công, nghỉ phép**: **Lịch nhân viên**, **Chấm công**, **Nghỉ phép**.
+- **Gộp hồ sơ trùng, phục hồi hồ sơ đã xóa**: **Khách hàng**.
+
+## Lễ tân
+
+1. Khách mới: **Khách hàng → Thêm khách**, chọn đúng **Nguồn** vì báo cáo nguồn khách lấy từ đây.
+2. Đặt, đổi, hủy lịch: **Lịch hẹn**. Khách tới thì bấm **Khách đã đến**, làm xong bấm **Hoàn thành**.
+3. Tin nhắn từ web, Messenger, Zalo và bình luận fanpage: **Hộp thư** và **Marketing → Bình luận**.
+4. Báo giá: **Kế hoạch điều trị**. Muốn giảm giá, bấm **Giảm giá** ở dòng dịch vụ và ghi lý do.
+5. Việc phải gọi hôm nay: **Chăm sóc**. Gọi xong bấm **Ghi kết quả**; phần mềm tự tạo việc tiếp theo.
+
+## Telesale
+
+1. Mở **Chăm sóc**, làm từ **Quá hạn** rồi tới **Đến hạn hôm nay**.
+2. Trước khi gọi, mở **Kịch bản cuộc gọi** (hoặc **Xem kịch bản** trong hộp ghi kết quả), chọn ngôn ngữ và nhóm dịch vụ.
+3. Đọc thông báo ghi âm khi bắt đầu cuộc gọi.
+4. Bấm **Ghi kết quả**: đã nói chuyện, đã đặt lịch, không nghe máy, sai số, từ chối, yêu cầu ngừng liên hệ.
+   - *Không nghe máy*: phần mềm hẹn gọi lại, sau số lần tối đa thì dừng.
+   - *Yêu cầu ngừng liên hệ tiếp thị*: khách bị loại khỏi mọi danh sách gọi. Không gọi lại, kể cả bằng số khác.
+5. Xem kết quả của mình: **Chăm sóc → Kết quả của tôi**.
+
+## Kỹ thuật viên
+
+- **Lịch của tôi**: ca làm và khách trong ngày.
+- **Hồ sơ**: ghi buổi làm, thang đau, tình trạng da, ảnh trước và sau. Chỉ mở được hồ sơ khách mình đã hoặc sắp làm.
+- **Kho & labo**: xuất vật tư đã dùng.
+- **Hoa hồng**, **Phiếu lương**, **Nghỉ phép**: phần của mình.
+- Số điện thoại khách hiện dạng che.
+
+## Bác sĩ
+
+- **Hồ sơ**: chẩn đoán, chỉ định, chống chỉ định, phác đồ, sơ đồ răng, phim chụp, hẹn tái khám. Phải có đồng ý lưu thông tin sức khỏe của khách trước khi ghi.
+- **Kế hoạch điều trị**: lập phương án, dịch vụ, số buổi.
+- **Marketing**: kiểm duyệt nội dung y khoa. Nội dung y khoa không qua bác sĩ thì không gửi duyệt đăng được.
+
+## Phụ tá
+
+Xem **Lịch hẹn**, **Hồ sơ** của ca mình phụ, tải ảnh và tệp; xem **Hoa hồng**, **Phiếu lương**, **Nghỉ phép** của mình.
+
+## Marketing
+
+Quy trình đầy đủ: [QUY_TRINH_TRUYEN_THONG.md](QUY_TRINH_TRUYEN_THONG.md).
+
+1. **Chiến dịch**: lập kế hoạch, điền mục tiêu, khách hướng tới, thông điệp, kênh, ngân sách, chỉ tiêu; gửi duyệt.
+2. **Kho nội dung**: mỗi nội dung có mã, người phụ trách, hạn, các bước làm và lịch sử sửa.
+3. **Lịch đăng**: xem theo tháng.
+4. **Trang đăng ký**: soạn trang, gửi duyệt; đơn khách gửi tự vào danh sách khách hàng kèm nguồn và chiến dịch.
+5. **Điều hành**: kết quả theo nguồn khách. Marketing không xem số điện thoại khách.
+
+## Thu ngân
+
+1. **Thu ngân**: tìm khách, bấm **Thu tiền**, chọn hình thức, in phiếu thu.
+2. Cuối ngày: **Chốt két**, nhập tiền đếm được; lệch thì ghi lý do.
+3. Thu ngân không lập phiếu hoàn tiền và không sửa phiếu đã khóa sổ.
+
+## Kế toán
+
+- **Thu ngân**: thu tiền, công nợ, lập phiếu hoàn tiền chờ duyệt.
+- **Kho & chi**: phiếu chi, nhập hàng, chi phí định kỳ.
+- **Hóa đơn**: lập, xuất, điều chỉnh hóa đơn.
+- **Kế toán**: báo cáo, đối soát, xuất dữ liệu sang phần mềm kế toán.
+- **Công & hoa hồng**: kiểm bảng công, chốt bảng tổng hợp, ghi nhận đã trả.
+- **Khóa sổ**: sau khi khóa, tiền và hàng của các ngày đó không sửa được.
+
+## Kế toán trưởng
+
+Như kế toán, thêm: phê duyệt hoàn tiền, cấu hình chính sách hoa hồng, duyệt bảng hoa hồng, mở lại tháng đã chốt (bắt buộc ghi lý do, không mở khi đã trả tiền), xem **Nhật ký thay đổi**.
+
+## Gặp trục trặc
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| "Nhập sai quá nhiều lần" | Chờ đủ số phút trong thông báo, hoặc nhờ chủ spa mở khóa |
+| Không thấy màn hình cần dùng | Vai trò chưa có quyền; nhờ chủ spa cấp ở **Phân quyền** |
+| Không sửa được phiếu thu, chi | Ngày đó đã khóa sổ. Lập phiếu điều chỉnh ở ngày hiện tại |
+| Không thấy khách của cơ sở khác | Tài khoản chỉ thuộc một cơ sở. Đúng thiết kế |
+| Chăm sóc không tự tạo việc | Chủ spa chưa bật ở **Chăm sóc tự động**, hoặc tiến trình nền không chạy (xem [VAN_HANH.md](VAN_HANH.md)) |

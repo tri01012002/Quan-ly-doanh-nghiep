@@ -148,12 +148,34 @@ def notify(session: Session, booking: Booking, user_ids: set[str | None], kind: 
     _send(session, booking, user_ids, kind, f"{title_prefix}{what}", body, skip)
 
 
+def role_users(session: Session, organization_id: str, roles: tuple[str, ...], branch_id: str | None = None) -> set[str]:
+    """Active accounts with one of these roles, for all branches or this one."""
+    query = select(Membership.user_id).where(Membership.organization_id == organization_id,
+                                             Membership.status == "active", Membership.role.in_(roles))
+    if branch_id:
+        query = query.where(or_(Membership.branch_id.is_(None), Membership.branch_id == branch_id))
+    return set(session.execute(query).scalars())
+
+
+def send(session: Session, organization_id: str, user_ids: set[str | None], kind: str, title: str, body: str | None = None,
+         *, link: str | None = None, skip: str | None = None) -> int:
+    """A notification that is not about a booking (care tasks, approvals, content, security). ``link`` is the
+    screen a click opens. The caller commits."""
+    count = 0
+    for user_id in user_ids:
+        if user_id and user_id != skip:
+            session.add(StaffNotification(organization_id=organization_id, user_id=user_id, kind=kind,
+                                          title=title[:200], body=body, link=link))
+            count += 1
+    return count
+
+
 # --------------------------------------------------------------------------- the bell
 
 
 def _out(n: StaffNotification, days: dict[str, str]) -> dict:
     return {"id": n.id, "kind": n.kind, "title": n.title, "body": n.body, "booking_id": n.booking_id,
-            "booking_day": days.get(n.booking_id), "created_at": n.created_at, "read_at": n.read_at}
+            "booking_day": days.get(n.booking_id), "link": n.link, "created_at": n.created_at, "read_at": n.read_at}
 
 
 def list_mine(session: Session, ctx: TenantContext, *, limit: int = 30) -> dict:

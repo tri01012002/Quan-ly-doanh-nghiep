@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
 
-from spa.api.deps import ContextDep, SessionDep
+from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.schemas.api import (
     CollaboratorIn,
     ReferrerIn,
@@ -18,7 +18,7 @@ from spa.schemas.api import (
     MergeRequestIn,
     ReasonIn,
 )
-from spa.services import customer_lifecycle, customers
+from spa.services import customer_lifecycle, customers, security
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -48,12 +48,13 @@ def summary(session: SessionDep, ctx: ContextDep, q: str | None = None, tier: st
 
 
 @router.get("/export")
-def export(session: SessionDep, ctx: ContextDep, q: str | None = None, lead_status: str | None = None,
+def export(request: Request, session: SessionDep, ctx: ContextDep, q: str | None = None, lead_status: str | None = None,
            tier: str | None = None, source: str | None = None, assigned: str | None = None,
            branch_id: str | None = None, follow_up_due: bool = False) -> Response:
     """CSV of the customer list (needs the export permission; same scope and masking as the screen)."""
     body = customers.export_csv(session, ctx, q=q,
                                 **_filters(lead_status, tier, source, assigned, branch_id, follow_up_due))
+    security.record(session, ctx, "export", label="Danh sách khách hàng", rows=max(0, body.count("\n") - 1), ip=client_ip(request))
     return Response(content=body.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="khach-hang.csv"'})
 
@@ -106,8 +107,9 @@ def hidden(session: SessionDep, ctx: ContextDep) -> list[dict]:
 
 
 @router.get("/{customer_id}", response_model=CustomerOut)
-def get_customer(customer_id: str, session: SessionDep, ctx: ContextDep):
+def get_customer(customer_id: str, request: Request, session: SessionDep, ctx: ContextDep):
     customer = customers.get_visible_customer(session, ctx, customer_id)
+    security.record(session, ctx, "customer", customer_id, ip=client_ip(request))
     return customers.to_out(session, ctx, [customer])[0]
 
 

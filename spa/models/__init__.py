@@ -22,6 +22,28 @@ from spa.models.commission import (
     CommissionPeriod,
     CommissionRule,
 )
+from spa.models.care import AssignmentRule, CallGuide, CareSetting, CareTask
+from spa.models.governance import (
+    AssistantQuery,
+    Company,
+    DataAccessLog,
+    DiscountRequest,
+    KpiTarget,
+    MetricApproval,
+    SecurityAlert,
+    SecuritySetting,
+)
+from spa.models.marketing import (
+    ContentEvent,
+    ContentItem,
+    ContentMetric,
+    ContentStep,
+    LandingPage,
+    LandingVisit,
+    LeadSubmission,
+    MarketingCampaign,
+    PageComment,
+)
 from spa.models.catalog import Resource, Service, ServiceResourceRequirement
 from spa.models.crm import Customer, CustomerActivity, CustomerMergeRequest, CustomerNote, RecordFile, ServiceRecord
 from spa.models.customer_app import CustomerAppAccount, CustomerAppSetting, CustomerOtp
@@ -69,6 +91,27 @@ from spa.models.org import Branch, Membership, Organization, PeriodLockEvent, Ro
 from spa.models.records import BusinessModelConfig, CareRecord, RecordFollowUp, ServiceRecordEntry, ServiceRecordFile
 
 __all__ = [
+    "AssignmentRule",
+    "AssistantQuery",
+    "CallGuide",
+    "CareSetting",
+    "CareTask",
+    "Company",
+    "ContentEvent",
+    "ContentItem",
+    "ContentMetric",
+    "ContentStep",
+    "DataAccessLog",
+    "DiscountRequest",
+    "KpiTarget",
+    "LandingPage",
+    "LandingVisit",
+    "LeadSubmission",
+    "MarketingCampaign",
+    "MetricApproval",
+    "PageComment",
+    "SecurityAlert",
+    "SecuritySetting",
     "AccountingConnection",
     "InvoiceSendAttempt",
     "LedgerRecord",

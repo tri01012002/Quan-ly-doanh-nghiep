@@ -19,8 +19,9 @@ _MAX_KEYS = 10_000
 
 
 class MissCounter:
-    def __init__(self, name: str):
+    def __init__(self, name: str, limit: int | None = None):
         self.name = name
+        self.limit = limit  # None: PUBLIC_LOOKUP_MAX_MISSES_PER_10_MIN
         self._misses: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
 
@@ -34,7 +35,7 @@ class MissCounter:
         """Raise 429 when this address has missed too often."""
         key = key or "unknown"
         with self._lock:
-            if len(self._trim(key, time.monotonic())) >= settings.PUBLIC_LOOKUP_MAX_MISSES_PER_10_MIN:
+            if len(self._trim(key, time.monotonic())) >= (self.limit or settings.PUBLIC_LOOKUP_MAX_MISSES_PER_10_MIN):
                 raise TooManyRequests("Too many wrong codes, please wait a few minutes", code="too_many_attempts")
 
     def miss(self, key: str | None) -> None:
@@ -53,3 +54,6 @@ class MissCounter:
 
 invoice_lookup = MissCounter("invoice_lookup")
 feedback_lookup = MissCounter("feedback_lookup")
+landing_lookup = MissCounter("landing_lookup")
+# Forms sent from landing pages: each one counts (a family or an office behind one address still gets through).
+landing_forms = MissCounter("landing_forms", limit=8)

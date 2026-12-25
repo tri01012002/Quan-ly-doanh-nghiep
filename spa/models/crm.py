@@ -72,6 +72,8 @@ class Customer(Base):
     last_contacted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # Consent to keep health information (service records), given at the clinic; the app has its own.
     health_consent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # The marketing campaign that brought them (first one only). No database foreign key, see branches.company_id.
+    campaign_id: Mapped[str | None] = mapped_column(String(36))
 
     __table_args__ = (
         UniqueConstraint("organization_id", "phone", name="uq_customers_org_phone"),

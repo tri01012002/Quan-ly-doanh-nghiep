@@ -75,6 +75,18 @@ PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                            ("chief_accountant",)),
     "collaborators.manage": ("Quản lý cộng tác viên: thêm, sửa, khóa CTV và mã giới thiệu", "Khách hàng",
                              ("manager", "accountant", "chief_accountant")),
+    # Hợp đồng Điều 2.9, 5, 9, 10: chỉ tiêu KPI, chăm sóc khách, nội dung truyền thông, trợ lý nội bộ.
+    "kpi.propose": ("Lập chỉ tiêu KPI theo tháng (chủ spa duyệt mới có hiệu lực)", "Báo cáo", ("manager",)),
+    "care.view_all": ("Xem nhiệm vụ chăm sóc và hiệu quả telesales của mọi người (không có: chỉ thấy của mình)",
+                      "Khách hàng", ("manager",)),
+    "marketing.manage": ("Lập kế hoạch truyền thông, soạn nội dung, trang đăng ký, nhập kết quả, xử lý bình luận",
+                         "Truyền thông", ("manager", "marketing")),
+    "marketing.approve": ("Phê duyệt kế hoạch truyền thông và nội dung trước khi xuất bản", "Truyền thông", ("manager",)),
+    "marketing.review": ("Kiểm duyệt chuyên môn nội dung y khoa (Điều 9.4)", "Truyền thông", ("doctor",)),
+    "assistant.use": ("Hỏi trợ lý AI nội bộ (chỉ trả lời trong phạm vi dữ liệu được xem)", "Báo cáo",
+                      ("manager", "receptionist", "telesale", "technician", "doctor", "marketing", "accountant",
+                       "assistant", "cashier", "chief_accountant")),
+    "security.view": ("Xem nhật ký truy cập dữ liệu khách và cảnh báo bảo mật", "Bảo mật", ()),
     "records.view": ("Xem hồ sơ dịch vụ / điều trị và lịch tái khám", "Hồ sơ dịch vụ",
                      ("manager", "receptionist", "technician", "doctor", "assistant")),
     "records.edit": ("Mở hồ sơ, ghi buổi làm, ghi chú, chuyển người phụ trách, hẹn tái khám", "Hồ sơ dịch vụ",
@@ -86,7 +98,8 @@ PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
 }
 # Professional decisions are not the owner's by right: an owner who is not a doctor does not sign a diagnosis.
 # The owner has it only when their account is linked to an employee in the doctors' department.
-NOT_IMPLICIT_FOR_OWNER = {"records.clinical"}
+# The same goes for checking medical content before it is published.
+NOT_IMPLICIT_FOR_OWNER = {"records.clinical", "marketing.review"}
 # "Không" in the Excel matrix: the owner cannot grant these to that role either.
 NEVER: dict[str, tuple[str, ...]] = {
     "refunds.request": ("cashier", "manager", "receptionist"),
@@ -98,6 +111,9 @@ NEVER: dict[str, tuple[str, ...]] = {
     "commissions.approve": ("cashier", "receptionist"),
     "commissions.adjust": ("cashier", "receptionist"),
     "commissions.reopen": ("cashier", "receptionist"),
+    # Medical content is checked by someone with the professional qualification.
+    "marketing.review": ("manager", "receptionist", "telesale", "technician", "marketing", "accountant", "assistant",
+                         "cashier", "chief_accountant"),
 }
 # What spas that existed before these permissions could already do: the migration (0031) stores these as
 # overrides for them, so nobody loses a daily task on upgrade. New spas start from the Excel defaults.

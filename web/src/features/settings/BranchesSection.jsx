@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { api } from '../../lib/api.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, SectionHeader, StatusBadge, Td, Th, useAction, useLoad } from './common.jsx'
+import CompaniesCard from './CompaniesCard.jsx'
+import { hoursText, OpeningHours } from './OpeningHours.jsx'
 
 const TIMEZONES = [
   ['Asia/Ho_Chi_Minh', 'Việt Nam (GMT+7)'],
@@ -50,18 +52,21 @@ function SpaNameCard({ isOwner }) {
   )
 }
 
-function BranchDialog({ branch, isOwner, onClose, onSaved }) {
+function BranchDialog({ branch, companies, isOwner, onClose, onSaved }) {
   const creating = !branch
   const [form, setForm] = useState({
     name: branch?.name || '', address: branch?.address || '', phone: branch?.phone || '',
     google_review_url: branch?.google_review_url || '',
-    timezone: branch?.timezone || 'Asia/Ho_Chi_Minh',
+    timezone: branch?.timezone || 'Asia/Ho_Chi_Minh', email: branch?.email || '', company_id: branch?.company_id || '',
   })
+  const [hours, setHours] = useState(branch?.opening_hours || null)
   const { busy, error, setError, run } = useAction()
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   const save = () => run(async () => {
-    const body = { name: form.name.trim(), address: form.address.trim() || null, phone: form.phone.trim() || null }
+    const body = { name: form.name.trim(), address: form.address.trim() || null, phone: form.phone.trim() || null,
+      email: form.email.trim() || null, company_id: form.company_id || null }
+    if (JSON.stringify(hours) !== JSON.stringify(branch?.opening_hours || null)) body.opening_hours = hours
     if (isOwner && (creating || form.timezone !== branch.timezone)) body.timezone = form.timezone
     if (!creating) body.google_review_url = form.google_review_url.trim() || null
     const saved = creating
@@ -71,7 +76,7 @@ function BranchDialog({ branch, isOwner, onClose, onSaved }) {
   })
 
   return (
-    <Modal
+    <Modal wide
       title={creating ? 'Thêm chi nhánh' : `Sửa chi nhánh · ${branch.name}`}
       onClose={onClose}
       footer={<>
@@ -89,6 +94,22 @@ function BranchDialog({ branch, isOwner, onClose, onSaved }) {
       <Field label="Hotline" hint="Số cố định, di động hoặc 1900 đều được. AI đưa số này khi khách muốn gọi.">
         <input className={inputClass} value={form.phone} onChange={set('phone')} maxLength={32} placeholder="VD: 028 3822 1234" />
       </Field>
+      <Field label="Email liên hệ">
+        <input className={inputClass} type="email" value={form.email} onChange={set('email')} maxLength={254} />
+      </Field>
+      {companies?.length > 0 && (
+        <Field label="Thuộc công ty">
+          <select className={inputClass} value={form.company_id} onChange={set('company_id')}>
+            <option value="">Chưa gắn công ty</option>
+            {companies.map((c) => <option key={c.id} value={c.id}>{c.brand ? `${c.brand} (${c.name})` : c.name}</option>)}
+          </select>
+        </Field>
+      )}
+      <div>
+        <div className="mb-1 text-sm font-medium text-slate-700">Giờ mở cửa</div>
+        <OpeningHours value={hours} onChange={setHours} />
+        <p className="mt-1 text-xs text-slate-500">Dùng để trả lời khách và hiện trên trang đăng ký. Lịch hẹn vẫn tính theo ca làm.</p>
+      </div>
       {!creating && (
         <Field label="Link đánh giá Google" hint="Mời mọi khách đã chấm điểm sau lượt ghé (dù chấm cao hay thấp: Google cấm chỉ mời khách hài lòng). Lấy ở Google Business Profile → Xin đánh giá.">
           <input className={inputClass} value={form.google_review_url} onChange={set('google_review_url')} maxLength={500}
@@ -113,11 +134,12 @@ function BranchDialog({ branch, isOwner, onClose, onSaved }) {
 export default function BranchesSection({ me, onBranchesChanged }) {
   const isOwner = me.role === 'owner'
   const [branches, error, reload] = useLoad(() => api('/branches', { params: { include_inactive: true } }), [])
+  const [companies, companiesError, reloadCompanies] = useLoad(() => api('/companies'), [])
   const [editing, setEditing] = useState(null) // branch, or 'new'
   const { busy, error: actionError, setError, run } = useAction()
 
   const changed = async () => {
-    await reload()
+    await Promise.all([reload(), reloadCompanies()])
     onBranchesChanged?.()
   }
   const setActive = (branch, active) => run(async () => {
@@ -135,10 +157,10 @@ export default function BranchesSection({ me, onBranchesChanged }) {
         {isOwner && <Button variant="primary" onClick={() => setEditing('new')}>+ Thêm chi nhánh</Button>}
       </SectionHeader>
       <SpaNameCard isOwner={isOwner} />
-      <ErrorBanner error={error || actionError} onClose={actionError ? () => setError(null) : undefined} />
+      <ErrorBanner error={error || companiesError || actionError} onClose={actionError ? () => setError(null) : undefined} />
       {!branches && <div className="text-sm text-slate-500">Đang tải…</div>}
       {branches && (
-        <Card className="overflow-hidden">
+        <Card className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr><Th>Chi nhánh</Th><Th>Địa chỉ & hotline</Th><Th>Trạng thái</Th><Th className="text-right">Thao tác</Th></tr>
@@ -152,7 +174,8 @@ export default function BranchesSection({ me, onBranchesChanged }) {
                   </Td>
                   <Td>
                     <div>{b.address || <span className="text-amber-700">Chưa có địa chỉ</span>}</div>
-                    <div className="text-xs text-slate-500">{b.phone ? `Hotline ${b.phone}` : 'Chưa có hotline'}</div>
+                    <div className="text-xs text-slate-500">{b.phone ? `Hotline ${b.phone}` : 'Chưa có hotline'}{b.email && ` · ${b.email}`}</div>
+                    <div className="text-xs text-slate-500">{hoursText(b.opening_hours) || 'Chưa khai báo giờ mở cửa'}</div>
                   </Td>
                   <Td className="whitespace-nowrap"><StatusBadge active={b.is_active} on="Đang hoạt động" off="Đã tắt" /></Td>
                   <Td className="whitespace-nowrap text-right">
@@ -173,8 +196,10 @@ export default function BranchesSection({ me, onBranchesChanged }) {
         Tắt chi nhánh khi tạm đóng cửa hoặc chuyển đi. Cần hủy hoặc chuyển hết lịch hẹn sắp tới và tắt các kênh chat gắn với chi nhánh trước.
         Lịch sử lịch hẹn, chấm công và báo cáo vẫn được giữ.
       </p>
+      <CompaniesCard companies={companies} isOwner={isOwner} onChanged={changed} />
       {editing && (
         <BranchDialog
+          companies={companies}
           branch={editing === 'new' ? null : editing}
           isOwner={isOwner}
           onClose={() => setEditing(null)}

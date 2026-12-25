@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, errorText, getToken } from '../../lib/api.js'
 import { can, CUSTOMER_SOURCES, LEAD_STATUS, sourceLabel, TIERS } from '../../lib/labels.js'
 import { relative } from '../../lib/time.js'
-import { Badge, Button, Empty, ErrorBanner } from '../../components/ui.jsx'
+import { BackToList, Badge, Button, Empty, ErrorBanner } from '../../components/ui.jsx'
 const navigate = (hash) => { window.location.hash = hash }
 import CustomerDetail from './CustomerDetail.jsx'
 import NewCustomerDialog from './NewCustomerDialog.jsx'
@@ -82,7 +82,7 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
 
   return (
     <div className="flex h-full">
-      <section className="flex w-[30rem] shrink-0 flex-col border-r border-slate-200 bg-white">
+      <section className={`${selectedId ? 'hidden lg:flex' : 'flex'} w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-[30rem]`}>
         <div className="space-y-2 border-b border-slate-200 p-3">
           <div className="flex items-center gap-2">
             <input
@@ -164,7 +164,8 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
           ))}
         </ul>
       </section>
-      <section className="min-h-0 flex-1 overflow-y-auto bg-slate-50">
+      <section className={`${selectedId ? '' : 'hidden lg:block'} min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-50`}>
+        {selectedId && <BackToList href="#/customers" />}
         {selectedId ? (
           <CustomerDetail
             key={selectedId}

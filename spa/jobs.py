@@ -4,7 +4,8 @@
     python -m spa.jobs --once     # one pass (cron / scheduled task)
 
 Each pass: expire stale holds, answer conversations left unanswered, queue
-booking reminders, follow-up (tái khám) reminders, feedback requests after visits and recall messages, make the evening report once its time has come, fetch / transcribe / score
+booking reminders, follow-up (tái khám) reminders, feedback requests after visits and recall messages, give new
+customers to staff, make care tasks and raise the late ones, watch for many failed logins, make the evening report once its time has come, fetch / transcribe / score
 call recordings, deliver the outbox. Every step is idempotent.
 """
 
@@ -21,7 +22,8 @@ from spa import models  # noqa: F401  (registers tables)
 from spa.ai import runner
 from spa.db import SessionLocal
 from spa.models import Branch
-from spa.services import accounting, customer_app, bookings, notifications, calls, daily_report, feedback, outbox, recalls, records, reminders, signin, workspace
+from spa.services import (accounting, bookings, calls, care, customer_app, daily_report, feedback, notifications, outbox, recalls,
+                          records, reminders, security, signin, workspace)
 
 logger = logging.getLogger("spa.jobs")
 
@@ -37,6 +39,7 @@ def _prune_hourly(session: Session) -> None:
         customer_app.prune_codes(session)
         notifications.prune(session)
         workspace.purge(session)
+        security.prune(session)
         _last_prune = time.monotonic()
 
 
@@ -49,12 +52,14 @@ def run_once(session: Session, senders: dict | None = None, llm=None) -> dict:
     asked = feedback.enqueue_requests(session)
     follow_ups = records.enqueue_follow_up_reminders(session)
     recalled = recalls.enqueue_due(session)
+    cared = care.run(session)
+    login_alerts = security.check_logins(session)
     synced = accounting.run_due(session)
     reports_made = daily_report.run_due(session, llm)
     call_work = calls.process_due(session, llm=llm if llm is not None else runner.get_llm())
     delivered = outbox.dispatch_due(session, senders if senders is not None else outbox.default_senders())
     _prune_hourly(session)
-    return {"conversations_answered": answered, "reminders": queued, "feedback": asked, "follow_ups": follow_ups, "recalls": recalled, "accounting_synced": synced, "daily_reports": reports_made,
+    return {"conversations_answered": answered, "reminders": queued, "feedback": asked, "follow_ups": follow_ups, "recalls": recalled, "care": cared, "login_alerts": login_alerts, "accounting_synced": synced, "daily_reports": reports_made,
             "calls": call_work,
             "outbox": delivered}
 
