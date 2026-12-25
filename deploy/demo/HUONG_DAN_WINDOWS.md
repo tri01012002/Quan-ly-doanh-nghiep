@@ -10,7 +10,7 @@ Bản này chỉ có **dữ liệu giả**. Không nhập thông tin khách th�
    chọn mặc định, khởi động lại máy khi được hỏi. Miễn phí cho công ty dưới 250 người và doanh thu dưới 10 triệu USD/năm.
 3. Mở Docker Desktop → Settings → General → bật **Start Docker Desktop when you sign in**.
 4. Lấy mã nguồn về `C:\danama`, một trong hai cách:
-   - Git (https://git-scm.com): `git clone -b hoa-don-tu-dong-chatbot-van-hanh https://github.com/tri01012002/Quan-ly-doanh-nghiep.git C:\danama`.
+   - Git (https://git-scm.com): `git clone https://github.com/tri01012002/Quan-ly-doanh-nghiep.git C:\danama`.
      Lấy bản mới về sau: `git pull` trong `C:\danama`, rồi chạy lại `demo.ps1`.
    - Hoặc giải nén `demo-crm-windows.zip` vào `C:\danama`.
 
