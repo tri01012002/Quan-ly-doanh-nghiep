@@ -222,7 +222,7 @@ def _customer(session: Session, ctx: TenantContext, customer_id: str) -> Custome
 
 def _may_edit(session: Session, ctx: TenantContext) -> None:
     if not permissions.has(session, ctx, "payments.collect"):
-        ctx.require(*invoices.ISSUERS)
+        permissions.require(session, ctx, "invoices.edit")
 
 
 PROFILE = ("buyer_name", "buyer_company", "buyer_tax_code", "buyer_address", "buyer_email", "auto_invoice")

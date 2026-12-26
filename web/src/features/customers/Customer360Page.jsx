@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { api, apiBlob, fileSize } from '../../lib/api.js'
 import { addDays, fmtDateTime, fromLocalInput, relative, todayIn, toLocalInput, vnd, zonedIso } from '../../lib/time.js'
-import { BOOKING_STATUS, can, CHANNELS, CUSTOMER_SOURCES, ROLES, sourceLabel } from '../../lib/labels.js'
+import { canAny, BOOKING_STATUS, can, CHANNELS, CUSTOMER_SOURCES, ROLES, sourceLabel } from '../../lib/labels.js'
 import { Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
@@ -12,8 +12,6 @@ import { ChartEditor, ChartView, CustomerCharts } from './Charts.jsx'
 import { HandedOver, ScopeNote } from './scope.jsx'
 
 /** Who has the "Khách hàng" tab. Technicians open a customer they served from the calendar (limited view). */
-export const CRM_ROLES = ['owner', 'manager', 'receptionist', 'telesale', 'marketing', 'doctor']
-const CREATORS = ['owner', 'manager', 'receptionist', 'telesale']
 
 export const STAGES = {
   new: { label: 'Mới', className: 'bg-sky-100 text-sky-800' },
@@ -85,7 +83,7 @@ function CustomerList({ me, branch, view }) {
             <a href="#/crm" className={`rounded-md px-3 py-1 text-sm ${view === 'list' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>Danh sách</a>
             <a href="#/crm?view=sources" className={`rounded-md px-3 py-1 text-sm ${view === 'sources' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>Hiệu quả theo nguồn</a>
           </div>
-          {CREATORS.includes(me.role) && <Button variant="primary" onClick={() => setAdding(true)}>+ Thêm khách</Button>}
+          {can(me, 'customers.add') && <Button variant="primary" onClick={() => setAdding(true)}>+ Thêm khách</Button>}
         </div>
 
         {view === 'sources' ? <SourcesReport branch={branch} /> : (
@@ -323,7 +321,7 @@ function CustomerProfile({ me, branch, customerId }) {
     <div className="h-full overflow-y-auto bg-slate-50">
       <div className="mx-auto max-w-7xl space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
-          {CRM_ROLES.includes(me.role) && <a href="#/crm" className="text-sm text-indigo-700 hover:underline">← Khách hàng</a>}
+          {can(me, 'crm.view') && <a href="#/crm" className="text-sm text-indigo-700 hover:underline">← Khách hàng</a>}
           <h1 className="text-xl font-semibold text-slate-900">{c.full_name}</h1>
           <StageBadge stage={c.stage} />
           <TempBadge row={c} />
@@ -331,7 +329,7 @@ function CustomerProfile({ me, branch, customerId }) {
           {c.has_app && <Badge className="bg-teal-100 text-teal-700">Dùng app</Badge>}
           <div className="ml-auto flex gap-2">
             <a href={`#/calendar`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Đặt lịch</a>
-            {['owner', 'manager', 'receptionist', 'accountant', 'chief_accountant', 'doctor'].includes(me.role) && c.full_view && (
+            {canAny(me, 'customer_services.view', 'payments.view') && c.full_view && (
               <a href={`#/cashier/${c.id}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Thu ngân / kế hoạch điều trị</a>
             )}
           </div>

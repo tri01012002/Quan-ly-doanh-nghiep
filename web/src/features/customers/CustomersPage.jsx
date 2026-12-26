@@ -101,7 +101,7 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
               onChange={(e) => set('q', e.target.value)}
               aria-label="Tìm khách"
             />
-            {can(me, 'customers.edit') && <Button variant="primary" className="whitespace-nowrap" onClick={() => setCreating(true)}>Thêm khách</Button>}
+            {can(me, 'customers.add') && <Button variant="primary" className="whitespace-nowrap" onClick={() => setCreating(true)}>Thêm khách</Button>}
             <Button className="whitespace-nowrap" onClick={() => setAdmin(true)} title="Hồ sơ trùng, đề nghị gộp, hồ sơ đã xóa">Gộp / Đã xóa</Button>
           </div>
           {notice && (

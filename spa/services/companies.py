@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import Branch, Company
-from spa.tenancy import EVERYONE, TenantContext
+from spa.services import permissions
+from spa.tenancy import TenantContext
 
 LIMITS = {"name": 200, "brand": 200, "tax_code": 20, "address": 500, "phone": 32, "email": 254, "website": 300}
 
@@ -34,15 +35,14 @@ def out(company: Company, branches: list[Branch]) -> dict:
 
 def list_all(session: Session, ctx: TenantContext) -> list[dict]:
     """Companies with their branches; an account limited to a branch sees only that branch's company."""
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "companies.view")
     branches = list(session.execute(select(Branch).where(Branch.organization_id == ctx.organization_id, Branch.deleted_at.is_(None))
                                     .order_by(Branch.name)).scalars())
-    if ctx.branch_id:
-        branches = [b for b in branches if b.id == ctx.branch_id]
+    branches = [b for b in branches if ctx.sees_branch(b.id)]
     rows = session.execute(select(Company).where(Company.organization_id == ctx.organization_id)
                            .order_by(Company.name)).scalars()
     result = [out(c, [b for b in branches if b.company_id == c.id]) for c in rows]
-    return [r for r in result if r["branches"]] if ctx.branch_id else result
+    return [r for r in result if r["branches"]] if ctx.branch_ids is not None else result
 
 
 def _clean(fields: dict) -> dict:
@@ -76,7 +76,7 @@ def _save(session: Session) -> None:
 
 
 def create(session: Session, ctx: TenantContext, **fields) -> dict:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "companies.add")
     company = Company(organization_id=ctx.organization_id, **_clean(fields))
     session.add(company)
     _save(session)
@@ -84,7 +84,7 @@ def create(session: Session, ctx: TenantContext, **fields) -> dict:
 
 
 def update(session: Session, ctx: TenantContext, company_id: str, **fields) -> dict:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "companies.edit")
     company = get(session, ctx, company_id)
     fields = _clean(fields)
     if fields.get("is_active") is False and session.execute(select(Branch.id).where(

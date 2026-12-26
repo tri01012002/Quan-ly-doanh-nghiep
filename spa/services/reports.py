@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.models import Booking, Customer, Employee, EmployeeSkill, Shift
-from spa.services import feedback
+from spa.services import feedback, permissions
 from spa.tenancy import TenantContext, load_branch
 
 # Bookings that actually take (or took) the employee's time.
@@ -37,7 +37,7 @@ def utilization(session: Session, ctx: TenantContext, *, branch_id: str, start_d
     (at least one service in their skill matrix) count: a receptionist's shift
     is not free treatment time.
     """
-    ctx.require(*REPORT_ROLES)
+    ctx = permissions.require(session, ctx, "reports.view")
     branch = load_branch(session, ctx, branch_id)
     tz = timeutil.zone(branch.timezone)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
@@ -134,7 +134,7 @@ def _spread_by_hour(buckets: dict, start: datetime, end: datetime, tz, field: st
 
 def kpi(session: Session, ctx: TenantContext, *, branch_id: str, start_day: date, end_day: date) -> dict:
     """Per-employee KPIs for a period (bookings by service date, sales by creation date)."""
-    ctx.require(*REPORT_ROLES)
+    ctx = permissions.require(session, ctx, "reports.view")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
     now = timeutil.now()
@@ -261,7 +261,7 @@ def ai_assistant(session: Session, ctx: TenantContext, *, branch_id: str, start_
     """How the chat assistant performs: volume, handoffs, response time, bookings and revenue it brought."""
     from spa.models import Conversation, Message
 
-    ctx.require(*REPORT_ROLES)
+    ctx = permissions.require(session, ctx, "reports.view")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
 

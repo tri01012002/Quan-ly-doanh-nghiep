@@ -1,8 +1,9 @@
+import { can } from '../../lib/labels.js'
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Toggle, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Toggle, useAction, useLoad } from './common.jsx'
 
 const KINDS = {
   messenger: { label: 'Facebook Messenger', idLabel: 'Page ID', tokenLabel: 'Page access token', chat: true,
@@ -51,7 +52,7 @@ const TEMPLATES = {
 }
 
 export default function ChannelsSection({ me, branch, branches }) {
-  const canEdit = canEditSettings(me)
+  const canEdit = can(me, 'channels.configure')
   const [accounts, error, reload] = useLoad(() => api('/channel-accounts'), [])
   const [editing, setEditing] = useState(null)
   const [creating, setCreating] = useState(false)

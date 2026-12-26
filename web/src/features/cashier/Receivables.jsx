@@ -15,7 +15,7 @@ export function Receivables({ me, branch, branches = [] }) {
   const today = todayIn(branch.timezone)
   const [start, setStart] = useState(`${today.slice(0, 8)}01`)
   const [end, setEnd] = useState(today)
-  const [scope, setScope] = useState(me.branch_id ? branch.id : '')
+  const [scope, setScope] = useState(me.all_branches ? '' : branch.id)
   const [showLines, setShowLines] = useState(false)
   const [downloadError, setDownloadError] = useState(null)
   const params = { start, end, ...(scope ? { branch_id: scope } : {}) }
@@ -42,7 +42,7 @@ export function Receivables({ me, branch, branches = [] }) {
       <div className="flex flex-wrap items-end gap-2 text-sm">
         <label>Từ ngày<input type="date" className={`${inputClass} mt-1`} value={start} max={end} onChange={(e) => setStart(e.target.value)} /></label>
         <label>Đến ngày<input type="date" className={`${inputClass} mt-1`} value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label>
-        {!me.branch_id && branches.length > 1 && (
+        {me.all_branches && branches.length > 1 && (
           <label>Cơ sở
             <select className={`${inputClass} mt-1`} value={scope} onChange={(e) => setScope(e.target.value)}>
               <option value="">Mọi cơ sở</option>

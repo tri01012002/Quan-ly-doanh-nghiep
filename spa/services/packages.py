@@ -20,7 +20,7 @@ from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Customer, Service, ServicePackage, ServicePackageItem, TreatmentPlan, TreatmentPlanItem
 from spa.models.package import MAX_SESSIONS
-from spa.services import audit
+from spa.services import audit, permissions
 from spa.tenancy import TenantContext, load_branch
 
 SELLERS = ("owner", "manager", "receptionist")
@@ -65,7 +65,7 @@ def _label(items: list[dict]) -> list[list]:
 
 
 def create_package(session: Session, ctx: TenantContext, *, items: list[dict], **fields) -> ServicePackage:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "packages.add")
     _check_items(session, ctx, items)
     package = ServicePackage(organization_id=ctx.organization_id, **fields)
     session.add(package)
@@ -86,7 +86,7 @@ def create_package(session: Session, ctx: TenantContext, *, items: list[dict], *
 def update_package(session: Session, ctx: TenantContext, package_id: str, *, items: list[dict] | None,
                    **fields) -> ServicePackage:
     """Changes apply to packages sold from now on: one already sold keeps what the customer bought."""
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "packages.edit")
     package = _package(session, ctx, package_id)
     for key, value in fields.items():
         setattr(package, key, value)
@@ -104,7 +104,7 @@ def update_package(session: Session, ctx: TenantContext, package_id: str, *, ite
 
 
 def list_packages(session: Session, ctx: TenantContext, *, include_inactive: bool = False) -> list[dict]:
-    ctx.require(*VIEWERS)
+    ctx = permissions.require(session, ctx, "packages.view")
     query = select(ServicePackage).where(ServicePackage.organization_id == ctx.organization_id)
     if not include_inactive:
         query = query.where(ServicePackage.is_active.is_(True))
@@ -156,7 +156,7 @@ def split_price(price: int, lines: list[tuple[str, int, int]]) -> dict[str, list
 def sell(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, package_id: str,
          price_vnd: int | None = None, note: str | None = None) -> TreatmentPlan:
     """Sell a package to a customer: a plan, already accepted, one line per session."""
-    ctx.require(*SELLERS)
+    ctx = permissions.require(session, ctx, "packages.sell")
     branch = load_branch(session, ctx, branch_id)
     customer = session.get(Customer, customer_id)
     if customer is None or customer.organization_id != ctx.organization_id:
@@ -169,7 +169,7 @@ def sell(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: s
         raise Conflict("The package has no services", code="package_empty")
     price = package.price_vnd if price_vnd is None else price_vnd
     if price < package.price_vnd and (package.price_vnd - price) * 100 > package.price_vnd * FREE_DISCOUNT_PCT \
-            and not ctx.is_manager:
+            and not permissions.has(session, ctx, "discounts.approve"):
         raise Forbidden("A larger discount needs the owner or a manager", code="discount_needs_manager",
                         details={"max_pct": FREE_DISCOUNT_PCT})
     services = {s.id: s for s in session.execute(
@@ -202,7 +202,7 @@ def sessions_left(session: Session, ctx: TenantContext, customer_id: str, *, ser
                   branch_timezone: str = "Asia/Ho_Chi_Minh") -> list[dict]:
     """Sessions the customer can still use, per accepted plan and service: packages first, then other
     plans, soonest expiry first. ``next_item_id`` is the line a booking of that service will use."""
-    ctx.require(*VIEWERS)
+    ctx = permissions.require(session, ctx, "packages.view")
     customer = session.get(Customer, customer_id)
     if customer is None or customer.organization_id != ctx.organization_id:
         raise NotFound("Customer not found")

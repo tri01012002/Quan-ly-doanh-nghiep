@@ -584,7 +584,7 @@ def _analyse(session: Session, branch: Branch, start_day: date, end_day: date) -
 
 
 def report(session: Session, ctx: TenantContext, branch_id: str, start_day: date, end_day: date) -> dict:
-    permissions.require(session, ctx, "reports.accounting")
+    ctx = permissions.require(session, ctx, "profit.view")
     _check_range(start_day, end_day)
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
@@ -599,7 +599,7 @@ def report(session: Session, ctx: TenantContext, branch_id: str, start_day: date
         s.update(service_ratings.get(s["service_id"], {"rating_avg": None, "ratings": 0}))
 
     util = reports.utilization(session, ctx, branch_id=branch.id, start_day=start_day, end_day=end_day) \
-        if ctx.has_role(*reports.REPORT_ROLES) else None
+        if permissions.has(session, ctx, "reports.view") else None
     util_by = {e["employee_id"]: e for e in (util or {}).get("employees", [])} if util else {}
     people_groups = _group(rows, "employee_id")
     employee_names = _names(session, Employee, set(people_groups) | set(util_by))
@@ -647,7 +647,7 @@ def report(session: Session, ctx: TenantContext, branch_id: str, start_day: date
 
 def trend(session: Session, ctx: TenantContext, branch_id: str, months: int = 6) -> list[dict]:
     """Month by month: revenue, gross and net profit (the current month so far)."""
-    permissions.require(session, ctx, "reports.accounting")
+    ctx = permissions.require(session, ctx, "profit.view")
     if not 1 <= months <= 24:
         raise InvalidRequest("1 to 24 months", code="invalid_profit_range")
     branch = load_branch(session, ctx, branch_id)

@@ -91,7 +91,7 @@ def test_who_sees_customers(world):
     hoa = world.ctx_for("technician", world.employees["Hoa"])
     mai = world.ctx_for("technician", world.employees["Mai"])
     accountant = world.ctx_for("accountant")
-    receptionist = world.ctx_for("receptionist", world.employees["Lan"])
+    receptionist = world.ctx_for("telesale", world.employees["Lan"])
 
     for ctx in (hoa, accountant):
         with pytest.raises(Forbidden):

@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
@@ -33,7 +34,7 @@ export default function DefinitionsView({ me, tz }) {
                   : 'Chủ spa đọc bảng dưới đây rồi duyệt. Khi công thức trong phần mềm đổi, trang này tự báo cần duyệt lại.'}
               </div>
             </div>
-            {me.role === 'owner' && !data.approved && <Button variant="primary" onClick={() => setAsking(true)}>Duyệt cách tính</Button>}
+            {can(me, 'metrics.approve') && !data.approved && <Button variant="primary" onClick={() => setAsking(true)}>Duyệt cách tính</Button>}
           </Card>
           <Card className="overflow-x-auto">
             <table className="w-full text-sm">

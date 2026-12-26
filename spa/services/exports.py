@@ -41,7 +41,7 @@ def _department(key) -> str:
 
 def dashboard_csv(session: Session, ctx: TenantContext, view: str, filters: dict) -> tuple[str, int, str]:
     """(text, number of rows, what it is). ``view``: overview, telesales or detail:<metric>."""
-    permissions.require(session, ctx, "reports.export")
+    ctx = permissions.require(session, ctx, "dashboard.export")
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     count = 0

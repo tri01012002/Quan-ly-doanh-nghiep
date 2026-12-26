@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
@@ -6,7 +7,6 @@ import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../comp
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
 
-export const RECALL_ROLES = ['owner', 'manager', 'receptionist', 'telesale']
 
 const VIEWS = [
   ['todo', 'Cần liên hệ'], ['scheduled', 'Đã có lịch'], ['no_consent', 'Chưa đồng ý nhận liên hệ'], ['stopped', 'Ngừng liên hệ'],
@@ -48,13 +48,13 @@ export default function RecallsPage({ me, branch }) {
       <div className="mx-auto max-w-6xl space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-lg font-semibold text-slate-900">Nhắc tái khám</h1>
-          {me.role === 'owner' && <a href="#/settings/recalls" className="text-sm text-indigo-700 hover:underline">Quy tắc nhắc →</a>}
+          {can(me, 'recalls.configure') && <a href="#/settings/recalls" className="text-sm text-indigo-700 hover:underline">Quy tắc nhắc →</a>}
         </div>
         <Results branch={branch} />
         {data && data.rules === 0 && (
           <Card className="p-4 text-sm text-slate-700">
             Chưa có quy tắc nhắc nào (ví dụ "khám định kỳ và lấy cao răng 6 tháng").{' '}
-            {me.role === 'owner' ? <a className="text-indigo-700 hover:underline" href="#/settings/recalls">Tạo ở Cấu hình → Nhắc tái khám</a> : 'Nhờ chủ phòng khám tạo ở Cấu hình.'}
+            {can(me, 'recalls.configure') ? <a className="text-indigo-700 hover:underline" href="#/settings/recalls">Tạo ở Cấu hình → Nhắc tái khám</a> : 'Nhờ chủ phòng khám tạo ở Cấu hình.'}
           </Card>
         )}
         {data && data.rules > 0 && !data.zns_ready && (

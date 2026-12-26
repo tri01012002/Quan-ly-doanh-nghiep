@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { BUSINESS_MODELS } from '../../lib/labels.js'
+import { can, BUSINESS_MODELS } from '../../lib/labels.js'
 import { vnd } from '../../lib/time.js'
 import { Badge, Button, ConfirmDialog, ErrorBanner, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, Td, Th, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, Td, Th, useAction, useLoad } from './common.jsx'
 
 const MODEL_KEYS = Object.keys(BUSINESS_MODELS)
 const MODEL_COLOR = { dental: 'border-t-emerald-600', aesthetic: 'border-t-pink-500', therapy: 'border-t-amber-700' }
@@ -14,7 +14,7 @@ const TYPES = { text: 'Đoạn văn', line: 'Một dòng', bool: 'Có / không',
 export default function BusinessModelsSection({ me, onBranchesChanged }) {
   const [days, setDays] = useState(30)
   const [view, error, reload] = useLoad(() => api('/business-models', { params: { days } }), [days])
-  const isOwner = canEditSettings(me)
+  const isOwner = can(me, 'business_models.configure')
   return (
     <>
       <SectionHeader

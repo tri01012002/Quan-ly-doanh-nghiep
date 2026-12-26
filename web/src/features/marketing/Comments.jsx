@@ -1,3 +1,4 @@
+import { canAny } from '../../lib/labels.js'
 import { useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
@@ -12,7 +13,7 @@ const STATUS = { new: ['Chưa trả lời', 'bg-amber-50 text-amber-800'], repli
 export default function Comments({ me, tz }) {
   const [state, setState] = useState('new')
   const [data, error, reload] = usePolling(() => api('/marketing/comments', { params: { state } }), 30000, [state])
-  const [people] = useLoad(() => (['owner', 'manager', 'receptionist', 'telesale', 'marketing'].includes(me.role) ? api('/crm/assignees') : Promise.resolve([])), [])
+  const [people] = useLoad(() => (canAny(me, 'comments.view', 'customers.assign') ? api('/crm/assignees') : Promise.resolve([])), [])
   const [closing, setClosing] = useState(null)
   const [linking, setLinking] = useState(null)
   const { busy, error: actionError, setError, run } = useAction()

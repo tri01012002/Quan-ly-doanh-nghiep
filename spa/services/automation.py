@@ -25,7 +25,7 @@ from spa.models import (
     OutboundMessage, StaffNotification, User,
 )
 from spa.services import permissions
-from spa.tenancy import TenantContext
+from spa.tenancy import TenantContext, works_in
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ def update_rule(session: Session, ctx: TenantContext, key: str, *, enabled: bool
 
 
 def overview(session: Session, ctx: TenantContext) -> dict:
-    permissions.require(session, ctx, "automation.manage")
+    ctx = permissions.require(session, ctx, "automation.view")
     since = timeutil.now() - timedelta(days=7)
     org = ctx.organization_id
     stored = {r.key: r for r in session.execute(select(AutomationRule).where(
@@ -195,7 +195,7 @@ def once(session: Session, organization_id: str, key: str, event_key: str, *, st
 def log(session: Session, ctx: TenantContext, *, key: str | None = None, status: str | None = None,
         limit: int = 100) -> list[dict]:
     """What the automations did, newest first: events and messages together."""
-    permissions.require(session, ctx, "automation.manage")
+    ctx = permissions.require(session, ctx, "automation.view")
     limit = max(1, min(limit, 300))
     out = []
     from spa.services import customers  # noqa: PLC0415
@@ -250,7 +250,7 @@ def people(session: Session, organization_id: str, roles: tuple[str, ...], branc
         Membership.organization_id == organization_id, Membership.status == "active", User.is_active.is_(True),
         Membership.role.in_(roles))
     if branch_id:
-        q = q.where(or_(Membership.branch_id.is_(None), Membership.branch_id == branch_id))
+        q = q.where(works_in(branch_id))
     return set(session.execute(q).scalars())
 
 

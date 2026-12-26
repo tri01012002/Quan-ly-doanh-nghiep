@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from spa.errors import Forbidden, InvalidRequest, NotFound
-from spa.services import catalog, channels, employees, setup
+from spa.services import catalog, channels, employees, permissions, setup
 from spa.tenancy import resolve_context
 
 
@@ -43,7 +43,7 @@ def test_account_changes_are_guarded(world):
     # Accounts are settings: only the owner changes them; managers can only look.
     with pytest.raises(Forbidden) as not_owner:
         setup.update_staff_account(world.session, manager, technician.user_id, active=False)
-    assert not_owner.value.code == "settings_owner_only"
+    assert not_owner.value.code == "permission_denied"
     with pytest.raises(Forbidden):
         setup.create_staff_account(world.session, manager, email="x@spa.test", full_name="X", password="Spa-test-pass-26",
                                    role="receptionist", branch_id=None, employee_id=None)
@@ -83,6 +83,10 @@ def test_branch_manager_sees_only_their_branch(world):
 
     page = channels.create_account(world.session, world.owner, branch_id=other.id, channel="messenger",
                                    display_name="Page 2", external_id="PAGE-2")
+    with pytest.raises(Forbidden):  # "channels.view": the owner's to grant, then only of their branch
+        channels.list_accounts(world.session, branch_manager)
+    permissions.set_matrix(world.session, world.owner, [
+        {"permission": "channels.view", "role": branch_manager.profile, "allowed": True}])
     assert page.id not in {a.id for a in channels.list_accounts(world.session, branch_manager)}
     with pytest.raises(Forbidden):
         channels.update_account(world.session, branch_manager, page.id, ai_enabled=False)
@@ -227,8 +231,7 @@ def test_only_the_owner_changes_settings(world):
     for name, attempt in attempts.items():
         with pytest.raises(Forbidden) as refused:
             attempt(manager)
-        # Commission policies follow the permission "commissions.configure" (Excel: chief accountant, owner).
-        assert refused.value.code == ("permission_denied" if name == "commission" else "settings_owner_only"), name
+        assert refused.value.code == "permission_denied", name
     for name, attempt in attempts.items():
         attempt(w.owner)  # the owner can do every one of them
     # Managers still see the settings.

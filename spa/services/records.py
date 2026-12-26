@@ -25,7 +25,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
@@ -71,6 +71,25 @@ def _field_defs(session: Session, record: CareRecord) -> dict[str, dict]:
     return {f["key"]: f for f in business_models.fields(session, record.organization_id, record.model)}
 
 
+def _models(session: Session, ctx: TenantContext) -> list[str]:
+    """Kinds of records the account opens: its permissions per model, within the models the person works in."""
+    limited = business_models.ctx_models(session, ctx)
+    return [m for m in RECORD_MODELS if (limited is None or m in limited) and permissions.has(session, ctx, f"records.{m}")]
+
+
+def _in_reach(session: Session, ctx: TenantContext):
+    """SQL condition: the records in the account's data scope, of customers it may open."""
+    conditions = [CareRecord.organization_id == ctx.organization_id, ctx.only(CareRecord.branch_id),
+                  CareRecord.model.in_(_models(session, ctx))]
+    found = permissions.people(session, ctx, "records")
+    if found.kind not in permissions.catalog.BRANCH_KINDS:
+        theirs = CareRecord.customer_id.in_(select(Customer.id).where(customer_records.covered(session, ctx, found)))
+        conditions.append(or_(theirs, CareRecord.owner_employee_id.in_(sorted(found.employee_ids or ()))))
+    if customer_records.own_only(session, ctx):
+        conditions.append(CareRecord.customer_id.in_(select(Customer.id).where(customer_records.visible_condition(session, ctx))))
+    return and_(*conditions)
+
+
 def _user(ctx: TenantContext) -> str | None:
     return ctx.user_id if ctx.user_id not in (None, "system") else None
 
@@ -107,22 +126,17 @@ def _employee(session: Session, ctx: TenantContext, employee_id: str | None) -> 
 
 
 def _record(session: Session, ctx: TenantContext, record_id: str) -> CareRecord:
-    permissions.require(session, ctx, "records.view")
-    record = session.get(CareRecord, record_id)
-    if record is None or record.organization_id != ctx.organization_id or (
-            ctx.branch_id is not None and ctx.branch_id != record.branch_id):
+    ctx = permissions.require(session, ctx, "records.view")
+    record = session.execute(select(CareRecord).where(CareRecord.id == record_id, _in_reach(session, ctx))).scalar_one_or_none()
+    if record is None:
         raise NotFound("Record not found", code="record_not_found")  # out of scope looks the same as missing
-    limited = business_models.ctx_models(session, ctx)
-    if limited is not None and record.model not in limited:
-        raise NotFound("Record not found", code="record_not_found")
-    if customer_records.own_only(session, ctx) and not customer_records.visible_ids(session, ctx, [record.customer_id]):
-        raise NotFound("Record not found", code="record_not_found")  # a colleague's customer
     return record
 
 
 def _check_person_model(session: Session, ctx: TenantContext, model: str) -> None:
-    limited = business_models.ctx_models(session, ctx)
-    if limited is not None and model not in limited:
+    if not permissions.has(session, ctx, f"records.{model}"):
+        raise permissions.refuse(f"records.{model}")
+    if model not in _models(session, ctx):
         raise InvalidRequest("You do not work in this business model", code="model_not_yours",
                              details={"model_label": business_models.LABELS[model]})
 
@@ -177,6 +191,8 @@ def _apply_fields(session: Session, ctx: TenantContext, record: CareRecord, raw:
         current[key] = value
     if clinical:
         permissions.require(session, ctx, "records.clinical")
+    if plain:
+        permissions.require(session, ctx, "records.edit")
     if not plain and not clinical:
         return
     record.fields_json = json.dumps(current, ensure_ascii=False)
@@ -197,7 +213,7 @@ def _open(record: CareRecord) -> None:
 def create_record(session: Session, ctx: TenantContext, *, customer_id: str, branch_id: str, title: str | None = None,
                   model: str | None = None, booking_id: str | None = None, plan_id: str | None = None,
                   owner_employee_id: str | None = None, fields: dict | None = None) -> CareRecord:
-    permissions.require(session, ctx, "records.edit")
+    ctx = permissions.require(session, ctx, "records.add")
     branch = load_branch(session, ctx, branch_id)
     customer = customer_records.get_customer(session, ctx, customer_id)
     if customer_records.own_only(session, ctx) and not customer_records.can_see(session, ctx, customer):
@@ -220,8 +236,12 @@ def create_record(session: Session, ctx: TenantContext, *, customer_id: str, bra
     title = _clean(title, 200) or (service.name if service else None)
     if not title:
         raise InvalidRequest("The record needs a title", code="record_title_required")
-    if owner_employee_id is None and booking is not None:
-        owner_employee_id = booking.employee_id
+    if owner_employee_id is not None and owner_employee_id != ctx.employee_id and (
+            booking is None or owner_employee_id != booking.employee_id):
+        permissions.require(session, ctx, "records.assign")
+    if owner_employee_id is None:
+        owner_employee_id = booking.employee_id if booking is not None else (
+            ctx.employee_id if ctx.role in ("doctor", "technician") else None)
     _employee(session, ctx, owner_employee_id)
     from spa.services.finance import _next_number  # noqa: PLC0415  (shared document numbering)
 
@@ -242,13 +262,19 @@ def create_record(session: Session, ctx: TenantContext, *, customer_id: str, bra
 def update_record(session: Session, ctx: TenantContext, record_id: str, *, title: str | None = None,
                   status: str | None = None, owner_employee_id: str | None = None, transfer_note: str | None = None,
                   fields: dict | None = None, set_owner: bool = False) -> CareRecord:
-    permissions.require(session, ctx, "records.edit")
     record = _record(session, ctx, record_id)
+    if title is not None or (status is not None and status != record.status and "closed" not in (status, record.status)) or not (
+            fields or set_owner or status is not None):
+        permissions.require(session, ctx, "records.edit")
+    if set_owner and owner_employee_id != record.owner_employee_id:
+        permissions.require(session, ctx, "records.assign")
     if status is not None and status != record.status:
         if status not in STATUS_LABELS:
             raise InvalidRequest("Unknown status", code="invalid_record_status")
-        if "closed" in (status, record.status):
-            permissions.require(session, ctx, "records.clinical")
+        if status == "closed":
+            permissions.require(session, ctx, "records.close")
+        elif record.status == "closed":
+            permissions.require(session, ctx, "records.reopen")
         if status == "closed":
             values = {**json.loads(record.fields_json or "{}"), **(fields or {})}
             missing = [f["label"] for f in _field_defs(session, record).values()
@@ -286,7 +312,7 @@ def update_record(session: Session, ctx: TenantContext, record_id: str, *, title
 def add_entry(session: Session, ctx: TenantContext, record_id: str, *, kind: str, body: str | None,
               booking_id: str | None = None) -> ServiceRecordEntry:
     """A visit (buổi làm / lần khám) or a note. The first visit moves a new record to "in treatment"."""
-    permissions.require(session, ctx, "records.edit")
+    permissions.require(session, ctx, "sessions.add" if kind == "visit" else "records.notes_add")
     record = _record(session, ctx, record_id)
     _open(record)
     if kind not in ("visit", "note"):
@@ -344,16 +370,8 @@ def record_summary(session: Session, ctx: TenantContext, records: list[CareRecor
 def list_records(session: Session, ctx: TenantContext, *, branch_id: str | None = None, customer_id: str | None = None,
                  status: str | None = None, model: str | None = None, q: str | None = None,
                  limit: int = 200) -> list[dict]:
-    permissions.require(session, ctx, "records.view")
-    query = select(CareRecord).where(CareRecord.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where(CareRecord.branch_id == ctx.branch_id)
-    if customer_records.own_only(session, ctx):
-        query = query.where(CareRecord.customer_id.in_(select(Customer.id).where(
-            customer_records.visible_condition(session, ctx))))
-    limited = business_models.ctx_models(session, ctx)
-    if limited is not None:
-        query = query.where(CareRecord.model.in_(limited))
+    ctx = permissions.require(session, ctx, "records.view")
+    query = select(CareRecord).where(_in_reach(session, ctx))
     if branch_id:
         query = query.where(CareRecord.branch_id == branch_id)
     if customer_id:
@@ -373,6 +391,11 @@ def list_records(session: Session, ctx: TenantContext, *, branch_id: str | None 
     return record_summary(session, ctx, rows)
 
 
+_MAY = {"edit": "records.edit", "assign": "records.assign", "note": "records.notes_add", "visit": "sessions.add",
+        "clinical": "records.clinical", "close": "records.close", "reopen": "records.reopen", "files_add": "records.files_add",
+        "files_delete": "records.files_delete", "follow_up_add": "follow_ups.add", "follow_up_edit": "follow_ups.edit"}
+
+
 def get_record(session: Session, ctx: TenantContext, record_id: str) -> dict:
     record = _record(session, ctx, record_id)
     out = record_summary(session, ctx, [record])[0]
@@ -385,8 +408,17 @@ def get_record(session: Session, ctx: TenantContext, record_id: str) -> dict:
     follow_ups = session.execute(select(RecordFollowUp).where(RecordFollowUp.record_id == record.id)
                                  .order_by(RecordFollowUp.due_on)).scalars().all()
     users = _names(session, User, {f.uploaded_by_user_id for f in files})
+    if not permissions.has(session, ctx, "follow_ups.view"):
+        follow_ups = []
+    fields = json.loads(record.fields_json or "{}")
+    see_clinical = permissions.has_any(session, ctx, "records.clinical_view", "records.clinical")
+    if not see_clinical:  # diagnosis, indications, treatment protocol
+        hidden = {k for k, d in _field_defs(session, record).items() if d["clinical"]}
+        fields = {k: v for k, v in fields.items() if k not in hidden}
+        entries = [e for e in entries if e.kind != "clinical"]
+    may = {name: permissions.has(session, ctx, key) for name, key in _MAY.items()}
     return {
-        **out, "fields": json.loads(record.fields_json or "{}"), "booking_id": record.booking_id,
+        **out, "fields": fields, "can_see_clinical": see_clinical, "can": may, "booking_id": record.booking_id,
         "plan_id": record.plan_id,
         "can_edit": permissions.has(session, ctx, "records.edit"),
         "can_clinical": permissions.has(session, ctx, "records.clinical"),
@@ -415,8 +447,7 @@ def file_out(f: ServiceRecordFile, users: dict | None = None) -> dict:
 
 def upload_file(session: Session, ctx: TenantContext, record_id: str, *, filename: str, content_type: str,
                 data: bytes, category: str = "other", note: str | None = None) -> ServiceRecordFile:
-    permissions.require(session, ctx, "records.files")
-    permissions.require(session, ctx, "records.edit")
+    permissions.require(session, ctx, "records.files_add")
     record = _record(session, ctx, record_id)
     _open(record)
     content_type = (content_type or "").split(";")[0].strip().lower()
@@ -470,7 +501,7 @@ def read_file(session: Session, ctx: TenantContext, file_id: str) -> tuple[Servi
 
 
 def remove_file(session: Session, ctx: TenantContext, file_id: str, reason: str | None) -> None:
-    permissions.require(session, ctx, "records.edit")
+    permissions.require(session, ctx, "records.files_delete")
     row, record = _file(session, ctx, file_id)
     reason = _clean(reason, 500)
     if not reason:
@@ -496,7 +527,7 @@ def _today(session: Session, branch_id: str) -> date:
 
 def add_follow_up(session: Session, ctx: TenantContext, record_id: str, *, due_on: date, note: str | None = None,
                   remind: bool = True) -> RecordFollowUp:
-    permissions.require(session, ctx, "records.edit")
+    permissions.require(session, ctx, "follow_ups.add")
     record = _record(session, ctx, record_id)
     _open(record)
     if due_on < _today(session, record.branch_id):
@@ -520,7 +551,7 @@ FOLLOW_UP_LABELS = {"scheduled": "Đã hẹn", "paused": "Tạm dừng nhắc", 
 
 def update_follow_up(session: Session, ctx: TenantContext, follow_up_id: str, *, due_on: date | None = None,
                      note: str | None = None, status: str | None = None, remind: bool | None = None) -> RecordFollowUp:
-    permissions.require(session, ctx, "records.edit")
+    permissions.require(session, ctx, "follow_ups.edit")
     row = session.get(RecordFollowUp, follow_up_id)
     if row is None or row.organization_id != ctx.organization_id:
         raise NotFound("Follow-up not found", code="follow_up_not_found")
@@ -556,7 +587,7 @@ def update_follow_up(session: Session, ctx: TenantContext, follow_up_id: str, *,
 
 def due_follow_ups(session: Session, ctx: TenantContext, branch_id: str, days: int = 7) -> list[dict]:
     """Follow-ups due within ``days`` days, and the late ones (not done, not cancelled)."""
-    permissions.require(session, ctx, "records.view")
+    ctx = permissions.require(session, ctx, "follow_ups.view")
     branch = load_branch(session, ctx, branch_id)
     today = timeutil.local_today(branch.timezone)
     rows = session.execute(select(RecordFollowUp).where(
@@ -564,11 +595,8 @@ def due_follow_ups(session: Session, ctx: TenantContext, branch_id: str, days: i
         RecordFollowUp.due_on <= today + timedelta(days=max(0, min(days, 60))))
         .order_by(RecordFollowUp.due_on)).scalars().all()
     records = {r.id: r for r in session.execute(select(CareRecord).where(
-        CareRecord.id.in_({f.record_id for f in rows}))).scalars()} if rows else {}
-    if customer_records.own_only(session, ctx):
-        seen = customer_records.visible_ids(session, ctx, [r.customer_id for r in records.values()])
-        records = {k: r for k, r in records.items() if r.customer_id in seen}
-        rows = [f for f in rows if f.record_id in records]
+        CareRecord.id.in_({f.record_id for f in rows}), _in_reach(session, ctx))).scalars()} if rows else {}
+    rows = [f for f in rows if f.record_id in records]
     summaries = {s["id"]: s for s in record_summary(session, ctx, list(records.values()))}
     return [{**follow_up_out(f), "days_left": (f.due_on - today).days, "record": summaries[f.record_id]} for f in rows]
 

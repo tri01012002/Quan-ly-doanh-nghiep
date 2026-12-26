@@ -72,7 +72,8 @@ def test_who_is_due_and_contacting_them(world, clock):
     w = world
     rule = _world(w, clock)
     desk = w.ctx_for("receptionist")
-    assert recalls.recall_list(w.session, desk, w.branch_id)["rows"] == []  # nobody's customers: the manager's to give out
+    # Nobody's customers: whoever is kept to their own customers does not see them.
+    assert recalls.recall_list(w.session, w.ctx_for("telesale"), w.branch_id)["rows"] == []
     for c in w.customers:
         c.assigned_user_id = desk.user_id
     w.session.commit()

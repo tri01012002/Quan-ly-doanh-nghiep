@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { DEPARTMENTS } from '../../lib/labels.js'
+import { can, DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, LIVE, useLoad } from '../settings/common.jsx'
@@ -17,7 +17,7 @@ const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
 const num = (v) => String(v).replace('.', ',')
 
 /** Bảng công tháng: mỗi nhân viên một dòng, mỗi ngày một ô; kế toán sửa ngày (bắt buộc lý do, có lịch sử). */
-export default function Timesheet({ branch, month, onChanged }) {
+export default function Timesheet({ me, branch, month, onChanged }) {
   const [first, last] = monthBounds(month)
   const [data, error, reload] = useLoad(() => api('/timesheet', { params: { branch_id: branch.id, start_day: first, end_day: last } }), [branch.id, month], LIVE)
   const [cell, setCell] = useState(null) // {row, day, entry}
@@ -32,27 +32,29 @@ export default function Timesheet({ branch, month, onChanged }) {
 
   if (error) return <ErrorBanner error={error} />
   if (!data) return <p className="text-sm text-slate-500">Đang tải…</p>
+  const std = data.work_month.workdays
   const issues = (r) => r.totals.absent_days + r.totals.missing_checkout + r.totals.adjusted_days > 0
     || Object.values(r.days).some((d) => d.check_in && !d.shift)
   const rows = onlyIssues ? data.employees.filter(issues) : data.employees
 
   const download = () => {
     const head = ['Mã NV', 'Họ tên', 'Bộ phận', ...days.map((d) => d.dom), 'Đi làm', 'Nghỉ có lương', 'Nghỉ lễ', 'Nghỉ ốm',
-      'Không lương', 'Vắng', 'Tổng công', 'Đi muộn (phút)', 'Thiếu giờ ra', 'Ngày sửa tay']
+      'Không lương', 'Vắng', 'Tổng công', 'Công chuẩn', 'Đi muộn (phút)', 'Thiếu giờ ra', 'Ngày sửa tay']
     const body = data.employees.map((r) => [r.code, r.full_name, DEPARTMENTS[r.department] || r.department,
       ...days.map((d) => r.days[d.iso]?.short || ''), r.totals.worked_units, r.totals.paid_leave_days, r.totals.holiday_days,
-      r.totals.sick_days, r.totals.unpaid_days, r.totals.absent_days, r.totals.paid_units, r.totals.late_minutes,
+      r.totals.sick_days, r.totals.unpaid_days, r.totals.absent_days, r.totals.paid_units, std, r.totals.late_minutes,
       r.totals.missing_checkout, r.totals.adjusted_days])
     saveCsv([head, ...body, [], ['Ký hiệu', ...data.codes.map((c) => `${c.short} = ${c.label}`)]], `bang-cong-${branch.name}-${month}.csv`)
   }
 
   return (
     <div className="space-y-3">
+      <WorkMonth key={month} branch={branch} info={data.work_month} onSaved={() => { reload(); onChanged?.() }} />
       <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
         {data.codes.map((c) => <span key={c.code} className="flex items-center gap-1"><span className={`inline-block min-w-5 rounded px-1 text-center font-semibold ${COLORS[c.code]}`}>{c.short}</span>{c.label}</span>)}
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-full border-2 border-indigo-500" />sửa tay</span>
         <label className="ml-auto flex items-center gap-1.5"><input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} />Chỉ người cần đối chiếu</label>
-        <Button onClick={download}>Tải CSV</Button>
+        {can(me, 'reports.export') && <Button onClick={download}>Tải CSV</Button>}
       </div>
       <Card className="overflow-x-auto">
         <table className="text-xs">
@@ -62,11 +64,11 @@ export default function Timesheet({ branch, month, onChanged }) {
               {days.map((d) => <th key={d.iso} className={`w-7 px-0.5 py-1 text-center font-medium ${d.dow === 0 ? 'text-rose-500' : ''}`}>{d.dom}<span className="block text-[10px] font-normal">{WEEKDAYS[d.dow]}</span></th>)}
               <th className="px-2 text-right font-medium">Đi làm</th><th className="px-2 text-right font-medium">Nghỉ CL</th>
               <th className="px-2 text-right font-medium">Lễ</th><th className="px-2 text-right font-medium">Vắng</th>
-              <th className="px-2 text-right font-medium">Tổng công</th><th className="px-2 text-right font-medium">Muộn</th>
+              <th className="px-2 text-right font-medium">Tổng công</th><th className="px-2 text-right font-medium">Thiếu / dư</th><th className="px-2 text-right font-medium">Muộn</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.length === 0 && <tr><td colSpan={days.length + 7} className="px-3 py-3 text-slate-500">{onlyIssues ? 'Không có ai cần đối chiếu.' : 'Chi nhánh chưa có nhân viên.'}</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={days.length + 8} className="px-3 py-3 text-slate-500">{onlyIssues ? 'Không có ai cần đối chiếu.' : 'Chi nhánh chưa có nhân viên.'}</td></tr>}
             {rows.map((r) => (
               <Fragment key={r.employee_id}>
                 <tr>
@@ -94,7 +96,8 @@ export default function Timesheet({ branch, month, onChanged }) {
                   <td className="px-2 text-right">{r.totals.paid_leave_days || '–'}</td>
                   <td className="px-2 text-right">{r.totals.holiday_days || '–'}</td>
                   <td className={`px-2 text-right ${r.totals.absent_days ? 'text-rose-600' : ''}`}>{r.totals.absent_days || '–'}</td>
-                  <td className="px-2 text-right font-semibold text-slate-900">{num(r.totals.paid_units)}</td>
+                  <td className="px-2 text-right font-semibold text-slate-900">{num(r.totals.paid_units)}/{std}</td>
+                  <td className={`px-2 text-right ${r.totals.paid_units < std ? 'text-amber-700' : 'text-emerald-700'}`}>{r.totals.paid_units === std ? 'đủ' : `${r.totals.paid_units > std ? '+' : '−'}${num(Math.abs(r.totals.paid_units - std))}`}</td>
                   <td className="px-2 text-right">{r.totals.late_minutes ? `${r.totals.late_minutes}′` : '–'}</td>
                 </tr>
               </Fragment>
@@ -103,15 +106,47 @@ export default function Timesheet({ branch, month, onChanged }) {
         </table>
       </Card>
       <WeekTotals rows={rows} />
-      <PeriodTotals branch={branch} month={month} />
+      <PeriodTotals me={me} branch={branch} month={month} />
       <p className="text-xs text-slate-500">
-        Mỗi ngày lấy theo thứ tự: sửa tay → đơn nghỉ đã duyệt → có chấm công vào (1 công) → ngày lễ → có ca nhưng không chấm công (vắng) → trống.
+        Mỗi ngày lấy theo thứ tự: sửa tay → đơn nghỉ đã duyệt → có chấm công vào (1 công; ngày chỉ xếp ca sáng hoặc chiều là nửa công) → ngày lễ → có ca nhưng không chấm công (vắng) → trống.
         Bảng lương tính đúng số ngày này (nửa công tính nửa ngày). Đối chiếu: ô gạch đỏ là chưa chấm ra; “·” là có ca chưa tới / chưa có dữ liệu.
         {data.can_edit ? ' Bấm vào ô để sửa (bắt buộc lý do, lưu lịch sử). Tháng đã chốt lương thì không sửa được.' : ' Bạn chỉ có quyền xem; quyền sửa là "Kiểm tra, sửa bảng công".'}
       </p>
       {cell && <DayDialog cell={cell} codes={data.codes} branch={branch} onClose={() => setCell(null)}
                           onSaved={() => { setCell(null); reload(); onChanged?.() }} />}
     </div>
+  )
+}
+
+/** Số công của một tháng đủ, quản lý nhập riêng từng tháng; bảng công và bảng lương tính theo số này. */
+function WorkMonth({ branch, info, onSaved }) {
+  const [value, setValue] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const save = async (workdays) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api('/work-month', { method: 'PUT', body: { branch_id: branch.id, month: info.month, workdays } })
+      setValue(null)
+      onSaved()
+    } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <Card className="space-y-2 p-3 text-sm">
+      <ErrorBanner error={error} onClose={() => setError(null)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 font-medium text-slate-900">
+          Số công chuẩn tháng {info.month.slice(5)}/{info.month.slice(0, 4)}
+          <span className="w-20"><input type="number" min={1} max={31} className={inputClass} value={value ?? info.workdays} disabled={!info.can_set || busy} onChange={(e) => setValue(e.target.value)} /></span>
+        </label>
+        {info.can_set && <Button variant="primary" disabled={busy || value === null || !Number.isInteger(Number(value)) || Number(value) < 1} onClick={() => save(Number(value))}>Lưu</Button>}
+        {info.can_set && info.set_by_hand && <Button disabled={busy} onClick={() => save(null)}>Dùng mức chung</Button>}
+        <span className="text-xs text-slate-500">
+          {info.closed ? 'Tháng đã chốt lương, không đổi được.' : info.set_by_hand ? 'Đã nhập riêng cho tháng này.' : 'Đang dùng mức chung.'} Lương tháng = lương cơ bản × tổng công ÷ số này.
+        </span>
+      </div>
+    </Card>
   )
 }
 
@@ -125,7 +160,7 @@ const quarterOf = (month) => {
 }
 
 /** Tổng hợp số công theo kỳ kế toán: quý, năm hoặc khoảng tùy chọn (tối đa 1 năm), tổng và từng tháng. */
-function PeriodTotals({ branch, month }) {
+function PeriodTotals({ me, branch, month }) {
   const year = month.slice(0, 4)
   const [kind, setKind] = useState('quarter')
   const [custom, setCustom] = useState({ start: `${year}-01-01`, end: monthBounds(month)[1] })
@@ -157,7 +192,7 @@ function PeriodTotals({ branch, month }) {
           <div className="w-40"><input type="date" className={inputClass} value={custom.start} onChange={(e) => setCustom({ ...custom, start: e.target.value })} aria-label="Từ ngày" /></div>
           <div className="w-40"><input type="date" className={inputClass} value={custom.end} onChange={(e) => setCustom({ ...custom, end: e.target.value })} aria-label="Đến ngày" /></div>
         </>}
-        {data && data.rows.length > 0 && <Button className="ml-auto px-3 py-1 text-xs" onClick={download}>Tải CSV</Button>}
+        {data && data.rows.length > 0 && can(me, 'reports.export') && <Button className="ml-auto px-3 py-1 text-xs" onClick={download}>Tải CSV</Button>}
       </div>
       {error && <div className="p-3"><ErrorBanner error={error} /></div>}
       {!data && !error && <p className="p-3 text-sm text-slate-500">Đang tải…</p>}

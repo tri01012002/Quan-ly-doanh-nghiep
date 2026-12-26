@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
@@ -96,7 +97,7 @@ export function PlanDialog({ branch, customer, me, onClose, onSaved }) {
           </div>
         ))}
         <Button className="text-xs" onClick={() => setLines((all) => [...all, blankLine()])}>+ Thêm dòng</Button>
-        {!['owner', 'manager'].includes(me.role) && (
+        {!can(me, 'discounts.approve') && (
           <p className="text-xs text-slate-500">Giảm trên 10% một dòng cần chủ hoặc quản lý duyệt.</p>
         )}
       </div>
@@ -250,7 +251,7 @@ export function SellPackageDialog({ branch, customer, me, onClose, onSaved }) {
     api('/packages').then(setPackages).catch((err) => setLoadError(errorText(err)))
   }, [])
   const pkg = (packages || []).find((p) => p.id === packageId)
-  const manager = ['owner', 'manager'].includes(me.role)
+  const manager = can(me, 'discounts.approve')
   const discountPct = pkg && pkg.price_vnd ? ((pkg.price_vnd - price) * 100) / pkg.price_vnd : 0
   const tooMuch = discountPct > 10 && !manager
   const choose = (id) => {

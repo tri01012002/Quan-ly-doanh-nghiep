@@ -23,23 +23,42 @@ import StaffSection from './StaffSection.jsx'
 import TimeClockSection from './TimeClockSection.jsx'
 import AutomationSection from '../operations/AutomationSection.jsx'
 import SystemSection from '../operations/SystemSection.jsx'
-import { can } from '../../lib/labels.js'
+import { canAny } from '../../lib/labels.js'
 import { inputClass } from '../../components/ui.jsx'
-import { canEditSettings, canManageStaff } from './common.jsx'
 
-// Owners and managers open these screens; only the owner can change anything (canEditSettings). Accounting roles
-// open only the sections their permissions cover (commission policies, the permission matrix, the change log).
-export const SETTINGS_ROLES = ['owner', 'manager']
-const ACCOUNTING_SECTIONS = {
-  commission: (me) => can(me, 'commissions.configure') || can(me, 'reports.accounting'),
-  permissions: (me) => me.role === 'chief_accountant',
-  changes: (me) => can(me, 'audit.view'),
+// Which permissions open a section, and which let the account change something in it. Things everybody may look up
+// elsewhere (services, rooms, branches) have a screen here only for whoever arranges them.
+const ARRANGES = 'accounts.view'
+const ACCESS = {
+  branches: [['branches.add', 'branches.edit', 'branches.delete', 'branches.restore', 'companies.add', 'companies.edit'], [ARRANGES]],
+  'business-models': [['business_models.configure'], ['business_models.view']],
+  services: [['services.add', 'services.edit', 'services.price', 'services.commission', 'services.deactivate', 'services.restore'], [ARRANGES]],
+  packages: [['packages.add', 'packages.edit'], [ARRANGES]],
+  'customer-app': [['customer_app.configure'], ['customer_app.view']],
+  resources: [['resources.add', 'resources.lock', 'resources.unlock'], [ARRANGES]],
+  staff: [['staff.add', 'staff.edit', 'staff.title', 'staff.department', 'staff.transfer', 'staff.skills', 'staff.lock', 'teams.add', 'teams.edit', 'teams.assign'], ['staff.view']],
+  shifts: [['shifts.add', 'shifts.cancel'], []],
+  work: [['category_leads.assign'], ['category_leads.view']],
+  'time-clock': [['attendance.configure'], ['attendance.import']],
+  commission: [['commissions.configure'], ['commissions.policy_view']],
+  care: [['care.configure'], ['care.settings_view']],
+  guides: [['guides.edit', 'guides.approve', 'guides.delete'], []],
+  recalls: [['recalls.configure'], [ARRANGES]],
+  invoices: [['invoices.configure'], [ARRANGES]],
+  'daily-report': [['daily_report.configure'], ['daily_report.view']],
+  accounts: [['accounts.create', 'accounts.edit', 'accounts.lock', 'accounts.role', 'accounts.password'], ['accounts.view', 'logins.view']],
+  permissions: [['permissions.configure'], ['permissions.view']],
+  'call-center': [['calls.configure'], ['calls.settings_view']],
+  channels: [['channels.configure'], ['channels.view']],
+  knowledge: [['knowledge.configure'], [ARRANGES]],
+  automation: [['automation.manage'], ['automation.view']],
+  system: [['system.backup'], ['system.view']],
+  security: [['security.configure'], ['security.view']],
+  changes: [['audit.view'], ['audit.view']],
 }
-const visible = (me, s) => (s.key === 'changes' ? can(me, 'audit.view') : s.key === 'security' ? can(me, 'security.view')
-  : SETTINGS_ROLES.includes(me.role) || (ACCOUNTING_SECTIONS[s.key]?.(me) ?? false))
-// An accountant who only reads commission sees it on the Hoa hồng page; Cấu hình opens for what they can change.
-export const canSeeSettings = (me) => SETTINGS_ROLES.includes(me.role) || me.role === 'chief_accountant'
-  || can(me, 'commissions.configure') || can(me, 'audit.view') || can(me, 'security.view')
+const canChange = (me, s) => canAny(me, ...ACCESS[s.key][0])
+const visible = (me, s) => canChange(me, s) || canAny(me, ...ACCESS[s.key][1])
+export const canSeeSettings = (me) => SECTIONS.some((s) => visible(me, s))
 
 const SECTIONS = [
   { key: 'branches', label: 'Spa & chi nhánh', hint: 'Công ty, địa chỉ, giờ mở cửa', Component: BranchesSection },
@@ -98,12 +117,9 @@ export default function SettingsPage({ me, branch, branches, section, onBranches
       </aside>
       <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50">
         <div className="mx-auto max-w-6xl p-3 sm:p-6">
-          {!canEditSettings(me) && !(['shifts', 'guides'].includes(current.key) && me.role === 'manager') && !['automation', 'system'].includes(current.key)
-            && !(['staff', 'accounts'].includes(current.key) && canManageStaff(me)) && (
+          {!canChange(me, current) && !['system', 'security'].includes(current.key) && (
             <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              {current.key === 'commission' && can(me, 'commissions.configure')
-                ? 'Bạn được cấu hình chính sách hoa hồng; các mục khác chỉ chủ spa sửa.'
-                : 'Bạn đang xem cấu hình. Chỉ chủ spa sửa được (riêng Xếp ca và Kịch bản cuộc gọi thì quản lý cũng sửa được); cần đổi gì hãy báo chủ spa.'}
+              Bạn đang xem cấu hình, chưa được cấp quyền sửa mục này. Cần đổi gì hãy báo chủ spa.
             </p>
           )}
           <Component key={`${current.key}:${branch.id}`} me={me} branch={branch} branches={branches}

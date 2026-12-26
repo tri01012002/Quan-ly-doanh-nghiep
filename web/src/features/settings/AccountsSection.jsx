@@ -1,24 +1,25 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { ROLES } from '../../lib/labels.js'
+import { can, canAny, ROLES } from '../../lib/labels.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Td, Th, canManageStaff, SUBORDINATE_ROLES, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, SUBORDINATE_ROLES, useAction, useLoad } from './common.jsx'
 
-const ALL = ''
+const ALL = '*'
 // Roles that must use two-step login when the system runs in production (MFA_REQUIRED_ROLES).
 const MFA_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
 
 export default function AccountsSection({ me, branches }) {
   const [data, error, reload] = useLoad(async () => {
-    const [accounts, employees] = await Promise.all([api('/staff-accounts'), api('/employees')])
+    const [accounts, employees] = await Promise.all([can(me, 'accounts.view') ? api('/staff-accounts') : [], api('/employees')])
     return { accounts, employees }
   }, [])
   const [editing, setEditing] = useState(null)
   const [creating, setCreating] = useState(false)
-  const branchName = (id) => (id ? branches.find((b) => b.id === id)?.name || 'Chi nhánh khác' : 'Tất cả chi nhánh')
+  const branchName = (id) => branches.find((b) => b.id === id)?.name || 'Chi nhánh khác'
+  const place = (a) => (a.all_branches ? 'Tất cả chi nhánh' : a.branch_id ? branchName(a.branch_id) : a.org_scope === 'branches' ? 'Theo cơ sở được giao' : a.org_scope === 'brand' ? 'Theo thương hiệu' : a.org_scope === 'company' ? 'Theo doanh nghiệp' : 'Chưa giao cơ sở')
   // The owner edits every account but their own; there is one owner, so nobody edits theirs.
-  const canEdit = (a) => canManageStaff(me) && a.user_id !== me.user_id && a.role !== 'owner'
+  const canEdit = (a) => canAny(me, 'accounts.role', 'accounts.password', 'accounts.lock', 'accounts.unlock') && a.user_id !== me.user_id && a.role !== 'owner'
     && (me.role === 'owner' || SUBORDINATE_ROLES.includes(a.role))
 
   return (
@@ -27,7 +28,7 @@ export default function AccountsSection({ me, branches }) {
         title="Tài khoản đăng nhập"
         description="Vai trò quyết định ai xem được gì: kỹ thuật viên và bác sĩ chỉ thấy lịch của mình, không thấy số điện thoại khách. Nhân viên nghỉ việc thì khóa tài khoản ngay hôm đó (máy nào đang đăng nhập cũng bị đăng xuất), không xóa, để giữ lịch sử. Mỗi người một tài khoản, không dùng chung."
       >
-        {canManageStaff(me) && <Button variant="primary" onClick={() => setCreating(true)}>+ Tạo tài khoản</Button>}
+        {can(me, 'accounts.create') && <Button variant="primary" onClick={() => setCreating(true)}>+ Tạo tài khoản</Button>}
       </SectionHeader>
       <ErrorBanner error={error} />
       <Card className="overflow-hidden">
@@ -44,7 +45,7 @@ export default function AccountsSection({ me, branches }) {
                   <div className="text-xs text-slate-500">{a.email}</div>
                 </Td>
                 <Td><Badge className={a.role === 'owner' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}>{ROLES[a.role] || a.role}</Badge></Td>
-                <Td>{branchName(a.branch_id)}</Td>
+                <Td>{place(a)}</Td>
                 <Td>{a.employee_name || <span className="text-slate-400">—</span>}</Td>
                 <Td>{a.mfa_enabled
                   ? <Badge className="bg-emerald-100 text-emerald-800">Đã bật</Badge>
@@ -59,12 +60,13 @@ export default function AccountsSection({ me, branches }) {
           </tbody>
         </table>
       </Card>
-      {(me.role === 'owner' || (me.role === 'manager' && !me.branch_id)) && <LoginHistory me={me} />}
+      {can(me, 'logins.view') && me.all_branches && <LoginHistory me={me} />}
       {editing && (
         <EditAccountDialog
           me={me}
           account={editing}
           branches={branches}
+          employees={data?.employees || []}
           onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); reload() }}
         />
@@ -86,18 +88,20 @@ function roleOptions(me) {
   return Object.entries(ROLES).filter(([k]) => k !== 'owner' && (me.role === 'owner' || SUBORDINATE_ROLES.includes(k)))  // one owner: the account that set the system up
 }
 
-function BranchSelect({ me, branches, value, onChange }) {
+function BranchSelect({ me, branches, value, onChange, none = false }) {
   return (
     <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value)}>
-      {!me.branch_id && <option value={ALL}>Tất cả chi nhánh</option>}
+      {none && <option value="">Chưa giao cơ sở</option>}
+      {me.all_branches && <option value={ALL}>Tất cả chi nhánh</option>}
       {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
     </select>
   )
 }
 
-function EditAccountDialog({ me, account, branches, onClose, onSaved }) {
+function EditAccountDialog({ me, account, branches, employees, onClose, onSaved }) {
   const [role, setRole] = useState(account.role)
-  const [branchId, setBranchId] = useState(account.branch_id || ALL)
+  const [branchId, setBranchId] = useState(account.all_branches ? ALL : account.branch_id || '')
+  const [employeeId, setEmployeeId] = useState(account.employee_id || '')
   const [password, setPassword] = useState('')
   const { busy, error, run } = useAction()
   const active = account.status === 'active'
@@ -105,7 +109,11 @@ function EditAccountDialog({ me, account, branches, onClose, onSaved }) {
   const save = () => run(async () => {
     const body = {}
     if (role !== account.role) body.role = role
-    if ((branchId || null) !== account.branch_id) body.branch_id = branchId || null
+    if (branchId !== (account.all_branches ? ALL : account.branch_id || '')) {
+      if (branchId === ALL) body.all_branches = true
+      else body.branch_id = branchId || null
+    }
+    if (employeeId !== (account.employee_id || '')) body.employee_id = employeeId || null
     if (password) body.password = password
     if (Object.keys(body).length) await api(`/staff-accounts/${account.user_id}`, { method: 'PATCH', body })
     onSaved()
@@ -125,9 +133,9 @@ function EditAccountDialog({ me, account, branches, onClose, onSaved }) {
       title={`Tài khoản · ${account.full_name}`}
       onClose={onClose}
       footer={<>
-        <Button variant={active ? 'danger' : 'success'} className="mr-auto" disabled={busy} onClick={toggleLock}>
+        {can(me, active ? 'accounts.lock' : 'accounts.unlock') && <Button variant={active ? 'danger' : 'success'} className="mr-auto" disabled={busy} onClick={toggleLock}>
           {active ? 'Khóa tài khoản' : 'Mở khóa'}
-        </Button>
+        </Button>}
         <Button variant="ghost" onClick={onClose}>Hủy</Button>
         <Button variant="primary" disabled={busy || (password && password.length < 10)} onClick={save}>Lưu</Button>
       </>}
@@ -135,16 +143,25 @@ function EditAccountDialog({ me, account, branches, onClose, onSaved }) {
       <p className="text-sm text-slate-500">{account.email}</p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Vai trò">
-          <select className={inputClass} value={role} onChange={(e) => setRole(e.target.value)}>
+          <select className={inputClass} value={role} disabled={!can(me, 'accounts.role')} onChange={(e) => setRole(e.target.value)}>
             {roleOptions(me).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
-        <Field label="Phạm vi"><BranchSelect me={me} branches={branches} value={branchId} onChange={setBranchId} /></Field>
+        <Field label="Phạm vi"><BranchSelect me={me} branches={branches} value={branchId} onChange={setBranchId} none={!account.all_branches && !account.branch_id} /></Field>
       </div>
-      <Field label="Đặt mật khẩu mới" hint="Để trống nếu không đổi. Ít nhất 10 ký tự, không phổ biến. Đổi xong, mọi máy của người này bị đăng xuất; nhắc họ tự đổi lại mật khẩu riêng.">
+      {can(me, 'accounts.edit') && (
+        <Field label="Hồ sơ nhân viên" hint="Gắn hồ sơ thì người này mới xem lịch, chấm công và tự gửi đơn nghỉ phép của mình được.">
+          <select className={inputClass} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
+            <option value="">Không gắn</option>
+            {employees.filter((e) => e.id === account.employee_id || (!e.user_id && e.is_active)).map((e) => <option key={e.id} value={e.id}>{e.full_name} · {e.code}</option>)}
+          </select>
+        </Field>
+      )}
+      {can(me, 'permissions.view') && <p className="text-xs text-slate-500">Vai trò nghiệp vụ (Quản lý Spa, Trưởng nhóm…), nhiều cơ sở và quyền riêng của tài khoản: <a className="text-indigo-700 underline" href={`#/settings/permissions?tab=accounts&user=${account.user_id}`}>Phân quyền → Theo nhân viên</a>.</p>}
+      {can(me, 'accounts.password') && <Field label="Đặt mật khẩu mới" hint="Để trống nếu không đổi. Ít nhất 10 ký tự, không phổ biến. Đổi xong, mọi máy của người này bị đăng xuất; nhắc họ tự đổi lại mật khẩu riêng.">
         <input className={inputClass} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-      </Field>
-      {account.mfa_enabled && (
+      </Field>}
+      {account.mfa_enabled && can(me, 'accounts.password') && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
           <span className="text-slate-600">Xác thực hai lớp đang bật. Nhân viên mất điện thoại và hết mã dự phòng?</span>
           <Button variant="danger" className="shrink-0 !py-1 text-xs" disabled={busy} onClick={resetMfa}>Tắt hai lớp</Button>
@@ -156,7 +173,7 @@ function EditAccountDialog({ me, account, branches, onClose, onSaved }) {
 }
 
 function NewAccountDialog({ me, branches, employees, onClose, onSaved }) {
-  const [form, setForm] = useState({ employee_id: '', full_name: '', email: '', password: '', role: 'receptionist', branch_id: me.branch_id || ALL })
+  const [form, setForm] = useState({ employee_id: '', full_name: '', email: '', password: '', role: 'receptionist', branch_id: me.all_branches ? ALL : me.branch_id || branches[0]?.id || '' })
   const { busy, error, run } = useAction()
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const pickEmployee = (e) => {
@@ -168,7 +185,7 @@ function NewAccountDialog({ me, branches, employees, onClose, onSaved }) {
     await api('/staff-accounts', {
       method: 'POST',
       body: { email: form.email.trim(), full_name: form.full_name.trim(), password: form.password, role: form.role,
-        branch_id: form.branch_id || null, employee_id: form.employee_id || null },
+        branch_id: form.branch_id === ALL ? null : form.branch_id || null, all_branches: form.branch_id === ALL, employee_id: form.employee_id || null },
     })
     onSaved()
   })
@@ -255,7 +272,7 @@ function LoginHistory({ me }) {
           {data.locked_now.map((u) => (
             <span key={u.user_id} className="mr-3 inline-flex items-center gap-2">
               <b>{u.full_name}</b> ({u.email})
-              {me.role === 'owner' && <Button className="!py-0.5 text-xs" disabled={busy} onClick={() => unlock(u)}>Mở khóa</Button>}
+              {can(me, 'logins.unlock') && <Button className="!py-0.5 text-xs" disabled={busy} onClick={() => unlock(u)}>Mở khóa</Button>}
             </span>
           ))}
         </div>

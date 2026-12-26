@@ -1,9 +1,10 @@
+import { can } from '../../lib/labels.js'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../lib/api.js'
 import { fmtDateTime, todayIn } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner } from '../../components/ui.jsx'
-import { Card, SectionHeader, Toggle, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, Toggle, useAction, useLoad } from './common.jsx'
 
 const fmtDay = (iso) => iso.split('-').reverse().join('/')
 
@@ -43,7 +44,7 @@ export default function DailyReportSection({ me, branch }) {
     setTested(await api('/daily-report/send-test', { method: 'POST' }))
   })
 
-  const owner = me.role === 'owner'
+  const owner = can(me, 'daily_report.configure')
   const active = (data?.recipients || []).filter((r) => r.is_active)
   const mine = active.find((r) => r.is_me)
 
@@ -63,12 +64,12 @@ export default function DailyReportSection({ me, branch }) {
         <div className="space-y-6">
           <Card className="space-y-4 p-4">
             <div className="flex flex-wrap items-center gap-6">
-              <Toggle checked={data.enabled} disabled={!canEditSettings(me) || action.busy} label="Gửi báo cáo mỗi tối"
+              <Toggle checked={data.enabled} disabled={!can(me, 'daily_report.configure') || action.busy} label="Gửi báo cáo mỗi tối"
                       onChange={(enabled) => save({ enabled })} />
               <label className="flex items-center gap-2 text-sm text-slate-700">
                 Lúc
                 <input type="time" className="rounded-lg border border-slate-300 px-2 py-1" value={time}
-                       disabled={!canEditSettings(me)} onChange={(e) => setTime(e.target.value)} aria-label="Giờ gửi" />
+                       disabled={!can(me, 'daily_report.configure')} onChange={(e) => setTime(e.target.value)} aria-label="Giờ gửi" />
                 <span className="text-slate-500">({data.timezone.replace('Asia/Ho_Chi_Minh', 'giờ Việt Nam')})</span>
               </label>
               {time !== data.time && <Button variant="primary" disabled={action.busy} onClick={() => save({ time })}>Lưu giờ</Button>}
@@ -82,7 +83,7 @@ export default function DailyReportSection({ me, branch }) {
             <div className="mb-2 flex items-center justify-between">
               <h2 className="font-medium text-slate-900">Người nhận qua Zalo</h2>
               <div className="flex gap-2">
-                {canEditSettings(me) && active.length > 0 && <Button disabled={action.busy} onClick={sendTest}>Gửi thử ngay</Button>}
+                {can(me, 'daily_report.configure') && active.length > 0 && <Button disabled={action.busy} onClick={sendTest}>Gửi thử ngay</Button>}
                 {data.can_link && !code && (
                   <Button variant="primary" disabled={action.busy || data.zalo_accounts.length === 0} onClick={link}>
                     {mine ? 'Liên kết lại Zalo của tôi' : 'Nhận qua Zalo của tôi'}

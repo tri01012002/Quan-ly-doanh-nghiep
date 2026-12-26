@@ -1,16 +1,16 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { servicesByCategory } from '../../lib/labels.js'
+import { can, servicesByCategory } from '../../lib/labels.js'
 import { vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
 import { MoneyInput } from '../cashier/common.jsx'
-import { Card, SectionHeader, StatusBadge, Td, Th, canEditSettings, toInt, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, toInt, useAction, useLoad } from './common.jsx'
 
 const MAX_SESSIONS = 50
 
 export default function PackagesSection({ me }) {
-  const canEdit = canEditSettings(me)
+  const canEdit = can(me, 'packages.edit')
   const [data, error, reload] = useLoad(async () => {
     const [packages, services] = await Promise.all([
       api('/packages', { params: { include_inactive: true } }),
@@ -32,7 +32,7 @@ export default function PackagesSection({ me }) {
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
           Hiện gói đã ngừng bán
         </label>
-        {canEdit && <Button variant="primary" onClick={() => setEditing({})}>+ Thêm gói</Button>}
+        {can(me, 'packages.add') && <Button variant="primary" onClick={() => setEditing({})}>+ Thêm gói</Button>}
       </SectionHeader>
       <ErrorBanner error={error} />
       <Card className="overflow-x-auto">

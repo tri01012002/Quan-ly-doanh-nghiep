@@ -1,7 +1,4 @@
 // Who does what with e-invoices (the server checks the same lists).
-export const INVOICE_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant', 'receptionist']
-export const CORRECTOR_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
-export const TAX_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
 
 export const VAT_RATES = {
   KCT: 'Không chịu thuế (KCT)',

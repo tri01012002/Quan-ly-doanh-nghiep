@@ -6,7 +6,7 @@ import { fmtDateTime, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 
-export const canSeeTickets = (me) => can(me, 'tickets.manage')
+export const canSeeTickets = (me) => can(me, 'tickets.view')
 const KINDS = [['acceptance', 'Nghiệm thu'], ['bug', 'Lỗi'], ['change', 'Yêu cầu thay đổi'], ['handover', 'Bàn giao'], ['incident', 'Sự cố']]
 const SEVERITY = { blocker: ['Nghiêm trọng', 'bg-rose-100 text-rose-800'], major: ['Lớn', 'bg-amber-100 text-amber-800'], minor: ['Nhỏ', 'bg-slate-100 text-slate-600'] }
 const GOOD = ['passed', 'closed', 'verified', 'done', 'approved']

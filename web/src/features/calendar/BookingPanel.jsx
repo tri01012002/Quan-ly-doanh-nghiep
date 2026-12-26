@@ -13,7 +13,6 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
   const [reason, setReason] = useState('')
   const status = BOOKING_STATUS[b.status] || { label: b.status }
   const started = Date.now() >= Date.parse(b.start_at)
-  const frontDesk = ['owner', 'manager', 'receptionist', 'telesale'].includes(me.role)
   // Who records what the customer paid (commission is calculated on it, so not the performer): permission
   // "revenue.record" (Excel: kế toán, kế toán trưởng, chủ spa; lễ tân / quản lý theo quyền).
   const charger = can(me, 'revenue.record')
@@ -141,7 +140,7 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
         {seesStaff && !['cancelled', 'expired', 'no_show'].includes(b.status) && (
           <BookingStaff booking={b} staff={staff} canEdit={charger && !paying} onChanged={onChanged} />
         )}
-        {b.customer_id && b.customer_open && (['owner', 'manager', 'receptionist', 'telesale', 'marketing', 'doctor'].includes(me.role)
+        {b.customer_id && b.customer_open && (can(me, 'crm.view')
           || (me.employee_id && me.employee_id === b.employee_id)) && (
           <a href={`#/customers/${b.customer_id}`} className="block rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-slate-100">
             Hồ sơ khách · lịch sử · hồ sơ dịch vụ →
@@ -152,7 +151,7 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
             Thu tiền · kế hoạch điều trị · công nợ của khách →
           </a>
         )}
-        {b.conversation_id && frontDesk && (
+        {b.conversation_id && can(me, 'inbox.view') && (
           <a href={`#/inbox/${b.conversation_id}`} className="block rounded-lg bg-indigo-50 px-3 py-2 text-indigo-700 hover:bg-indigo-100">
             Lịch do AI đặt qua chat · Mở hội thoại →
           </a>
@@ -227,10 +226,10 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
         {open && !b.accepted_at && me.employee_id && me.employee_id === b.employee_id && (
           <Button variant="success" disabled={busy} onClick={() => act('accept')}>Đã nhận việc</Button>
         )}
-        {b.status === 'held' && frontDesk && (
+        {b.status === 'held' && can(me, 'bookings.confirm') && (
           <Button variant="primary" disabled={busy} onClick={() => act('confirm', { expected_version: b.version })}>Xác nhận lịch</Button>
         )}
-        {b.status === 'confirmed' && frontDesk && (
+        {b.status === 'confirmed' && can(me, 'bookings.check_in') && (
           <Button variant="success" disabled={busy} onClick={() => act('check-in')}>Khách đã đến</Button>
         )}
         {b.status === 'checked_in' && !paying && (
@@ -242,13 +241,13 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
         {b.status === 'completed' && charger && !paying && (
           <Button disabled={busy} onClick={() => openAmount('correct')}>Sửa thành tiền / người hưởng HH</Button>
         )}
-        {b.status === 'confirmed' && frontDesk && started && (
+        {b.status === 'confirmed' && can(me, 'bookings.check_in') && started && (
           <Button disabled={busy} onClick={() => act('no-show')}>Không đến</Button>
         )}
-        {['held', 'confirmed'].includes(b.status) && frontDesk && !started && onReschedule && (
+        {['held', 'confirmed'].includes(b.status) && can(me, 'bookings.edit') && !started && onReschedule && (
           <Button disabled={busy} onClick={onReschedule}>Đổi lịch</Button>
         )}
-        {['held', 'confirmed'].includes(b.status) && frontDesk && !cancelling && (
+        {['held', 'confirmed'].includes(b.status) && can(me, 'bookings.cancel') && !cancelling && (
           <Button variant="danger" disabled={busy} onClick={() => setCancelling(true)}>Hủy lịch</Button>
         )}
       </div>

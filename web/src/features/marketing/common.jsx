@@ -1,12 +1,10 @@
-import { can } from '../../lib/labels.js'
+import { canAny, can } from '../../lib/labels.js'
 import { inputClass } from '../../components/ui.jsx'
 
-const COMMENT_ROLES = ['owner', 'manager', 'receptionist', 'telesale']
-export const seesPlans = (me) => ['manage', 'approve', 'review'].some((k) => can(me, `marketing.${k}`))
-export const seesComments = (me) => COMMENT_ROLES.includes(me.role) || can(me, 'marketing.manage')
-const SOURCE_ROLES = ['owner', 'manager', 'marketing', 'telesale', 'receptionist', 'accountant', 'chief_accountant']
-export const seesSources = (me) => SOURCE_ROLES.includes(me.role)
-export const seesForms = (me) => can(me, 'customers.edit')
+export const seesPlans = (me) => canAny(me, 'marketing.view', 'marketing.manage', 'marketing.approve', 'marketing.review')
+export const seesComments = (me) => can(me, 'comments.view')
+export const seesSources = (me) => can(me, 'sources.view')
+export const seesForms = (me) => can(me, 'leads.view')
 export const canSeeMarketing = (me) => seesPlans(me) || seesComments(me)
 
 export const PLATFORMS = {

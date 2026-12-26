@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../lib/api.js'
@@ -170,6 +171,7 @@ function BranchDialog({ branch, companies, isOwner, onClose, onSaved }) {
 
 export default function BranchesSection({ me, onBranchesChanged }) {
   const isOwner = me.role === 'owner'
+  const mayEdit = can(me, 'branches.edit')
   const [branches, error, reload] = useLoad(() => api('/branches', { params: { include_inactive: true } }), [])
   const [companies, companiesError, reloadCompanies] = useLoad(() => api('/companies'), [])
   const [editing, setEditing] = useState(null) // branch, or 'new'
@@ -193,7 +195,7 @@ export default function BranchesSection({ me, onBranchesChanged }) {
         title="Spa & chi nhánh"
         description="Tên spa, địa chỉ và hotline từng chi nhánh. AI dùng các thông tin này khi trả lời khách, nên hãy giữ cho đúng."
       >
-        {isOwner && <Button variant="primary" onClick={() => setEditing('new')}>+ Thêm chi nhánh</Button>}
+        {can(me, 'branches.add') && <Button variant="primary" onClick={() => setEditing('new')}>+ Thêm chi nhánh</Button>}
       </SectionHeader>
       <SpaNameCard isOwner={isOwner} />
       <ErrorBanner error={error || companiesError || actionError} onClose={actionError ? () => setError(null) : undefined} />
@@ -219,11 +221,11 @@ export default function BranchesSection({ me, onBranchesChanged }) {
                   <Td className="whitespace-nowrap"><StatusBadge active={b.is_active} on="Đang hoạt động" off="Đã tắt" /></Td>
                   <Td className="whitespace-nowrap text-right">
                     <div className="flex justify-end gap-2">
-                      {isOwner && b.is_active && <Button onClick={() => setEditing(b)}>Sửa</Button>}
-                      {isOwner && (b.is_active
+                      {mayEdit && b.is_active && <Button onClick={() => setEditing(b)}>Sửa</Button>}
+                      {isOwner && mayEdit && (b.is_active
                         ? <Button variant="ghost" disabled={busy} onClick={() => setActive(b, false)}>Tắt</Button>
                         : <Button disabled={busy} onClick={() => setActive(b, true)}>Bật lại</Button>)}
-                      {isOwner && branches.length > 1 && <Button variant="danger" onClick={() => setDeleting(b)}>Xóa</Button>}
+                      {can(me, 'branches.delete') && branches.length > 1 && <Button variant="danger" onClick={() => setDeleting(b)}>Xóa</Button>}
                     </div>
                   </Td>
                 </tr>
@@ -236,8 +238,8 @@ export default function BranchesSection({ me, onBranchesChanged }) {
         Tắt chi nhánh khi tạm đóng cửa hoặc chuyển đi. Cần hủy hoặc chuyển hết lịch hẹn sắp tới và tắt các kênh chat gắn với chi nhánh trước.
         Lịch sử lịch hẹn, chấm công và báo cáo vẫn được giữ.
       </p>
-      <CompaniesCard companies={companies} isOwner={isOwner} onChanged={changed} />
-      {isOwner && <DeletedBranches key={branches?.length} onRestored={changed} />}
+      <CompaniesCard companies={companies} isOwner={can(me, 'companies.edit')} onChanged={changed} />
+      {can(me, 'branches.restore') && <DeletedBranches key={branches?.length} onRestored={changed} />}
       {deleting && <DeleteBranchDialog branch={deleting} onClose={() => setDeleting(null)} onDone={async () => { setDeleting(null); await changed() }} />}
       {editing && (
         <BranchDialog

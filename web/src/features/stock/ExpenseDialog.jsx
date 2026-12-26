@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
@@ -5,12 +6,12 @@ import { vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { useAction } from '../settings/common.jsx'
 import { METHODS, MoneyInput } from '../cashier/common.jsx'
-import { EXPENSE_CATEGORIES, PETTY_CATEGORIES, PETTY_LIMIT_VND, SPENDER_ROLES } from './common.js'
+import { EXPENSE_CATEGORIES, PETTY_CATEGORIES, PETTY_LIMIT_VND } from './common.js'
 
 /** Phiếu chi. The front desk only pays small costs in cash from the drawer. ``preset``: a fixed cost or a
  *  supplier being paid. */
 export function ExpenseDialog({ me, branch, suppliers = [], preset = {}, onClose, onSaved }) {
-  const petty = !SPENDER_ROLES.includes(me.role)
+  const petty = !can(me, 'expenses.large')
   const [form, setForm] = useState({
     category: preset.category || (petty ? 'supplies' : 'other'), description: preset.description || '',
     amount_vnd: preset.amount_vnd || 0, method: petty ? 'cash' : (preset.method || 'bank_transfer'),

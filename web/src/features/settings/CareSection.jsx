@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { CUSTOMER_SOURCES, sourceLabel } from '../../lib/labels.js'
+import { can, CUSTOMER_SOURCES, sourceLabel } from '../../lib/labels.js'
 import { fmtDateTime } from '../../lib/time.js'
 import { Button, ConfirmDialog, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { canEditSettings, Card, SectionHeader, StatusBadge, Td, Th, Toggle, toInt, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, Toggle, toInt, useAction, useLoad } from './common.jsx'
 
 const SWITCHES = [
   ['auto_assign', 'Tự chia khách mới', 'Khách mới từ mọi kênh được giao theo quy tắc chia khách bên dưới.'],
@@ -21,7 +21,7 @@ const NUMBERS = [
 
 /** Automatic care: who gets new customers, what tasks the system makes, when it warns, how leads are scored (contract 4.3, 5.1). */
 export default function CareSection({ me, branch, branches }) {
-  const canEdit = canEditSettings(me)
+  const canEdit = can(me, 'care.configure')
   const [data, error, reload] = useLoad(() => api('/care/settings'), [])
   const [form, setForm] = useState(null)
   const [saved, setSaved] = useState(false)

@@ -30,7 +30,7 @@ def _month(month: str) -> tuple[date, date]:
 
 
 def save_metric(session: Session, ctx: TenantContext, *, month: str, source: str, reach: int, visits: int, cost_vnd: int) -> None:
-    permissions.require(session, ctx, "marketing.manage")
+    ctx = permissions.require(session, ctx, "sources.edit")
     _month(month)
     if source not in LEAD_SOURCES:
         raise InvalidRequest("Unknown source", code="invalid_source")
@@ -47,8 +47,7 @@ def save_metric(session: Session, ctx: TenantContext, *, month: str, source: str
 
 def report(session: Session, ctx: TenantContext, month: str) -> dict:
     """Customers first seen in the month, by source, campaign, country and language, and what became of them."""
-    permissions.require(session, ctx, "customers.view")
-    ctx.require("owner", "manager", "marketing", "telesale", "receptionist", "accountant")
+    ctx = permissions.require(session, ctx, "sources.view")
     first, after = _month(month)
     start, _ = timeutil.day_bounds(first, "Asia/Ho_Chi_Minh")
     end, _ = timeutil.day_bounds(after, "Asia/Ho_Chi_Minh")
@@ -97,7 +96,7 @@ def report(session: Session, ctx: TenantContext, month: str) -> dict:
         "month": month, "sources": rows, "campaigns": [r for r in group(lambda c: c.campaign or "") if r["key"]],
         "countries": group(lambda c: c.country or "VN"), "languages": group(lambda c: c.language or "vi"),
         "statuses": {s: sum(1 for c in new if c.lead_status == s) for s in customers.STATUS_LABELS},
-        "conversations": chats, "can_edit": permissions.has(session, ctx, "marketing.manage"),
+        "conversations": chats, "can_edit": permissions.has(session, ctx, "sources.edit"),
         "totals": {k: sum(r[k] for r in rows) for k in ("leads", "booked", "came", "declined", "revenue_vnd", "cost_vnd",
                                                        "reach", "visits")},
     }

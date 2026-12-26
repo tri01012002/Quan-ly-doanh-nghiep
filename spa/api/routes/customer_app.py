@@ -23,7 +23,7 @@ from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.errors import Unauthorized
 from spa.schemas.api import _In
 from spa.security import decode_token
-from spa.services import customer_app, sms
+from spa.services import customer_app, permissions, sms
 from spa.services.customer_app import AppCustomer
 
 router = APIRouter(tags=["customer app"])
@@ -193,7 +193,7 @@ def reschedule(booking_id: str, body: AppRescheduleIn, session: SessionDep, me: 
 
 @router.get("/customer-app/settings")
 def get_settings(session: SessionDep, ctx: ContextDep) -> dict:
-    ctx.require("owner", "manager")
+    ctx = permissions.require(session, ctx, "customer_app.view")
     row = customer_app.settings_for(session, ctx.organization_id)
     return {"organization_id": ctx.organization_id, "enabled": row.enabled,
             "cancel_cutoff_hours": row.cancel_cutoff_hours, "max_upcoming_bookings": row.max_upcoming_bookings,
@@ -207,9 +207,9 @@ def update_settings(body: AppSettingsIn, session: SessionDep, ctx: ContextDep) -
 
 
 @router.post("/customer-app/qr")
-def qr(body: QrIn, ctx: ContextDep) -> dict:
+def qr(body: QrIn, session: SessionDep, ctx: ContextDep) -> dict:
     """A QR code (SVG data URI) of the app link, to print at the front desk."""
-    ctx.require("owner", "manager")
+    permissions.require(session, ctx, "customer_app.view")
     image = qrcode.make(body.url, image_factory=qrcode.image.svg.SvgPathImage, box_size=10)
     buffer = io.BytesIO()
     image.save(buffer)

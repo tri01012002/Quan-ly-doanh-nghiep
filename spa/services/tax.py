@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from spa import timeutil
 from spa.errors import Forbidden, InvalidRequest
 from spa.models import Branch, Expense, GoodsReceipt, Invoice, InvoiceLine
-from spa.services import invoices, profit
+from spa.services import invoices, permissions, profit
 from spa.tenancy import TenantContext
 
 VIEWERS = ("owner", "manager", "accountant")
@@ -48,8 +48,8 @@ def parse_period(period: str) -> tuple[date, date, str]:
 
 
 def _branches(session: Session, ctx: TenantContext) -> list[Branch]:
-    ctx.require(*VIEWERS)
-    if ctx.branch_id is not None:
+    ctx = permissions.require(session, ctx, "tax.view")
+    if ctx.branch_ids is not None:
         raise Forbidden("Tax figures cover the whole company", code="tax_whole_company_only")
     return session.execute(select(Branch).where(Branch.organization_id == ctx.organization_id)).scalars().all()
 

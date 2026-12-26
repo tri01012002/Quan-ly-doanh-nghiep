@@ -38,7 +38,7 @@ from spa.models import (
 )
 from spa.models.booking import ACTIVE_STATUSES
 from spa.models.recall import CONTACT_RESULTS
-from spa.services import customers as customer_records
+from spa.services import customers as customer_records, permissions
 from spa.services.channels import account_config
 from spa.services.reminders import _zns_account, zns_phone
 from spa.tenancy import FRONT_DESK, TenantContext, load_branch
@@ -77,7 +77,7 @@ def rule_out(rule: RecallRule, service_ids: list[str]) -> dict:
 
 
 def list_rules(session: Session, ctx: TenantContext) -> list[dict]:
-    ctx.require(*{*VIEWERS, *RESULT_VIEWERS})
+    ctx = permissions.require(session, ctx, "recalls.view", "recalls.results")
     rules = session.execute(select(RecallRule).where(RecallRule.organization_id == ctx.organization_id)
                             .order_by(RecallRule.created_at)).scalars().all()
     services = _rule_services(session, [r.id for r in rules])
@@ -105,7 +105,7 @@ def _check_rule(session: Session, ctx: TenantContext, fields: dict) -> None:
 
 
 def create_rule(session: Session, ctx: TenantContext, **fields) -> dict:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "recalls.configure")
     _check_rule(session, ctx, fields)
     if "service_ids" not in fields:
         raise InvalidRequest("Pick at least one service that starts the clock", code="recall_services_required")
@@ -123,7 +123,7 @@ def create_rule(session: Session, ctx: TenantContext, **fields) -> dict:
 
 
 def update_rule(session: Session, ctx: TenantContext, rule_id: str, **fields) -> dict:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "recalls.configure")
     rule = session.get(RecallRule, rule_id)
     if rule is None or rule.organization_id != ctx.organization_id:
         raise NotFound("Rule not found")
@@ -253,7 +253,7 @@ def _contact_out(c: RecallContact, users: dict[str, str], tz: str) -> dict:
 
 
 def recall_list(session: Session, ctx: TenantContext, branch_id: str, view: str = "todo") -> dict:
-    ctx.require(*VIEWERS)
+    ctx = permissions.require(session, ctx, "recalls.view")
     branch = load_branch(session, ctx, branch_id)
     if view not in VIEWS:
         raise InvalidRequest("Unknown view", code="invalid_view")
@@ -326,7 +326,7 @@ def _in_hours(branch: Branch, now: datetime) -> bool:
 def record_contact(session: Session, ctx: TenantContext, *, customer_id: str, rule_id: str, method: str, result: str,
                    note: str | None = None, call_back_day: date | None = None) -> dict:
     """A call or a word at the front desk, and what came of it."""
-    ctx.require(*VIEWERS)
+    ctx = permissions.require(session, ctx, "recalls.contact")
     row = _find(session, ctx, customer_id, rule_id)
     customer = row.customer
     if method == "call":
@@ -416,7 +416,7 @@ def _can_message(session: Session, row: Due, now: datetime) -> str | None:
 
 
 def send_message(session: Session, ctx: TenantContext, *, customer_id: str, rule_id: str) -> dict:
-    ctx.require(*VIEWERS)
+    ctx = permissions.require(session, ctx, "recalls.contact")
     row = _find(session, ctx, customer_id, rule_id)
     now = timeutil.now()
     reason = _can_message(session, row, now)
@@ -473,7 +473,7 @@ def enqueue_due(session: Session, now: datetime | None = None, organization_id: 
 
 def results(session: Session, ctx: TenantContext, branch_id: str, start: date, end: date) -> dict:
     """Customers reached in the period (first contact of a due day in it), and who booked / came afterwards."""
-    ctx.require(*RESULT_VIEWERS)
+    ctx = permissions.require(session, ctx, "recalls.results")
     branch = load_branch(session, ctx, branch_id)
     if end < start or (end - start).days > 366:
         raise InvalidRequest("Pick at most one year", code="invalid_range")

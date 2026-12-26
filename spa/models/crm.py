@@ -124,7 +124,7 @@ def _stage_set(target, value, _old, _initiator):
 class CustomerActivity(Base):
     """Care history: notes, calls, and automatic entries for status / owner / tier changes.
 
-    Entries are never edited or deleted, so the history can be trusted. ``actor_name`` is a snapshot.
+    Entries are never deleted; only a note can be corrected, by its author. ``actor_name`` is a snapshot.
     """
 
     __tablename__ = "customer_activities"
@@ -137,6 +137,8 @@ class CustomerActivity(Base):
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    # A note corrected by its author; what it said before is in the change log.
+    edited_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     __table_args__ = (Index("ix_customer_activities_customer", "customer_id", "created_at"),)
 

@@ -2,9 +2,9 @@ import { COUNTRY_NAMES, LANGUAGES, TIMEZONES } from '../marketing/site.js'
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { ACTIVITY_KINDS, can, CUSTOMER_SOURCES, LEAD_STATUS, TIERS } from '../../lib/labels.js'
+import { ACTIVITY_KINDS, can, canAny, CUSTOMER_SOURCES, LEAD_STATUS, TIERS } from '../../lib/labels.js'
 import { fmtDateTime } from '../../lib/time.js'
-import { Badge, Button, ErrorBanner, Field, inputClass } from '../../components/ui.jsx'
+import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { customerFieldErrors, FieldError } from './NewCustomerDialog.jsx'
 import { canSeeCashier, PLAN_STATUS } from '../cashier/common.jsx'
 import { QUOTE_STATE } from '../cashier/QuoteViews.jsx'
@@ -226,6 +226,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
   const [history, setHistory] = useState([])
   const [changes, setChanges] = useState(null)
   const [showChanges, setShowChanges] = useState(false)
+  const [correcting, setCorrecting] = useState(null)
   const [note, setNote] = useState({ kind: 'call', body: '', lead_status: '', next_follow_up_on: '' })
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
@@ -286,6 +287,19 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
     }
   }
 
+  const saveCorrection = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await api(`/customers/${customerId}/activities/${correcting.id}`, { method: 'PATCH', body: { body: correcting.body.trim() } })
+      setCorrecting(null)
+      await load()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
   const addNote = async () => {
     setBusy(true)
     setError(null)
@@ -331,7 +345,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
 
       <Card
         title="Phân loại & người phụ trách"
-        actions={canEdit && (
+        actions={(canEdit || canAny(me, 'customers.status', 'customers.assign', 'customers.transfer')) && (
           <div className="flex items-center gap-2">
             {saved && !dirty.length && <span className="text-xs text-emerald-700">Đã lưu</span>}
             <Button variant="primary" onClick={save} disabled={busy || !dirty.length || Object.keys(fieldErrors).length > 0}>Lưu thay đổi</Button>
@@ -340,12 +354,12 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Field label="Trạng thái">
-            <select className={inputClass} value={form.lead_status} onChange={set('lead_status')} disabled={!canEdit}>
+            <select className={inputClass} value={form.lead_status} onChange={set('lead_status')} disabled={!can(me, 'customers.status')}>
               {Object.entries(LEAD_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </Field>
           <Field label="Phân loại">
-            <select className={inputClass} value={form.tier} onChange={set('tier')} disabled={!canEdit}>
+            <select className={inputClass} value={form.tier} onChange={set('tier')} disabled={!can(me, 'customers.status')}>
               {Object.entries(TIERS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </select>
           </Field>
@@ -353,13 +367,13 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
             <input type="date" className={inputClass} value={form.next_follow_up_on} onChange={set('next_follow_up_on')} disabled={!canEdit} />
           </Field>
           <Field label="Người phụ trách">
-            <select className={inputClass} value={form.assigned_user_id} onChange={set('assigned_user_id')} disabled={!canEdit}>
+            <select className={inputClass} value={form.assigned_user_id} onChange={set('assigned_user_id')} disabled={!canEdit && !canAssign}>
               <option value="">Chưa giao</option>
               {assigneeOptions.map((a) => <option key={a.user_id} value={a.user_id}>{a.full_name}</option>)}
             </select>
           </Field>
           <Field label="Chi nhánh">
-            <select className={inputClass} value={form.branch_id} onChange={set('branch_id')} disabled={!canEdit || !canAssign}>
+            <select className={inputClass} value={form.branch_id} onChange={set('branch_id')} disabled={!can(me, 'customers.transfer')}>
               <option value="">Chưa có</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
@@ -435,7 +449,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
       <QuotesCard me={me} customerId={customerId} />
 
       <Card title="Lịch sử chăm sóc">
-        {canEdit && (
+        {can(me, 'customers.notes_add') && (
           <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
             <div className="flex flex-wrap gap-2">
               <select className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={note.kind}
@@ -445,7 +459,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
               <select className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={note.lead_status}
                       onChange={(e) => setNote({ ...note, lead_status: e.target.value })} aria-label="Chuyển trạng thái">
                 <option value="">Giữ trạng thái</option>
-                {Object.entries(LEAD_STATUS).map(([k, v]) => <option key={k} value={k}>→ {v.label}</option>)}
+                {can(me, 'customers.status') && Object.entries(LEAD_STATUS).map(([k, v]) => <option key={k} value={k}>→ {v.label}</option>)}
               </select>
               {(note.lead_status === 'follow_up' || note.next_follow_up_on) && (
                 <input type="date" className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={note.next_follow_up_on}
@@ -466,12 +480,24 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
               <Badge className={`h-fit shrink-0 ${KIND_STYLE[h.kind] || KIND_STYLE.note}`}>{ACTIVITY_KINDS[h.kind] || h.kind}</Badge>
               <div className="min-w-0 flex-1">
                 <p className="whitespace-pre-wrap text-slate-800">{h.body}</p>
-                <p className="text-xs text-slate-500">{h.actor_name || 'Hệ thống'} · {fmtDateTime(h.created_at, TZ)}</p>
+                <p className="text-xs text-slate-500">
+                  {h.actor_name || 'Hệ thống'} · {fmtDateTime(h.created_at, TZ)}{h.edited_at && ' · đã sửa'}
+                  {h.can_edit && <button type="button" className="ml-2 text-indigo-600 hover:underline" onClick={() => setCorrecting({ id: h.id, body: h.body })}>Sửa</button>}
+                </p>
               </div>
             </li>
           ))}
         </ol>
       </Card>
+
+      {correcting && (
+        <Modal title="Sửa ghi chú" onClose={() => setCorrecting(null)} footer={<><Button variant="ghost" onClick={() => setCorrecting(null)}>Thôi</Button>
+          <Button variant="primary" disabled={busy || !correcting.body.trim()} onClick={saveCorrection}>Lưu</Button></>}>
+          <textarea className={inputClass} rows={4} maxLength={4000} value={correcting.body} aria-label="Nội dung ghi chú"
+                    onChange={(e) => setCorrecting({ ...correcting, body: e.target.value })} />
+          <p className="text-xs text-slate-500">Nội dung cũ được giữ trong nhật ký thay đổi.</p>
+        </Modal>
+      )}
 
       <Card
         title="Lịch sử sửa hồ sơ"

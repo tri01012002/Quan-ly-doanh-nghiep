@@ -46,10 +46,10 @@ from spa.config import settings
 from spa.errors import Forbidden, InvalidRequest, NotFound
 from spa.models import Booking, Call, CallAccount, CallAgent, CallScript, Customer, Employee, Service, User
 from spa.models.calls import CALL_PROVIDERS
-from spa.services import call_notes
+from spa.services import call_notes, permissions
 from spa.services.customers import normalize_phone
 from spa.services.textsearch import fold
-from spa.tenancy import MANAGERS, TenantContext, load_branch
+from spa.tenancy import TenantContext, load_branch
 
 logger = logging.getLogger(__name__)
 
@@ -81,9 +81,9 @@ DEFAULT_CRITERIA = [
 ]
 
 
-def _require_all_branches(ctx: TenantContext) -> None:
-    ctx.require(*MANAGERS)
-    if ctx.branch_id is not None:
+def _require_all_branches(session: Session, ctx: TenantContext) -> None:
+    permissions.require(session, ctx, "calls.configure")
+    if ctx.branch_ids is not None:
         raise Forbidden("The call script is shared by every branch", code="call_script_all_branches_only")
 
 
@@ -129,7 +129,7 @@ def create_account(session: Session, ctx: TenantContext, *, branch_id: str, prov
                    signing_secret: str | None = None, api_key_sid: str | None = None,
                    api_key_secret: str | None = None, recording_url_prefix: str | None = None,
                    recording_retention_days: int = 90, scoring_enabled: bool = True) -> CallAccount:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "calls.configure")
     if provider not in CALL_PROVIDERS:
         raise InvalidRequest(f"provider must be one of {CALL_PROVIDERS}", code="invalid_provider")
     load_branch(session, ctx, branch_id)
@@ -155,15 +155,14 @@ def get_account(session: Session, ctx: TenantContext, account_id: str) -> CallAc
 
 
 def list_accounts(session: Session, ctx: TenantContext) -> list[CallAccount]:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "calls.settings_view")
     query = select(CallAccount).where(CallAccount.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where(CallAccount.branch_id == ctx.branch_id)
+    query = query.where(ctx.only(CallAccount.branch_id))
     return list(session.execute(query.order_by(CallAccount.created_at)).scalars())
 
 
 def update_account(session: Session, ctx: TenantContext, account_id: str, **fields) -> CallAccount:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "calls.configure")
     account = get_account(session, ctx, account_id)
     if "recording_url_prefix" in fields:
         fields["recording_url_prefix"] = _check_prefix(fields["recording_url_prefix"])
@@ -178,7 +177,7 @@ def update_account(session: Session, ctx: TenantContext, account_id: str, **fiel
 
 def list_agents(session: Session, ctx: TenantContext, account_id: str) -> dict:
     account = get_account(session, ctx, account_id)
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "calls.settings_view")
     rows = session.execute(
         select(CallAgent, Employee).join(Employee, Employee.id == CallAgent.employee_id)
         .where(CallAgent.account_id == account.id).order_by(CallAgent.agent_ref)
@@ -195,7 +194,7 @@ def list_agents(session: Session, ctx: TenantContext, account_id: str) -> dict:
 
 
 def set_agent(session: Session, ctx: TenantContext, account_id: str, *, agent_ref: str, employee_id: str) -> CallAgent:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "calls.configure")
     account = get_account(session, ctx, account_id)
     agent_ref = agent_ref.strip()
     if not agent_ref:
@@ -221,7 +220,7 @@ def set_agent(session: Session, ctx: TenantContext, account_id: str, *, agent_re
 
 
 def delete_agent(session: Session, ctx: TenantContext, agent_id: str) -> None:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "calls.configure")
     agent = session.get(CallAgent, agent_id)
     if agent is None or agent.organization_id != ctx.organization_id:
         raise NotFound("Agent not found")
@@ -249,8 +248,8 @@ def get_script(session: Session, ctx: TenantContext) -> dict:
 
 
 def update_script(session: Session, ctx: TenantContext, *, criteria: list[dict], min_talk_seconds: int) -> dict:
-    _require_all_branches(ctx)
-    ctx.require_settings_editor()
+    _require_all_branches(session, ctx)
+    ctx = permissions.require(session, ctx, "calls.configure")
     try:
         items = [Criterion.model_validate(c).model_dump() for c in criteria]
     except ValidationError as exc:
@@ -776,11 +775,9 @@ def process_due(session: Session, *, llm=None, transcriber=None, fetch=None, now
 # --------------------------------------------------------------------------- reading calls
 
 
-def _visible(query, ctx: TenantContext):
-    """Managers see every call of their branches; other staff only their own calls."""
-    if ctx.role in MANAGERS:
-        return query
-    return query.where(Call.employee_id == (ctx.employee_id or "-"))
+def _visible(session: Session, query, ctx: TenantContext):
+    """Managers see every call of their branches; other staff only their own calls (or their team's)."""
+    return query.where(permissions.people(session, ctx, "calls").where(Call.employee_id))
 
 
 def _bookings_from_calls(session: Session, calls: list[Call]) -> dict[str, Booking]:
@@ -816,10 +813,11 @@ def _range(session: Session, ctx: TenantContext, branch_id: str, start_day: date
 
 
 def _calls_in(session: Session, ctx: TenantContext, branch_id: str, start_day: date, end_day: date) -> list[Call]:
+    ctx = permissions.require(session, ctx, "calls.view")
     start, end = _range(session, ctx, branch_id, start_day, end_day)
     query = select(Call).where(Call.branch_id == branch_id, Call.ended_at.is_not(None), Call.started_at >= start,
                                Call.started_at < end)
-    return list(session.execute(_visible(query, ctx).order_by(Call.started_at.desc())).scalars())
+    return list(session.execute(_visible(session, query, ctx).order_by(Call.started_at.desc())).scalars())
 
 
 def _names(session: Session, model, ids) -> dict[str, str]:
@@ -871,11 +869,12 @@ def list_calls(session: Session, ctx: TenantContext, *, branch_id: str, start_da
 
 
 def _load_call(session: Session, ctx: TenantContext, call_id: str) -> Call:
+    ctx = permissions.require(session, ctx, "calls.view")
     call = session.get(Call, call_id)
     if call is None or call.organization_id != ctx.organization_id:
         raise NotFound("Call not found")
     ctx.check_branch(call.branch_id)
-    if ctx.role not in MANAGERS and (not ctx.employee_id or call.employee_id != ctx.employee_id):
+    if not permissions.people(session, ctx, "calls").covers(call.employee_id, call.branch_id):
         raise NotFound("Call not found")
     return call
 
@@ -928,7 +927,7 @@ def save_summary(session: Session, ctx: TenantContext, call_id: str, text: str) 
 def set_transcript(session: Session, ctx: TenantContext, call_id: str, text: str) -> dict:
     """The words of a call typed or pasted in (no speech-to-text service, or one that failed). The checks made by code run
     on it at once, scoring follows if an AI model is configured."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "calls.score")
     call = _load_call(session, ctx, call_id)
     text = (text or "").strip()
     if len(text) < 20:
@@ -944,7 +943,7 @@ def set_transcript(session: Session, ctx: TenantContext, call_id: str, text: str
 
 def rescore(session: Session, ctx: TenantContext, call_id: str) -> dict:
     """Run speech-to-text and scoring again (after changing the script, or when they failed)."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "calls.score")
     call = _load_call(session, ctx, call_id)
     if call.recording_status == "stored":
         call.transcript_status, call.score_status, call.transcript_attempts = "pending", "none", 0

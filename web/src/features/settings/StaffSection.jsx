@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { BUSINESS_MODELS, CATEGORY_MODEL, DEPARTMENTS, employeeModels, ROLES } from '../../lib/labels.js'
+import { BUSINESS_MODELS, can, canAny, CATEGORY_MODEL, DEPARTMENTS, employeeModels, ROLES } from '../../lib/labels.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Td, Th, canManageStaff, toInt, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, SUBORDINATE_DEPARTMENTS, SUBORDINATE_ROLES, toInt, useAction, useLoad } from './common.jsx'
 
 export const ROLE_FOR_DEPARTMENT = {
   technician: 'technician', doctor: 'doctor', reception: 'receptionist', telesale: 'telesale',
@@ -12,12 +12,14 @@ export const ROLE_FOR_DEPARTMENT = {
 const PERFORMERS = ['technician', 'doctor']
 const LEVELS = { 1: 'Cơ bản', 2: 'Thành thạo', 3: 'Chuyên gia' }
 
-export default function StaffSection({ me, branch }) {
+const departmentsFor = (me) => Object.entries(DEPARTMENTS).filter(([k]) => me.role === 'owner' || SUBORDINATE_DEPARTMENTS.includes(k))
+
+export default function StaffSection({ me, branch, branches }) {
   const [data, error, reload] = useLoad(async () => {
     const [employees, services, accounts] = await Promise.all([
       api('/employees', { params: { branch_id: branch.id, include_inactive: true } }),
       api('/services'),
-      api('/staff-accounts'),
+      can(me, 'accounts.view') ? api('/staff-accounts') : [],
     ])
     return { employees, services, accounts }
   }, [branch.id])
@@ -39,7 +41,7 @@ export default function StaffSection({ me, branch }) {
           <option value="">Mọi bộ phận</option>
           {Object.entries(DEPARTMENTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        {canManageStaff(me) && <Button variant="primary" onClick={() => setCreating(true)}>+ Thêm nhân viên</Button>}
+        {can(me, 'staff.add') && <Button variant="primary" onClick={() => setCreating(true)}>+ Thêm nhân viên</Button>}
       </SectionHeader>
       <ErrorBanner error={error} />
       <Card className="overflow-hidden">
@@ -63,7 +65,7 @@ export default function StaffSection({ me, branch }) {
                   <Td>
                     {account ? (
                       <span className="text-xs">{account.email} <Badge>{ROLES[account.role] || account.role}</Badge></span>
-                    ) : <span className="text-xs text-slate-400">Chưa có</span>}
+                    ) : <span className="text-xs text-slate-400">{can(me, 'accounts.view') ? 'Chưa có' : '—'}</span>}
                   </Td>
                   <Td><StatusBadge active={e.is_active} on="Đang làm" off="Đã nghỉ" /></Td>
                 </tr>
@@ -74,13 +76,16 @@ export default function StaffSection({ me, branch }) {
       </Card>
       {creating && (
         <NewEmployeeDialog
+          me={me}
           branch={branch}
           onClose={() => setCreating(false)}
           onCreated={(employee) => { setCreating(false); reload().then(() => setOpenId(employee.id)) }}
         />
       )}
+      {can(me, 'teams.view') && data && <TeamsCard me={me} branch={branch} employees={data.employees} />}
       {open && (
         <EmployeeDialog
+          branches={branches}
           branch={branch}
           key={open.id}
           me={me}
@@ -95,7 +100,7 @@ export default function StaffSection({ me, branch }) {
   )
 }
 
-function NewEmployeeDialog({ branch, onClose, onCreated }) {
+function NewEmployeeDialog({ me, branch, onClose, onCreated }) {
   const [form, setForm] = useState({ code: '', full_name: '', phone: '', department: 'technician', job_title: '', hired_on: '', probation_until: '' })
   const { busy, error, run } = useAction()
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -126,7 +131,7 @@ function NewEmployeeDialog({ branch, onClose, onCreated }) {
       <div className="grid grid-cols-2 gap-3">
         <Field label="Bộ phận">
           <select className={inputClass} value={form.department} onChange={set('department')}>
-            {Object.entries(DEPARTMENTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {departmentsFor(me).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
         <Field label="Chức danh"><input className={inputClass} value={form.job_title} onChange={set('job_title')} /></Field>
@@ -141,17 +146,19 @@ function NewEmployeeDialog({ branch, onClose, onCreated }) {
   )
 }
 
-function EmployeeDialog({ me, branch, employee, services, account, onClose, onChanged }) {
+function EmployeeDialog({ me, branch, branches, employee, services, account, onClose, onChanged }) {
   return (
     <Modal title={`${employee.full_name} · ${employee.code}`} onClose={onClose} wide footer={<Button onClick={onClose}>Đóng</Button>}>
-      {/* Read-only for everyone but the owner: a disabled fieldset turns off every input and button inside. */}
-      <fieldset disabled={!canManageStaff(me)} className="min-w-0 space-y-4">
-        <ProfileBlock employee={employee} branch={branch} onChanged={onChanged} />
+      {/* Nobody but the owner edits their own staff record, or somebody at or above their level. */}
+      <fieldset disabled={me.role !== 'owner' && (employee.id === me.employee_id || !SUBORDINATE_DEPARTMENTS.includes(employee.department))} className="min-w-0 space-y-4">
+        <ProfileBlock me={me} employee={employee} branch={branch} branches={branches} onChanged={onChanged} />
+        <fieldset disabled={!can(me, 'staff.skills')} className="min-w-0 space-y-4">
         {PERFORMERS.includes(employee.department) && (
           <SkillsBlock employee={employee} services={services.filter((sv) => employeeModels(employee, branch).includes(CATEGORY_MODEL[sv.category] || 'therapy'))} />
         )}
         <CertificationsBlock employee={employee} />
-        <AccountBlock me={me} employee={employee} account={account} onChanged={onChanged} />
+        </fieldset>
+        {canAny(me, 'accounts.view', 'accounts.create') && <AccountBlock me={me} employee={employee} account={account} onChanged={onChanged} />}
       </fieldset>
     </Modal>
   )
@@ -169,29 +176,29 @@ function Block({ title, children, action }) {
   )
 }
 
-function ProfileBlock({ employee, branch, onChanged }) {
+function ProfileBlock({ me, employee, branch, branches, onChanged }) {
   const branchModels = (branch?.business_models || 'dental,aesthetic,therapy').split(',')
   const [models, setModels] = useState((employee.business_models || '').split(',').filter(Boolean))
   const [form, setForm] = useState({
     full_name: employee.full_name, phone: employee.phone || '', department: employee.department,
     job_title: employee.job_title || '', hired_on: employee.hired_on || '', is_active: employee.is_active,
     probation_until: employee.probation_until || '',
-    annual_leave_days: String(employee.annual_leave_days ?? 12),
+    annual_leave_days: String(employee.annual_leave_days ?? 12), branch_id: employee.branch_id,
   })
+  const edits = can(me, 'staff.edit')
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useAction()
   const set = (key) => (e) => { setSaved(false); setForm((f) => ({ ...f, [key]: e.target.value })) }
   const save = () => run(async () => {
-    await api(`/employees/${employee.id}`, {
-      method: 'PATCH',
-      body: {
-        full_name: form.full_name.trim(), phone: form.phone.trim() || null, department: form.department,
-        job_title: form.job_title.trim() || null, hired_on: form.hired_on || null, is_active: form.is_active,
-        probation_until: form.probation_until || null,
-        annual_leave_days: toInt(form.annual_leave_days) ?? 12,
-        business_models: models,
-      },
-    })
+    const all = {
+      full_name: form.full_name.trim(), phone: form.phone.trim() || null, department: form.department,
+      job_title: form.job_title.trim() || null, hired_on: form.hired_on || null, is_active: form.is_active,
+      probation_until: form.probation_until || null, annual_leave_days: toInt(form.annual_leave_days) ?? 12, branch_id: form.branch_id,
+    }
+    // Only what was changed goes: each field has its own permission.
+    const body = Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== (employee[k] ?? (k === 'annual_leave_days' ? 12 : null))))
+    if (models.join(',') !== (employee.business_models || '')) body.business_models = models
+    if (Object.keys(body).length) await api(`/employees/${employee.id}`, { method: 'PATCH', body })
     setSaved(true)
     await onChanged()
   })
@@ -200,31 +207,31 @@ function ProfileBlock({ employee, branch, onChanged }) {
       title="Thông tin"
       action={<span className="flex items-center gap-2">
         {saved && <span className="text-xs text-emerald-700">Đã lưu</span>}
-        <Button variant="primary" className="!py-1 text-xs" disabled={busy || !form.full_name.trim()} onClick={save}>Lưu thông tin</Button>
+        <Button variant="primary" className="!py-1 text-xs" disabled={busy || !form.full_name.trim() || !canAny(me, 'staff.edit', 'staff.title', 'staff.department', 'staff.transfer', 'staff.lock', 'staff.unlock', 'leave.configure')} onClick={save}>Lưu thông tin</Button>
       </span>}
     >
       <div className="grid grid-cols-3 gap-3">
-        <Field label="Họ tên"><input className={inputClass} value={form.full_name} onChange={set('full_name')} /></Field>
-        <Field label="Điện thoại"><input className={inputClass} value={form.phone} onChange={set('phone')} /></Field>
+        <Field label="Họ tên"><input className={inputClass} value={form.full_name} disabled={!edits} onChange={set('full_name')} /></Field>
+        <Field label="Điện thoại"><input className={inputClass} value={form.phone} disabled={!edits} onChange={set('phone')} /></Field>
         <Field label="Bộ phận">
-          <select className={inputClass} value={form.department} onChange={set('department')}>
-            {Object.entries(DEPARTMENTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          <select className={inputClass} value={form.department} disabled={!can(me, 'staff.department')} onChange={set('department')}>
+            {[...new Map([[employee.department, DEPARTMENTS[employee.department] || employee.department], ...departmentsFor(me)])].map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
-        <Field label="Chức danh"><input className={inputClass} value={form.job_title} onChange={set('job_title')} /></Field>
-        <Field label="Ngày vào làm"><input className={inputClass} type="date" value={form.hired_on} onChange={set('hired_on')} /></Field>
+        <Field label="Chức danh"><input className={inputClass} value={form.job_title} disabled={!can(me, 'staff.title')} onChange={set('job_title')} /></Field>
+        <Field label="Ngày vào làm"><input className={inputClass} type="date" value={form.hired_on} disabled={!edits} onChange={set('hired_on')} /></Field>
         <Field label="Thử việc đến hết ngày" hint="Để trống: nhân viên chính thức. Hoa hồng dẫn khách: thử việc 2,5%, chính thức theo bậc doanh thu tháng.">
-          <input className={inputClass} type="date" value={form.probation_until} onChange={set('probation_until')} />
+          <input className={inputClass} type="date" value={form.probation_until} disabled={!edits} onChange={set('probation_until')} />
         </Field>
         <Field label="Phép năm (ngày)" hint="Tối thiểu 12; 14 hoặc 16 với công việc nặng nhọc, độc hại. Cộng thêm thâm niên tự động.">
-          <input className={inputClass} type="number" min={0} max={60} value={form.annual_leave_days} onChange={set('annual_leave_days')} />
+          <input className={inputClass} type="number" min={0} max={60} value={form.annual_leave_days} disabled={!can(me, 'leave.configure')} onChange={set('annual_leave_days')} />
         </Field>
         {PERFORMERS.includes(form.department) && branchModels.length > 1 && (
           <Field label="Làm mô hình" hint="Không chọn: mọi mô hình của chi nhánh. Chỉ thấy hồ sơ, chỉ được giao dịch vụ của mô hình đã chọn.">
             <div className="flex flex-wrap gap-3 pt-1.5 text-sm">
               {branchModels.map((m) => (
                 <label key={m} className="flex items-center gap-1.5">
-                  <input type="checkbox" checked={models.includes(m)} onChange={(e) => {
+                  <input type="checkbox" checked={models.includes(m)} disabled={!edits} onChange={(e) => {
                     setSaved(false)
                     setModels((list) => (e.target.checked ? [...list, m] : list.filter((x) => x !== m)))
                   }} />{BUSINESS_MODELS[m]}
@@ -233,8 +240,15 @@ function ProfileBlock({ employee, branch, onChanged }) {
             </div>
           </Field>
         )}
+        {(branches || []).length > 1 && (
+          <Field label="Cơ sở">
+            <select className={inputClass} value={form.branch_id} disabled={!can(me, 'staff.transfer')} onChange={set('branch_id')}>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </Field>
+        )}
         <label className="mt-6 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={form.is_active} onChange={(e) => { setSaved(false); setForm((f) => ({ ...f, is_active: e.target.checked })) }} />
+          <input type="checkbox" checked={form.is_active} disabled={!can(me, employee.is_active ? 'staff.lock' : 'staff.unlock')} onChange={(e) => { setSaved(false); setForm((f) => ({ ...f, is_active: e.target.checked })) }} />
           Đang làm việc
         </label>
       </div>
@@ -359,6 +373,7 @@ function AccountBlock({ me, employee, account, onChanged }) {
       </Block>
     )
   }
+  if (!can(me, 'accounts.create')) return <Block title="Tài khoản đăng nhập"><p className="text-sm text-slate-500">Chưa có tài khoản. Chủ spa tạo tài khoản.</p></Block>
   const create = () => run(async () => {
     await api('/staff-accounts', {
       method: 'POST',
@@ -375,13 +390,80 @@ function AccountBlock({ me, employee, account, onChanged }) {
         <Field label="Mật khẩu tạm"><input className={inputClass} type="password" value={form.password} onChange={set('password')} autoComplete="new-password" /></Field>
         <Field label="Vai trò">
           <select className={inputClass} value={form.role} onChange={set('role')}>
-            {Object.entries(ROLES).filter(([k]) => k !== 'owner').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(ROLES).filter(([k]) => k !== 'owner' && (me.role === 'owner' || SUBORDINATE_ROLES.includes(k))).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
-        <Button variant="primary" disabled={busy || !form.email.includes('@') || form.password.length < 8} onClick={create}>Tạo</Button>
+        <Button variant="primary" disabled={busy || !form.email.includes('@') || form.password.length < 10} onClick={create}>Tạo</Button>
       </div>
-      <p className="mt-1 text-xs text-slate-500">Mật khẩu ít nhất 8 ký tự. Gửi riêng cho nhân viên, không gửi qua nhóm chat.</p>
+      <p className="mt-1 text-xs text-slate-500">Mật khẩu ít nhất 10 ký tự. Gửi riêng cho nhân viên, không gửi qua nhóm chat.</p>
       <ErrorBanner error={error} />
     </Block>
+  )
+}
+
+/** Nhóm nhân viên: a team and its leader. The leader's account sees the customers, services and leave of the team. */
+function TeamsCard({ me, branch, employees }) {
+  const [teams, loadError, reload] = useLoad(() => api('/teams', { params: { branch_id: branch.id } }), [branch.id])
+  const [editing, setEditing] = useState(null) // a team, or {} for a new one
+  return (
+    <Card className="mt-6">
+      <div className="flex items-start gap-3 border-b border-slate-200 px-4 py-3">
+        <div className="mr-auto">
+          <h2 className="font-medium text-slate-900">Nhóm nhân viên</h2>
+          <p className="text-xs text-slate-500">Trưởng nhóm chỉ xem dữ liệu của người trong nhóm mình.</p>
+        </div>
+        {can(me, 'teams.add') && <Button onClick={() => setEditing({})}>+ Thêm nhóm</Button>}
+      </div>
+      <ErrorBanner error={loadError} />
+      {teams?.length === 0 && <p className="px-4 py-3 text-sm text-slate-500">Chưa có nhóm nào.</p>}
+      <ul className="divide-y divide-slate-100 text-sm">
+        {(teams || []).map((t) => (
+          <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
+            <span className={`font-medium ${t.is_active ? 'text-slate-900' : 'text-slate-400'}`}>{t.name}{!t.is_active && ' (đã ngừng)'}</span>
+            <span className="text-slate-600">Trưởng nhóm: {t.lead_name || 'chưa có'}</span>
+            <span className="min-w-0 flex-1 truncate text-slate-500">{t.members.map((m) => m.full_name).join(', ') || 'Chưa có người'}</span>
+            {canAny(me, 'teams.edit', 'teams.assign') && <Button className="!py-0.5 text-xs" onClick={() => setEditing(t)}>Sửa</Button>}
+          </li>
+        ))}
+      </ul>
+      {editing && <TeamDialog me={me} team={editing} branch={branch} employees={employees.filter((e) => e.is_active && !['management', 'accounting', 'collaborator'].includes(e.department))}
+                              onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }} />}
+    </Card>
+  )
+}
+
+function TeamDialog({ me, team, branch, employees, onClose, onSaved }) {
+  const [form, setForm] = useState({ name: team.name || '', is_active: team.is_active ?? true, lead: team.lead_employee_id || '', members: (team.members || []).map((m) => m.id) })
+  const { busy, error, run } = useAction()
+  const names = can(me, team.id ? 'teams.edit' : 'teams.add'), people = can(me, 'teams.assign')
+  const save = () => run(async () => {
+    const id = team.id || (await api('/teams', { method: 'POST', body: { branch_id: branch.id, name: form.name.trim() } })).id
+    const body = {}
+    if (team.id && names) Object.assign(body, { name: form.name.trim(), is_active: form.is_active })
+    if (people) Object.assign(body, { lead_employee_id: form.lead || null, member_ids: form.members })
+    if (Object.keys(body).length) await api(`/teams/${id}`, { method: 'PATCH', body })
+    onSaved()
+  })
+  return (
+    <Modal title={team.id ? `Nhóm ${team.name}` : 'Thêm nhóm'} onClose={onClose}
+           footer={<><Button variant="ghost" onClick={onClose}>Hủy</Button><Button variant="primary" disabled={busy || !form.name.trim()} onClick={save}>Lưu</Button></>}>
+      <Field label="Tên nhóm"><input className={inputClass} value={form.name} maxLength={100} disabled={!names} placeholder="VD: Nhóm massage ca sáng" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+      <Field label="Trưởng nhóm">
+        <select className={inputClass} value={form.lead} disabled={!people} onChange={(e) => setForm({ ...form, lead: e.target.value })}>
+          <option value="">Chưa có</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+        </select>
+      </Field>
+      <div className="text-sm">
+        <div className="mb-1 font-medium text-slate-700">Người trong nhóm</div>
+        <div className="grid max-h-60 gap-1 overflow-y-auto sm:grid-cols-2">
+          {employees.map((e) => (
+            <label key={e.id} className="flex items-center gap-2"><input type="checkbox" disabled={!people} checked={form.members.includes(e.id) || form.lead === e.id}
+              onChange={(ev) => setForm({ ...form, members: ev.target.checked ? [...form.members, e.id] : form.members.filter((x) => x !== e.id) })} />{e.full_name}</label>
+          ))}
+        </div>
+      </div>
+      {team.id && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_active} disabled={!names} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />Đang hoạt động</label>}
+      <ErrorBanner error={error} />
+    </Modal>
   )
 }

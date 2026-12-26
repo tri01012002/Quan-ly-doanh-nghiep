@@ -1,9 +1,10 @@
+import { can } from '../../lib/labels.js'
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
 import { fmtDateTime, relative } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Toggle, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Toggle, useAction, useLoad } from './common.jsx'
 
 /** Where the device must send its punches: this server, at the fixed /iclock path the firmware uses. */
 function serverAddress() {
@@ -21,7 +22,7 @@ export function deviceHealth(d) {
 }
 
 export default function TimeClockSection({ me, branch }) {
-  const canEdit = canEditSettings(me)
+  const canEdit = can(me, 'attendance.configure')
   const [devices, error, reload] = useLoad(() => api('/attendance-devices'), [])
   const [editing, setEditing] = useState(null) // device, or {} for a new one
   const mine = (devices || []).filter((d) => d.branch_id === branch.id)
@@ -35,6 +36,7 @@ export default function TimeClockSection({ me, branch }) {
         {canEdit && <Button variant="primary" onClick={() => setEditing({})}>+ Thêm máy</Button>}
       </SectionHeader>
       <ErrorBanner error={error} />
+      <AppNetwork branch={branch} canEdit={canEdit} />
       <SetupHelp />
       <div className="space-y-4">
         {devices && mine.length === 0 && <Card className="p-4 text-sm text-slate-500">Chi nhánh {branch.name} chưa có máy chấm công.</Card>}
@@ -45,6 +47,37 @@ export default function TimeClockSection({ me, branch }) {
                       onSaved={() => { setEditing(null); reload() }} />
       )}
     </>
+  )
+}
+
+/** The Internet addresses staff may check in from with the Danama Staff app. */
+function AppNetwork({ branch, canEdit }) {
+  const [data, loadError, reload] = useLoad(() => api('/attendance/networks', { params: { branch_id: branch.id } }), [branch.id])
+  const [text, setText] = useState(null)
+  const action = useAction()
+  const value = text ?? data?.addresses ?? ''
+  const save = () => action.run(async () => {
+    await api('/attendance/networks', { method: 'PUT', body: { branch_id: branch.id, addresses: value } })
+    setText(null)
+    reload()
+  })
+  return (
+    <Card className="mb-4 space-y-3 p-4 text-sm">
+      <div>
+        <div className="font-medium text-slate-900">Mạng công ty cho ứng dụng Danama Staff</div>
+        <p className="mt-0.5 text-slate-500">Nhân viên chỉ chấm công được khi truy cập từ các địa chỉ IP này. Để trống thì ứng dụng khóa chấm công.</p>
+      </div>
+      <ErrorBanner error={loadError || action.error} onClose={action.error ? () => action.setError(null) : undefined} />
+      <Field label="Địa chỉ IP Internet" hint={data?.your_ip ? `Máy bạn đang dùng: ${data.your_ip}. Chỉ thêm khi máy này đang nối Wi-Fi của chi nhánh.` : 'Cách nhau bằng dấu phẩy.'}>
+        <input className={`${inputClass} font-mono`} value={value} onChange={(e) => setText(e.target.value)} disabled={!canEdit} placeholder="VD: 113.161.10.20" />
+      </Field>
+      {canEdit && (
+        <div className="flex gap-2">
+          <Button variant="primary" disabled={text === null || action.busy} onClick={save}>Lưu</Button>
+          {data?.your_ip && !value.includes(data.your_ip) && <Button onClick={() => setText([value, data.your_ip].filter(Boolean).join(', '))}>Thêm mạng đang dùng</Button>}
+        </div>
+      )}
+    </Card>
   )
 }
 

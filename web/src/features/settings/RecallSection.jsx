@@ -1,14 +1,14 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { SERVICE_CATEGORIES } from '../../lib/labels.js'
+import { can, SERVICE_CATEGORIES } from '../../lib/labels.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Td, Th, Toggle, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, Toggle, useAction, useLoad } from './common.jsx'
 
 const months = (days) => (days % 30 === 0 ? `${days / 30} tháng` : `${days} ngày`)
 
 export default function RecallSection({ me }) {
-  const canEdit = canEditSettings(me)
+  const canEdit = can(me, 'recalls.configure')
   const [data, error, reload] = useLoad(async () => {
     const [rules, services] = await Promise.all([api('/recall-rules'), api('/services', { params: { include_inactive: true } })])
     return { rules, services }

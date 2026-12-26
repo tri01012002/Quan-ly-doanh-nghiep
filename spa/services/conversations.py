@@ -13,10 +13,9 @@ from spa import timeutil
 from spa.config import settings
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import Booking, ChannelAccount, Conversation, Customer, Message, OutboundMessage, Service
-from spa.services import customers as customer_records
-from spa.tenancy import FRONT_DESK, TenantContext
+from spa.services import customers as customer_records, permissions
+from spa.tenancy import TenantContext
 
-INBOX_ROLES = FRONT_DESK
 
 
 def _own_or_free(session: Session, ctx: TenantContext):
@@ -29,7 +28,7 @@ def _own_or_free(session: Session, ctx: TenantContext):
 
 
 def get_conversation(session: Session, ctx: TenantContext, conversation_id: str) -> Conversation:
-    ctx.require(*INBOX_ROLES)
+    ctx = permissions.require(session, ctx, "inbox.view")
     conversation = session.get(Conversation, conversation_id)
     if conversation is None or conversation.organization_id != ctx.organization_id:
         raise NotFound("Conversation not found")
@@ -51,10 +50,9 @@ def list_conversations(
     limit: int = 100,
 ) -> list[Conversation]:
     """Newest activity first, with conversations waiting for a person on top."""
-    ctx.require(*INBOX_ROLES)
+    ctx = permissions.require(session, ctx, "inbox.view")
     query = select(Conversation).where(Conversation.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where(Conversation.branch_id == ctx.branch_id)
+    query = query.where(ctx.only(Conversation.branch_id))
     if customer_records.own_only(session, ctx):
         query = query.where(_own_or_free(session, ctx))
     if status:
@@ -178,6 +176,7 @@ def _check_reply_window(conversation: Conversation) -> None:
 
 
 def staff_reply(session: Session, ctx: TenantContext, conversation_id: str, text: str) -> Message:
+    permissions.require(session, ctx, "inbox.reply")
     conversation = get_conversation(session, ctx, conversation_id)
     text = text.strip()
     if not text:
@@ -193,6 +192,7 @@ def staff_reply(session: Session, ctx: TenantContext, conversation_id: str, text
 
 
 def take_over(session: Session, ctx: TenantContext, conversation_id: str) -> Conversation:
+    permissions.require(session, ctx, "inbox.reply")
     conversation = get_conversation(session, ctx, conversation_id)
     conversation.mode = "human"
     conversation.needs_human = False
@@ -202,6 +202,7 @@ def take_over(session: Session, ctx: TenantContext, conversation_id: str) -> Con
 
 
 def hand_back_to_ai(session: Session, ctx: TenantContext, conversation_id: str) -> Conversation:
+    permissions.require(session, ctx, "inbox.reply")
     conversation = get_conversation(session, ctx, conversation_id)
     account = session.get(ChannelAccount, conversation.channel_account_id)
     if account is None or not account.ai_enabled:
@@ -222,6 +223,7 @@ def hand_back_to_ai(session: Session, ctx: TenantContext, conversation_id: str) 
 
 
 def close(session: Session, ctx: TenantContext, conversation_id: str) -> Conversation:
+    permissions.require(session, ctx, "inbox.reply")
     conversation = get_conversation(session, ctx, conversation_id)
     conversation.status = "closed"
     conversation.needs_human = False
@@ -230,6 +232,7 @@ def close(session: Session, ctx: TenantContext, conversation_id: str) -> Convers
 
 
 def link_customer(session: Session, ctx: TenantContext, conversation_id: str, customer_id: str) -> Conversation:
+    permissions.require(session, ctx, "inbox.reply")
     conversation = get_conversation(session, ctx, conversation_id)
     customer = session.get(Customer, customer_id)
     if customer is None or customer.organization_id != ctx.organization_id or customer.deleted_at is not None:

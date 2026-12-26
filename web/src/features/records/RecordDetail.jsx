@@ -97,6 +97,7 @@ export default function RecordDetail({ me, recordId, schema, employees, tz, onCh
     setTimeout(() => URL.revokeObjectURL(link), 60_000)
   }
 
+  const entryKind = record.can.visit && (entry.kind === 'visit' || !record.can.note) ? 'visit' : 'note'
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4">
       <div className="flex flex-wrap items-start gap-3">
@@ -112,23 +113,23 @@ export default function RecordDetail({ me, recordId, schema, employees, tz, onCh
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {record.can_clinical && !closed && <Button onClick={() => setClosing(true)}>Đóng hồ sơ</Button>}
-          {record.can_clinical && closed && <Button onClick={() => patch({ status: 'in_treatment' })}>Mở lại</Button>}
+          {record.can.close && !closed && <Button onClick={() => setClosing(true)}>Đóng hồ sơ</Button>}
+          {record.can.reopen && closed && <Button onClick={() => patch({ status: 'in_treatment' })}>Mở lại</Button>}
         </div>
       </div>
       <ErrorBanner error={error} onClose={() => setError(null)} />
 
       <Card title="Người phụ trách"
-            actions={record.can_edit && !closed && <Button className="!py-1 text-xs" onClick={() => setTransfer({ owner_employee_id: record.owner_employee_id || '', transfer_note: '' })}>Chuyển giao</Button>}>
+            actions={record.can.assign && !closed && <Button className="!py-1 text-xs" onClick={() => setTransfer({ owner_employee_id: record.owner_employee_id || '', transfer_note: '' })}>Chuyển giao</Button>}>
         <p className="text-sm">{record.owner_name || 'Chưa có người phụ trách chuyên môn'}</p>
       </Card>
 
       <Card title={`Thông tin ${model.label.toLowerCase()}`}
-            actions={record.can_edit && !closed && Object.keys(changed).length > 0 && (
-              <Button variant="primary" className="!py-1 text-xs" disabled={busy || (changedClinical && !record.can_clinical)}
+            actions={record.can.edit && !closed && Object.keys(changed).length > 0 && (
+              <Button variant="primary" className="!py-1 text-xs" disabled={busy || (changedClinical && !record.can.clinical)}
                       onClick={() => patch({ fields: changed })}>Lưu ({Object.keys(changed).length})</Button>
             )}>
-        {!record.can_clinical && (
+        {!record.can.clinical && (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
             Các trường đánh dấu <b>Chuyên môn</b> (chẩn đoán, chỉ định, chống chỉ định, phác đồ…) chỉ người có thẩm quyền ghi
             (mặc định: bác sĩ). Mỗi lần ghi lưu tên và vai trò người ký.
@@ -136,7 +137,7 @@ export default function RecordDetail({ me, recordId, schema, employees, tz, onCh
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           {model.fields.map((f) => {
-            const disabled = closed || !record.can_edit || (f.clinical && !record.can_clinical)
+            const disabled = closed || !record.can.edit || (f.clinical && !record.can.clinical)
             const value = form[f.key]
             const label = (
               <span className="flex items-center gap-1.5">
@@ -190,7 +191,7 @@ export default function RecordDetail({ me, recordId, schema, employees, tz, onCh
                 <span className="font-medium">{dmy(f.due_on)}</span>
                 <Badge className={FOLLOW_UP_STATUS[f.status].badge}>{FOLLOW_UP_STATUS[f.status].label}</Badge>
                 <span className="mr-auto text-slate-600">{f.note}{!f.remind && open && ' · không nhắc'}</span>
-                {record.can_edit && open && (
+                {record.can.follow_up_edit && open && (
                   <>
                     <Button className="!px-2 !py-0.5 text-xs" onClick={() => up({ status: 'done' })}>Khách đã đến</Button>
                     <Button className="!px-2 !py-0.5 text-xs" onClick={() => setMoving({ id: f.id, due_on: f.due_on })}>Đổi ngày</Button>
@@ -204,7 +205,7 @@ export default function RecordDetail({ me, recordId, schema, employees, tz, onCh
             )
           })}
         </ul>
-        {record.can_edit && !closed && (
+        {record.can.follow_up_add && !closed && (
           <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
             <label>Ngày tái khám<input type="date" className={`${inputClass} mt-1`} min={todayIn(tz)} value={followUp.due_on}
                                          onChange={(e) => setFollowUp((s) => ({ ...s, due_on: e.target.value }))} /></label>
@@ -231,11 +232,11 @@ export default function RecordDetail({ me, recordId, schema, employees, tz, onCh
                 <button type="button" className="font-medium text-indigo-700 hover:underline" onClick={() => openFile(f)}>{f.filename}</button>
                 <Badge>{FILE_CATEGORY[f.category]}</Badge>
                 <span className="mr-auto text-xs text-slate-500">{kb(f.size_bytes)} · {f.uploaded_by} · {fmtDateTime(f.uploaded_at, tz)}{f.note && ` · ${f.note}`}</span>
-                {record.can_edit && <Button variant="danger" className="!px-2 !py-0.5 text-xs" onClick={() => setRemoving({ ...f, reason: '' })}>Gỡ</Button>}
+                {record.can.files_delete && <Button variant="danger" className="!px-2 !py-0.5 text-xs" onClick={() => setRemoving({ ...f, reason: '' })}>Gỡ</Button>}
               </li>
             ))}
           </ul>
-          {record.can_edit && !closed && (
+          {record.can.files_add && !closed && (
             <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
               <label>Loại<select className={`${inputClass} mt-1`} value={upload.category} onChange={(e) => setUpload((u) => ({ ...u, category: e.target.value }))}>
                 {Object.entries(FILE_CATEGORY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -251,20 +252,20 @@ export default function RecordDetail({ me, recordId, schema, employees, tz, onCh
       )}
 
       <Card title="Lịch sử hồ sơ">
-        {record.can_edit && !closed && (
+        {(record.can.note || record.can.visit) && !closed && (
           <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
             <div className="flex gap-2">
-              <select className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={entry.kind}
+              <select className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={entryKind}
                       onChange={(e) => setEntry((s) => ({ ...s, kind: e.target.value }))}>
-                <option value="visit">Buổi làm / lần khám</option>
-                <option value="note">Ghi chú</option>
+                {record.can.visit && <option value="visit">Buổi làm / lần khám</option>}
+                {record.can.note && <option value="note">Ghi chú</option>}
               </select>
             </div>
             <textarea className={inputClass} rows={2} value={entry.body} placeholder="Đã làm gì, phản ứng của khách, dặn dò…"
                       onChange={(e) => setEntry((s) => ({ ...s, body: e.target.value }))} />
             <div className="flex justify-end">
               <Button variant="primary" disabled={busy || entry.body.trim().length < 2} onClick={async () => {
-                if (await act(() => api(`/records/${recordId}/entries`, { method: 'POST', body: { kind: entry.kind, body: entry.body.trim() } }))) {
+                if (await act(() => api(`/records/${recordId}/entries`, { method: 'POST', body: { kind: entryKind, body: entry.body.trim() } }))) {
                   setEntry((s) => ({ ...s, body: '' }))
                 }
               }}>Lưu vào lịch sử</Button>

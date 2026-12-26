@@ -114,7 +114,7 @@ export function DuplicatesCard({ me, customer, onChanged }) {
             <a href={`#/customers/${d.id}`} className="font-medium text-indigo-700 hover:underline">{d.code} {d.full_name}</a>
             <span className="text-slate-500">{d.phone}</span>
             <span className="text-xs text-amber-800">{d.reasons.join(' · ')}</span>
-            {can(me, 'customers.edit') && (
+            {can(me, 'customers.merge_request') && (
               <Button className="ml-auto" onClick={() => { setAsking(d); setReason(d.reasons[0]) }}>Đề nghị gộp vào hồ sơ này</Button>
             )}
           </div>

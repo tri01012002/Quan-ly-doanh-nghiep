@@ -39,7 +39,7 @@ from spa.models.crm import LEAD_SOURCES
 from spa.services import customers as customer_records
 from spa.services import dashboard, notifications, permissions
 from spa.services.textsearch import fold
-from spa.tenancy import MANAGERS, TenantContext
+from spa.tenancy import TenantContext, works_in
 
 logger = logging.getLogger("spa.care")
 
@@ -82,7 +82,7 @@ def scoring(session: Session, organization_id: str) -> dict:
 
 
 def get_settings(session: Session, ctx: TenantContext) -> dict:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "care.settings_view")
     row = session.get(CareSetting, ctx.organization_id) or CareSetting(organization_id=ctx.organization_id)
     current = scoring(session, ctx.organization_id)
     approver = session.get(User, row.scoring_approved_by_user_id) if row.scoring_approved_by_user_id else None
@@ -108,7 +108,7 @@ def _settings_row(session: Session, organization_id: str) -> CareSetting:
 
 def update_settings(session: Session, ctx: TenantContext, *, scoring: dict | None = None, **fields) -> dict:
     """Owner only: these are the spa's own rules. Saving the points approves them."""
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "care.configure")
     row = _settings_row(session, ctx.organization_id)
     for key, value in fields.items():
         if key in SWITCHES:
@@ -152,12 +152,12 @@ def _workers(session: Session, organization_id: str, branch_id: str | None = Non
              .where(Membership.organization_id == organization_id, Membership.status == "active",
                     Membership.role.in_(ASSIGNABLE), User.is_active.is_(True)).order_by(User.full_name))
     if branch_id:
-        query = query.where(or_(Membership.branch_id.is_(None), Membership.branch_id == branch_id))
+        query = query.where(works_in(branch_id))
     return dict(session.execute(query).all())
 
 
 def list_rules(session: Session, ctx: TenantContext) -> dict:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "care.settings_view")
     users = _workers(session, ctx.organization_id)
     rows = session.execute(select(AssignmentRule).where(AssignmentRule.organization_id == ctx.organization_id)
                            .order_by(AssignmentRule.priority, AssignmentRule.created_at)).scalars()
@@ -166,7 +166,7 @@ def list_rules(session: Session, ctx: TenantContext) -> dict:
 
 
 def save_rule(session: Session, ctx: TenantContext, rule_id: str | None, **fields) -> dict:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "care.configure")
     if rule_id is None:
         rule = AssignmentRule(organization_id=ctx.organization_id, name="", user_ids="[]", position=0)
         session.add(rule)
@@ -204,7 +204,7 @@ def save_rule(session: Session, ctx: TenantContext, rule_id: str | None, **field
 
 
 def delete_rule(session: Session, ctx: TenantContext, rule_id: str) -> None:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "care.configure")
     rule = session.get(AssignmentRule, rule_id)
     if rule is None or rule.organization_id != ctx.organization_id:
         raise NotFound("Rule not found", code="rule_not_found")
@@ -490,16 +490,13 @@ def run(session: Session) -> dict:
 # --------------------------------------------------------------------------- staff side
 
 
-def _require_worker(ctx: TenantContext) -> None:
-    ctx.require(*WORKERS)
-
-
 def _query(session: Session, ctx: TenantContext):
     query = select(CareTask).where(CareTask.organization_id == ctx.organization_id)
-    if not permissions.has(session, ctx, "care.view_all"):
-        return query.where(CareTask.assigned_user_id == ctx.user_id)
-    if ctx.branch_id:
-        query = query.where(or_(CareTask.branch_id == ctx.branch_id, CareTask.branch_id.is_(None),
+    reach = permissions.people(session, ctx, "care")
+    if not reach.everyone:
+        return query.where(CareTask.assigned_user_id.in_(permissions.users_of(session, ctx, reach)))
+    if reach.branch_ids is not None:
+        query = query.where(or_(CareTask.branch_id.in_(reach.branch_ids), CareTask.branch_id.is_(None),
                                 CareTask.assigned_user_id == ctx.user_id))
     return query
 
@@ -526,7 +523,7 @@ def _out(session: Session, ctx: TenantContext, tasks: list[CareTask]) -> list[di
 
 def tasks(session: Session, ctx: TenantContext, *, view: str = "open", mine: bool = False, customer_id: str | None = None) -> dict:
     """``open`` (late ones first), ``late``, ``today``, ``done`` (last 30 days). Counts are of all open ones."""
-    _require_worker(ctx)
+    ctx = permissions.require(session, ctx, "care.view")
     base = _query(session, ctx)
     if mine:
         base = base.where(CareTask.assigned_user_id == ctx.user_id)
@@ -547,14 +544,14 @@ def tasks(session: Session, ctx: TenantContext, *, view: str = "open", mine: boo
     else:
         rows = open_tasks
     settings = session.get(CareSetting, ctx.organization_id)
-    return {"counts": counts, "tasks": _out(session, ctx, rows[:300]), "own_only": not permissions.has(session, ctx, "care.view_all"),
+    return {"counts": counts, "tasks": _out(session, ctx, rows[:300]), "own_only": not permissions.people(session, ctx, "care").everyone,
             "automatic": bool(settings and settings.auto_tasks)}
 
 
 def _load(session: Session, ctx: TenantContext, task_id: str) -> CareTask:
     task = session.get(CareTask, task_id)
     if task is None or task.organization_id != ctx.organization_id or (
-            task.assigned_user_id != ctx.user_id and not permissions.has(session, ctx, "care.view_all")):
+            session.execute(_query(session, ctx).with_only_columns(CareTask.id).where(CareTask.id == task_id)).first() is None):
         raise NotFound("Task not found", code="care_task_not_found")
     if task.branch_id and task.assigned_user_id != ctx.user_id:
         ctx.check_branch(task.branch_id)
@@ -563,8 +560,7 @@ def _load(session: Session, ctx: TenantContext, task_id: str) -> CareTask:
 
 def create_task(session: Session, ctx: TenantContext, *, customer_id: str, kind: str, title: str, due_at: datetime,
                 assigned_user_id: str | None = None) -> dict:
-    _require_worker(ctx)
-    permissions.require(session, ctx, "customers.edit")
+    ctx = permissions.require(session, ctx, "care.add")
     customer = customer_records.get_visible_customer(session, ctx, customer_id)
     if kind not in TASK_KINDS:
         raise InvalidRequest("Unknown kind of task", code="care_task_kind")
@@ -589,7 +585,7 @@ def finish_task(session: Session, ctx: TenantContext, task_id: str, *, result: s
                 next_at: datetime | None = None) -> dict:
     """What came of it. Writes the care history, moves the customer on, and makes the next task: another try when
     nobody answered, or the call-back the customer asked for."""
-    _require_worker(ctx)
+    ctx = permissions.require(session, ctx, "care.work")
     task = _load(session, ctx, task_id)
     if task.status != "open":
         raise Conflict("This task is already closed", code="care_task_closed")
@@ -644,13 +640,13 @@ def finish_task(session: Session, ctx: TenantContext, task_id: str, *, result: s
 def update_task(session: Session, ctx: TenantContext, task_id: str, *, assigned_user_id: str | None = None,
                 due_at: datetime | None = None, cancel_reason: str | None = None) -> dict:
     """Give it to someone else, move it, or drop it with a reason."""
-    _require_worker(ctx)
+    ctx = permissions.require(session, ctx, "care.work")
     task = _load(session, ctx, task_id)
     if task.status != "open":
         raise Conflict("This task is already closed", code="care_task_closed")
     if assigned_user_id and assigned_user_id != task.assigned_user_id:
         if assigned_user_id != ctx.user_id:
-            permissions.require(session, ctx, "care.view_all")
+            ctx = permissions.require(session, ctx, "care.assign")
         if assigned_user_id != ctx.user_id and assigned_user_id not in _workers(session, ctx.organization_id):
             raise InvalidRequest("This person cannot be given tasks", code="care_task_user")
         task.assigned_user_id = assigned_user_id

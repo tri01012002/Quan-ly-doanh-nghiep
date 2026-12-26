@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Request, status
 
-from spa.api.deps import ContextDep, SessionDep
+from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.schemas.api import AttendanceIn, AttendanceOut, ShiftBatchIn, ShiftOut
-from spa.services import attendance, shifts
+from spa.services import attendance, shifts, staff_app
 
 router = APIRouter(tags=["shifts & attendance"])
 
@@ -46,13 +46,15 @@ def cancel_shift(shift_id: str, session: SessionDep, ctx: ContextDep):
 
 
 @router.post("/attendance/check-in", response_model=AttendanceOut, status_code=status.HTTP_201_CREATED)
-def check_in(body: AttendanceIn, session: SessionDep, ctx: ContextDep):
+def check_in(body: AttendanceIn, request: Request, session: SessionDep, ctx: ContextDep):
+    staff_app.require_network(session, ctx, body.employee_id, body.method, client_ip(request))
     return attendance.check_in(session, ctx, employee_id=body.employee_id, method=body.method, at=body.at,
                                note=body.note)
 
 
 @router.post("/attendance/check-out", response_model=AttendanceOut)
-def check_out(body: AttendanceIn, session: SessionDep, ctx: ContextDep):
+def check_out(body: AttendanceIn, request: Request, session: SessionDep, ctx: ContextDep):
+    staff_app.require_network(session, ctx, body.employee_id, body.method, client_ip(request))
     return attendance.check_out(session, ctx, employee_id=body.employee_id, method=body.method, at=body.at)
 
 

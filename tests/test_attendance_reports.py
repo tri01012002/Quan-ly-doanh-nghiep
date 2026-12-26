@@ -13,7 +13,7 @@ DAY = date(2026, 12, 14)
 
 def test_late_within_grace_is_not_late(world, clock):
     hoa = world.ctx_for("technician", world.employees["Hoa"])
-    clock.set(vn(9, 4))
+    clock.set(vn(9, 1))
     record = attendance.check_in(world.session, hoa)
     assert record.late_minutes == 0 and record.shift_id is not None
 

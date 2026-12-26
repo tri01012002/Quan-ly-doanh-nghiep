@@ -1,7 +1,6 @@
-export const STOCK_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant', 'receptionist']
-export const STOCK_ADMIN_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
-export const SPENDER_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
-export const canSeeStock = (me) => [...STOCK_ROLES, 'doctor', 'technician'].includes(me.role)
+import { canAny } from '../../lib/labels.js'
+
+export const canSeeStock = (me) => canAny(me, 'stock.view', 'labo.view', 'expenses.view', 'suppliers.view')
 
 export const EXPENSE_CATEGORIES = {
   rent: 'Thuê mặt bằng',

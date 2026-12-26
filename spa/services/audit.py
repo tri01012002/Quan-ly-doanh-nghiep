@@ -70,7 +70,7 @@ from spa.models import (
     User,
 )
 from spa.models.catalog import CATEGORY_LABELS
-from spa.tenancy import MANAGERS, TenantContext
+from spa.tenancy import TenantContext
 
 _ACTOR = "audit_actor"
 # Bookkeeping a device updates on every request: not a configuration change.
@@ -391,8 +391,8 @@ def list_changes(session: Session, ctx: TenantContext, *, entity_type: str | Non
 
     permissions.require(session, ctx, "audit.view")
     query = select(ConfigChange).where(ConfigChange.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where((ConfigChange.branch_id == ctx.branch_id) | ConfigChange.entity_type.in_(SHARED_TYPES))
+    if ctx.branch_ids is not None:
+        query = query.where(ctx.only(ConfigChange.branch_id) | ConfigChange.entity_type.in_(SHARED_TYPES))
     if ctx.role != "owner":
         query = query.where(ConfigChange.entity_type.not_in(OWNER_ONLY_TYPES))
         # A customer's own changes (phone, name...) only to who may open that customer.

@@ -34,8 +34,8 @@ from spa.models import (
 from spa.models.booking import ACTIVE_STATUSES
 from spa.models.customer_app import CONSENT_VERSION
 from spa.security import issue_token
-from spa.services import bookings, customers, packages, sms
-from spa.tenancy import MANAGERS, TenantContext
+from spa.services import bookings, customers, packages, permissions, sms
+from spa.tenancy import TenantContext
 
 SIGNUP_MINUTES = 15
 
@@ -66,7 +66,7 @@ def settings_for(session: Session, organization_id: str) -> CustomerAppSetting:
 
 
 def update_settings(session: Session, ctx: TenantContext, **fields) -> CustomerAppSetting:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "customer_app.configure")
     row = settings_for(session, ctx.organization_id)
     for key, value in fields.items():
         if value is not None:
@@ -78,7 +78,7 @@ def update_settings(session: Session, ctx: TenantContext, **fields) -> CustomerA
 
 
 def app_stats(session: Session, ctx: TenantContext) -> dict:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "customer_app.view")
     accounts = session.execute(select(func.count()).select_from(CustomerAppAccount).where(
         CustomerAppAccount.organization_id == ctx.organization_id, CustomerAppAccount.closed_at.is_(None))).scalar_one()
     since = timeutil.now() - timedelta(days=30)

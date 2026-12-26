@@ -108,6 +108,12 @@ class Membership(Base):
     branch_id: Mapped[str | None] = mapped_column(ForeignKey("branches.id"))
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    # Which branches the account works in: "branches" (branch_id, plus membership_branches), "company" or "brand"
+    # (scope_ref), "all". "branches" without any branch is an account not placed yet: it reaches nothing.
+    org_scope: Mapped[str] = mapped_column(String(16), nullable=False, default="branches", server_default="branches")
+    scope_ref: Mapped[str | None] = mapped_column(String(200))
+    # The business role chosen by the owner (permission_catalog.PROFILES or access_roles.key); None: found from the data.
+    access_role: Mapped[str | None] = mapped_column(String(32))
 
     __table_args__ = (
         UniqueConstraint("organization_id", "user_id", name="uq_memberships_org_user"),

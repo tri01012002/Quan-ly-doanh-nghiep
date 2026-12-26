@@ -34,7 +34,8 @@ def _account(client, spa, email, name, role, branch_id=None):
 def people(client, spa):
     # A small clinic where everybody treats everybody. Who sees whose customers: tests/test_customer_scope.py.
     client.put(f"{API}/permissions", headers=spa["owner"], json=[
-        {"permission": "customers.everyone", "role": role, "allowed": True} for role in ("doctor", "technician")])
+        {"permission": "customers.everyone", "role": role, "allowed": True} for role in ("doctor", "technician")]
+        + [{"permission": "records.dental", "role": "technician", "allowed": True}])
     return {"doctor": _account(client, spa, "bs@spa.test", "BS. Minh", "doctor", spa["b1"]), **spa}
 
 

@@ -149,22 +149,22 @@ def to_customer(session: Session, lead: WebLead, *, marketing_consent: bool = Fa
         customer.language = customer.language or lead.language
     lead.customer_id = customer.id
     session.commit()
+    from spa.services.landing import lead_givers  # noqa: PLC0415
+
     if automation.assign_lead(session, customer) is None:
         title = f"Khách để lại thông tin trên website: {customer.full_name}"
-        to = {customer.assigned_user_id} if customer.assigned_user_id else automation.people(
-            session, lead.organization_id, permissions.roles_with(session, lead.organization_id, "customers.everyone",
-                                                                  among=("manager", "receptionist")), lead.branch_id)
+        to = {customer.assigned_user_id} if customer.assigned_user_id else lead_givers(
+            session, lead.organization_id, lead.branch_id)
         automation.notify(session, lead.organization_id, to, title, lead.interest or lead.message)
         session.commit()
     return customer
 
 
 def listing(session: Session, ctx: TenantContext, *, status: str | None = None, days: int = 30) -> dict:
-    permissions.require(session, ctx, "customers.edit")
+    ctx = permissions.require(session, ctx, "leads.view")
     since = timeutil.now() - timedelta(days=max(1, min(days, 365)))
     where = [WebLead.organization_id == ctx.organization_id, WebLead.created_at >= since]
-    if ctx.branch_id:
-        where.append((WebLead.branch_id.is_(None)) | (WebLead.branch_id == ctx.branch_id))
+    where.append(ctx.only_or_shared(WebLead.branch_id))
     if customers.own_only(session, ctx):  # forms caught as spam are nobody's customer yet
         where.append(or_(WebLead.status == "spam", WebLead.customer_id.in_(
             select(Customer.id).where(customers.visible_condition(session, ctx)))))
@@ -182,7 +182,7 @@ def listing(session: Session, ctx: TenantContext, *, status: str | None = None, 
 
 def not_spam(session: Session, ctx: TenantContext, lead_id: str) -> None:
     """A real enquiry caught by the filter: put it in the CRM now."""
-    permissions.require(session, ctx, "customers.edit")
+    ctx = permissions.require(session, ctx, "leads.handle")
     lead = session.get(WebLead, lead_id)
     if lead is None or lead.organization_id != ctx.organization_id or lead.status != "spam":
         raise NotFound("Form not found", code="web_lead_not_found")

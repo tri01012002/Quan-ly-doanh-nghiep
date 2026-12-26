@@ -85,7 +85,7 @@ def _material(session: Session, ctx: TenantContext, material_id: str) -> Materia
 
 def create_material(session: Session, ctx: TenantContext, *, code: str, name: str, unit: str,
                     category: str = "consumable", track_lots: bool = False, min_stock: float = 0) -> Material:
-    ctx.require(*STOCK_ADMINS)
+    ctx = permissions.require(session, ctx, "materials.add")
     if category not in MATERIAL_CATEGORIES:
         raise InvalidRequest("Unknown category", code="invalid_material_category")
     code, name, unit = (_clean(code, 32) or "").upper(), _clean(name, 200), _clean(unit, 32)
@@ -102,7 +102,7 @@ def create_material(session: Session, ctx: TenantContext, *, code: str, name: st
 
 
 def update_material(session: Session, ctx: TenantContext, material_id: str, **fields) -> Material:
-    ctx.require(*STOCK_ADMINS)
+    ctx = permissions.require(session, ctx, "materials.edit")
     material = _material(session, ctx, material_id)
     if fields.get("name") is not None:
         material.name = _clean(fields["name"], 200) or material.name
@@ -124,7 +124,7 @@ def update_material(session: Session, ctx: TenantContext, material_id: str, **fi
 
 def set_norms(session: Session, ctx: TenantContext, service_id: str, rows: list[dict]) -> list[dict]:
     """Replace a service's standard usage. Owner only, like prices: it sets the cost of every service."""
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "services.materials")
     service = session.get(Service, service_id)
     if service is None or service.organization_id != ctx.organization_id:
         raise NotFound("Service not found")
@@ -147,7 +147,7 @@ def set_norms(session: Session, ctx: TenantContext, service_id: str, rows: list[
 def norms(session: Session, ctx: TenantContext) -> dict[str, dict]:
     """{service_id: {service, materials[], cost_vnd}}: the material cost of one unit of each service, at
     the last purchase price."""
-    ctx.require(*STOCK_USERS, "doctor", "technician")
+    ctx = permissions.require(session, ctx, "stock.view")
     services = session.execute(select(Service).where(Service.organization_id == ctx.organization_id,
                                                      Service.is_active.is_(True)).order_by(Service.name)).scalars().all()
     rows = session.execute(select(ServiceMaterial, Material).join(Material, Material.id == ServiceMaterial.material_id)
@@ -169,7 +169,7 @@ def receive_goods(session: Session, ctx: TenantContext, *, branch_id: str, suppl
                   invoice_no: str | None = None, note: str | None = None, vat_vnd: int = 0) -> GoodsReceipt:
     """Phiếu nhập: each line becomes a lot (with its lot / serial number and expiry). Materials tracked
     by lot need a lot number on every line."""
-    ctx.require(*STOCK_USERS)
+    ctx = permissions.require(session, ctx, "stock.receive")
     branch = load_branch(session, ctx, branch_id)
     supplier = session.get(Supplier, supplier_id)
     if supplier is None or supplier.organization_id != ctx.organization_id:
@@ -219,7 +219,7 @@ def receive_goods(session: Session, ctx: TenantContext, *, branch_id: str, suppl
 
 def void_goods_receipt(session: Session, ctx: TenantContext, receipt_id: str, reason: str | None) -> GoodsReceipt:
     """Entered by mistake, nothing of it used yet: stock goes back out and nothing is owed."""
-    ctx.require(*STOCK_ADMINS)
+    ctx = permissions.require(session, ctx, "stock.void")
     receipt = session.get(GoodsReceipt, receipt_id)
     if receipt is None or receipt.organization_id != ctx.organization_id:
         raise NotFound("Goods receipt not found", code="goods_receipt_not_found")
@@ -248,7 +248,7 @@ def void_goods_receipt(session: Session, ctx: TenantContext, receipt_id: str, re
 
 
 def goods_receipts(session: Session, ctx: TenantContext, branch_id: str, start_day: date, end_day: date) -> list[dict]:
-    ctx.require(*STOCK_USERS)
+    ctx = permissions.require(session, ctx, "stock.receive")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
     rows = session.execute(select(GoodsReceipt).where(GoodsReceipt.branch_id == branch_id, GoodsReceipt.received_at >= start,
@@ -343,7 +343,7 @@ def consume_for_service(session: Session, *, organization_id: str, branch_id: st
 
 def lots_for_service(session: Session, ctx: TenantContext, branch_id: str, service_id: str) -> list[dict]:
     """Lot-tracked materials a service uses, with the lots on the shelf: to pick the one placed."""
-    ctx.require(*STOCK_USERS, "doctor", "technician")
+    ctx = permissions.require(session, ctx, "stock.view")
     branch = load_branch(session, ctx, branch_id)
     today = timeutil.local_today(branch.timezone)
     out = []
@@ -390,7 +390,7 @@ def reverse_usage(session: Session, *, user_id: str | None, booking_id: str | No
 def use_manually(session: Session, ctx: TenantContext, *, branch_id: str, material_id: str, quantity: float,
                  lot_id: str | None = None, customer_id: str | None = None, note: str | None = None) -> int:
     """Xuất dùng: something used that no service's standard usage covers (shared gloves, a spare implant)."""
-    ctx.require(*STOCK_USERS, "doctor", "technician")
+    ctx = permissions.require(session, ctx, "stock.use")
     branch = load_branch(session, ctx, branch_id)
     material = _material(session, ctx, material_id)
     lot = _lot(session, ctx, lot_id, material) if lot_id else None
@@ -422,7 +422,7 @@ def count_stock(session: Session, ctx: TenantContext, *, branch_id: str, materia
                 note: str | None = None) -> dict:
     """Kiểm kê: set what is on the shelf. Less than the books: taken from the earliest lots (expired first);
     more: added as a lot without number at the last cost."""
-    ctx.require(*STOCK_ADMINS)
+    ctx = permissions.require(session, ctx, "stock.count")
     branch = load_branch(session, ctx, branch_id)
     material = _material(session, ctx, material_id)
     counted_milli = to_milli(counted, allow_zero=True)
@@ -464,7 +464,7 @@ def count_stock(session: Session, ctx: TenantContext, *, branch_id: str, materia
 def write_off(session: Session, ctx: TenantContext, *, lot_id: str, quantity: float, reason: str,
               note: str | None = None) -> int:
     """Hủy hàng: expired, damaged, lost; from a given lot. Returns the value written off."""
-    ctx.require(*STOCK_ADMINS)
+    ctx = permissions.require(session, ctx, "stock.write_off")
     if reason not in WRITE_OFF_REASONS:
         raise InvalidRequest("Unknown reason", code="invalid_reason")
     lot = _lot(session, ctx, lot_id)
@@ -481,7 +481,7 @@ def write_off(session: Session, ctx: TenantContext, *, lot_id: str, quantity: fl
 
 def stock(session: Session, ctx: TenantContext, branch_id: str) -> dict:
     """Every material at the branch: on hand, value, minimum, usage over 30 days, days it lasts, lots."""
-    ctx.require(*STOCK_USERS, "doctor", "technician")
+    ctx = permissions.require(session, ctx, "stock.view")
     branch = load_branch(session, ctx, branch_id)
     today = timeutil.local_today(branch.timezone)
     since = timeutil.now() - timedelta(days=30)
@@ -534,7 +534,7 @@ def stock(session: Session, ctx: TenantContext, branch_id: str) -> dict:
 
 def movements(session: Session, ctx: TenantContext, branch_id: str, start_day: date, end_day: date,
               material_id: str | None = None) -> list[dict]:
-    ctx.require(*STOCK_USERS)
+    ctx = permissions.require(session, ctx, "stock.receive")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
     query = select(StockMovement).where(StockMovement.branch_id == branch_id, StockMovement.at >= start,
@@ -572,7 +572,7 @@ def _movements_out(session: Session, ctx: TenantContext, rows: list[StockMovemen
 
 def trace_lot(session: Session, ctx: TenantContext, lot_id: str) -> dict:
     """Truy xuất: which patients got material from this lot (a recalled implant batch)."""
-    ctx.require(*STOCK_USERS, "doctor", "technician")
+    ctx = permissions.require(session, ctx, "stock.view")
     lot = _lot(session, ctx, lot_id)
     material = session.get(Material, lot.material_id)
     rows = session.execute(select(StockMovement).where(StockMovement.lot_id == lot.id)
@@ -583,7 +583,7 @@ def trace_lot(session: Session, ctx: TenantContext, lot_id: str) -> dict:
 
 def customer_materials(session: Session, ctx: TenantContext, customer_id: str) -> list[dict]:
     """Lot-tracked materials (implants) a patient received: for their record and warranty."""
-    ctx.require(*STOCK_USERS, "doctor", "technician")
+    ctx = permissions.require(session, ctx, "stock.view")
     customer = session.get(Customer, customer_id)
     if customer is None or customer.organization_id != ctx.organization_id or (
             not customer_records.can_serve(session, ctx, customer.id)):
@@ -614,7 +614,7 @@ def create_lab_order(session: Session, ctx: TenantContext, *, branch_id: str, su
                      description: str, due_day: date, cost_vnd: int = 0, tooth: str | None = None,
                      shade: str | None = None, plan_item_id: str | None = None, doctor_employee_id: str | None = None,
                      note: str | None = None, remake_of_id: str | None = None) -> LabOrder:
-    ctx.require(*LAB_ROLES)
+    ctx = permissions.require(session, ctx, "labo.add")
     branch = load_branch(session, ctx, branch_id)
     supplier = session.get(Supplier, supplier_id)
     if supplier is None or supplier.organization_id != ctx.organization_id:
@@ -652,7 +652,7 @@ def create_lab_order(session: Session, ctx: TenantContext, *, branch_id: str, su
 
 def receive_lab_order(session: Session, ctx: TenantContext, order_id: str, cost_vnd: int | None = None) -> LabOrder:
     """The work came back: from now on its cost is owed to the lab."""
-    ctx.require(*LAB_ROLES)
+    ctx = permissions.require(session, ctx, "labo.edit")
     order = _lab(session, ctx, order_id)
     if order.status != "sent":
         raise Conflict("Only work still at the lab can be received", code="lab_not_sent")
@@ -667,7 +667,7 @@ def receive_lab_order(session: Session, ctx: TenantContext, order_id: str, cost_
 
 
 def fit_lab_order(session: Session, ctx: TenantContext, order_id: str) -> LabOrder:
-    ctx.require(*LAB_ROLES)
+    ctx = permissions.require(session, ctx, "labo.edit")
     order = _lab(session, ctx, order_id)
     if order.status != "received":
         raise Conflict("Receive the work before fitting it", code="lab_not_received")
@@ -680,7 +680,7 @@ def fit_lab_order(session: Session, ctx: TenantContext, order_id: str) -> LabOrd
 def remake_lab_order(session: Session, ctx: TenantContext, order_id: str, *, reason: str, due_day: date,
                      cost_vnd: int = 0) -> LabOrder:
     """Did not fit (colour, bite): sent back. The new order usually costs nothing (the lab's mistake)."""
-    ctx.require(*LAB_ROLES)
+    ctx = permissions.require(session, ctx, "labo.edit")
     order = _lab(session, ctx, order_id)
     if order.status not in ("received", "fitted"):
         raise Conflict("Only work that came back can be remade", code="lab_not_received")
@@ -698,7 +698,7 @@ def remake_lab_order(session: Session, ctx: TenantContext, order_id: str, *, rea
 
 
 def cancel_lab_order(session: Session, ctx: TenantContext, order_id: str) -> LabOrder:
-    ctx.require(*LAB_ROLES)
+    ctx = permissions.require(session, ctx, "labo.cancel")
     order = _lab(session, ctx, order_id)
     if order.status != "sent":
         raise Conflict("Only work still at the lab can be cancelled", code="lab_not_sent")
@@ -709,7 +709,7 @@ def cancel_lab_order(session: Session, ctx: TenantContext, order_id: str) -> Lab
 
 def lab_orders(session: Session, ctx: TenantContext, branch_id: str, *, open_only: bool = True,
                customer_id: str | None = None) -> list[dict]:
-    ctx.require(*LAB_ROLES)
+    ctx = permissions.require(session, ctx, "labo.view")
     branch = load_branch(session, ctx, branch_id)
     today = timeutil.local_today(branch.timezone)
     query = select(LabOrder).where(LabOrder.branch_id == branch_id)

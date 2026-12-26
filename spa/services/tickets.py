@@ -184,7 +184,7 @@ def _names(session: Session, ctx: TenantContext) -> dict[str, str]:
 
 
 def listing(session: Session, ctx: TenantContext, kind: str) -> dict:
-    permissions.require(session, ctx, "tickets.manage")
+    ctx = permissions.require(session, ctx, "tickets.view")
     if kind not in TICKET_KINDS:
         raise InvalidRequest("Unknown kind", code="ticket_kind")
     rows = session.execute(select(Ticket).where(Ticket.organization_id == ctx.organization_id, Ticket.kind == kind)

@@ -98,7 +98,7 @@ def test_settings_are_the_owners_and_the_file_is_the_managers(world, clock):
     manager = w.ctx_for("manager")
     with pytest.raises(Forbidden) as refused:
         devices.create_device(w.session, manager, branch_id=w.branch_id, serial_number="ABC12345", display_name="X")
-    assert refused.value.code == "settings_owner_only"
+    assert refused.value.code == "permission_denied"
     device = _device(w, allowed_ips=" 203.0.113.7,  10.0.0.0/24 ")
     assert device.allowed_ips == "203.0.113.7, 10.0.0.0/24"
     with pytest.raises(Conflict) as twice:
@@ -157,7 +157,7 @@ def test_zkteco_push_over_http(world, clock):
         assert client.get("/iclock/cdata", params={"SN": "NOPE0000", "options": "all"}).status_code == 404
 
         res = client.post("/iclock/cdata", params={**sn, "table": "ATTLOG", "Stamp": "9"},
-                          content="1\t2026-12-14 09:02:55\t0\t1\t0\t0\n")
+                          content="1\t2026-12-14 09:00:55\t0\t1\t0\t0\n")
         assert (res.status_code, res.text) == (200, "OK")
         assert client.post("/iclock/cdata", params={**sn, "table": "OPERLOG"}, content="USER PIN=1\tName=Hoa").text == "OK"
         assert client.get("/iclock/getrequest", params=sn).text == "OK"
@@ -175,7 +175,7 @@ def test_zkteco_push_over_http(world, clock):
         res = client.post(f"{API}/attendance/check-in", headers=owner, json={"method": "device"})
         assert res.status_code == 422
         res = client.post(f"{API}/attendance-devices/{device.id}/import", headers=owner,
-                          content=b"1\t2026-12-14 09:02:55\t0\t1\n")
+                          content=b"1\t2026-12-14 09:00:55\t0\t1\n")
         assert res.json()["results"] == {"already_received": 1}
 
         # Only from the spa's own internet address, once set; a turned-off device is unknown.

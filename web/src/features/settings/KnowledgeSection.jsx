@@ -2,14 +2,14 @@ import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
 import { Button, ErrorBanner, Field, inputClass } from '../../components/ui.jsx'
-import { ROLES } from '../../lib/labels.js'
+import { can, ROLES } from '../../lib/labels.js'
 import { fmtDateTime } from '../../lib/time.js'
-import { Card, SectionHeader, StatusBadge, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, useAction, useLoad } from './common.jsx'
 
 const EMPTY = { id: null, title: '', tags: '', body: '', is_active: true, audience: 'public', roles: '', effective_from: '', effective_to: '' }
 
 export default function KnowledgeSection({ me, branch }) {
-  const canEdit = canEditSettings(me)
+  const canEdit = can(me, 'knowledge.configure')
   const [articles, error, reload] = useLoad(() => api('/knowledge-articles'), [])
   const [draft, setDraft] = useState(null)
   const [query, setQuery] = useState('')

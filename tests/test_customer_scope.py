@@ -27,7 +27,7 @@ def _names(w, ctx, **filters) -> set[str]:
 def _account(w, role, branch_id=None, employee=None):
     w._seq += 1
     user = setup.create_staff_account(w.session, w.owner, email=f"scope{w._seq}@spa.test", full_name=f"{role} {w._seq}",
-                                      password="Spa-test-pass-26", role=role, branch_id=branch_id,
+                                      password="Spa-test-pass-26", role=role, branch_id=branch_id, all_branches=branch_id is None,
                                       employee_id=employee.id if employee else None)
     return resolve_context(w.session, user.id, None)
 
@@ -43,7 +43,8 @@ def _book(w, customer, *, by=None, branch_id=None, employee=None, hour=10, sales
 def two(world):
     """Khách 1, 2: branch 1. Khách 3: branch 2. Khách 4, 5: no branch has taken them yet. Nobody looks after anyone."""
     w = world
-    permissions.reset(w.session, w.owner)  # the defaults of a new spa
+    permissions.reset(w.session, w.owner)  # the defaults of a new spa, with a front desk kept to its own customers
+    permissions.set_matrix(w.session, w.owner, [{"permission": "customers.everyone", "role": "receptionist", "allowed": False}])
     w.branch2 = setup.create_branch(w.session, w.owner, name="Chi nhánh 2", timezone="Asia/Ho_Chi_Minh", address=None,
                                     phone=None).id
     for i, branch in ((0, w.branch_id), (1, w.branch_id), (2, w.branch2)):
@@ -233,6 +234,7 @@ def test_plans_and_money(two):
 
 
 def test_the_owner_can_open_the_branch_to_a_role(two):
+    """By default (spec 26/12/2026) the front desk has the customers of its branch."""
     w = two
     lan = _account(w, "receptionist", w.branch_id)
     assert _names(w, lan) == set()

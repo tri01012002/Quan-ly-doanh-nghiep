@@ -1,9 +1,10 @@
+import { can } from '../../lib/labels.js'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../lib/api.js'
 import { fmtDateTime, todayIn } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, Toggle, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, Toggle, useAction, useLoad } from './common.jsx'
 import { VAT_RATES } from '../invoices/common.js'
 
 const TEXT = ['legal_name', 'tax_code', 'address', 'phone', 'email', 'bank_account', 'bank_name', 'series_letters']
@@ -35,7 +36,7 @@ export default function InvoiceSection({ me, branch }) {
   const [file, setFile] = useState(null)
   const [password, setPassword] = useState('')
   const action = useAction()
-  const editable = canEditSettings(me)
+  const editable = can(me, 'invoices.configure')
   const today = todayIn(branch.timezone)
   useEffect(() => { if (data) setForm(formFrom(data, today)) }, [data, today])
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))

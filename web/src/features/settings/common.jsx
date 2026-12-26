@@ -101,11 +101,8 @@ export function Toggle({ checked, onChange, label, disabled }) {
   )
 }
 
-/** Only the spa owner changes settings (the server enforces it); everyone else who can open them only looks. */
-export const canEditSettings = (me) => me.role === 'owner'
-
-// A manager the owner gave "staff.manage" adds staff and logins below their own role.
-export const canManageStaff = (me) => me.role === 'owner' || (me.role === 'manager' && (me.permissions || []).includes('staff.manage'))
+// Whoever is not the owner only works with staff and logins below their own (spa/services/staff_access.py).
+export const SUBORDINATE_DEPARTMENTS = ['reception', 'telesale', 'technician', 'doctor', 'marketing', 'assistant']
 export const SUBORDINATE_ROLES = ['receptionist', 'telesale', 'technician', 'doctor', 'marketing', 'assistant', 'cashier']
 
 export const toInt = (value) => (value === '' || value == null ? null : Number.parseInt(value, 10))

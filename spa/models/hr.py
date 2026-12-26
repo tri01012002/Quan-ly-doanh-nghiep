@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, Date, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from spa import timeutil
@@ -166,11 +166,12 @@ class TimesheetAdjustment(Base):
 
 
 LEAVE_TYPES = ("annual", "sick", "personal", "unpaid")
-LEAVE_STATUSES = ("pending", "approved", "rejected", "cancelled")
+# draft: not sent yet; returned: sent back to be corrected.
+LEAVE_STATUSES = ("draft", "pending", "returned", "approved", "rejected", "cancelled")
 
 
 class LeaveRequest(Base):
-    """Whole days off, in the branch's calendar.
+    """Days off, or half of one day (``day_part``: the half taken off), in the branch's calendar.
 
     annual: paid, counted against the yearly allowance. sick: social insurance pays, not counted.
     personal: paid leave for one's own or a child's wedding, a death in the family (art. 115). unpaid.
@@ -186,7 +187,8 @@ class LeaveRequest(Base):
     leave_type: Mapped[str] = mapped_column(String(16), nullable=False)
     start_day: Mapped[date] = mapped_column(Date, nullable=False)
     end_day: Mapped[date] = mapped_column(Date, nullable=False)
-    days: Mapped[int] = mapped_column(Integer, nullable=False)
+    days: Mapped[float] = mapped_column(Float, nullable=False)
+    day_part: Mapped[str | None] = mapped_column(String(2))  # am | pm; None: whole days
     reason: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     requested_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
@@ -194,6 +196,9 @@ class LeaveRequest(Base):
     decided_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     decision_note: Mapped[str | None] = mapped_column(Text)
+    # Who last entered or corrected it (the manager, when they do it for the employee).
+    edited_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     __table_args__ = (
         CheckConstraint("end_day >= start_day", name="ck_leave_requests_days"),
@@ -202,3 +207,49 @@ class LeaveRequest(Base):
         Index("ix_leave_requests_employee", "employee_id", "start_day"),
         Index("ix_leave_requests_branch", "branch_id", "status", "start_day"),
     )
+
+
+class LeaveEvent(Base):
+    """History of a leave request: who did what, with the request before and after. Never edited or deleted."""
+
+    __tablename__ = "leave_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    request_id: Mapped[str] = mapped_column(ForeignKey("leave_requests.id"), nullable=False)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    actor_name: Mapped[str | None] = mapped_column(String(200))
+    changes_json: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+
+    __table_args__ = (UniqueConstraint("request_id", "seq", name="uq_leave_events_seq"),)
+
+
+class LeaveFile(Base):
+    """A paper attached to a leave request (hospital note). On disk under a random name, read only through the API."""
+
+    __tablename__ = "leave_files"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    request_id: Mapped[str] = mapped_column(ForeignKey("leave_requests.id"), nullable=False)
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    uploaded_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+
+    __table_args__ = (Index("ix_leave_files_request", "request_id"),)
+
+
+class LeavePolicy(Base):
+    """The spa's rules on leave. ``independent_approval``: whoever entered or corrected a request does not approve it."""
+
+    __tablename__ = "leave_policies"
+
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), primary_key=True)
+    independent_approval: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)

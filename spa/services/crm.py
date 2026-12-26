@@ -8,7 +8,7 @@
 * Service records are health data (Nghị định 13/2023): kept only with the customer's consent, encrypted in the database,
   read by clinical staff (owner, manager, doctors; technicians only for customers they served), written by the owner,
   doctors and technicians, editable by their author for EDIT_HOURS, then fixed: a correction is a new record.
-* Who sees the customer list: CRM_ROLES. Technicians open only customers they served, without the phone number.
+* Who sees the customer list: permission "crm.view". Technicians open only customers they served, without the phone number.
 """
 
 from __future__ import annotations
@@ -32,14 +32,9 @@ from spa.models import (
 from spa.models.booking import ACTIVE_STATUSES
 from spa.models.crm import LEAD_SOURCES, LEAD_STAGES, RECORD_CATEGORIES
 from spa.models.customer_app import CustomerAppAccount
-from spa.services import charts
+from spa.services import charts, permissions
 from spa.tenancy import TenantContext
 
-CRM_ROLES = ("owner", "manager", "receptionist", "telesale", "marketing", "doctor")
-LEAD_EDITORS = ("owner", "manager", "receptionist", "telesale", "marketing")
-RECORD_READERS = ("owner", "manager", "doctor", "technician")
-RECORD_WRITERS = ("owner", "doctor", "technician")
-CONSENT_TAKERS = ("owner", "manager", "receptionist", "doctor", "technician")
 OPEN_STAGES = ("new", "contacted", "consulting", "booked")
 EDIT_HOURS = 24
 RECORD_FILE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"}
@@ -75,10 +70,10 @@ def _open(session: Session, ctx: TenantContext, customer_id: str) -> tuple[Custo
         raise NotFound("Customer not found", code="customer_not_found")
     from spa.services import customers  # noqa: PLC0415  (it imports the booking models this module feeds)
 
-    if ctx.role in CRM_ROLES and session.execute(select(Customer.id).where(
+    if permissions.has(session, ctx, "crm.view") and session.execute(select(Customer.id).where(
             Customer.id == customer.id, customers.visible_condition(session, ctx))).first() is not None:
         return customer, True
-    if ctx.role == "technician" and _served(session, ctx, customer_id):
+    if permissions.has(session, ctx, "crm.charts") and _served(session, ctx, customer_id):
         return customer, False
     raise NotFound("Customer not found", code="customer_not_found")
 
@@ -95,9 +90,17 @@ def _health_consent(session: Session, customer: Customer) -> datetime | None:
 
 
 def _can_read_records(session: Session, ctx: TenantContext, customer_id: str) -> bool:
-    if ctx.role in ("owner", "manager", "doctor"):
-        return True
-    return ctx.role == "technician" and _served(session, ctx, customer_id)
+    return permissions.has(session, ctx, "crm.charts") and (
+        permissions.has(session, ctx, "crm.view") or _served(session, ctx, customer_id))
+
+
+def _hidden_categories(session: Session, ctx: TenantContext) -> set[str]:
+    """Kinds of service records this account may not open (a spa manager: the dental ones)."""
+    return {c for c in ("dental", "aesthetic", "therapy") if not permissions.has(session, ctx, f"records.{c}")}
+
+
+def _can_edit_lead(session: Session, ctx: TenantContext) -> bool:
+    return permissions.has(session, ctx, "crm.view") and permissions.has(session, ctx, "customers.status")
 
 
 # --------------------------------------------------------------------------- lead temperature
@@ -215,7 +218,7 @@ def _row(c: Customer, sig: dict, names: dict, full: bool, rules: dict | None = N
 def list_customers(session: Session, ctx: TenantContext, *, q: str | None = None, stage: str | None = None,
                    assigned: str | None = None, source: str | None = None, temperature: str | None = None,
                    follow_up: str | None = None, limit: int = 50, offset: int = 0) -> dict:
-    ctx.require(*CRM_ROLES)
+    ctx = permissions.require(session, ctx, "crm.view")
     from spa.services import customers as customer_service  # noqa: PLC0415
 
     query = select(Customer).where(customer_service.visible_condition(session, ctx))
@@ -258,7 +261,7 @@ def list_customers(session: Session, ctx: TenantContext, *, q: str | None = None
 
 
 def pipeline(session: Session, ctx: TenantContext) -> dict:
-    ctx.require(*CRM_ROLES)
+    ctx = permissions.require(session, ctx, "crm.view")
     from spa.services import customers as customer_service  # noqa: PLC0415
 
     seen = customer_service.visible_condition(session, ctx)
@@ -287,10 +290,12 @@ def pipeline(session: Session, ctx: TenantContext) -> dict:
 
 def assignees(session: Session, ctx: TenantContext) -> list[dict]:
     """People a lead can be given to: the roles that work leads."""
-    ctx.require(*CRM_ROLES)
+    ctx = permissions.require(session, ctx, "crm.view")
+    workers = permissions.users_with(session, ctx.organization_id, "crm.view") & permissions.users_with(
+        session, ctx.organization_id, "customers.status")
     rows = session.execute(select(User.id, User.full_name, Membership.role).join(Membership, Membership.user_id == User.id)
                            .where(Membership.organization_id == ctx.organization_id, Membership.status == "active",
-                                  Membership.role.in_(LEAD_EDITORS), User.is_active.is_(True))
+                                  User.id.in_(workers), User.is_active.is_(True))
                            .order_by(User.full_name)).all()
     return [{"user_id": r[0], "full_name": r[1], "role": r[2]} for r in rows]
 
@@ -310,18 +315,16 @@ def profile(session: Session, ctx: TenantContext, customer_id: str) -> dict:
         "has_app": session.execute(select(CustomerAppAccount.id).where(
             CustomerAppAccount.customer_id == customer.id)).first() is not None,
         "full_view": full,
-        "can_edit_lead": full and ctx.role in LEAD_EDITORS,
-        "can_take_consent": ctx.role in CONSENT_TAKERS,
+        "can_edit_lead": full and _can_edit_lead(session, ctx),
+        "can_take_consent": permissions.has(session, ctx, "crm.consent"),
         "can_read_records": can_records,
-        "can_write_records": can_records and ctx.role in RECORD_WRITERS,
+        "can_write_records": can_records and permissions.has(session, ctx, "crm.charts_add"),
         "records_count": session.execute(select(func.count()).select_from(ServiceRecord).where(
             ServiceRecord.customer_id == customer.id)).scalar(),
         "open_plans": session.execute(select(func.count()).select_from(TreatmentPlan).where(
             TreatmentPlan.customer_id == customer.id, TreatmentPlan.status.in_(("draft", "accepted")))).scalar(),
     })
     # Mã CTV (Excel nghiệp vụ kế toán KT-002).
-    from spa.services import permissions  # noqa: PLC0415
-
     ctv = session.get(Employee, customer.collaborator_id) if customer.collaborator_id else None
     out.update({"collaborator_id": customer.collaborator_id, "collaborator_code": ctv.code if ctv else None,
                 "collaborator_name": ctv.full_name if ctv else None,
@@ -339,20 +342,17 @@ def _note(session: Session, ctx: TenantContext | None, customer: Customer, kind:
 def update_lead(session: Session, ctx: TenantContext, customer_id: str, **fields) -> dict:
     """Stage, owner, call-back time, interest, lost reason; and the consent to keep health data."""
     from spa.services import customers as customer_service  # noqa: PLC0415
-    from spa.services import permissions  # noqa: PLC0415
-
     customer, full = _open(session, ctx, customer_id)
     consent = fields.pop("health_consent", None)
     if consent is not None:
-        if ctx.role not in CONSENT_TAKERS:
-            raise Forbidden("Your role cannot record this consent", code="role_forbidden")
+        permissions.require(session, ctx, "crm.consent")
         if bool(consent) != bool(customer.health_consent_at):
             customer.health_consent_at = timeutil.now() if consent else None
             _note(session, ctx, customer, "note", "Khách đã ký đồng ý lưu thông tin sức khỏe" if consent
                   else "Khách rút lại đồng ý lưu thông tin sức khỏe: không ghi thêm hồ sơ dịch vụ")
     if fields:
-        if not full or ctx.role not in LEAD_EDITORS:
-            raise Forbidden("Your role cannot change leads", code="role_forbidden")
+        if not full or not _can_edit_lead(session, ctx):
+            raise permissions.refuse("customers.status")
         if "assigned_user_id" in fields:
             uid = fields["assigned_user_id"]
             if uid and uid not in {a["user_id"] for a in assignees(session, ctx)}:
@@ -388,6 +388,7 @@ def update_lead(session: Session, ctx: TenantContext, customer_id: str, **fields
 
 def add_note(session: Session, ctx: TenantContext, customer_id: str, *, kind: str, body: str,
              follow_up_at: datetime | None = None) -> dict:
+    permissions.require(session, ctx, "customers.notes_add")
     customer, full = _open(session, ctx, customer_id)
     if kind not in NOTE_LABELS:
         raise InvalidRequest("Unknown kind of note", code="note_kind")
@@ -400,7 +401,7 @@ def add_note(session: Session, ctx: TenantContext, customer_id: str, *, kind: st
         if customer.lead_stage == "new":
             customer.lead_stage = "contacted"
             _note(session, ctx, customer, "stage", "Chuyển giai đoạn: Mới → Đã liên hệ")
-    if follow_up_at is not None and full and ctx.role in LEAD_EDITORS:
+    if follow_up_at is not None and full and _can_edit_lead(session, ctx):
         customer.follow_up_at = follow_up_at
     session.commit()
     return profile(session, ctx, customer.id)
@@ -473,8 +474,6 @@ def timeline(session: Session, ctx: TenantContext, customer_id: str, *, limit: i
         items.append({"at": n.created_at, "kind": "note", "note_kind": n.kind, "id": n.id,
                       "title": NOTE_LABELS.get(n.kind, "Cập nhật"), "detail": n.body, "by": names.get(n.author_user_id)})
     if full:  # care history: results of care tasks, forms from a sign-up page, who the customer was given to
-        from spa.services import permissions  # noqa: PLC0415
-
         contact = permissions.has(session, ctx, "customers.contact")  # notes may hold contact details, as in customers.activities
         for a in session.execute(select(CustomerActivity).where(CustomerActivity.customer_id == customer.id)).scalars():
             items.append({"at": a.created_at, "kind": "note", "note_kind": a.kind, "id": a.id,
@@ -482,7 +481,9 @@ def timeline(session: Session, ctx: TenantContext, customer_id: str, *, limit: i
                           "detail": a.body if contact or a.kind not in ("note", "call", "message", "visit")
                           else "(ẩn: vai trò của bạn không xem được nội dung ghi chú)"})
     if _can_read_records(session, ctx, customer.id):
-        for rec in session.execute(select(ServiceRecord).where(ServiceRecord.customer_id == customer.id)).scalars():
+        for rec in session.execute(select(ServiceRecord).where(
+                ServiceRecord.customer_id == customer.id,
+                ServiceRecord.category.notin_(_hidden_categories(session, ctx)))).scalars():
             items.append({"at": datetime.combine(rec.record_day, time(12), tzinfo=timeutil.zone(get_settings().DEFAULT_TIMEZONE)),
                           "kind": "record", "id": rec.id, "title": rec.title, "detail": staff.get(rec.employee_id)})
     items.sort(key=lambda i: _aware(i["at"]) or timeutil.now(), reverse=True)
@@ -510,8 +511,9 @@ def _record_out(session: Session, ctx: TenantContext, r: ServiceRecord, staff: d
 def list_records(session: Session, ctx: TenantContext, customer_id: str) -> list[dict]:
     customer, _ = _open(session, ctx, customer_id)
     if not _can_read_records(session, ctx, customer.id):
-        raise Forbidden("Only clinical staff read service records", code="records_forbidden")
-    rows = list(session.execute(select(ServiceRecord).where(ServiceRecord.customer_id == customer.id)
+        raise permissions.refuse("crm.charts")
+    rows = list(session.execute(select(ServiceRecord).where(
+        ServiceRecord.customer_id == customer.id, ServiceRecord.category.notin_(_hidden_categories(session, ctx)))
                                 .order_by(ServiceRecord.record_day.desc(), ServiceRecord.created_at.desc())).scalars())
     staff = dict(session.execute(select(Employee.id, Employee.full_name).where(
         Employee.organization_id == ctx.organization_id)).all())
@@ -536,7 +538,7 @@ def create_record(session: Session, ctx: TenantContext, customer_id: str, *, tit
                   booking_id: str | None = None, category: str | None = None, findings: str | None = None,
                   treatment: str | None = None, advice: str | None = None, chart: dict | None = None) -> dict:
     customer, _ = _open(session, ctx, customer_id)
-    if ctx.role not in RECORD_WRITERS or not _can_read_records(session, ctx, customer.id):
+    if not permissions.has(session, ctx, "crm.charts_add") or not _can_read_records(session, ctx, customer.id):
         raise Forbidden("Only doctors, technicians and the owner write service records", code="records_forbidden")
     if not _health_consent(session, customer):
         raise Conflict("The customer has not agreed to keep health information", code="health_consent_required")
@@ -555,7 +557,7 @@ def create_record(session: Session, ctx: TenantContext, customer_id: str, *, tit
         raise InvalidRequest("Unknown category", code="record_category")
     stored_chart = charts.clean(category, chart)
     branch_id = booking.branch_id if booking else (ctx.branch_id or session.execute(
-        select(Branch.id).where(Branch.organization_id == ctx.organization_id).order_by(Branch.created_at)).scalars().first())
+        select(Branch.id).where(Branch.organization_id == ctx.organization_id, ctx.only(Branch.id)).order_by(Branch.created_at)).scalars().first())
     record = ServiceRecord(
         organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer.id,
         booking_id=booking.id if booking else None, category=category,
@@ -604,8 +606,8 @@ def _file_path(organization_id: str, file_id: str) -> Path:
 
 def add_record_file(session: Session, ctx: TenantContext, record_id: str, *, name: str, data: bytes) -> dict:
     record = _record(session, ctx, record_id)
-    if ctx.role not in RECORD_WRITERS:
-        raise Forbidden("Only clinical staff add files to records", code="records_forbidden")
+    if not permissions.has(session, ctx, "crm.charts_add"):
+        raise permissions.refuse("crm.charts_add")
     if record.author_user_id != ctx.user_id or \
             timeutil.now() - _aware(record.created_at) >= timedelta(hours=EDIT_HOURS):
         raise Forbidden(f"Files are added by the record's author within {EDIT_HOURS} hours", code="record_locked")
@@ -651,7 +653,8 @@ def record_file(session: Session, ctx: TenantContext, file_id: str) -> tuple[Pat
 
 def source_report(session: Session, ctx: TenantContext, *, start_day: date, end_day: date) -> dict:
     """Per source: new customers in the period, how many booked, came, were lost, and what they paid so far."""
-    ctx.require(*CRM_ROLES)
+    permissions.require(session, ctx, "crm.view")
+    ctx = permissions.require(session, ctx, "sources.view")
     if end_day < start_day or (end_day - start_day).days > 366:
         raise InvalidRequest("Pick up to one year", code="report_range")
     tz = timeutil.zone(get_settings().DEFAULT_TIMEZONE)

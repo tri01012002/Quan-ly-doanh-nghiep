@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { api } from '../../lib/api.js'
 import { vnd } from '../../lib/time.js'
 import { ErrorBanner } from '../../components/ui.jsx'
@@ -6,7 +7,7 @@ import { monthLabel, saveCsv, StateBadge } from './shared.jsx'
 import { Button } from '../../components/ui.jsx'
 
 /** Hoa hồng theo dịch vụ và tổng hợp theo tháng (đối soát doanh thu – dịch vụ – hoa hồng). */
-export default function Reports({ branch, month, statement }) {
+export default function Reports({ me, branch, month, statement }) {
   const [services, error1] = useLoad(() => api('/commissions/by-service', { params: { branch_id: branch.id, month } }), [branch.id, month, statement])
   const [months, error2] = useLoad(() => api('/commissions/by-month', { params: { branch_id: branch.id, month, months: 6 } }), [branch.id, month, statement])
   return (
@@ -15,7 +16,7 @@ export default function Reports({ branch, month, statement }) {
       <Card className="overflow-x-auto">
         <div className="flex items-center border-b border-slate-200 px-4 py-2">
           <h3 className="text-sm font-semibold text-slate-900">Hoa hồng theo dịch vụ · {monthLabel(month).toLowerCase()}</h3>
-          {services?.rows.length > 0 && (
+          {services?.rows.length > 0 && can(me, 'reports.export') && (
             <Button className="ml-auto px-2 py-1 text-xs" onClick={() => saveCsv([
               ['Dịch vụ', 'Số lượt', 'Doanh thu', 'Tư vấn', 'Thực hiện', 'Phụ tá', 'Giới thiệu', 'CTV', 'Tổng hoa hồng', 'Tỷ lệ HH / doanh thu (%)'],
               ...services.rows.map((r) => [r.service_name, r.bookings, r.revenue_vnd, r.seller_vnd, r.performer_vnd, r.assistant_vnd,

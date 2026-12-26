@@ -8,7 +8,6 @@ import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import BookingReport from './BookingReport.jsx'
 import { RevenueReports } from '../cashier/RevenueReports.jsx'
 
-export const REPORT_ROLES = ['owner', 'manager', 'marketing', 'accountant', 'chief_accountant']
 
 // One hue for every magnitude on this page (validated against the white surface: contrast >= 3:1).
 const BAR = '#155dfc'
@@ -344,7 +343,6 @@ const SKIPS = {
   do_not_contact: 'khách không muốn nhận tin',
 }
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n)
-const MANAGERS = ['owner', 'manager']
 
 function Feedback({ data, error, me, onChanged }) {
   const [calling, setCalling] = useState(null)
@@ -385,7 +383,7 @@ function Feedback({ data, error, me, onChanged }) {
                     <div className="text-xs text-slate-500">{r.employee_name} · ngày {dm(r.visit_day)}</div>
                   </div>
                   <div className="min-w-0 flex-1 text-slate-700">{r.comment ? `"${r.comment}"` : <span className="text-slate-400">Không ghi góp ý</span>}</div>
-                  {MANAGERS.includes(me?.role) && <Button onClick={() => setCalling(r)}>Đã gọi lại</Button>}
+                  {can(me, 'feedback.handle') && <Button onClick={() => setCalling(r)}>Đã gọi lại</Button>}
                 </div>
               ))}
             </Card>

@@ -25,7 +25,7 @@ MAX_DAYS = 366
 def report(session: Session, ctx: TenantContext, *, start_day: date, end_day: date, branch_id: str | None = None,
            service_id: str | None = None, employee_id: str | None = None, status: str | None = None,
            limit: int | None = 300) -> dict:
-    permissions.require(session, ctx, "reports.accounting")
+    ctx = permissions.require(session, ctx, "reports.accounting")
     if end_day < start_day:
         raise InvalidRequest("The end day is before the start day", code="invalid_range")
     if (end_day - start_day).days >= MAX_DAYS:
@@ -62,7 +62,7 @@ def _cell(value) -> str:
 
 
 def export_csv(session: Session, ctx: TenantContext, **filters) -> str:
-    permissions.require(session, ctx, "reports.export")
+    ctx = permissions.require(session, ctx, "reports.export")
     data = report(session, ctx, **filters, limit=None)
     out = io.StringIO()
     w = csv.writer(out)

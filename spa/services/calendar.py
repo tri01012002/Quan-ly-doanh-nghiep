@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.models import Booking, Customer, Employee, EmployeeSkill, Service, Shift
-from spa.services import customers as customer_records
-from spa.services.bookings import PERFORMER_ROLES, effective_status
-from spa.tenancy import EVERYONE, TenantContext, load_branch
+from spa.services import customers as customer_records, permissions
+from spa.services.bookings import effective_status, own_bookings
+from spa.tenancy import TenantContext, load_branch
 
 CALENDAR_DEPARTMENTS = ("technician", "doctor")
 HIDDEN_STATUSES = ("expired",)
@@ -23,10 +23,11 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
     Technicians and doctors see only their own column and no customer phone numbers. Whoever only sees their own
     customers sees the others' visits as taken hours: without the phone, and without the name unless they receive them.
     """
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "bookings.view")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.day_bounds(day, branch.timezone)
-    performer = ctx.role in PERFORMER_ROLES
+    reach = permissions.people(session, ctx, "bookings")
+    performer = not reach.everyone  # only their own column, or their team's
     now = timeutil.now()
 
     booking_query = select(Booking).where(
@@ -42,10 +43,9 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
         Employee.is_active.is_(True),
     )
     if performer:
-        own = ctx.employee_id or "-"
-        booking_query = booking_query.where(Booking.employee_id == own)
-        shift_query = shift_query.where(Shift.employee_id == own)
-        employee_query = employee_query.where(Employee.id == own)
+        booking_query = booking_query.where(own_bookings(session, ctx))
+        shift_query = shift_query.where(reach.where(Shift.employee_id))
+        employee_query = employee_query.where(reach.where(Employee.id))
 
     bookings = [b for b in session.execute(booking_query.order_by(Booking.start_at)).scalars()
                 if effective_status(b, now) not in HIDDEN_STATUSES]

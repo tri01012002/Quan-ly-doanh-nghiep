@@ -17,8 +17,8 @@ from spa.errors import Conflict
 from spa.models import (
     AutomationRun, BackupRun, ChannelAccount, Conversation, Invoice, LoginAttempt, Organization, OutboundMessage, SyncItem,
 )
-from spa.services import automation
-from spa.tenancy import MANAGERS, TenantContext
+from spa.services import automation, permissions
+from spa.tenancy import TenantContext
 
 logger = logging.getLogger(__name__)
 BACKUP_OLD_AFTER = timedelta(hours=26)
@@ -50,14 +50,14 @@ def _run_out(run: BackupRun) -> dict:
 
 
 def backup_now(session: Session, ctx: TenantContext) -> dict:
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "system.backup")
     if not settings.BACKUP_ENCRYPTION_KEY:
         raise Conflict("Set BACKUP_ENCRYPTION_KEY first", code="backup_key_missing")
     return _run_out(run_backup(session))
 
 
 def status(session: Session, ctx: TenantContext) -> dict:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "system.view")
     now, org = timeutil.now(), ctx.organization_id
     runs = session.execute(select(BackupRun).order_by(BackupRun.created_at.desc()).limit(10)).scalars().all()
     good = next((r for r in runs if r.ok), None) or session.execute(select(BackupRun).where(
@@ -72,8 +72,7 @@ def status(session: Session, ctx: TenantContext) -> dict:
 
     channels = []
     query = select(ChannelAccount).where(ChannelAccount.organization_id == org, ChannelAccount.is_active.is_(True))
-    if ctx.branch_id:
-        query = query.where(ChannelAccount.branch_id == ctx.branch_id)
+    query = query.where(ctx.only(ChannelAccount.branch_id))
     for account in session.execute(query.order_by(ChannelAccount.created_at)).scalars():
         mine = select(OutboundMessage).where(OutboundMessage.channel_account_id == account.id)
         last_ok = session.execute(select(func.max(OutboundMessage.sent_at)).where(
@@ -113,4 +112,4 @@ def status(session: Session, ctx: TenantContext) -> dict:
             "backup_configured": bool(settings.BACKUP_ENCRYPTION_KEY), "channels": channels, "queues": queues,
             "disk_free_bytes": disk.free, "version": settings.APP_VERSION, "environment": settings.ENVIRONMENT,
             "database": "PostgreSQL" if settings.DATABASE_URL.startswith("postgresql") else "SQLite",
-            "can_backup": ctx.role == "owner"}
+            "can_backup": permissions.has(session, ctx, "system.backup")}

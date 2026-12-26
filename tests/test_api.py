@@ -63,7 +63,7 @@ def test_full_front_desk_flow(client):
     # Telesale cannot change the price list.
     res = client.post(f"{API}/services", headers=telesale, json={
         "code": "X", "name": "X", "duration_minutes": 30})
-    assert res.status_code == 403 and res.json()["error"]["code"] == "settings_owner_only"
+    assert res.status_code == 403 and res.json()["error"]["code"] == "permission_denied"
 
     customer = client.post(f"{API}/customers", headers=telesale, json={
         "full_name": "Chị Ngọc", "phone": "+84 912 345 678", "source": "tiktok", "marketing_consent": True}).json()
@@ -153,7 +153,7 @@ def test_config_changes_are_attributed_to_the_signed_in_user(client):
         "email": "ql@spa.test", "full_name": "Quản lý Hà", "password": "Spa-test-pass-26", "role": "manager"})
     manager = auth(login(client, "ql@spa.test"))
     res = client.patch(f"{API}/services/{service['id']}", headers=manager, json={"price_vnd": 1})
-    assert res.status_code == 403 and res.json()["error"]["code"] == "settings_owner_only"  # settings: owner only
+    assert res.status_code == 403 and res.json()["error"]["code"] == "permission_denied"  # settings: owner only
     assert client.patch(f"{API}/services/{service['id']}", headers=owner, json={"price_vnd": 450000}).status_code == 200
 
     # Excel: the change log is the owner's and the chief accountant's; a manager only if granted.

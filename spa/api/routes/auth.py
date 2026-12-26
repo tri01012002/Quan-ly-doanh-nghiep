@@ -24,7 +24,6 @@ from spa.schemas.api import (
     MeOut,
     OrganizationIn,
     OrganizationOut,
-    PermissionChange,
     StaffAccountIn,
     StaffAccountOut,
     StaffAccountUpdate,
@@ -68,7 +67,10 @@ def me(ctx: SetupContextDep, session: SessionDep) -> MeOut:
     user = session.get(User, ctx.user_id)
     status_ = signin.account_status(session, user)
     return MeOut(user_id=ctx.user_id, organization_id=ctx.organization_id, role=ctx.role,
-                 branch_id=ctx.branch_id, employee_id=ctx.employee_id, mfa_enabled=status_["mfa_enabled"],
+                 branch_id=ctx.branch_id, all_branches=ctx.branch_ids is None,
+                 branch_ids=None if ctx.branch_ids is None else sorted(ctx.branch_ids), profile=ctx.profile,
+                 profile_name=permissions.role_name(session, ctx.organization_id, permissions.profile_of(session, ctx)),
+                 employee_id=ctx.employee_id, mfa_enabled=status_["mfa_enabled"],
                  mfa_setup_required=status_["mfa_required"] and not status_["mfa_enabled"],
                  permissions=sorted(p for p in permissions.PERMISSIONS if permissions.has(session, ctx, p)))
 
@@ -121,15 +123,12 @@ def mfa_backup_codes(body: MfaCodeIn, ctx: ContextDep, session: SessionDep):
     return signin.regenerate_backup_codes(session, _me(session, ctx), body.code)
 
 
-def _security_viewer(ctx: TenantContext) -> None:
-    if ctx.role != "owner" and not (ctx.role == "manager" and ctx.branch_id is None):
-        raise Forbidden("Only the owner or a manager of every branch sees sign-ins", code="role_forbidden")
-
-
 @router.get("/security/logins")
 def login_history(ctx: ContextDep, session: SessionDep, days: int = 7, failures_only: bool = False):
     """Sign-ins to the spa's accounts (who, when, from where, result) and accounts locked right now."""
-    _security_viewer(ctx)
+    permissions.require(session, ctx, "logins.view")
+    if ctx.branch_ids is not None:
+        raise Forbidden("Sign-ins are shown for the whole spa: only to accounts open to every branch", code="branch_forbidden")
     return signin.recent_attempts(session, ctx.organization_id, days=max(1, min(days, 90)),
                                   failures_only=failures_only)
 
@@ -137,26 +136,8 @@ def login_history(ctx: ContextDep, session: SessionDep, days: int = 7, failures_
 @router.post("/security/logins/{user_id}/unlock", status_code=status.HTTP_204_NO_CONTENT)
 def unlock_login(user_id: str, ctx: ContextDep, session: SessionDep) -> None:
     """Owner: lift a sign-in lockout early, after checking with the person."""
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "logins.unlock")
     signin.unlock(session, ctx.organization_id, user_id)
-@router.get("/permissions")
-def get_permissions(session: SessionDep, ctx: ContextDep) -> dict:
-    """Which role has which permission (owner and managers may look)."""
-    return permissions.matrix(session, ctx)
-
-
-@router.put("/permissions")
-def set_permissions(body: list[PermissionChange], session: SessionDep, ctx: ContextDep) -> dict:
-    """Grant or withdraw permissions per role (owner only). The owner always has everything."""
-    return permissions.set_matrix(session, ctx, [c.model_dump() for c in body])
-
-
-@router.post("/permissions/reset")
-def reset_permissions(session: SessionDep, ctx: ContextDep) -> dict:
-    """Back to the default permissions (owner only)."""
-    return permissions.reset(session, ctx)
-
-
 @router.get("/organization", response_model=OrganizationOut)
 def get_organization(session: SessionDep, ctx: ContextDep):
     return setup.get_organization(session, ctx)
@@ -171,7 +152,11 @@ def update_organization(body: OrganizationIn, session: SessionDep, ctx: ContextD
 @router.get("/branches", response_model=list[BranchOut])
 def list_branches(session: SessionDep, ctx: ContextDep, include_inactive: bool = False):
     """Active branches; ``include_inactive`` adds turned-off ones (owner/manager)."""
-    return setup.list_branches(session, ctx, include_inactive=include_inactive)
+    rows = [BranchOut.model_validate(b) for b in setup.list_branches(session, ctx, include_inactive=include_inactive)]
+    if not permissions.has(session, ctx, "branches.view"):  # every screen needs the names; the rest is the branch's file
+        for row in rows:
+            row.address = row.phone = None
+    return rows
 
 
 @router.patch("/branches/{branch_id}", response_model=BranchOut)

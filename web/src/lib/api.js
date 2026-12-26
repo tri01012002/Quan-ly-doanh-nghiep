@@ -41,6 +41,8 @@ export async function api(path, { method = 'GET', body, params, token: explicitT
   }
   if (!res.ok) {
     const err = data?.error
+    // The owner may have changed this account's permissions a moment ago: the menu and the buttons catch up at once.
+    if (res.status === 403) window.dispatchEvent(new Event('spa:forbidden'))
     const message = err?.message || (Array.isArray(data?.detail) ? data.detail.map((d) => d.msg).join('; ') : res.statusText)
     throw new ApiError(res.status, err?.code || `http_${res.status}`, message, err?.details)
   }
@@ -100,6 +102,31 @@ const MESSAGES = {
   session_ended: 'Phiên đăng nhập đã kết thúc (đổi mật khẩu hoặc đăng xuất mọi thiết bị). Đăng nhập lại',
   invalid_credentials: 'Sai email hoặc mật khẩu',
   role_forbidden: 'Tài khoản của bạn không có quyền làm việc này',
+  permission_denied: (d) => `Bạn không có quyền này${d?.label ? `: ${d.label}` : ''}. Chủ spa cấp ở Cấu hình → Phân quyền`,
+  role_above_yours: 'Bạn chỉ quản lý được nhân viên và tài khoản cấp dưới của mình',
+  own_record: 'Không tự sửa hồ sơ nhân sự của chính mình',
+  own_attendance: 'Không tự sửa, tự duyệt chấm công của chính mình',
+  service_other_model: (d) => `Dịch vụ ${d?.model_label || 'này'} không thuộc mô hình của bạn`,
+  service_shared: (d) => `Cơ sở ${d?.branch || 'khác'} cũng dùng dịch vụ này nên chỉ chủ spa sửa được`,
+  service_needs_confirmation: 'Khách đã đồng ý kế hoạch này: thay đổi làm đổi tiền phải do lễ tân, bác sĩ hoặc quản lý xác nhận',
+  performer_required: 'Chọn người thực hiện dịch vụ',
+  not_started: 'Buổi này chưa bắt đầu',
+  branch_required: 'Chọn cơ sở',
+  owner_permissions_fixed: 'Quyền của chủ doanh nghiệp không đổi được',
+  role_name_taken: 'Đã có vai trò trùng tên',
+  role_name_required: 'Nhập tên vai trò',
+  role_source: 'Chọn vai trò làm nền',
+  role_in_use: (d) => `Vai trò đang có ${d?.accounts ?? ''} tài khoản dùng: chuyển họ sang vai trò khác trước`,
+  role_built_in: 'Không ngừng được vai trò có sẵn',
+  role_other_base: 'Vai trò này không cùng nhóm với vai trò nền của tài khoản',
+  reason_required: 'Ghi lý do thay đổi (ít nhất 3 ký tự)',
+  scope_not_available: 'Phạm vi này không áp dụng cho loại dữ liệu đó',
+  scope_branches_required: 'Chọn ít nhất một cơ sở',
+  scope_beyond_organization: 'Không vượt được phạm vi tổ chức của tài khoản: cơ sở này chưa được giao',
+  scope_ref_required: 'Chọn doanh nghiệp hoặc thương hiệu',
+  team_name_taken: 'Cơ sở đã có nhóm trùng tên',
+  team_member: 'Người này không vào nhóm của cơ sở được',
+  model_not_yours: 'Bạn không làm mô hình này',
   branch_forbidden: 'Tài khoản của bạn thuộc chi nhánh khác',
   employee_busy: 'Nhân viên đã có lịch vào giờ này',
   customer_busy: 'Khách đã có lịch khác trùng giờ',
@@ -140,7 +167,7 @@ const MESSAGES = {
   installment_days: 'Hai kỳ trả góp trùng ngày',
   cancel_reason_required: 'Cần ghi lý do dừng điều trị',
   // Nghiệp vụ kế toán (Excel): phân quyền, thu tiền, hoa hồng, CTV.
-  permission_never_allowed: 'Không cấp được quyền này cho vai trò đó (quy định phân quyền kế toán)',
+  permission_never_allowed: 'Không cấp được quyền này cho vai trò đó (giới hạn chuyên môn, tổ chức)',
   payment_exceeds_due: (d) => `Số thu vượt số khách còn phải trả${d?.due_vnd != null ? ` (${Number(d.due_vnd).toLocaleString('vi-VN')}đ)` : ''}. Nếu khách gửi trước, chọn loại khoản thu Tạm ứng hoặc Đặt cọc.`,
   payment_duplicate: (d) => `Vừa có phiếu thu giống hệt cho khách này${d?.receipt_no ? ` (${d.receipt_no})` : ''}. Kiểm tra lại để không thu trùng.`,
   deposit_needs_service: 'Tiền đặt cọc phải gắn với một lịch hẹn hoặc kế hoạch điều trị',
@@ -261,6 +288,10 @@ const MESSAGES = {
   messaging_window_closed: 'Đã quá 24 giờ từ tin cuối của khách, Messenger không cho gửi. Hãy gọi điện cho khách.',
   ai_disabled: 'Kênh này đang tắt AI',
   shift_overlap: 'Ca này trùng với ca khác của nhân viên',
+  network_not_allowed: 'Hãy kết nối Wi-Fi công ty để chấm công',
+  week_has_bookings: (d) => `Ngày ${d.day.split('-').reverse().join('/')} nhân viên còn lịch hẹn với khách ngoài giờ đã đăng ký, hãy chuyển lịch hẹn trước`,
+  invalid_month_workdays: 'Số công chuẩn của tháng từ 1 đến 31',
+  week_out_of_range: 'Chỉ đăng ký được từ tuần này đến 4 tuần tới',
   shift_has_bookings: 'Ca này còn lịch hẹn, hãy chuyển hoặc hủy lịch trước',
   employee_on_leave: (d) => `Nhân viên nghỉ phép ngày ${d.day ? d.day.split('-').reverse().join('/') : 'này'} (đã duyệt): không xếp ca được`,
   leave_has_bookings: (d) => {

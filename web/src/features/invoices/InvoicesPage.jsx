@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { useRef, useState } from 'react'
 
 import { api, apiText, saveText } from '../../lib/api.js'
@@ -5,13 +6,12 @@ import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
 import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
-import { CORRECTOR_ROLES, ISSUED, rateText, STATUS, STATUS_FILTERS, TAX_ROLES, thisMonth } from './common.js'
+import { ISSUED, rateText, STATUS, STATUS_FILTERS, thisMonth } from './common.js'
 import { AdjustDialog, AuthorityDialog, EditDraftDialog, ReplaceDialog } from './InvoiceDialogs.jsx'
 
-export { INVOICE_ROLES } from './common.js'
 
 export default function InvoicesPage({ me, branch, invoiceId, view }) {
-  const canTax = TAX_ROLES.includes(me.role) && !me.branch_id
+  const canTax = can(me, 'tax.view') && me.all_branches
   const current = invoiceId ? 'detail' : view === 'day' ? 'day' : view === 'tax' && canTax ? 'tax' : 'list'
   const views = [['list', 'Danh sách'], ['day', 'Cuối ngày'], ...(canTax ? [['tax', 'Thuế']] : [])]
   return (
@@ -41,7 +41,7 @@ function Warnings({ settings, me }) {
     return (
       <Card className="p-4 text-sm text-slate-700">
         Chưa khai báo thông tin công ty để lập hóa đơn.{' '}
-        {me.role === 'owner' ? <a className="text-indigo-700 hover:underline" href="#/settings/invoices">Vào Cấu hình → Hóa đơn & thuế</a>
+        {can(me, 'invoices.configure') ? <a className="text-indigo-700 hover:underline" href="#/settings/invoices">Vào Cấu hình → Hóa đơn & thuế</a>
           : 'Nhờ chủ spa vào Cấu hình → Hóa đơn & thuế.'}
       </Card>
     )
@@ -81,7 +81,7 @@ function List({ me, branch }) {
           <span>{data.unbilled.count ? `Còn ${data.unbilled.count} dịch vụ đã làm chưa có hóa đơn, ${vnd(data.unbilled.amount_vnd)}.` : 'Mọi dịch vụ đã làm đều có hóa đơn.'}</span>
           <span>{data.settings.auto_issue === 'paid' ? 'Đang tự xuất khi khách trả đủ.' : data.settings.auto_issue === 'completed' ? 'Đang tự xuất khi làm xong dịch vụ.' : 'Chưa bật tự xuất hóa đơn.'}
             {data.settings.auto_summary && ` Phần còn lại tự gom lúc ${data.settings.auto_summary_time}.`}</span>
-          {me.role === 'owner' && <a className="underline" href="#/settings/invoices">Đổi cách xuất</a>}
+          {can(me, 'invoices.configure') && <a className="underline" href="#/settings/invoices">Đổi cách xuất</a>}
         </div>
       )}
       <Card className="overflow-x-auto">
@@ -128,7 +128,7 @@ function Detail({ me, branch, invoiceId }) {
   const frame = useRef(null)
   const { busy, error: actError, run } = useAction()
   const tz = branch.timezone
-  const corrector = CORRECTOR_ROLES.includes(me.role)
+  const corrector = can(me, 'invoices.correct')
   const refresh = () => { reload(); reloadPage(); setCheck(null) }
   const opened = (other) => { setDialog(null); window.location.hash = `#/invoices/${other.id}` }
   const saved = () => { setDialog(null); refresh() }
@@ -205,11 +205,11 @@ function Detail({ me, branch, invoiceId }) {
         </Card>
 
         <Card className="flex flex-wrap gap-2 p-3">
-          {editable && <Button variant="primary" disabled={busy} onClick={issue}>{inv.status === 'rejected' ? 'Ký & gửi lại' : 'Ký & gửi'}</Button>}
-          {editable && <Button disabled={busy} onClick={() => setDialog('edit')}>Sửa</Button>}
-          {inv.status === 'draft' && <Button variant="danger" disabled={busy} onClick={remove}>Xóa nháp</Button>}
-          {waiting && <Button variant="primary" onClick={() => setDialog('authority')}>Ghi kết quả CQT</Button>}
-          {inv.gateway === 'api' && ['signed', 'sent'].includes(inv.status) && <Button variant="primary" disabled={busy} onClick={() => run(async () => { await api(`/invoices/${inv.id}/resend`, { method: 'POST' }); refresh() })}>Gửi lại ngay</Button>}
+          {editable && can(me, 'invoices.issue') && <Button variant="primary" disabled={busy} onClick={issue}>{inv.status === 'rejected' ? 'Ký & gửi lại' : 'Ký & gửi'}</Button>}
+          {editable && can(me, 'invoices.edit') && <Button disabled={busy} onClick={() => setDialog('edit')}>Sửa</Button>}
+          {inv.status === 'draft' && can(me, 'invoices.edit') && <Button variant="danger" disabled={busy} onClick={remove}>Xóa nháp</Button>}
+          {waiting && can(me, 'invoices.issue') && <Button variant="primary" onClick={() => setDialog('authority')}>Ghi kết quả CQT</Button>}
+          {can(me, 'invoices.issue') && inv.gateway === 'api' && ['signed', 'sent'].includes(inv.status) && <Button variant="primary" disabled={busy} onClick={() => run(async () => { await api(`/invoices/${inv.id}/resend`, { method: 'POST' }); refresh() })}>Gửi lại ngay</Button>}
           <Button disabled={!page} onClick={() => frame.current?.contentWindow?.print()}>In</Button>
           {inv.has_xml && <Button disabled={busy} onClick={downloadXml}>Tải XML</Button>}
           {inv.has_xml && <Button disabled={busy} onClick={verify}>Kiểm tra chữ ký</Button>}

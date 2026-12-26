@@ -44,9 +44,9 @@ from spa.models import (
     User,
 )
 from spa.models.booking import ACTIVE_STATUSES, BOOKING_CHANNELS
-from spa.services import business_models, commissions, crm, hours, notifications
+from spa.services import business_models, commissions, crm, hours, notifications, permissions
 from spa.services.catalog import required_resource_types
-from spa.tenancy import EVERYONE, FRONT_DESK, TenantContext, load_branch
+from spa.tenancy import TenantContext, load_branch
 
 TRANSITIONS: dict[str, set[str]] = {
     "held": {"confirmed", "cancelled", "expired"},
@@ -58,7 +58,6 @@ TRANSITIONS: dict[str, set[str]] = {
     "expired": set(),
 }
 RELEASING_STATUSES = {"cancelled", "completed", "no_show", "expired"}
-PERFORMER_ROLES = ("technician", "doctor")
 
 
 # --------------------------------------------------------------------------- helpers
@@ -362,7 +361,7 @@ def find_slots(
     exclude_booking_id: str | None = None,
 ) -> list[dict]:
     """Free start times on a branch-local day, each with the employees who could take it."""
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "bookings.view")
     branch = load_branch(session, ctx, branch_id)
     service = session.get(Service, service_id)
     if service is None or service.organization_id != ctx.organization_id or not service.is_active:
@@ -411,7 +410,7 @@ def day_hours(session: Session, ctx: TenantContext, *, branch_id: str, service_i
     off_shift, closed, no_room, customer_busy or too_short (the visit does not fit before the next customer or the end
     of the shift).
     """
-    ctx.require(*FRONT_DESK)
+    ctx = permissions.require(session, ctx, "bookings.add")
     branch = load_branch(session, ctx, branch_id)
     service = session.get(Service, service_id)
     if service is None or service.organization_id != ctx.organization_id or not service.is_active:
@@ -514,11 +513,11 @@ def create_booking(
 
     ``back_to_back``: the front desk picked this hour knowing there is no cleaning time before or after it. Visits
     themselves never overlap."""
-    ctx.require(*FRONT_DESK)
+    ctx = permissions.require(session, ctx, "bookings.add")
     if channel not in BOOKING_CHANNELS:
         raise InvalidRequest(f"channel must be one of {BOOKING_CHANNELS}")
     start_at = timeutil.require_aware(start_at, "start_at")
-    if sales_employee_id is None and ctx.role == "telesale":
+    if sales_employee_id is None and ctx.role == "telesale":  # the sale is credited to who made it
         sales_employee_id = ctx.employee_id
     fingerprint = _fingerprint(
         branch_id=branch_id, customer_id=customer_id, service_id=service_id, start_at=start_at.isoformat(),
@@ -656,12 +655,12 @@ def _transition(
 
 
 def confirm(session: Session, ctx: TenantContext, booking_id: str, expected_version: int | None = None) -> Booking:
-    ctx.require(*FRONT_DESK)
+    ctx = permissions.require(session, ctx, "bookings.confirm")
     return _transition(session, ctx, booking_id, "confirmed", expected_version=expected_version, now=timeutil.now())
 
 
 def cancel(session: Session, ctx: TenantContext, booking_id: str, reason: str | None, expected_version: int | None = None) -> Booking:
-    ctx.require(*FRONT_DESK)
+    ctx = permissions.require(session, ctx, "bookings.cancel")
     booking = _transition(session, ctx, booking_id, "cancelled", expected_version=expected_version,
                           now=timeutil.now(), reason=reason)
     booking.cancel_reason = reason
@@ -670,7 +669,7 @@ def cancel(session: Session, ctx: TenantContext, booking_id: str, reason: str | 
 
 
 def check_in(session: Session, ctx: TenantContext, booking_id: str) -> Booking:
-    ctx.require("owner", "manager", "receptionist")
+    ctx = permissions.require(session, ctx, "bookings.check_in")
     return _transition(session, ctx, booking_id, "checked_in", expected_version=None, now=timeutil.now())
 
 
@@ -678,8 +677,6 @@ def check_in(session: Session, ctx: TenantContext, booking_id: str) -> Booking:
 
 
 def _require_revenue(session: Session, ctx: TenantContext) -> None:
-    from spa.services import permissions  # noqa: PLC0415
-
     permissions.require(session, ctx, "revenue.record")
 
 
@@ -735,11 +732,12 @@ def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd:
     that session is worth, in the same transaction."""
     if plan_item_id is not None and charged_vnd is not None:
         raise InvalidRequest("A package session sets the amount itself", code="charged_with_package")
-    ctx.require("owner", "manager", "receptionist", *PERFORMER_ROLES)
+    ctx = permissions.require(session, ctx, "sessions.complete")
     booking = _get_booking(session, ctx, booking_id)
-    if ctx.role in PERFORMER_ROLES:
-        if booking.employee_id != ctx.employee_id:
-            raise Forbidden("You can only complete your own bookings", code="not_your_booking")
+    records_revenue = permissions.has(session, ctx, "revenue.record")
+    if not sees_booking(session, ctx, booking) or (not records_revenue and booking.employee_id != ctx.employee_id):
+        raise Forbidden("You can only complete your own bookings", code="not_your_booking")
+    if not records_revenue:
         if charged_vnd is not None and charged_vnd != booking.price_vnd:
             # Their commission depends on it: the front desk enters what was paid.
             raise Forbidden("The front desk records the amount charged", code="charged_by_front_desk")
@@ -748,7 +746,7 @@ def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd:
     # The package session is checked before anything changes: the booking is not completed on a refusal.
     plan_line = _plan_item(session, ctx, booking, plan_item_id) if plan_item_id is not None else None
     commissions.ensure_month_open(session, booking)
-    if ctx.role not in PERFORMER_ROLES:  # check who is credited before anything changes
+    if records_revenue:  # check who is credited before anything changes
         for value, role in ((assistant_employee_id, "assistant"), (sales_employee_id, "seller")):
             if value is not _UNSET:
                 _helper(session, ctx, booking, value, role)
@@ -756,7 +754,7 @@ def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd:
     booking = _transition(session, ctx, booking_id, "completed", expected_version=None, now=timeutil.now(), **extra)
     if charged_vnd is not None:
         booking.charged_vnd = charged_vnd
-    if ctx.role not in PERFORMER_ROLES:  # who else earns on it is the front desk's to record
+    if records_revenue:  # who else earns on it is the front desk's to record
         _set_helpers(session, ctx, booking, assistant_employee_id, sales_employee_id)
     # Materials of the service's standard usage leave stock (phase 2).
     from spa.services import inventory
@@ -842,6 +840,16 @@ def record_service(session: Session, ctx: TenantContext, *, branch_id: str, cust
     (tư vấn, thực hiện, giới thiệu, phụ tá, CTV), saved with the visit; they can be changed later
     (PUT /bookings/{id}/staff) and earn their commission like any other visit."""
     _require_revenue(session, ctx)
+    return record_done(session, ctx, branch_id=branch_id, customer_id=customer_id, employee_id=employee_id,
+                       service_id=service_id, done_at=done_at, discount_vnd=discount_vnd, plan_item_id=plan_item_id,
+                       note=note, idempotency_key=idempotency_key, staff=staff)
+
+
+def record_done(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, employee_id: str,
+                service_id: str | None = None, done_at: datetime | None = None, discount_vnd: int = 0,
+                plan_item_id: str | None = None, note: str | None = None, idempotency_key: str | None = None,
+                staff: list[dict] | None = None) -> Booking:
+    """The body of ``record_service``. The caller has checked who may record this service."""
     from spa.models import TreatmentPlan, TreatmentPlanItem  # noqa: PLC0415
     from spa.services import finance, inventory, periods  # noqa: PLC0415
     from spa.services import customers as customer_records  # noqa: PLC0415
@@ -921,7 +929,7 @@ def record_service(session: Session, ctx: TenantContext, *, branch_id: str, cust
 
 
 def mark_no_show(session: Session, ctx: TenantContext, booking_id: str) -> Booking:
-    ctx.require("owner", "manager", "receptionist")
+    ctx = permissions.require(session, ctx, "bookings.check_in")
     now = timeutil.now()
     booking = _get_booking(session, ctx, booking_id)
     if booking.start_at > now:
@@ -945,7 +953,7 @@ def reschedule(
     booking (shift, skill, room / machine, the customer's other bookings, the service offered there).
     ``reason``: typed by staff; ``why``: a system cause (e.g. "assigned" by a category lead) that also tells
     the notifications. Both are kept in the history."""
-    ctx.require(*FRONT_DESK)
+    ctx = permissions.require(session, ctx, "bookings.assign" if why == "assigned" else "bookings.edit")
     now = timeutil.now()
     start_at = _check_start(start_at, now)
     booking = _locked_booking(session, ctx, booking_id, now)
@@ -1048,11 +1056,26 @@ def history(session: Session, ctx: TenantContext, booking_id: str) -> list[dict]
 
 
 def get_booking(session: Session, ctx: TenantContext, booking_id: str) -> Booking:
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "bookings.view")
     booking = _get_booking(session, ctx, booking_id)
-    if ctx.role in PERFORMER_ROLES and booking.employee_id != ctx.employee_id:
+    if not sees_booking(session, ctx, booking):
         raise Forbidden("You can only view your own bookings", code="not_your_booking")
     return booking
+
+
+def sees_booking(session: Session, ctx: TenantContext, booking: Booking) -> bool:
+    """Whether the account's data scope for bookings covers this one."""
+    reach = permissions.people(session, ctx, "bookings")
+    return reach.covers(booking.employee_id, booking.branch_id) or (
+        booking.assistant_employee_id is not None and reach.covers(booking.assistant_employee_id, booking.branch_id))
+
+
+def own_bookings(session: Session, ctx: TenantContext):
+    """SQL condition: the visits the account's data scope covers, as performer or assistant."""
+    reach = permissions.people(session, ctx, "bookings")
+    if reach.everyone:
+        return ctx.only(Booking.branch_id)
+    return or_(reach.where(Booking.employee_id), reach.where(Booking.assistant_employee_id))
 
 
 def list_bookings(
@@ -1066,18 +1089,15 @@ def list_bookings(
     customer_id: str | None = None,
     status: str | None = None,
 ) -> list[Booking]:
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "bookings.view")
     branch = load_branch(session, ctx, branch_id)
-    if ctx.role in PERFORMER_ROLES:
-        if ctx.employee_id is None:
-            return []
-        employee_id = ctx.employee_id
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
     query = select(Booking).where(
         Booking.organization_id == ctx.organization_id,
         Booking.branch_id == branch_id,
         Booking.start_at >= start,
         Booking.start_at < end,
+        own_bookings(session, ctx),
     )
     if employee_id:
         query = query.where(Booking.employee_id == employee_id)

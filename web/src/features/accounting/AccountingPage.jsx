@@ -11,8 +11,7 @@ import History from '../commission/History.jsx'
 import { can } from '../../lib/labels.js'
 
 // Owner, managers and accountants of the whole company see it; owner and accountants run it (server checks the same).
-export const ACCOUNTING_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant']
-export const canSeeAccounting = (me) => ACCOUNTING_ROLES.includes(me.role) && (!me.branch_id || me.role === 'owner')
+export const canSeeAccounting = (me) => can(me, 'accounting.view') && me.all_branches
 
 const STATUS_BADGE = {
   pending: 'bg-amber-50 text-amber-800', sent: 'bg-emerald-50 text-emerald-700', failed: 'bg-rose-50 text-rose-700',
@@ -98,7 +97,7 @@ function Sync({ me, conn, onChanged }) {
               {conn.last_run_at ? `lần chạy gần nhất ${fmtDateTime(conn.last_run_at)}` : 'chưa chạy lần nào'} · tự chạy cùng job nền
             </div>
           </div>
-          {conn.can_operate && me.role === 'owner' && (
+          {conn.can_operate && can(me, 'accounting.sandbox') && (
             <Button onClick={toggleOutage} disabled={busy} variant={conn.simulate_outage ? 'danger' : 'secondary'}>
               {conn.simulate_outage ? 'Khôi phục kết nối' : 'Mô phỏng mất kết nối'}
             </Button>
@@ -228,7 +227,7 @@ function Reconcile({ me, branch }) {
   const exportCsv = () => run(async () => saveText(await apiText(`/accounting/reconciliation/export?start=${start}&end=${end}`),
     `doi-soat-ke-toan-${start}-${end}.csv`, 'text/csv'))
   const resend = (itemId) => run(async () => { await api(`/accounting/queue/${itemId}/resend`, { method: 'POST' }); reload() })
-  const canOperate = ['owner', 'accountant'].includes(me.role)
+  const canOperate = can(me, 'accounting.operate')
   return (
     <Card className="space-y-4 p-4">
       <div className="flex flex-wrap items-end gap-2">
@@ -236,7 +235,7 @@ function Reconcile({ me, branch }) {
         <Field label="Từ ngày"><input type="date" className={inputClass} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
         <Field label="Đến ngày"><input type="date" className={inputClass} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
         <Button onClick={reload}>Chạy đối soát</Button>
-        <Button onClick={exportCsv} disabled={busy}>Tải báo cáo ngoại lệ (CSV)</Button>
+        {can(me, 'reports.export') && <Button onClick={exportCsv} disabled={busy}>Tải báo cáo ngoại lệ (CSV)</Button>}
       </div>
       <p className="text-xs text-slate-500">
         So từng phiếu thu / chi và hóa đơn: CRM, bản đã gửi và bút toán bên kế toán (số tiền, tiền thuế, chiết khấu, trạng thái).
@@ -327,7 +326,7 @@ function TraceDialog({ me, remoteId, onClose }) {
   const [editing, setEditing] = useState(false)
   return (
     <Modal title={`Bút toán ${remoteId}: truy xuất giao dịch gốc`} onClose={onClose} wide
-           footer={me.role === 'owner' && data && <Button onClick={() => setEditing(true)}>Sửa bên kế toán (môi trường thử)</Button>}>
+           footer={can(me, 'accounting.sandbox') && data && <Button onClick={() => setEditing(true)}>Sửa bên kế toán (môi trường thử)</Button>}>
       <ErrorBanner error={error} />
       {data && (
         <div className="space-y-4 text-sm">
@@ -525,7 +524,7 @@ function TaxLock({ me, branch }) {
             {data.can.check && <Button variant="primary" onClick={() => act('check')} disabled={busy}>Xác nhận đã kiểm tra</Button>}
             {data.can.approve && <Button variant="primary" onClick={() => act('approve')} disabled={busy}>Duyệt và khóa</Button>}
             {data.can.reopen && <Button variant="danger" onClick={() => setReopening(true)} disabled={busy}>Mở lại kỳ</Button>}
-            {data.status === 'approved' && me.role !== 'owner' && <span className="text-xs text-slate-500">Số đã khóa: chỉ chủ spa mở lại được.</span>}
+            {data.status === 'approved' && !can(me, 'tax.reopen') && <span className="text-xs text-slate-500">Số đã khóa: chỉ chủ spa mở lại được.</span>}
           </div>
           <div>
             <h3 className="mb-1 text-sm font-medium text-slate-900">Nhật ký</h3>

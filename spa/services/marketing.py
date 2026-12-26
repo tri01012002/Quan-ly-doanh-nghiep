@@ -15,7 +15,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
-from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
+from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import (
     Booking,
     Branch,
@@ -33,7 +33,6 @@ from spa.models import (
     PageComment,
     User,
 )
-from spa.models.org import ROLES
 from spa.models.marketing import CONTENT_KINDS, CONTENT_STATUSES, CONTENT_STEPS, PLATFORMS
 from spa.services import companies, dashboard, notifications, permissions, receivables
 from spa.services import customers as customer_records
@@ -52,7 +51,6 @@ TEXT_FIELDS = ("title", "idea", "script", "body", "visual_brief", "files", "file
 CHECKED_FIELDS = (*TEXT_FIELDS, "kind", "is_medical", "shows_patient", "patient_consent_ref")
 CONTENT_FIELDS = (*CHECKED_FIELDS, "campaign_id", "branch_id", "platforms", "owner_user_id", "due_on", "publish_on", "reusable")
 VISUAL_KINDS = ("image", "short_video", "video", "ad")
-COMMENT_ROLES = ("owner", "manager", "receptionist", "telesale")
 TZ = "Asia/Ho_Chi_Minh"
 
 
@@ -61,8 +59,7 @@ def _today() -> date:
 
 
 def _can_view(session: Session, ctx: TenantContext) -> None:
-    if not any(permissions.has(session, ctx, p) for p in ("marketing.manage", "marketing.approve", "marketing.review")):
-        raise Forbidden("Your role cannot see marketing", code="permission_denied", details={"permission": "marketing.manage"})
+    permissions.require(session, ctx, "marketing.view", "marketing.manage", "marketing.approve", "marketing.review")
 
 
 def _names(session: Session, ids) -> dict[str, str]:
@@ -106,7 +103,7 @@ def options(session: Session, ctx: TenantContext) -> dict:
     _can_view(session, ctx)
     return {"platforms": list(PLATFORMS), "steps": [{"key": s, "label": STEP_LABELS[s]} for s in CONTENT_STEPS],
             "content_statuses": STATUS_LABELS, "campaign_statuses": CAMPAIGN_LABELS, "content_kinds": list(CONTENT_KINDS),
-            "can": {k: permissions.has(session, ctx, f"marketing.{k}") for k in ("manage", "approve", "review")}}
+            "can": {k: permissions.has(session, ctx, f"marketing.{k}") for k in ("add", "manage", "publish", "approve", "review")}}
 
 
 # --------------------------------------------------------------------------- campaigns
@@ -149,7 +146,7 @@ def _set_plan(session: Session, ctx: TenantContext, row: MarketingCampaign, fiel
 
 
 def create_campaign(session: Session, ctx: TenantContext, **fields) -> dict:
-    permissions.require(session, ctx, "marketing.manage")
+    ctx = permissions.require(session, ctx, "marketing.add")
     row = MarketingCampaign(organization_id=ctx.organization_id, code=_next_code(session, MarketingCampaign, ctx.organization_id, "CD"),
                             created_by_user_id=ctx.user_id, status="draft", budget_vnd=0, platforms="")
     with session.no_autoflush:
@@ -187,7 +184,7 @@ def submit_campaign(session: Session, ctx: TenantContext, campaign_id: str) -> d
 
 
 def decide_campaign(session: Session, ctx: TenantContext, campaign_id: str, *, approve: bool, note: str | None = None) -> dict:
-    permissions.require(session, ctx, "marketing.approve")
+    ctx = permissions.require(session, ctx, "marketing.approve" if approve else "marketing.reject")
     row = _campaign(session, ctx, campaign_id)
     if row.status != "pending":
         raise Conflict("This plan is not waiting for approval", code="campaign_status")
@@ -216,10 +213,7 @@ def move_campaign(session: Session, ctx: TenantContext, campaign_id: str, status
 
 
 def _tell(session: Session, ctx: TenantContext, permission: str, branch_id: str | None, title: str, body: str | None, link: str) -> None:
-    roles = tuple(r for r in ROLES if permission in permissions.allowed_for(session, ctx.organization_id, r))
-    users = notifications.role_users(session, ctx.organization_id, roles, branch_id)
-    if permission != "marketing.review":
-        users |= notifications.role_users(session, ctx.organization_id, ("owner",))
+    users = permissions.users_with(session, ctx.organization_id, permission, branch_id)  # the owner is among them
     notifications.send(session, ctx.organization_id, users, "content" if permission == "marketing.review" else "approval", title, body,
                        link=link, skip=ctx.user_id)
 
@@ -300,8 +294,7 @@ def _campaign_out(row: MarketingCampaign, names: dict, results: dict) -> dict:
 def campaigns(session: Session, ctx: TenantContext) -> list[dict]:
     _can_view(session, ctx)
     query = select(MarketingCampaign).where(MarketingCampaign.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where((MarketingCampaign.branch_id == ctx.branch_id) | MarketingCampaign.branch_id.is_(None))
+    query = query.where(ctx.only_or_shared(MarketingCampaign.branch_id))
     rows = list(session.execute(query.order_by(MarketingCampaign.start_day.desc(), MarketingCampaign.code.desc())).scalars())
     names = _names(session, {u for r in rows for u in (r.owner_user_id, r.created_by_user_id, r.decided_by_user_id)})
     results = _campaign_results(session, rows)
@@ -353,7 +346,7 @@ def _check_content(session: Session, ctx: TenantContext, key: str, value):
 
 
 def create_content(session: Session, ctx: TenantContext, *, steps: list[dict] | None = None, **fields) -> dict:
-    permissions.require(session, ctx, "marketing.manage")
+    ctx = permissions.require(session, ctx, "marketing.add")
     row = ContentItem(organization_id=ctx.organization_id, code=_next_code(session, ContentItem, ctx.organization_id, "ND"),
                       created_by_user_id=ctx.user_id, status="idea", version=1, title="", kind="article", platforms="")
     with session.no_autoflush:
@@ -448,14 +441,14 @@ def move_content(session: Session, ctx: TenantContext, content_id: str, action: 
             raise Conflict("A doctor has to check medical content first", code="content_needs_review")
         row.status, row.approved_by_user_id, row.approved_at = "approved", ctx.user_id, now
     elif action == "send_back":
-        permissions.require(session, ctx, "marketing.review" if row.status == "review" else "marketing.approve")
+        permissions.require(session, ctx, "marketing.review" if row.status == "review" else "marketing.reject")
         _expect(row, "review", "approval", "approved")
         if not note:
             raise InvalidRequest("Say what has to change", code="decision_note_required")
         row.status = "revise"
         row.reviewed_by_user_id = row.reviewed_at = row.approved_by_user_id = row.approved_at = None
     elif action == "publish":
-        permissions.require(session, ctx, "marketing.manage")
+        permissions.require(session, ctx, "marketing.publish")
         if row.status != "approved":
             raise Conflict("Only approved content is published", code="content_not_approved")
         if row.campaign_id and _campaign(session, ctx, row.campaign_id).status not in ("approved", "running"):
@@ -571,8 +564,7 @@ def contents(session: Session, ctx: TenantContext, *, status: str | None = None,
     """The content store: filters by state, campaign, kind, platform, reusable, words, and planned day (the calendar)."""
     _can_view(session, ctx)
     query = select(ContentItem).where(ContentItem.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where((ContentItem.branch_id == ctx.branch_id) | ContentItem.branch_id.is_(None))
+    query = query.where(ctx.only_or_shared(ContentItem.branch_id))
     every = list(session.execute(query.order_by(ContentItem.created_at.desc())).scalars())
     counts = {s: sum(r.status == s for r in every) for s in CONTENT_STATUSES}
     from spa.services.textsearch import fold  # noqa: PLC0415
@@ -609,7 +601,7 @@ def content(session: Session, ctx: TenantContext, content_id: str) -> dict:
                     "before": json.loads(e.snapshot) if e.snapshot else None} for e in events],
         "metrics": [{k: getattr(m, k) for k in ("platform", "day", "reach", "impressions", "interactions", "video_views", "visits",
                                                 "cost_vnd")} | {"entered_by": names.get(m.entered_by_user_id)} for m in metrics],
-        "can": {k: permissions.has(session, ctx, f"marketing.{k}") for k in ("manage", "approve", "review")},
+        "can": {k: permissions.has(session, ctx, f"marketing.{k}") for k in ("add", "manage", "publish", "approve", "review")},
     }
 
 
@@ -658,16 +650,10 @@ def receive_comment(session: Session, account: ChannelAccount, value: dict) -> P
     return row
 
 
-def _comment_viewer(session: Session, ctx: TenantContext) -> None:
-    if not ctx.has_role(*COMMENT_ROLES) and not permissions.has(session, ctx, "marketing.manage"):
-        raise Forbidden("Your role cannot answer comments", code="permission_denied")
-
-
 def comments(session: Session, ctx: TenantContext, *, status: str | None = None) -> dict:
-    _comment_viewer(session, ctx)
+    ctx = permissions.require(session, ctx, "comments.view")
     query = select(PageComment).where(PageComment.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where(PageComment.branch_id == ctx.branch_id)
+    query = query.where(ctx.only(PageComment.branch_id))
     if customer_records.own_only(session, ctx) and not permissions.has(session, ctx, "marketing.manage"):
         query = query.where(or_(PageComment.assigned_user_id.is_(None), PageComment.assigned_user_id == ctx.user_id))
     counts = dict(session.execute(query.with_only_columns(PageComment.status, func.count()).group_by(PageComment.status)).all())
@@ -691,7 +677,7 @@ def comments(session: Session, ctx: TenantContext, *, status: str | None = None)
 def update_comment(session: Session, ctx: TenantContext, comment_id: str, *, status: str | None = None, assigned_user_id: str | None = None,
                    customer_id: str | None = None, note: str | None = None) -> dict:
     """Hand it to someone, link the customer it became, or close it: answered on Facebook, or no answer needed."""
-    _comment_viewer(session, ctx)
+    ctx = permissions.require(session, ctx, "comments.handle")
     row = session.get(PageComment, comment_id)
     if row is None or row.organization_id != ctx.organization_id:
         raise NotFound("Comment not found", code="comment_not_found")

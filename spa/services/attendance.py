@@ -11,8 +11,8 @@ from spa import timeutil
 from spa.config import settings
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Attendance, Employee, Shift
-from spa.services import leave
-from spa.tenancy import EVERYONE, MANAGERS, TenantContext, load_branch
+from spa.services import leave, permissions
+from spa.tenancy import TenantContext, load_branch
 
 # A check-in may match a shift starting up to this long after it (arriving early).
 EARLY_ARRIVAL_WINDOW = timedelta(hours=2)
@@ -42,10 +42,14 @@ def _resolve_employee(session: Session, ctx: TenantContext, employee_id: str | N
         if ctx.employee_id is None:
             raise InvalidRequest("Your account is not linked to an employee record", code="no_employee_link")
         employee_id = ctx.employee_id
-        if method == "manual" and not ctx.is_manager:
-            raise Forbidden("Only managers can record manual attendance", code="role_forbidden")
+        permissions.require(session, ctx, "attendance.self")
+        if method == "manual" and ctx.role != "owner":
+            raise Forbidden("Nobody records their own attendance by hand", code="own_attendance")
     else:
-        ctx.require(*MANAGERS)
+        ctx = permissions.require(session, ctx, "attendance.manual")
+        reach = permissions.people(session, ctx, "attendance")
+        if not reach.everyone and employee_id not in reach.employee_ids:
+            raise NotFound("Employee not found")
     employee = session.get(Employee, employee_id)
     if employee is None or employee.organization_id != ctx.organization_id or not employee.is_active:
         raise NotFound("Employee not found")
@@ -104,11 +108,11 @@ def check_in(
     at: datetime | None = None,
     note: str | None = None,
 ) -> Attendance:
-    ctx.require(*EVERYONE)
     employee = _resolve_employee(session, ctx, employee_id, method)
     now = timeutil.now()
-    if at is not None and not ctx.is_manager:
-        raise Forbidden("Only managers can record a past time", code="role_forbidden")
+    if at is not None and not (ctx.role == "owner" or (
+            employee.id != ctx.employee_id and permissions.has(session, ctx, "attendance.manual"))):
+        raise Forbidden("You cannot record a past time", code="own_attendance")
     at = timeutil.require_aware(at, "at") if at else now
     if at > now + timedelta(minutes=1):
         raise InvalidRequest("Check-in time is in the future")
@@ -144,11 +148,11 @@ def check_out(
     method: str = "app",
     at: datetime | None = None,
 ) -> Attendance:
-    ctx.require(*EVERYONE)
     employee = _resolve_employee(session, ctx, employee_id, method)
     now = timeutil.now()
-    if at is not None and not ctx.is_manager:
-        raise Forbidden("Only managers can record a past time", code="role_forbidden")
+    if at is not None and not (ctx.role == "owner" or (
+            employee.id != ctx.employee_id and permissions.has(session, ctx, "attendance.manual"))):
+        raise Forbidden("You cannot record a past time", code="own_attendance")
     at = timeutil.require_aware(at, "at") if at else now
     record = open_record(session, employee.id, at)
     if record is None:
@@ -168,12 +172,14 @@ def _checkout_deadline(record: Attendance, shifts: list[Shift]) -> datetime:
 
 def summary(session: Session, ctx: TenantContext, *, branch_id: str, start_day: date, end_day: date) -> list[dict]:
     """Per-employee attendance for a period: late, early leave, absent, missing check-out."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "attendance.view")
+    reach = permissions.people(session, ctx, "attendance")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
     now = timeutil.now()
     employees = session.execute(
-        select(Employee).where(Employee.organization_id == ctx.organization_id, Employee.branch_id == branch_id)
+        select(Employee).where(Employee.organization_id == ctx.organization_id, Employee.branch_id == branch_id,
+                               reach.where(Employee.id))
         .order_by(Employee.full_name)
     ).scalars().all()
     shifts = session.execute(
@@ -187,6 +193,7 @@ def summary(session: Session, ctx: TenantContext, *, branch_id: str, start_day: 
     ).scalars().all()
     attended_shift_ids = {r.shift_id for r in records if r.shift_id}
     leave_days = leave.approved_days(session, branch_id, start_day, end_day)
+    half_days = leave.approved_halves(session, branch_id, start_day, end_day)
 
     rows = []
     for employee in employees:
@@ -213,6 +220,7 @@ def summary(session: Session, ctx: TenantContext, *, branch_id: str, start_day: 
             ),
             "off_shift_checkins": sum(1 for r in own_records if r.shift_id is None),
             "worked_minutes": worked,
-            "leave_days": len(leave_days.get(employee.id, {})),
+            "leave_days": len(leave_days.get(employee.id, {}))
+            + sum(len(parts) for parts in half_days.get(employee.id, {}).values()) / 2,
         })
     return rows

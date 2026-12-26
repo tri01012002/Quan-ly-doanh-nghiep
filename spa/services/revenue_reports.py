@@ -28,7 +28,7 @@ MAX_DAYS = 366
 
 
 def _range(session: Session, ctx: TenantContext, start_day: date, end_day: date, branch_id: str | None):
-    permissions.require(session, ctx, "reports.accounting")
+    ctx = permissions.require(session, ctx, "reports.accounting")
     if end_day < start_day or (end_day - start_day).days >= MAX_DAYS:
         raise InvalidRequest("Pick a range of at most a year", code="report_range")
     branches = _branches(session, ctx, branch_id)

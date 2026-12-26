@@ -26,8 +26,8 @@ from spa.config import settings
 from spa.db import new_id
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import Attendance, AttendanceDevice, Branch, DevicePunch, DeviceUser, Employee
-from spa.services import attendance
-from spa.tenancy import MANAGERS, TenantContext, load_branch
+from spa.services import attendance, permissions
+from spa.tenancy import TenantContext, load_branch
 
 SERIAL = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
 PIN = re.compile(r"^[A-Za-z0-9]{1,32}$")
@@ -82,16 +82,15 @@ def get_device(session: Session, ctx: TenantContext, device_id: str) -> Attendan
 
 
 def list_devices(session: Session, ctx: TenantContext) -> list[AttendanceDevice]:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "attendance.view")
     query = select(AttendanceDevice).where(AttendanceDevice.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where(AttendanceDevice.branch_id == ctx.branch_id)
+    query = query.where(ctx.only(AttendanceDevice.branch_id))
     return list(session.execute(query.order_by(AttendanceDevice.created_at)).scalars())
 
 
 def create_device(session: Session, ctx: TenantContext, *, branch_id: str, serial_number: str, display_name: str,
                   allowed_ips: str | None = None) -> AttendanceDevice:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "attendance.configure")
     load_branch(session, ctx, branch_id)
     serial_number = serial_number.strip().upper()
     if not SERIAL.match(serial_number):
@@ -106,7 +105,7 @@ def create_device(session: Session, ctx: TenantContext, *, branch_id: str, seria
 
 
 def update_device(session: Session, ctx: TenantContext, device_id: str, **fields) -> AttendanceDevice:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "attendance.configure")
     device = get_device(session, ctx, device_id)
     if "display_name" in fields and fields["display_name"] is not None:
         device.display_name = fields["display_name"].strip()
@@ -122,7 +121,7 @@ def update_device(session: Session, ctx: TenantContext, device_id: str, **fields
 
 
 def list_users(session: Session, ctx: TenantContext, device_id: str) -> dict:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "attendance.view")
     device = get_device(session, ctx, device_id)
     rows = session.execute(
         select(DeviceUser, Employee).join(Employee, Employee.id == DeviceUser.employee_id)
@@ -142,7 +141,7 @@ def list_users(session: Session, ctx: TenantContext, device_id: str) -> dict:
 
 def set_user(session: Session, ctx: TenantContext, device_id: str, *, pin: str, employee_id: str) -> DeviceUser:
     """Link a PIN to an employee. Punches already received for that PIN and not yet linked are applied now."""
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "attendance.configure")
     device = get_device(session, ctx, device_id)
     if not PIN.match(pin.strip()):
         raise InvalidRequest("The user number on the device is letters and digits", code="invalid_pin")
@@ -170,7 +169,7 @@ def set_user(session: Session, ctx: TenantContext, device_id: str, *, pin: str, 
 
 
 def delete_user(session: Session, ctx: TenantContext, user_id: str) -> None:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "attendance.configure")
     user = session.get(DeviceUser, user_id)
     if user is None or user.organization_id != ctx.organization_id:
         raise NotFound("Device user not found")
@@ -297,7 +296,7 @@ def ingest(session: Session, device: AttendanceDevice, punches: list[Punch], *, 
 
 def import_file(session: Session, ctx: TenantContext, device_id: str, content: bytes) -> dict:
     """A manager uploads the attlog file copied off the device (for a device that cannot reach the server)."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "attendance.import")
     device = get_device(session, ctx, device_id)
     if len(content) > MAX_FILE_BYTES:
         raise InvalidRequest("The file is too large (5 MB at most)", code="file_too_large")
@@ -311,7 +310,7 @@ def import_file(session: Session, ctx: TenantContext, device_id: str, content: b
 
 def list_punches(session: Session, ctx: TenantContext, *, branch_id: str, day: date,
                  device_id: str | None = None) -> list[dict]:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "attendance.view")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.day_bounds(day, branch.timezone)
     query = (
@@ -397,7 +396,7 @@ def receive(session: Session, device: AttendanceDevice, *, table: str | None, st
 
 def status(session: Session, ctx: TenantContext) -> dict:
     """For the attendance screen: devices with no contact for a while, PINs nobody is linked to."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "attendance.view")
     devices = list_devices(session, ctx)
     quiet_after = timeutil.now() - timedelta(hours=1)
     unmapped = defaultdict(int)

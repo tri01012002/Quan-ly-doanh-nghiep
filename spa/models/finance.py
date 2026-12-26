@@ -91,6 +91,10 @@ class TreatmentPlanItem(Base):
     booking_id: Mapped[str | None] = mapped_column(ForeignKey("bookings.id"), unique=True)
     # The linked booking's amount before it took the item's price; put back if the item is undone.
     booking_charge_before_vnd: Mapped[int | None] = mapped_column(BigInteger)
+    # While planned, ``employee_id`` is who looks after the line. Their notes, when they started, and how it went.
+    work_note: Mapped[str | None] = mapped_column(Text)
+    result_note: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
     __table_args__ = (
         CheckConstraint("status IN ('planned','done','cancelled')", name="ck_treatment_plan_items_status"),

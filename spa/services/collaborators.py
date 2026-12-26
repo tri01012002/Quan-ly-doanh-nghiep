@@ -5,7 +5,7 @@ customers they bring (customers.set_collaborator). Their commission comes from t
 service or group, or their own), computed and closed with everyone's (commissions.py): this module adds managing
 them (add, edit, lock), their customers, the services of those customers, and what they earned, were paid and are
 owed, and their rates (the "CTV" rates, spa-wide or a CTV's own: collaborators.manage is enough for these, the
-other roles' rates stay with "commissions.configure"). Permission "collaborators.manage" (manager, accountant,
+other roles' rates stay with "commissions.configure"). Permissions "collaborators.*" (manager, accountant,
 chief accountant, owner) to manage; the accounting reports permission to look.
 """
 
@@ -36,8 +36,7 @@ CODE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{1,31}$")
 
 
 def _may_view(session: Session, ctx: TenantContext) -> None:
-    if not permissions.has(session, ctx, "collaborators.manage"):
-        permissions.require(session, ctx, "reports.accounting")
+    permissions.require(session, ctx, "collaborators.view", "reports.accounting")
 
 
 def _get(session: Session, ctx: TenantContext, employee_id: str) -> Employee:
@@ -54,8 +53,7 @@ def rates(session: Session, ctx: TenantContext) -> dict:
     _may_view(session, ctx)
     rules = session.execute(select(CommissionRule).where(CommissionRule.organization_id == ctx.organization_id,
                                                          CommissionRule.role == "collaborator")).scalars().all()
-    if ctx.branch_id is not None:
-        rules = [r for r in rules if r.branch_id in (None, ctx.branch_id)]
+    rules = [r for r in rules if r.branch_id is None or ctx.sees_branch(r.branch_id)]
     people = {e.id: e for e in session.execute(select(Employee).where(
         Employee.id.in_([r.employee_id for r in rules if r.employee_id]))).scalars()} if rules else {}
     services = {s.id: s.name for s in session.execute(select(Service).where(
@@ -72,7 +70,7 @@ def rates(session: Session, ctx: TenantContext) -> dict:
 
 
 def _can_set_rates(session: Session, ctx: TenantContext) -> bool:
-    return permissions.has(session, ctx, "commissions.configure") or permissions.has(session, ctx, "collaborators.manage")
+    return permissions.has_any(session, ctx, "commissions.configure", "collaborators.edit")
 
 
 def set_rate(session: Session, ctx: TenantContext, *, kind: str, employee_id: str | None = None,
@@ -82,7 +80,7 @@ def set_rate(session: Session, ctx: TenantContext, *, kind: str, employee_id: st
     """Set a CTV rate: for every CTV (``employee_id`` none) or one CTV, for every service, one service or a
     group, from a day on. Open months follow it; closed months keep what they froze. Logged in the history."""
     if not _can_set_rates(session, ctx):
-        permissions.require(session, ctx, "collaborators.manage")
+        ctx = permissions.require(session, ctx, "collaborators.edit")
     if employee_id is not None:
         _get(session, ctx, employee_id)  # one of the CTV, of a branch the caller may see
     return commissions._put_rule(session, ctx, role="collaborator", kind=kind, service_id=service_id,
@@ -93,7 +91,7 @@ def set_rate(session: Session, ctx: TenantContext, *, kind: str, employee_id: st
 
 def delete_rate(session: Session, ctx: TenantContext, rule_id: str) -> None:
     if not _can_set_rates(session, ctx):
-        permissions.require(session, ctx, "collaborators.manage")
+        ctx = permissions.require(session, ctx, "collaborators.edit")
     commissions._delete_rule(session, ctx, rule_id, role="collaborator")
 
 
@@ -127,7 +125,7 @@ def _phone(phone: str | None) -> str | None:
 def create(session: Session, ctx: TenantContext, *, branch_id: str, full_name: str, phone: str | None = None,
            code: str | None = None, job_title: str | None = None) -> dict:
     """Add a CTV, with their referral code (CTV001… when none is given)."""
-    permissions.require(session, ctx, "collaborators.manage")
+    ctx = permissions.require(session, ctx, "collaborators.add")
     load_branch(session, ctx, branch_id)
     full_name = (full_name or "").strip()[:200]
     if len(full_name) < 2:
@@ -143,7 +141,7 @@ def create(session: Session, ctx: TenantContext, *, branch_id: str, full_name: s
 def update(session: Session, ctx: TenantContext, employee_id: str, *, full_name: str | None = None,
            phone: str | None = None, code: str | None = None, job_title: str | None = None) -> dict:
     """Edit a CTV. A new code applies to the customers already linked (they are linked to the person)."""
-    permissions.require(session, ctx, "collaborators.manage")
+    ctx = permissions.require(session, ctx, "collaborators.edit")
     employee = _get(session, ctx, employee_id)
     if full_name is not None:
         full_name = full_name.strip()[:200]
@@ -163,7 +161,7 @@ def update(session: Session, ctx: TenantContext, employee_id: str, *, full_name:
 def set_active(session: Session, ctx: TenantContext, employee_id: str, active: bool, reason: str | None = None) -> dict:
     """Lock (no new customer can be put on their code) or unlock a CTV. What they earned stays: the customers
     already linked keep them as their CTV, and their commission follows the rates as before."""
-    permissions.require(session, ctx, "collaborators.manage")
+    ctx = permissions.require(session, ctx, "collaborators.unlock" if active else "collaborators.lock")
     employee = _get(session, ctx, employee_id)
     reason = (reason or "").strip()[:300]
     if not active and len(reason) < 3:
@@ -241,7 +239,7 @@ def list_collaborators(session: Session, ctx: TenantContext, *, branch_id: str, 
     keys = ("customers_total", "services", "revenue_vnd", "month_commission_vnd", "accrued_vnd", "paid_vnd", "owed_vnd")
     return {"branch_id": branch.id, "month": month, "rows": rows,
             "totals": {k: sum(r[k] for r in rows) for k in keys},
-            "can_manage": permissions.has(session, ctx, "collaborators.manage"),
+            "can_manage": permissions.has(session, ctx, "collaborators.edit"),
             "next_code": _next_code(session, ctx.organization_id)}
 
 
@@ -281,7 +279,7 @@ def detail(session: Session, ctx: TenantContext, employee_id: str) -> dict:
 
 def transactions(session: Session, ctx: TenantContext, employee_id: str, *, start_day: date, end_day: date) -> dict:
     """The services the CTV's customers had in a range (visits and plan lines done), with the amount."""
-    permissions.require(session, ctx, "reports.accounting")
+    ctx = permissions.require(session, ctx, "reports.accounting")
     e = _get(session, ctx, employee_id)
     branches, bounds = revenue_reports._range(session, ctx, start_day, end_day, None)
     mine = set(session.execute(select(Customer.id).where(Customer.collaborator_id == e.id)).scalars())

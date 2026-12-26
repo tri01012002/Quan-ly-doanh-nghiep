@@ -20,7 +20,7 @@ export default function CarePage({ me, branch, params }) {
   const [finishing, setFinishing] = useState(null)
   const [moving, setMoving] = useState(null)
   const tz = branch.timezone
-  const all = can(me, 'care.view_all')
+  const all = can(me, 'care.assign')
   const tab = (key, label, badge) => (
     <a key={key} href={`#/care?view=${key}`} aria-current={view === key ? 'page' : undefined}
        className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm ${view === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
@@ -41,7 +41,7 @@ export default function CarePage({ me, branch, params }) {
         <div className="flex gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1">
           {VIEWS.map(([k, l]) => tab(k, l, data?.counts[k]))}
           {tab('guides', 'Kịch bản cuộc gọi')}
-          {['telesale', 'receptionist'].includes(me.role) && tab('results', 'Kết quả của tôi')}
+          {!can(me, 'dashboard.view') && Boolean(me.employee_id) && tab('results', 'Kết quả của tôi')}
           {canSeeDashboard(me) && <a href="#/dashboard?view=telesales" className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">Hiệu quả telesales</a>}
         </div>
         {view === 'guides' && <GuidePanel me={me} />}
@@ -49,7 +49,7 @@ export default function CarePage({ me, branch, params }) {
         {isTasks && (
           <>
             <ErrorBanner error={error && errorText(error)} />
-            {data && !data.automatic && ['owner', 'manager'].includes(me.role) && (
+            {data && !data.automatic && can(me, 'care.configure') && (
               <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 Hệ thống chưa tự tạo nhiệm vụ. <a className="font-medium underline" href="#/settings/care">Bật ở Cấu hình, mục Chăm sóc tự động</a>.
               </p>
@@ -239,17 +239,17 @@ export function CustomerTasks({ me, customer, tz, onChanged }) {
       <ErrorBanner error={error} />
       {data && !data.tasks.length && <p className="text-sm text-slate-500">Không có việc nào đang chờ.</p>}
       <ul className="space-y-2">
-        {data?.tasks.map((t) => <Task key={t.id} t={t} tz={tz} all={can(me, 'care.view_all')} showCustomer={false} onFinish={setFinishing} onMove={setMoving} />)}
+        {data?.tasks.map((t) => <Task key={t.id} t={t} tz={tz} all={can(me, 'care.assign')} showCustomer={false} onFinish={setFinishing} onMove={setMoving} />)}
       </ul>
       {adding && <NewTaskDialog me={me} customer={customer} tz={tz} onClose={() => setAdding(false)} onSaved={done} />}
       {finishing && <FinishDialog me={me} task={finishing} tz={tz} onClose={() => setFinishing(null)} onSaved={done} />}
-      {moving && <MoveDialog task={moving} tz={tz} all={can(me, 'care.view_all')} onClose={() => setMoving(null)} onSaved={done} />}
+      {moving && <MoveDialog task={moving} tz={tz} all={can(me, 'care.assign')} onClose={() => setMoving(null)} onSaved={done} />}
     </Card>
   )
 }
 
 function NewTaskDialog({ me, customer, tz, onClose, onSaved }) {
-  const [people] = useLoad(() => (can(me, 'care.view_all') ? api('/crm/assignees') : Promise.resolve([])), [])
+  const [people] = useLoad(() => (can(me, 'care.assign') ? api('/crm/assignees') : Promise.resolve([])), [])
   const nextHour = toLocalInput(Date.now() + 3600000, tz).replace(/:\d\d$/, ':00')
   const [form, setForm] = useState({ kind: 'call_back', title: `Gọi lại ${customer.full_name}`, due: nextHour, user: customer.assigned_user_id || '' })
   const { busy, error, run } = useAction()
@@ -265,7 +265,7 @@ function NewTaskDialog({ me, customer, tz, onClose, onSaved }) {
       <Field label="Nội dung"><input className={inputClass} maxLength={300} value={form.title} onChange={set('title')} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Hạn"><input type="datetime-local" className={inputClass} value={form.due} onChange={set('due')} /></Field>
-        {can(me, 'care.view_all') && (
+        {can(me, 'care.assign') && (
           <Field label="Giao cho"><select className={inputClass} value={form.user} onChange={set('user')}><option value="">Người phụ trách khách, hoặc tôi</option>{(people || []).map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name}</option>)}</select></Field>
         )}
       </div>

@@ -12,9 +12,9 @@ from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import CallGuide, User
 from spa.models.care import CALL_STAGES, GUIDE_KINDS, GUIDE_LANGUAGES
 from spa.models.catalog import SERVICE_CATEGORIES
-from spa.services import knowledge
+from spa.services import knowledge, permissions
 from spa.services.textsearch import rank
-from spa.tenancy import MANAGERS, TenantContext
+from spa.tenancy import TenantContext
 
 READERS = ("owner", "manager", "receptionist", "telesale", "doctor", "marketing", "technician", "assistant")
 KIND_LABELS = {"stage": "Kịch bản theo giai đoạn", "tip": "Gợi ý tư vấn", "faq": "Câu hỏi thường gặp", "objection": "Xử lý từ chối",
@@ -69,7 +69,7 @@ def _names(session: Session, rows: list[CallGuide]) -> dict[str, str]:
 
 def list_guides(session: Session, ctx: TenantContext, *, manage: bool = False) -> dict:
     """The approved ones in use; ``manage`` (managers) adds drafts and turned-off ones."""
-    ctx.require(*(MANAGERS if manage else READERS))
+    ctx = permissions.require(session, ctx, "guides.edit" if manage else "guides.view")
     query = select(CallGuide).where(CallGuide.organization_id == ctx.organization_id)
     if not manage:
         query = query.where(CallGuide.is_active.is_(True), CallGuide.approved_at.is_not(None))
@@ -83,7 +83,7 @@ def list_guides(session: Session, ctx: TenantContext, *, manage: bool = False) -
 
 def suggest(session: Session, ctx: TenantContext, *, q: str, language: str = "vi", category: str | None = None) -> list[dict]:
     """What to answer: approved guides and articles whose words match what the customer said."""
-    ctx.require(*READERS)
+    ctx = permissions.require(session, ctx, "guides.view")
     rows = list(session.execute(select(CallGuide).where(
         CallGuide.organization_id == ctx.organization_id, CallGuide.is_active.is_(True), CallGuide.approved_at.is_not(None),
         CallGuide.language == language, CallGuide.kind.in_(("faq", "objection", "tip")))).scalars())
@@ -98,7 +98,7 @@ def suggest(session: Session, ctx: TenantContext, *, q: str, language: str = "vi
 
 
 def save(session: Session, ctx: TenantContext, guide_id: str | None, **fields) -> dict:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "guides.edit")
     if guide_id is None:
         guide = CallGuide(organization_id=ctx.organization_id, created_by_user_id=ctx.user_id, kind="stage", title="", body="",
                           language="vi")
@@ -137,7 +137,7 @@ def _load(session: Session, ctx: TenantContext, guide_id: str) -> CallGuide:
 
 
 def approve(session: Session, ctx: TenantContext, guide_id: str) -> dict:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "guides.approve")
     guide = _load(session, ctx, guide_id)
     if guide.approved_at is not None:
         raise Conflict("Already approved", code="guide_approved")
@@ -149,14 +149,14 @@ def approve(session: Session, ctx: TenantContext, guide_id: str) -> dict:
 
 
 def delete(session: Session, ctx: TenantContext, guide_id: str) -> None:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "guides.delete")
     session.delete(_load(session, ctx, guide_id))
     session.commit()
 
 
 def add_starters(session: Session, ctx: TenantContext) -> dict:
     """Neutral drafts to start from; staff do not see them until a manager has edited and approved each one."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "guides.edit")
     have = set(session.execute(select(CallGuide.title).where(CallGuide.organization_id == ctx.organization_id)).scalars())
     for order, (kind, stage, title, body) in enumerate(STARTERS):
         if title not in have:

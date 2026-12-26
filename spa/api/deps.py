@@ -9,6 +9,7 @@ from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from spa.config import settings
 from spa.db import get_session
 from spa.errors import Forbidden, Unauthorized
 from spa.models import User
@@ -81,6 +82,8 @@ def get_mfa_user(
 
 def client_ip(request: Request) -> str | None:
     """The visitor's address (correct behind a proxy only with uvicorn --proxy-headers)."""
+    if settings.CLIENT_IP_HEADER:
+        return (request.headers.get(settings.CLIENT_IP_HEADER) or "").strip() or None
     return request.client.host if request.client else None
 
 

@@ -12,7 +12,8 @@ from spa.errors import InvalidRequest, NotFound
 from spa.models import KnowledgeArticle, Service
 from spa.models.org import ROLES
 from spa.services.textsearch import rank
-from spa.tenancy import EVERYONE, TenantContext
+from spa.services import permissions
+from spa.tenancy import TenantContext
 
 
 
@@ -41,7 +42,7 @@ def in_force(today: date):
 
 
 def create_article(session: Session, ctx: TenantContext, *, title: str, body: str, tags: str = "", **more) -> KnowledgeArticle:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "knowledge.configure")
     article = KnowledgeArticle(organization_id=ctx.organization_id, title=title.strip(), body=body.strip(), tags=tags,
                                **_check(more))
     session.add(article)
@@ -57,7 +58,7 @@ def get_article(session: Session, ctx: TenantContext, article_id: str) -> Knowle
 
 
 def update_article(session: Session, ctx: TenantContext, article_id: str, **fields) -> KnowledgeArticle:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "knowledge.configure")
     article = get_article(session, ctx, article_id)
     _check({"effective_from": article.effective_from, "effective_to": article.effective_to, **fields})
     if any(k in fields and fields[k] != getattr(article, k) for k in ("title", "body")):
@@ -72,7 +73,7 @@ def update_article(session: Session, ctx: TenantContext, article_id: str, **fiel
 
 
 def list_articles(session: Session, ctx: TenantContext) -> list[KnowledgeArticle]:
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "knowledge.view")
     return list(session.execute(
         select(KnowledgeArticle).where(KnowledgeArticle.organization_id == ctx.organization_id)
         .order_by(KnowledgeArticle.title)

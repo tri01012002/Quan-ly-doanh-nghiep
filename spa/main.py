@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from spa import crypto, middleware, models  # noqa: F401  (models registers tables)
 from spa.api.routes import (
+    access,
     accounting,
     audit,
     auth,
@@ -21,6 +22,7 @@ from spa.api.routes import (
     calls,
     care,
     customer_app,
+    customer_services,
     catalog,
     channels,
     commissions,
@@ -46,6 +48,7 @@ from spa.api.routes import (
     reports,
     schedule,
     security,
+    staff_app,
     webchat,
     work,
 )
@@ -99,7 +102,8 @@ def create_app() -> FastAPI:
     for module in (auth, calendar, catalog, employees, customers, schedule, bookings, reports, channels, inbox, knowledge,
                    webchat, audit, commissions, daily_report, calls, devices, leave, feedback, finance,
                    stock, profit, invoices, recalls, customer_app, work, payroll, workspace, crm, records,
-                   business_models, accounting, dashboard, care, marketing, security, operations):
+                   business_models, accounting, dashboard, care, marketing, security, operations,
+                   staff_app, access, customer_services):
         app.include_router(module.router, prefix=settings.API_PREFIX)
     # Time clocks call /iclock/* at the server root (their firmware fixes the path).
     app.include_router(devices.iclock_router)

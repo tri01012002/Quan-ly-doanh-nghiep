@@ -15,8 +15,8 @@ import CommissionSection from '../settings/CommissionSection.jsx'
 import { monthLabel, shiftMonth, StateBadge } from './shared.jsx'
 
 // Xem công & hoa hồng của mọi người: quyền "reports.accounting"; chốt: "commissions.close"; duyệt: "commissions.approve";
-// thanh toán: "commissions.pay"; điều chỉnh: "commissions.adjust"; sửa bảng công: "timesheet.manage"; CTV: "collaborators.manage".
-export const seesAllCommission = (me) => can(me, 'reports.accounting')
+// thanh toán: "commissions.pay"; điều chỉnh: "commissions.adjust"; sửa bảng công: "timesheet.manage"; CTV: "collaborators.*".
+export const seesAllCommission = (me) => can(me, 'commissions.view_all')
 
 const TABS = [['summary', 'Tổng hợp'], ['lines', 'Phân bổ chi tiết'], ['timesheet', 'Bảng công'], ['reports', 'Theo dịch vụ / tháng'],
   ['ctv', 'Cộng tác viên'], ['policy', 'Chính sách & tỷ lệ'], ['history', 'Lịch sử thao tác']]
@@ -66,9 +66,9 @@ export default function CommissionPage({ me, branch, initialMonth, initialTab })
         )}
         <ErrorBanner error={error} />
         {tab === 'summary' && <Summary me={me} branch={branch} month={month} statement={data} onChanged={reload} />}
-        {tab === 'lines' && (data ? <Allocation data={data} branch={branch} month={month} all={all} /> : !error && <p className="text-sm text-slate-500">Đang tải…</p>)}
-        {tab === 'timesheet' && <Timesheet branch={branch} month={month} onChanged={reload} />}
-        {tab === 'reports' && <Reports branch={branch} month={month} statement={data} />}
+        {tab === 'lines' && (data ? <Allocation me={me} data={data} branch={branch} month={month} all={all} /> : !error && <p className="text-sm text-slate-500">Đang tải…</p>)}
+        {tab === 'timesheet' && <Timesheet me={me} branch={branch} month={month} onChanged={reload} />}
+        {tab === 'reports' && <Reports me={me} branch={branch} month={month} statement={data} />}
         {tab === 'ctv' && <Collaborators branch={branch} month={month} />}
         {tab === 'policy' && <div><CommissionSection me={me} branch={branch} /></div>}
         {tab === 'history' && <History branch={branch} />}

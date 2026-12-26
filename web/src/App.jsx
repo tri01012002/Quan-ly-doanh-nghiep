@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, clearToken, errorText, getToken } from './lib/api.js'
-import { can, ROLES } from './lib/labels.js'
+import { can, canAny, roleName } from './lib/labels.js'
 import LoginPage from './features/auth/LoginPage.jsx'
 import AccountPage from './features/account/AccountPage.jsx'
 import MfaSetup from './features/account/MfaSetup.jsx'
-import AttendancePage, { ATTENDANCE_ROLES } from './features/attendance/AttendancePage.jsx'
+import AttendancePage from './features/attendance/AttendancePage.jsx'
 import AssistantPage, { canUseAssistant } from './features/assistant/AssistantPage.jsx'
 import CalendarPage from './features/calendar/CalendarPage.jsx'
 import CarePage from './features/care/CarePage.jsx'
@@ -17,22 +17,23 @@ import { canSeeMarketing } from './features/marketing/common.jsx'
 import CallsPage, { canSeeCalls } from './features/calls/CallsPage.jsx'
 import CashierPage from './features/cashier/CashierPage.jsx'
 import StockPage from './features/stock/StockPage.jsx'
-import { canSeeStock, STOCK_ROLES } from './features/stock/common.js'
+import { canSeeStock } from './features/stock/common.js'
 import ProfitPage, { canSeeProfit } from './features/profit/ProfitPage.jsx'
-import InvoicesPage, { INVOICE_ROLES } from './features/invoices/InvoicesPage.jsx'
+import InvoicesPage from './features/invoices/InvoicesPage.jsx'
 import AccountingPage, { canSeeAccounting } from './features/accounting/AccountingPage.jsx'
-import RecallsPage, { RECALL_ROLES } from './features/recalls/RecallsPage.jsx'
-import Customer360Page, { CRM_ROLES } from './features/customers/Customer360Page.jsx'
+import RecallsPage from './features/recalls/RecallsPage.jsx'
+import Customer360Page from './features/customers/Customer360Page.jsx'
 import { canSeeCashier, isCashier } from './features/cashier/common.jsx'
+import CustomerServicesPage from './features/services/CustomerServicesPage.jsx'
 import CommissionPage, { seesAllCommission } from './features/commission/CommissionPage.jsx'
 import InboxPage from './features/inbox/InboxPage.jsx'
 import CustomersPage, { canSeeCustomers } from './features/customers/CustomersPage.jsx'
 import RecordsPage, { canSeeRecords } from './features/records/RecordsPage.jsx'
-import ReportsPage, { REPORT_ROLES } from './features/reports/ReportsPage.jsx'
+import ReportsPage from './features/reports/ReportsPage.jsx'
 import LeavePage, { canSeeLeave } from './features/leave/LeavePage.jsx'
 import MySchedulePage from './features/schedule/MySchedulePage.jsx'
-import SettingsPage, { canSeeSettings, SETTINGS_ROLES } from './features/settings/SettingsPage.jsx'
-import PayrollPage, { PAYROLL_ROLES } from './features/payroll/PayrollPage.jsx'
+import SettingsPage, { canSeeSettings } from './features/settings/SettingsPage.jsx'
+import PayrollPage from './features/payroll/PayrollPage.jsx'
 import MyPayslipsPage from './features/payroll/MyPayslipsPage.jsx'
 import NotificationBell from './features/work/NotificationBell.jsx'
 import WorkPage from './features/work/WorkPage.jsx'
@@ -42,7 +43,6 @@ import { disablePush } from './features/workspace/push.jsx'
 import TicketsPage, { canSeeTickets } from './features/operations/TicketsPage.jsx'
 import { ErrorBanner, usePolling } from './components/ui.jsx'
 
-const INBOX_ROLES = ['owner', 'manager', 'receptionist', 'telesale']
 
 /** Tiny hash router: #/inbox, #/inbox/<conversation id>, #/calendar?day=YYYY-MM-DD */
 function useRoute() {
@@ -88,6 +88,24 @@ export default function App() {
     }
   }, [])
 
+  // The owner may change what this account can do at any time: ask again when the tab comes back, every two minutes,
+  // and right after a refusal.
+  useEffect(() => {
+    let last = Date.now()
+    const refresh = async (minimum) => {
+      if (!getToken() || document.hidden || Date.now() - last < minimum) return
+      last = Date.now()
+      const me = await api('/auth/me').catch(() => null)
+      if (me) setSession((s) => (s && JSON.stringify(s.me) !== JSON.stringify(me) ? { ...s, me } : s))
+    }
+    const onFocus = () => refresh(5000)
+    const onForbidden = () => refresh(2000)
+    const timer = setInterval(() => refresh(0), 120000)
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('spa:forbidden', onForbidden)
+    return () => { clearInterval(timer); window.removeEventListener('focus', onFocus); window.removeEventListener('spa:forbidden', onForbidden) }
+  }, [])
+
   useEffect(() => {
     if (getToken()) load()
     const onLogout = () => setSession(null)
@@ -117,7 +135,7 @@ export default function App() {
           <div>
             <h1 className="text-lg font-semibold text-slate-900">Bật xác thực hai lớp</h1>
             <p className="text-sm text-slate-500">
-              Tài khoản {ROLES[me.role] || me.role} xem được tiền và dữ liệu khách, nên bắt buộc có thêm mã trên điện thoại
+              Tài khoản {roleName(me)} xem được tiền và dữ liệu khách, nên bắt buộc có thêm mã trên điện thoại
               khi đăng nhập. Làm một lần, khoảng 2 phút.
             </p>
           </div>
@@ -129,40 +147,42 @@ export default function App() {
   }
 
   const branch = branches.find((b) => b.id === branchId) || branches.find((b) => b.id === me.branch_id) || branches[0]
-  const canInbox = INBOX_ROLES.includes(me.role)
+  const canInbox = can(me, 'inbox.view')
   const canSettings = canSeeSettings(me)
   // Owners, managers and accountants see everyone's; other staff see their own.
-  const canCommission = seesAllCommission(me) || Boolean(me.employee_id)
+  const canCommission = seesAllCommission(me) || (Boolean(me.employee_id) && can(me, 'commissions.own'))
   const canCalls = canSeeCalls(me)
-  const canAttendance = ATTENDANCE_ROLES.includes(me.role)
-  const canReports = REPORT_ROLES.includes(me.role)
+  const canAttendance = can(me, 'attendance.view')
+  const canReports = can(me, 'reports.view')
   const canCashier = canSeeCashier(me)
   const canStock = canSeeStock(me)
   const canProfit = canSeeProfit(me)
-  const canInvoices = INVOICE_ROLES.includes(me.role)
+  const canInvoices = can(me, 'invoices.view')
   const canAccounting = canSeeAccounting(me)
-  const canRecalls = RECALL_ROLES.includes(me.role)
-  const canCrm = CRM_ROLES.includes(me.role)
+  const canRecalls = can(me, 'recalls.view')
+  const canCrm = can(me, 'crm.view')
   const canCustomers = canSeeCustomers(me)
   const canRecords = canSeeRecords(me)
   const canLeave = canSeeLeave(me)
   // Anyone linked to an employee has a working week; owners and managers look at anyone's.
-  const canMyWeek = Boolean(me.employee_id) || ['owner', 'manager'].includes(me.role)
+  const canMyWeek = can(me, 'schedule.team_view') || (Boolean(me.employee_id) && can(me, 'shifts.view'))
   // Category leads, and the owner, managers and front desk (every category).
   // Owner and accountant prepare payroll; everyone else linked to an employee sees their own payslips.
-  const canPayroll = PAYROLL_ROLES.includes(me.role)
-  const canPayslips = !canPayroll && Boolean(me.employee_id)
+  const canPayroll = can(me, 'payroll.view')
+  const canPayslips = !canPayroll && Boolean(me.employee_id) && can(me, 'payroll.own')
   const canTickets = canSeeTickets(me)
+  const canServices = can(me, 'customer_services.view')
   const canWork = work.categories === null || work.categories.length > 0
   const page = route.page === 'account' ? 'account'
-    : route.page === 'chat' ? 'chat'
-    : route.page === 'drive' ? 'drive'
+    : route.page === 'chat' && can(me, 'chat.use') ? 'chat'
+    : route.page === 'drive' && can(me, 'drive.use') ? 'drive'
     : route.page === 'tickets' && canTickets ? 'tickets'
     : route.page === 'settings' && canSettings ? 'settings'
     : route.page === 'customers' && canCustomers ? 'customers'
     // Customer 360 (pipeline, contact notes, service records with charts). Technicians open one customer they
     // served (from the calendar), not the list.
-    : (route.page === 'crm' || route.page === 'customers') && (canCrm || (route.id && me.employee_id)) ? 'crm'
+    : (route.page === 'crm' || route.page === 'customers') && (canCrm || (route.id && can(me, 'customers.view'))) ? 'crm'
+    : route.page === 'customer-services' && canServices ? 'customer-services'
     : route.page === 'cashier' && canCashier ? 'cashier'
     : route.page === 'stock' && canStock ? 'stock'
     : route.page === 'profit' && canProfit ? 'profit'
@@ -185,7 +205,7 @@ export default function App() {
     : route.page === 'marketing' && canSeeMarketing(me) ? 'marketing'
     : route.page === 'assistant' && canUseAssistant(me) ? 'assistant'
     : route.page === 'inbox' && canInbox ? 'inbox'
-      : route.page === 'calendar' || !canInbox ? 'calendar' : 'inbox'
+      : route.page === '' && canInbox ? 'inbox' : 'calendar'
 
   const chooseBranch = (id) => { localStorage.setItem('spa.branch', id); setBranchId(id) }
 
@@ -198,22 +218,22 @@ export default function App() {
       canRecalls && ['recalls', 'Tái khám'], canCalls && ['calls', 'Cuộc gọi'], canSeeMarketing(me) && ['marketing', 'Marketing'],
     ]],
     ['Lịch và dịch vụ', [
-      ['calendar', 'Lịch hẹn'], canWork && ['work', 'Phân việc'], canRecords && ['records', 'Hồ sơ dịch vụ'],
+      can(me, 'bookings.view') && ['calendar', 'Lịch hẹn'], canServices && ['customer-services', 'Dịch vụ khách hàng'], canWork && ['work', 'Phân việc'], canRecords && ['records', 'Hồ sơ dịch vụ'],
       canMyWeek && ['my-week', me.employee_id ? 'Lịch của tôi' : 'Lịch nhân viên'],
     ]],
     ['Tiền và hàng', [
-      canCashier && ['cashier', isCashier(me) || can(me, 'reports.accounting') ? 'Thu ngân' : 'Kế hoạch điều trị'],
-      canInvoices && ['invoices', 'Hóa đơn điện tử'], canStock && ['stock', STOCK_ROLES.includes(me.role) ? 'Kho & chi' : 'Kho & labo'],
+      canCashier && ['cashier', isCashier(me) || canAny(me, 'payments.view', 'reports.accounting') ? 'Thu ngân' : 'Kế hoạch điều trị'],
+      canInvoices && ['invoices', 'Hóa đơn điện tử'], canStock && ['stock', can(me, 'expenses.view') ? 'Kho & chi' : 'Kho & labo'],
       canAccounting && ['accounting', 'Kế toán'], canProfit && ['profit', 'Lãi lỗ'], canReports && ['reports', 'Báo cáo'],
     ]],
     ['Nhân sự', [
-      SETTINGS_ROLES.includes(me.role) && ['settings/staff', 'Nhân viên'],
+      can(me, 'staff.view') && ['settings/staff', 'Nhân viên'],
       canAttendance && ['attendance', 'Chấm công'], canLeave && ['leave', 'Nghỉ phép'],
       canCommission && ['commission', seesAllCommission(me) ? 'Công & hoa hồng' : 'Hoa hồng'],
       canPayroll && ['payroll', 'Lương'], canPayslips && ['payslips', 'Phiếu lương'],
     ]],
     ['Nội bộ', [
-      ['chat', 'Tin nhắn'], ['drive', 'Tài liệu'], canUseAssistant(me) && ['assistant', 'Trợ lý nội bộ'], canTickets && ['tickets', 'Nghiệm thu'], canSettings && ['settings', 'Cấu hình'],
+      can(me, 'chat.use') && ['chat', 'Tin nhắn'], can(me, 'drive.use') && ['drive', 'Tài liệu'], canUseAssistant(me) && ['assistant', 'Trợ lý nội bộ'], canTickets && ['tickets', 'Nghiệm thu'], canSettings && ['settings', 'Cấu hình'],
     ]],
   ].map(([title, items]) => [title, items.filter(Boolean)]).filter(([, items]) => items.length)
 
@@ -251,7 +271,7 @@ export default function App() {
               <span className="truncate text-slate-600">{branch?.name}</span>
             )}
             <NotificationBell />
-            <span className="hidden whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 md:inline">{ROLES[me.role] || me.role}</span>
+            <span className="hidden whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 md:inline">{roleName(me)}</span>
             <a href="#/account" className={`hidden whitespace-nowrap lg:inline ${page === 'account' ? 'text-indigo-700' : 'text-slate-500'} hover:text-slate-800`}
                title={me.mfa_enabled ? 'Xác thực hai lớp: đang bật' : 'Xác thực hai lớp: chưa bật'}>
               Tài khoản{!me.mfa_enabled && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-amber-500 align-middle" />}
@@ -266,7 +286,7 @@ export default function App() {
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
               <div>
                 <div className="font-semibold text-slate-900">Danama · Quản lý</div>
-                <div className="text-xs text-slate-500">{[me.full_name, ROLES[me.role] || me.role].filter(Boolean).join(' · ')}</div>
+                <div className="text-xs text-slate-500">{[me.full_name, roleName(me)].filter(Boolean).join(' · ')}</div>
               </div>
               <button type="button" onClick={() => setMenu(false)} className="p-1 text-slate-400 hover:text-slate-600" aria-label="Đóng menu">✕</button>
             </div>
@@ -293,13 +313,15 @@ export default function App() {
         ) : page === 'drive' ? (
           <DrivePage me={me} space={['shared', 'mine', 'trash'].includes(route.id) ? route.id : 'shared'} folderId={route.sub || null} />
         ) : !branch ? (
-          <div className="p-8 text-sm text-slate-500">Chưa có chi nhánh nào.</div>
+          <div className="p-8 text-sm text-slate-500">Tài khoản chưa được giao cơ sở nào. Nhờ chủ spa giao cơ sở ở Cấu hình → Phân quyền.</div>
         ) : page === 'tickets' ? (
           <TicketsPage branch={branch} view={route.params.view} ticketId={route.id || null} />
         ) : page === 'settings' ? (
           <SettingsPage me={me} branch={branch} branches={branches} section={route.id} onBranchesChanged={load} />
         ) : page === 'cashier' ? (
           <CashierPage key={branch.id} me={me} branch={branch} branches={branches} customerId={route.id || null} view={route.params.view} />
+        ) : page === 'customer-services' ? (
+          <CustomerServicesPage key={branch.id} me={me} branch={branch} />
         ) : page === 'records' ? (
           <RecordsPage key={branch.id} me={me} branch={branch} selectedId={route.id || null} view={route.params.view} />
         ) : page === 'stock' ? (
@@ -313,7 +335,7 @@ export default function App() {
         ) : page === 'accounting' ? (
           <AccountingPage key={branch.id} me={me} branch={branch} view={route.params.view} entryId={route.id || null} />
         ) : page === 'profit' ? (
-          <ProfitPage key={branch.id} branch={branch} />
+          <ProfitPage key={branch.id} me={me} branch={branch} />
         ) : page === 'my-week' ? (
           <MySchedulePage key={branch.id} me={me} branch={branch} />
         ) : page === 'work' ? (
@@ -323,7 +345,7 @@ export default function App() {
         ) : page === 'reports' ? (
           <ReportsPage key={branch.id} branch={branch} me={me} />
         ) : page === 'attendance' ? (
-          <AttendancePage key={branch.id} branch={branch} />
+          <AttendancePage key={branch.id} me={me} branch={branch} />
         ) : page === 'calls' ? (
           <CallsPage key={branch.id} me={me} branch={branch} selectedId={route.id} />
         ) : page === 'payroll' ? (
@@ -344,6 +366,8 @@ export default function App() {
           <AssistantPage branch={branch} />
         ) : page === 'inbox' ? (
           <InboxPage me={me} branch={branch} selectedId={route.id} />
+        ) : !can(me, 'bookings.view') ? (
+          <div className="p-8 text-sm text-slate-500">Tài khoản chưa được cấp quyền xem màn hình này. Nhờ chủ spa cấp ở Cấu hình → Phân quyền.</div>
         ) : (
           <CalendarPage me={me} branch={branch} branches={branches} initialDay={route.params.day} initialBooking={route.params.booking} />
         )}

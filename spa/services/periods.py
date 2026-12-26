@@ -57,7 +57,7 @@ def set_lock(session: Session, ctx: TenantContext, locked_through_day: date | No
     accountant and the owner by default)."""
     from spa.services import permissions  # noqa: PLC0415
 
-    permissions.require(session, ctx, "books.lock")
+    permissions.require(session, ctx, "books.lock", "books.unlock")
     org = session.get(Organization, ctx.organization_id)
     before = org.books_locked_through
     reason = (reason or "").strip()[:500] or None
@@ -67,6 +67,7 @@ def set_lock(session: Session, ctx: TenantContext, locked_through_day: date | No
     if locked_through_day == before:
         return status(session, ctx)
     reopening = before is not None and (locked_through_day is None or locked_through_day < before)
+    permissions.require(session, ctx, "books.unlock" if reopening else "books.lock")
     if reopening and (reason is None or len(reason) < 5):
         raise InvalidRequest("Say why the closed period is reopened", code="period_unlock_reason_required")
     org.books_locked_through = locked_through_day
@@ -80,7 +81,7 @@ def set_lock(session: Session, ctx: TenantContext, locked_through_day: date | No
 def status(session: Session, ctx: TenantContext) -> dict:
     from spa.services import permissions  # noqa: PLC0415
 
-    ctx.require("owner", "manager", "accountant")
+    ctx = permissions.require(session, ctx, "books.view")
     rows = list(session.execute(select(PeriodLockEvent).where(PeriodLockEvent.organization_id == ctx.organization_id)
                                 .order_by(PeriodLockEvent.created_at.desc()).limit(50)).scalars())
     names = dict(session.execute(select(User.id, User.full_name).where(

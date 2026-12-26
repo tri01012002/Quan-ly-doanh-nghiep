@@ -79,7 +79,7 @@ from spa.models.commission import (
     STATUS_LABELS,
 )
 from spa.services import customers, permissions
-from spa.tenancy import MANAGERS, TenantContext, load_branch
+from spa.tenancy import TenantContext, load_branch
 
 # Seeing everyone's commission: permission "reports.accounting"; changing rates: "commissions.configure";
 # closing a month: "commissions.close" (Cấu hình > Phân quyền).
@@ -121,11 +121,11 @@ def _rule_out(rule: CommissionRule) -> dict:
 
 
 def sees_everyone(session: Session, ctx: TenantContext) -> bool:
-    return permissions.has(session, ctx, "reports.accounting")
+    return permissions.has(session, ctx, "commissions.view_all") and permissions.people(session, ctx, "commissions").everyone
 
 
 def _may_see_rates(session: Session, ctx: TenantContext) -> None:
-    if not (sees_everyone(session, ctx) or permissions.has(session, ctx, "commissions.configure")):
+    if not (sees_everyone(session, ctx) or permissions.has_any(session, ctx, "commissions.configure", "commissions.policy_view")):
         raise Forbidden("Your role cannot see commission rates", code="permission_denied")
 
 
@@ -134,8 +134,8 @@ def list_rules(session: Session, ctx: TenantContext) -> list[dict]:
     rules = session.execute(
         select(CommissionRule).where(CommissionRule.organization_id == ctx.organization_id)
     ).scalars().all()
-    if ctx.branch_id is not None:  # a branch manager sees shared rates and their own staff's
-        rules = [r for r in rules if r.branch_id in (None, ctx.branch_id)]
+    # a branch manager sees shared rates and their own staff's
+    rules = [r for r in rules if r.branch_id is None or ctx.sees_branch(r.branch_id)]
     return [_rule_out(r) for r in sorted(rules, key=lambda r: (r.role, r.scope_key, r.effective_from))]
 
 
@@ -155,7 +155,7 @@ def set_basis(session: Session, ctx: TenantContext, basis: str) -> dict:
     """``paid``: commission as the customer pays (trả bao nhiêu trích bấy nhiêu); ``charged``: in the month the
     service is done, on the amount charged. Months already closed keep what they froze."""
     permissions.require(session, ctx, "commissions.configure")
-    if ctx.branch_id is not None:
+    if ctx.branch_ids is not None:
         raise Forbidden("Only an owner or a manager of all branches can change shared rates", code="branch_forbidden")
     if basis not in COMMISSION_BASES:
         raise InvalidRequest("Commission is earned on payment or when the service is done", code="invalid_basis")
@@ -169,7 +169,7 @@ def set_service_group(session: Session, ctx: TenantContext, service_id: str, gro
     """Put a service in a commission group (Trụ, niềng / Nha tổng quát, sứ ...), or take it out (None): the
     group's rates then apply to it. Changes open months; closed months keep what they froze."""
     permissions.require(session, ctx, "commissions.configure")
-    if ctx.branch_id is not None:
+    if ctx.branch_ids is not None:
         raise Forbidden("Only an owner or a manager of all branches can change shared rates", code="branch_forbidden")
     service = session.get(Service, service_id)
     if service is None or service.organization_id != ctx.organization_id:
@@ -276,7 +276,7 @@ def _put_rule(session: Session, ctx: TenantContext, *, role: str, kind: str, ser
         if amount_vnd is None or not 0 <= amount_vnd <= MAX_AMOUNT:
             raise InvalidRequest("Amount must be zero or more", code="invalid_amount")
         base = "revenue"  # a fixed amount does not depend on the base
-    if employee_id is None and ctx.branch_id is not None:
+    if employee_id is None and ctx.branch_ids is not None:
         # Shared rates apply to every branch: a manager limited to one branch can't change them.
         raise Forbidden("Only an owner or a manager of all branches can change shared rates",
                         code="branch_forbidden")
@@ -309,7 +309,7 @@ def _delete_rule(session: Session, ctx: TenantContext, rule_id: str, role: str |
     rule = session.get(CommissionRule, rule_id)
     if rule is None or rule.organization_id != ctx.organization_id or (role is not None and rule.role != role):
         raise NotFound("Commission rate not found")
-    if rule.branch_id is None and ctx.branch_id is not None:
+    if rule.branch_id is None and ctx.branch_ids is not None:
         raise Forbidden("Only an owner or a manager of all branches can change shared rates",
                         code="branch_forbidden")
     if rule.branch_id is not None:
@@ -856,13 +856,19 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
               employee_id: str | None = None) -> dict:
     """A month's commission for a branch: per employee totals and every line behind them.
 
-    Who has "reports.accounting" sees everyone; other staff see only their own lines.
+    Who has "commissions.view_all" sees everyone; other staff see only their own lines.
     """
     everyone = sees_everyone(session, ctx)
     if not everyone:
-        if ctx.employee_id is None:
-            raise Forbidden("Your account is not linked to an employee", code="no_employee")
-        employee_id = ctx.employee_id
+        reach = permissions.people(session, ctx, "commissions")
+        if employee_id and employee_id != ctx.employee_id and permissions.has(session, ctx, "commissions.view_all") \
+                and employee_id in (reach.employee_ids or ()):
+            pass  # a leader looks at one member of the team
+        else:
+            permissions.require(session, ctx, "commissions.own")
+            if ctx.employee_id is None:
+                raise Forbidden("Your account is not linked to an employee", code="no_employee")
+            employee_id = ctx.employee_id
     branch = session.get(Branch, branch_id)
     if branch is None or branch.organization_id != ctx.organization_id:
         raise NotFound("Branch not found")
@@ -1044,7 +1050,7 @@ def _employee_state(period: CommissionPeriod | None, total: int, paid: int) -> s
 
 
 def close_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str) -> dict:
-    permissions.require(session, ctx, "commissions.close")
+    ctx = permissions.require(session, ctx, "commissions.close")
     branch = load_branch(session, ctx, branch_id)
     first, last = parse_month(month)
     _, month_end = timeutil.range_bounds(first, last, branch.timezone)
@@ -1074,7 +1080,7 @@ def reopen_month(session: Session, ctx: TenantContext, *, branch_id: str, month:
     """Unfreeze a month (e.g. a mistake found after closing), saying why (permission "commissions.reopen": by
     default the owner and the chief accountant); it is recalculated live. Not once some of it is paid (cancel the
     payouts first) or its payroll is closed."""
-    permissions.require(session, ctx, "commissions.reopen")
+    ctx = permissions.require(session, ctx, "commissions.reopen")
     load_branch(session, ctx, branch_id)
     parse_month(month)
     reason = (reason or "").strip()[:500]
@@ -1123,7 +1129,7 @@ def approve_month(session: Session, ctx: TenantContext, *, branch_id: str, month
                   note: str | None = None) -> dict:
     """Duyệt the month the accountant closed (chốt): permission "commissions.approve" (chief accountant, manager,
     owner). Not by whoever closed it, except the owner. Once approved, it can be paid."""
-    permissions.require(session, ctx, "commissions.approve")
+    ctx = permissions.require(session, ctx, "commissions.approve")
     period = _closed(session, ctx, branch_id, month)
     if period.status != "pending":
         raise Conflict("This month is already approved", code="commission_already_approved")
@@ -1139,7 +1145,7 @@ def approve_month(session: Session, ctx: TenantContext, *, branch_id: str, month
 
 def return_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str, reason: str | None) -> dict:
     """The approver sends a closed month back to be checked again (it is live again), saying why."""
-    permissions.require(session, ctx, "commissions.approve")
+    ctx = permissions.require(session, ctx, "commissions.reject")
     period = _closed(session, ctx, branch_id, month)
     if period.status != "pending":
         raise Conflict("An approved month is reopened by the owner or the chief accountant",
@@ -1175,7 +1181,7 @@ def record_payout(session: Session, ctx: TenantContext, *, branch_id: str, month
       advance, so that the payslip, which carries the whole commission, does not pay it twice."""
     from spa.models import PayrollAdjustment, PayrollPeriod  # noqa: PLC0415
 
-    permissions.require(session, ctx, "commissions.pay")
+    ctx = permissions.require(session, ctx, "commissions.pay")
     period = _closed(session, ctx, branch_id, month)
     if period.status != "approved":
         raise Conflict("The month's commission is paid once it is approved", code="commission_not_approved")
@@ -1224,7 +1230,7 @@ def void_payout(session: Session, ctx: TenantContext, payout_id: str, reason: st
     """Cancel a payout recorded by mistake, saying why (it stays in the history)."""
     from spa.models import PayrollAdjustment, PayrollPeriod  # noqa: PLC0415
 
-    permissions.require(session, ctx, "commissions.pay")
+    ctx = permissions.require(session, ctx, "commissions.pay")
     payout = session.get(CommissionPayout, payout_id)
     if payout is None or payout.organization_id != ctx.organization_id:
         raise NotFound("Payout not found", code="payout_not_found")
@@ -1252,7 +1258,7 @@ def add_adjustment(session: Session, ctx: TenantContext, *, branch_id: str, mont
                    amount_vnd: int, reason: str | None, role: str | None = None) -> dict:
     """A correction by hand to someone's commission of a month not closed yet (plus or minus), with the reason:
     permission "commissions.adjust". A closed month is reopened first: closed figures are not changed freely."""
-    permissions.require(session, ctx, "commissions.adjust")
+    ctx = permissions.require(session, ctx, "commissions.adjust")
     load_branch(session, ctx, branch_id)
     parse_month(month)
     if _period(session, branch_id, month) is not None:
@@ -1276,7 +1282,7 @@ def add_adjustment(session: Session, ctx: TenantContext, *, branch_id: str, mont
 
 
 def delete_adjustment(session: Session, ctx: TenantContext, adjustment_id: str) -> dict:
-    permissions.require(session, ctx, "commissions.adjust")
+    ctx = permissions.require(session, ctx, "commissions.adjust")
     row = session.get(CommissionAdjustment, adjustment_id)
     if row is None or row.organization_id != ctx.organization_id:
         raise NotFound("Adjustment not found", code="adjustment_not_found")
@@ -1293,7 +1299,7 @@ def delete_adjustment(session: Session, ctx: TenantContext, adjustment_id: str) 
 
 def _require_everyone(session: Session, ctx: TenantContext) -> None:
     if not sees_everyone(session, ctx):
-        permissions.require(session, ctx, "reports.accounting")
+        raise permissions.refuse("commissions.view_all")
 
 
 def _revenue(line: dict) -> int:
@@ -1420,7 +1426,7 @@ def export_xlsx(session: Session, ctx: TenantContext, *, branch_id: str, month: 
     from spa.services import timesheet, xlsx  # noqa: PLC0415
 
     _require_everyone(session, ctx)
-    permissions.require(session, ctx, "reports.export")
+    ctx = permissions.require(session, ctx, "reports.export")
     data = statement(session, ctx, branch_id=branch_id, month=month)
     total = summary(session, ctx, branch_id=branch_id, month=month, data=data)
     services = by_service(session, ctx, branch_id=branch_id, month=month, data=data)
@@ -1440,7 +1446,7 @@ def export_xlsx(session: Session, ctx: TenantContext, *, branch_id: str, month: 
 
     first, last = parse_month(month)
     sheet = timesheet.sheet(session, ctx, branch_id=branch_id, start_day=first, end_day=last) \
-        if permissions.has(session, ctx, "reports.accounting") or permissions.has(session, ctx, "timesheet.manage") \
+        if permissions.has(session, ctx, "timesheet.view") \
         else {"employees": []}
     return xlsx.workbook([
         {"name": "Tổng hợp", "title": f"Bảng tổng hợp công và hoa hồng · {head}",
@@ -1539,7 +1545,7 @@ def set_booking_staff(session: Session, ctx: TenantContext, booking_id: str, sta
     """Record who took part (Excel KT-004…KT-009): ``[{role, employee_id, share}]``. Several people in a role
     share it by ``share`` (60 and 40, or 2 parts and 1 part); one person may be in several roles. The list
     replaces what was recorded; a role left out falls back to the booking's own field (and the customer's CTV)."""
-    permissions.require(session, ctx, "revenue.record")
+    ctx = permissions.require(session, ctx, "revenue.record")
     booking = _booking_for_staff(session, ctx, booking_id)
     if booking.status in ("cancelled", "expired", "no_show"):
         raise Conflict("Nobody earns on a service that did not happen", code="booking_not_done")

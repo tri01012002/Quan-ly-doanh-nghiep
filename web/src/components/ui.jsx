@@ -43,7 +43,7 @@ export function Field({ label, children, hint }) {
 }
 
 export const inputClass =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20'
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-100 disabled:text-slate-500'
 
 export function Empty({ children }) {
   return <div className="flex h-full items-center justify-center p-8 text-center text-sm text-slate-500">{children}</div>

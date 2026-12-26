@@ -144,7 +144,7 @@ def overview(session: Session, ctx: TenantContext) -> dict:
     names = _names(session, {a.user_id for a in alerts} | {a.resolved_by_user_id for a in alerts})
     return {
         "settings": {"alerts_enabled": rules.alerts_enabled, **{k: getattr(rules, k) for k in LIMITS}},
-        "can_edit": ctx.role == "owner", "keep_days": settings.ACCESS_LOG_DAYS,
+        "can_edit": permissions.has(session, ctx, "security.configure"), "keep_days": settings.ACCESS_LOG_DAYS,
         "open": sum(a.resolved_at is None for a in alerts),
         "alerts": [{"id": a.id, "kind": a.kind, "kind_label": KIND_LABELS[a.kind], "detail": a.detail, "user": names.get(a.user_id),
                     "created_at": a.created_at, "resolved_at": a.resolved_at, "resolved_by": names.get(a.resolved_by_user_id),
@@ -158,7 +158,7 @@ def _names(session: Session, ids: set) -> dict[str, str]:
 
 
 def update_settings(session: Session, ctx: TenantContext, **fields) -> dict:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "security.configure")
     row = session.get(SecuritySetting, ctx.organization_id)
     if row is None:
         row = _settings(session, ctx.organization_id)

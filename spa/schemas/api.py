@@ -86,7 +86,11 @@ class MeOut(BaseModel):
     user_id: str
     organization_id: str
     role: str
-    branch_id: str | None
+    branch_id: str | None  # when the account works in exactly one branch
+    all_branches: bool = False
+    branch_ids: list[str] | None = None  # None: every branch
+    profile: str | None = None  # the business role: "manager_spa", "team_lead"… (permission_catalog.PROFILES)
+    profile_name: str | None = None
     employee_id: str | None
     permissions: list[str] = []
     mfa_enabled: bool = False
@@ -171,11 +175,14 @@ class StaffAccountIn(_In):
     role: str
     branch_id: str | None = None
     employee_id: str | None = None
+    all_branches: bool = False  # the owner only; without it and without a branch the account sees no branch
 
 
 class StaffAccountUpdate(_In):
     role: str | None = None
     branch_id: str | None = None
+    all_branches: bool | None = None
+    employee_id: str | None = None
     active: bool | None = None
     password: str | None = Field(default=None, min_length=1, max_length=200)
     reset_mfa: bool = False  # turn off two-step login (lost phone); ends every session of the account
@@ -187,6 +194,9 @@ class StaffAccountOut(BaseModel):
     full_name: str
     role: str
     branch_id: str | None
+    all_branches: bool = False
+    org_scope: str = "branches"
+    access_role: str | None = None
     status: str
     employee_id: str | None
     employee_name: str | None
@@ -266,7 +276,7 @@ class EmployeeIn(_In):
     job_title: str | None = None
     hired_on: date | None = None
     probation_until: date | None = None
-    annual_leave_days: int = Field(default=12, ge=0, le=60)
+    annual_leave_days: int | None = Field(default=None, ge=0, le=60)  # None: 12
     business_models: list[str] | None = None
 
 
@@ -294,7 +304,7 @@ class EmployeeOut(_Out):
     job_title: str | None
     hired_on: date | None
     probation_until: date | None = None
-    annual_leave_days: int
+    annual_leave_days: int | None = None
     business_models: str | None = None
     is_active: bool
 
@@ -422,12 +432,109 @@ class CustomerActivityOut(BaseModel):
     body: str
     actor_name: str | None
     created_at: datetime
+    edited_at: datetime | None = None
+    can_edit: bool = False
+
+
+class CustomerNoteEditIn(_In):
+    body: str = Field(min_length=1, max_length=4000)
 
 
 class PermissionChange(_In):
     permission: str
     role: str
     allowed: bool
+
+
+class ScopeChange(_In):
+    role: str
+    resource: str
+    action: str = ""
+    scope: str | None  # None: back to the default
+    branch_ids: list[str] | None = None
+
+
+class PermissionsSaveIn(_In):
+    changes: list[PermissionChange] = []
+    scopes: list[ScopeChange] = []
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class PermissionsResetIn(_In):
+    role: str | None = None
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class RoleIn(_In):
+    name: str = Field(min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
+    base_role: str | None = None
+    copy_from: str | None = None
+
+
+class RoleUpdate(_In):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
+    is_active: bool | None = None
+
+
+class AccountScope(_In):
+    resource: str
+    action: str = ""
+    scope: str | None
+    branch_ids: list[str] | None = None
+
+
+class AccountExceptionIn(_In):
+    permission: str
+    allowed: bool | None  # None: what the role says
+
+
+class AccountAccessIn(_In):
+    reason: str = Field(min_length=3, max_length=500)
+    access_role: str | None = None  # "": found from the branch and the team
+    org_scope: str | None = Field(default=None, pattern="^(all|company|brand|branches)$")
+    scope_ref: str | None = Field(default=None, max_length=100)
+    branch_ids: list[str] | None = None
+    exceptions: list[AccountExceptionIn] = []
+    scopes: list[AccountScope] = []
+
+
+class TeamIn(_In):
+    branch_id: str
+    name: str = Field(min_length=1, max_length=100)
+
+
+class TeamUpdate(_In):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    is_active: bool | None = None
+    lead_employee_id: str | None = None
+    member_ids: list[str] | None = None
+
+
+class CustomerServiceIn(_In):
+    customer_id: str
+    service_id: str
+    branch_id: str | None = None
+    quantity: int = Field(default=1, ge=1, le=100)
+    employee_id: str | None = None
+    description: str | None = Field(default=None, max_length=200)
+    work_note: str | None = Field(default=None, max_length=4000)
+
+
+class CustomerServiceUpdate(_In):
+    service_id: str | None = None
+    quantity: int | None = Field(default=None, ge=1, le=100)
+    employee_id: str | None = None
+    description: str | None = Field(default=None, max_length=200)
+    work_note: str | None = Field(default=None, max_length=4000)
+    result_note: str | None = Field(default=None, max_length=4000)
+    started: bool | None = None
+
+
+class CustomerServiceDone(_In):
+    work_note: str | None = Field(default=None, max_length=4000)
+    result_note: str | None = Field(default=None, max_length=4000)
 
 
 # ---- shifts / attendance
@@ -745,6 +852,24 @@ class LeaveIn(_In):
     start_day: date
     end_day: date
     reason: str | None = Field(default=None, max_length=1000)
+    day_part: str | None = Field(default=None, pattern="^(am|pm)$")  # the half of a single day taken off
+    draft: bool = False
+
+
+class LeaveUpdate(_In):
+    leave_type: str | None = Field(default=None, pattern="^(annual|sick|personal|unpaid)$")
+    start_day: date | None = None
+    end_day: date | None = None
+    day_part: str | None = Field(default=None, pattern="^(am|pm)$")
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+class LeaveAdjustIn(LeaveUpdate):
+    note: str = Field(min_length=1, max_length=1000)
+
+
+class LeavePolicyIn(_In):
+    independent_approval: bool
 
 
 class LeaveDecision(_In):

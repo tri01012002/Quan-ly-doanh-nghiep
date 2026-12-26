@@ -1,13 +1,12 @@
 import { Fragment, useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { DEPARTMENTS } from '../../lib/labels.js'
+import { can, DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import Payslip, { ADJUSTMENTS, hours, monthLabel, PAY_TYPES, TAX_MODES } from './Payslip.jsx'
 
-export const PAYROLL_ROLES = ['owner', 'accountant', 'chief_accountant']
 
 const shiftMonth = (month, n) => {
   const [y, m] = month.split('-').map(Number)
@@ -105,7 +104,7 @@ function MonthView({ me, branch }) {
           ? <Badge className="bg-emerald-100 text-emerald-800">Đã chốt{data.closed_by ? ` · ${data.closed_by}` : ''} · {fmtDateTime(data.closed_at, branch.timezone)}</Badge>
           : <Badge className="bg-amber-100 text-amber-800">Chưa chốt · tính theo số liệu hiện tại</Badge>)}
         <div className="ml-auto flex flex-wrap gap-2">
-          {data?.slips.length > 0 && <Button onClick={download}>Tải CSV</Button>}
+          {data?.slips.length > 0 && can(me, 'reports.export') && <Button onClick={download}>Tải CSV</Button>}
           {data && !closed && (
             <Button variant="primary" disabled={Boolean(blocker) || action.busy} title={blocker || undefined}
                     onClick={() => post('/payroll/close', {}, `Chốt bảng lương ${monthLabel(month).toLowerCase()}? Sau khi chốt, số liệu không đổi nữa và nhân viên xem được phiếu lương của mình.`)}>
@@ -118,7 +117,7 @@ function MonthView({ me, branch }) {
               Ghi chi phí lương
             </Button>
           )}
-          {closed && me.role === 'owner' && (
+          {closed && can(me, 'payroll.reopen') && (
             <Button disabled={action.busy} onClick={() => post('/payroll/reopen', {}, 'Mở lại bảng lương tháng này? Phiếu lương sẽ được tính lại theo số liệu hiện tại.')}>
               Mở lại
             </Button>
@@ -409,7 +408,7 @@ function SettingsView() {
     <Card className="space-y-4 p-5">
       <ErrorBanner error={error || action.error} onClose={() => action.setError(null)} />
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Số công chuẩn mỗi tháng" hint="Lương tháng chia cho số này. Thường 26 (nghỉ Chủ nhật) hoặc 24.">
+        <Field label="Số công chuẩn mỗi tháng" hint="Lương tháng chia cho số này. Thường 26. Tháng nào đã nhập số riêng ở Bảng công thì tính theo số đó.">
           <input type="number" min={20} max={27} className={inputClass} value={values.standard_workdays}
                  onChange={(e) => set('standard_workdays')(Number(e.target.value))} />
         </Field>

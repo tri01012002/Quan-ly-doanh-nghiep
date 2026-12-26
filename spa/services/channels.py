@@ -24,7 +24,8 @@ from spa.errors import InvalidRequest, NotFound
 from spa.models import ChannelAccount, Conversation, Message, OutboundMessage
 from spa.models.conversation import CHANNELS
 from spa.services.conversations import next_seq
-from spa.tenancy import MANAGERS, TenantContext, load_branch
+from spa.services import permissions
+from spa.tenancy import TenantContext, load_branch
 
 MAX_TEXT_LENGTH = 4000
 
@@ -44,7 +45,7 @@ def create_account(
     config: dict | None = None,
     ai_enabled: bool = True,
 ) -> ChannelAccount:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "channels.configure")
     if channel not in CHANNELS:
         raise InvalidRequest(f"channel must be one of {CHANNELS}")
     load_branch(session, ctx, branch_id)
@@ -77,7 +78,7 @@ def get_account(session: Session, ctx: TenantContext, account_id: str) -> Channe
 
 
 def update_account(session: Session, ctx: TenantContext, account_id: str, **fields) -> ChannelAccount:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "channels.configure")
     account = get_account(session, ctx, account_id)
     if "config" in fields:
         config = fields.pop("config") or {}
@@ -106,10 +107,9 @@ def _with_widget(config: dict | None) -> dict:
 
 
 def list_accounts(session: Session, ctx: TenantContext) -> list[ChannelAccount]:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "channels.view")
     query = select(ChannelAccount).where(ChannelAccount.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where(ChannelAccount.branch_id == ctx.branch_id)
+    query = query.where(ctx.only(ChannelAccount.branch_id))
     return list(session.execute(query.order_by(ChannelAccount.created_at)).scalars())
 
 

@@ -1,13 +1,11 @@
+import { can } from '../../lib/labels.js'
 import { apiText, saveText } from '../../lib/api.js'
 import { addDays, vnd } from '../../lib/time.js'
 
-// Same roles as the server (spa/services/reports.py REPORT_ROLES).
-export const DASHBOARD_ROLES = ['owner', 'manager', 'marketing', 'accountant', 'chief_accountant']
-export const canSeeDashboard = (me) => DASHBOARD_ROLES.includes(me.role)
-const CRM = ['owner', 'manager', 'receptionist', 'telesale', 'marketing', 'doctor']
+export const canSeeDashboard = (me) => can(me, 'dashboard.view')
 
 /** The customer's page this account can open. */
-export const customerHref = (me, id) => `#/${CRM.includes(me.role) ? 'crm' : 'customers'}/${id}`
+export const customerHref = (me, id) => `#/${can(me, 'crm.view') ? 'crm' : 'customers'}/${id}`
 
 export const pctText = (v) => (v == null ? '–' : `${String(v).replace('.', ',')}%`)
 export const count = (v) => (v == null ? '–' : Number(v).toLocaleString('vi-VN'))

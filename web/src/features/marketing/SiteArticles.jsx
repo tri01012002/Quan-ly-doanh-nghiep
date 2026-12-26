@@ -29,7 +29,7 @@ export default function SiteArticles({ me, branch, itemId }) {
         <div className="w-56"><input className={inputClass} placeholder="Tìm mã, tiêu đề" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Tìm nội dung" /></div>
         <div className="w-56"><select className={inputClass} value={stage} onChange={(e) => setStage(e.target.value)} aria-label="Trạng thái">
           <option value="">Mọi trạng thái ({total})</option>{Object.entries(data?.stages || {}).map(([k, l]) => <option key={k} value={k}>{l} ({data.counts[k]})</option>)}</select></div>
-        {can(me, 'marketing.manage') && <Button className="ml-auto" variant="primary" onClick={() => setCreating(true)}>+ Nội dung mới</Button>}
+        {can(me, 'landing.edit') && <Button className="ml-auto" variant="primary" onClick={() => setCreating(true)}>+ Nội dung mới</Button>}
       </div>
       <ErrorBanner error={error} />
       <Card className="overflow-x-auto">

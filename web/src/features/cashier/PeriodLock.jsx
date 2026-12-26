@@ -6,7 +6,6 @@ import { Badge, Button, ErrorBanner, Field, inputClass } from '../../components/
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy } from './common.jsx'
 
-export const PERIOD_ROLES = ['owner', 'manager', 'accountant', 'chief_accountant'] // xem; khóa / mở: quyền books.lock
 
 /** Kỳ kế toán gần nhất đã kết thúc: hết tháng trước, hết quý trước, hết năm trước (ngày cuối kỳ, không quá hôm qua). */
 const periodChoices = (yesterday) => {

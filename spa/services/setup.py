@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from dataclasses import replace
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -21,12 +22,13 @@ from spa.models import (
     ScheduleLock,
     Shift,
     User,
+    MembershipBranch,
 )
 from spa.models.org import ROLES
 from spa.security import hash_password
-from spa.services import business_models as business_models_service
+from spa.services import business_models as business_models_service, permissions
 from spa.services import hours, signin, staff_access
-from spa.tenancy import MANAGERS, TenantContext
+from spa.tenancy import TenantContext, branches_of
 
 
 def _normalize_email(email: str) -> str:
@@ -123,7 +125,7 @@ def get_organization(session: Session, ctx: TenantContext) -> Organization:
 
 def update_organization(session: Session, ctx: TenantContext, *, name: str) -> Organization:
     """The spa's name: shown to customers by the AI (\"trợ lý ảo của <name>\") and in the web chat."""
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "companies.edit")
     organization = session.get(Organization, ctx.organization_id)
     organization.name = _clean_name(name)
     session.commit()
@@ -159,7 +161,7 @@ def _check_unique_branch(session: Session, organization_id: str, *, name: str | 
 
 def create_branch(session: Session, ctx: TenantContext, *, name: str, timezone: str, address: str | None, phone: str | None,
                   business_models: list[str] | None = None, opening_hours: dict | None = None) -> Branch:
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "branches.add")
     name, address = _clean_name(name), _clean(address, 500)
     _check_unique_branch(session, ctx.organization_id, name=name, address=address)
     branch = _new_branch(session, ctx.organization_id, name, timezone,
@@ -175,9 +177,8 @@ def list_branches(session: Session, ctx: TenantContext, *, include_inactive: boo
     """Active branches; owners and managers may also ask for turned-off ones (to turn them back on)."""
     query = select(Branch).where(Branch.organization_id == ctx.organization_id,
                                  Branch.deleted_at.is_(None)).order_by(Branch.created_at, Branch.name)
-    if ctx.branch_id:
-        query = query.where(Branch.id == ctx.branch_id)
-    if not (include_inactive and ctx.role in MANAGERS):
+    query = query.where(ctx.only(Branch.id))
+    if not (include_inactive and permissions.has_any(session, ctx, "branches.edit", "staff.view", "reports.view")):
         query = query.where(Branch.is_active.is_(True))
     return list(session.execute(query).scalars())
 
@@ -186,7 +187,7 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
     """Edit a branch. Name, address and phone: owner, or a manager of that branch.
     Time zone and turning the branch off or on: owner only, with checks so nothing is left dangling.
     """
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "branches.edit")
     branch = session.get(Branch, branch_id)
     if branch is None or branch.organization_id != ctx.organization_id or branch.deleted_at is not None:
         raise NotFound("Branch not found")
@@ -216,7 +217,7 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
             companies.get(session, ctx, fields["company_id"])
         branch.company_id = fields["company_id"]
     if fields.get("timezone") is not None and fields["timezone"] != branch.timezone:
-        ctx.require("owner")
+        ctx = permissions.require(session, ctx, "branches.edit")
         try:
             timeutil.zone(fields["timezone"])
         except ValueError as exc:
@@ -230,7 +231,7 @@ def update_branch(session: Session, ctx: TenantContext, branch_id: str, **fields
     if fields.get("business_models") is not None:
         business_models_service.set_branch_models(session, ctx, branch, fields["business_models"])
     if fields.get("is_active") is not None and fields["is_active"] != branch.is_active:
-        ctx.require("owner")
+        ctx = permissions.require(session, ctx, "branches.edit")
         if not fields["is_active"]:
             _check_can_close(session, branch)
         branch.is_active = fields["is_active"]
@@ -242,7 +243,7 @@ def delete_branch(session: Session, ctx: TenantContext, branch_id: str, *, confi
     """Take a branch out of every list. Its history (bookings, receipts, invoices, attendance) points to it and has to
     be kept by law, so the row stays, marked deleted, and the owner can bring it back. Refused while people or
     upcoming bookings still depend on it."""
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "branches.delete")
     branch = session.get(Branch, branch_id)
     if branch is None or branch.organization_id != ctx.organization_id or branch.deleted_at is not None:
         raise NotFound("Branch not found")
@@ -264,14 +265,14 @@ def delete_branch(session: Session, ctx: TenantContext, branch_id: str, *, confi
 
 
 def deleted_branches(session: Session, ctx: TenantContext) -> list[Branch]:
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "branches.restore")
     return list(session.execute(select(Branch).where(
         Branch.organization_id == ctx.organization_id, Branch.deleted_at.is_not(None))
         .order_by(Branch.deleted_at.desc())).scalars())
 
 
 def restore_branch(session: Session, ctx: TenantContext, branch_id: str) -> Branch:
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "branches.restore")
     branch = session.get(Branch, branch_id)
     if branch is None or branch.organization_id != ctx.organization_id or branch.deleted_at is None:
         raise NotFound("Branch not found")
@@ -302,6 +303,9 @@ def _check_can_close(session: Session, branch: Branch) -> None:
         raise Conflict(f"{channels} chat channels", code="branch_has_channels", details={"count": channels})
 
 
+_UNSET = object()
+
+
 def create_staff_account(
     session: Session,
     ctx: TenantContext,
@@ -312,9 +316,12 @@ def create_staff_account(
     role: str,
     branch_id: str | None,
     employee_id: str | None,
+    all_branches: bool = False,
 ) -> User:
-    """Create a login for a staff member and optionally link it to their employee record."""
-    staff_access.require(session, ctx, role)
+    """Create a login for a staff member and optionally link it to their employee record. Without a branch the account
+    works where the employee does; with neither it sees no branch until it is given one. Only the owner opens every
+    branch to an account (``all_branches``)."""
+    ctx = staff_access.require(session, ctx, "accounts.create", role=role)
     if role not in ROLES:
         raise InvalidRequest(f"Unknown role: {role}")
     if role == "owner":
@@ -325,7 +332,9 @@ def create_staff_account(
         if branch is None or branch.organization_id != ctx.organization_id:
             raise NotFound("Branch not found")
         ctx.check_branch(branch_id)
-    elif ctx.branch_id is not None:
+    elif all_branches and ctx.branch_ids is not None:
+        raise InvalidRequest("Your account is limited to one branch", code="branch_forbidden")
+    elif not all_branches:
         branch_id = ctx.branch_id
     employee = None
     if employee_id is not None:
@@ -334,6 +343,11 @@ def create_staff_account(
             raise NotFound("Employee not found")
         if employee.user_id is not None:
             raise Conflict("Employee already has an account", code="employee_has_account")
+        staff_access.check_person(session, ctx, employee)
+        if branch_id is None and not all_branches:
+            branch_id = employee.branch_id
+    if ctx.branch_ids is not None and branch_id is None:
+        raise InvalidRequest("Choose the branch of the account", code="branch_required")
     user = User(email=_normalize_email(email), full_name=full_name, password_hash=hash_password(password))
     session.add(user)
     try:
@@ -341,7 +355,8 @@ def create_staff_account(
     except IntegrityError as exc:
         session.rollback()
         raise Conflict("Email is already registered", code="email_taken") from exc
-    session.add(Membership(organization_id=ctx.organization_id, user_id=user.id, role=role, branch_id=branch_id))
+    session.add(Membership(organization_id=ctx.organization_id, user_id=user.id, role=role, branch_id=branch_id,
+                           org_scope="all" if all_branches else "branches"))
     if employee is not None:
         employee.user_id = user.id
     session.commit()
@@ -350,7 +365,7 @@ def create_staff_account(
 
 def list_staff_accounts(session: Session, ctx: TenantContext) -> list[dict]:
     """Logins in this organization with role, branch limit, status and linked employee."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "accounts.view")
     query = (
         select(Membership, User, Employee)
         .join(User, User.id == Membership.user_id)
@@ -358,18 +373,24 @@ def list_staff_accounts(session: Session, ctx: TenantContext) -> list[dict]:
         .where(Membership.organization_id == ctx.organization_id)
         .order_by(User.full_name)
     )
-    if ctx.branch_id:
-        query = query.where(Membership.branch_id == ctx.branch_id)
+    reach = permissions.people(session, ctx, "staff")
+
+    def covered(membership: Membership, employee: Employee | None) -> bool:
+        if reach.branch_ids is None and reach.employee_ids is None:
+            return True
+        places = branches_of(session, membership)
+        return bool(places) and (reach.branch_ids is None or bool(places & reach.branch_ids)) and (
+            reach.employee_ids is None or (employee is not None and employee.id in reach.employee_ids))
+
+    rows = [row for row in session.execute(query).all() if covered(row[0], row[2])]
     return [
         {"user_id": user.id, "email": user.email, "full_name": user.full_name, "role": membership.role,
-         "branch_id": membership.branch_id, "status": membership.status,
+         "branch_id": membership.branch_id, "all_branches": membership.role == "owner" or membership.org_scope == "all",
+         "org_scope": membership.org_scope, "access_role": membership.access_role, "status": membership.status,
          "employee_id": employee.id if employee else None, "employee_name": employee.full_name if employee else None,
          "mfa_enabled": user.mfa_enabled_at is not None}
-        for membership, user, employee in session.execute(query).all()
+        for membership, user, employee in rows
     ]
-
-
-_UNSET = object()
 
 
 def update_staff_account(
@@ -382,15 +403,22 @@ def update_staff_account(
     active: bool | None = None,
     password: str | None = None,
     reset_mfa: bool = False,
+    all_branches: bool | None = None,
+    employee_id=_UNSET,
 ) -> dict:
     """Change role or branch limit, lock/unlock a login, set a new password, or turn off two-step login
     (lost phone). A new password, a lock or a 2FA reset ends every session of that account.
 
-    Only the owner changes accounts (settings are owner-only); nobody changes their own account
-    here (no accidental lock-out), and nobody else can be made an owner. A manager given "staff.manage" may do it
-    for the roles below them, in their own branch.
+    Each part has its own permission ("accounts.role", "accounts.lock", "accounts.password"...). Nobody changes their own
+    account here (no accidental lock-out), nobody else can be made an owner, and whoever is not the owner only reaches
+    the roles below them, in their own branch.
     """
-    staff_access.require(session, ctx, role)
+    needed = [key for key, wanted in (
+        ("accounts.role", role is not None or branch_id is not _UNSET or all_branches is not None),
+        ("accounts.unlock" if active else "accounts.lock", active is not None),
+        ("accounts.password", password is not None or reset_mfa), ("accounts.edit", employee_id is not _UNSET)) if wanted]
+    for key in needed or ["accounts.edit"]:
+        staff_access.require(session, ctx, key, role=role)
     if user_id == ctx.user_id:
         raise InvalidRequest("You cannot change your own account here", code="cannot_change_self")
     membership = session.execute(
@@ -398,11 +426,15 @@ def update_staff_account(
     ).scalar_one_or_none()
     if membership is None:
         raise NotFound("Account not found")
-    staff_access.require(session, ctx, membership.role)
-    if membership.branch_id is not None:
-        ctx.check_branch(membership.branch_id)
-    elif ctx.branch_id is not None:
-        raise NotFound("Account not found")
+    ctx = staff_access.require(session, ctx, *(needed or ["accounts.edit"]), role=membership.role)
+    if ctx.role != "owner":
+        places = branches_of(session, membership)
+        linked = session.execute(select(Employee).where(Employee.organization_id == ctx.organization_id,
+                                                        Employee.user_id == user_id)).scalar_one_or_none()
+        if places is None or not places or not all(ctx.sees_branch(b) for b in places):
+            raise NotFound("Account not found")
+        if linked is not None:
+            staff_access.check_person(session, ctx, linked)
     if membership.role == "owner":
         raise InvalidRequest("Only an owner can change an owner account", code="owner_only")
     if role == "owner":
@@ -410,10 +442,13 @@ def update_staff_account(
     if role is not None:
         if role not in ROLES:
             raise InvalidRequest(f"Unknown role: {role}")
-        membership.role = role
+        if role != membership.role:
+            membership.role, membership.access_role = role, None  # its business role was made from the other one
+    if all_branches:
+        branch_id = None
     if branch_id is not _UNSET:
         if branch_id is None:
-            if ctx.branch_id is not None:
+            if ctx.branch_ids is not None:
                 raise InvalidRequest("Your account is limited to one branch", code="branch_forbidden")
         else:
             branch = session.get(Branch, branch_id)
@@ -421,6 +456,10 @@ def update_staff_account(
                 raise NotFound("Branch not found")
             ctx.check_branch(branch_id)
         membership.branch_id = branch_id
+        membership.org_scope, membership.scope_ref = "all" if all_branches else "branches", None
+        session.execute(delete(MembershipBranch).where(MembershipBranch.membership_id == membership.id))
+    if employee_id is not _UNSET:
+        _link_employee(session, ctx, user_id, employee_id)
     user = session.get(User, user_id)
     if active is not None:
         membership.status = "active" if active else "disabled"
@@ -433,4 +472,25 @@ def update_staff_account(
         signin.clear_mfa(session, user)
         signin.end_all_sessions(user)
     session.commit()
-    return next(row for row in list_staff_accounts(session, ctx) if row["user_id"] == user_id)
+    permissions.clear_cache(session)
+    owner_view = replace(ctx, role="owner", branch_id=None, branch_ids=None, access_role=None, profile=None)
+    return next(row for row in list_staff_accounts(session, owner_view) if row["user_id"] == user_id)
+
+
+def _link_employee(session: Session, ctx: TenantContext, user_id: str, employee_id: str | None) -> None:
+    """Which staff record the account belongs to (their schedule, leave, attendance and services)."""
+    current = session.execute(select(Employee).where(Employee.organization_id == ctx.organization_id,
+                                                     Employee.user_id == user_id)).scalar_one_or_none()
+    if current is not None and current.id == employee_id:
+        return
+    if current is not None:
+        current.user_id = None
+        session.flush()
+    if employee_id is not None:
+        employee = session.get(Employee, employee_id)
+        if employee is None or employee.organization_id != ctx.organization_id:
+            raise NotFound("Employee not found")
+        if employee.user_id is not None:
+            raise Conflict("Employee already has an account", code="employee_has_account")
+        staff_access.check_person(session, ctx, employee)
+        employee.user_id = user_id

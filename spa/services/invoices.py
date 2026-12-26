@@ -39,7 +39,7 @@ from spa.models import (
 )
 from spa.models.catalog import VAT_GROUP
 from spa.models.invoice import AUTO_ISSUE, GATEWAYS, VAT_RATES
-from spa.services import customers as customer_records
+from spa.services import customers as customer_records, permissions
 from spa.services import einvoice_xml
 from spa.services.finance import amount_in_words
 from spa.tenancy import TenantContext, load_branch
@@ -126,7 +126,7 @@ def settings_out(setting: InvoiceSetting | None, today: date | None = None) -> d
 
 
 def get_settings(session: Session, ctx: TenantContext) -> dict:
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.view")
     return settings_out(_settings(session, ctx.organization_id))
 
 
@@ -137,7 +137,7 @@ def _check_rate(value: str, field: str) -> str:
 
 
 def save_settings(session: Session, ctx: TenantContext, **fields) -> dict:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "invoices.configure")
     setting = _settings(session, ctx.organization_id)
     if setting is None:
         missing = [k for k in ("legal_name", "tax_code", "address") if not fields.get(k)]
@@ -211,7 +211,7 @@ def _store_certificate(setting: InvoiceSetting, p12: str, password: str | None, 
 
 
 def set_certificate(session: Session, ctx: TenantContext, *, p12_base64: str, password: str | None) -> dict:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "invoices.configure")
     setting = _require_settings(session, ctx.organization_id)
     try:
         base64.b64decode(p12_base64, validate=True)
@@ -224,7 +224,7 @@ def set_certificate(session: Session, ctx: TenantContext, *, p12_base64: str, pa
 
 def make_test_certificate(session: Session, ctx: TenantContext) -> dict:
     """A self-signed certificate for trying the whole flow before the company buys a real one."""
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "invoices.configure")
     setting = _require_settings(session, ctx.organization_id)
     password = secrets.token_urlsafe(16)
     _store_certificate(setting, einvoice_xml.test_certificate(setting.tax_code, setting.legal_name, password),
@@ -234,7 +234,7 @@ def make_test_certificate(session: Session, ctx: TenantContext) -> dict:
 
 
 def remove_certificate(session: Session, ctx: TenantContext) -> dict:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "invoices.configure")
     setting = _require_settings(session, ctx.organization_id)
     for key in ("certificate_p12", "certificate_password", "certificate_subject", "certificate_issuer",
                 "certificate_serial", "certificate_not_after"):
@@ -356,7 +356,7 @@ def _shown(session: Session, ctx: TenantContext, customer_id: str | None, ids: l
 
 def unbilled(session: Session, ctx: TenantContext, branch_id: str, *, customer_id: str | None = None,
              day: date | None = None) -> dict:
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.view")
     branch = load_branch(session, ctx, branch_id)
     setting = _require_settings(session, ctx.organization_id)
     start = end = None
@@ -431,7 +431,7 @@ def _new_invoice(session: Session, ctx: TenantContext, branch: Branch, kind: str
 def create_for_customer(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str,
                         work_keys: list[str], **buyer) -> Invoice:
     """An invoice the customer asked for, for work of theirs not billed yet."""
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.create")
     branch = load_branch(session, ctx, branch_id)
     setting = _require_settings(session, ctx.organization_id)
     customer = session.get(Customer, customer_id)
@@ -461,7 +461,7 @@ def create_for_customer(session: Session, ctx: TenantContext, *, branch_id: str,
 def create_day_summary(session: Session, ctx: TenantContext, *, branch_id: str, day: date,
                        exclude_customers: set[str] | None = None) -> Invoice:
     """End of the day: one invoice for the services of everyone who took no invoice."""
-    ctx.require(*CORRECTORS, "receptionist")
+    ctx = permissions.require(session, ctx, "invoices.create")
     branch = load_branch(session, ctx, branch_id)
     setting = _require_settings(session, ctx.organization_id)
     if day > timeutil.local_today(branch.timezone):
@@ -498,7 +498,7 @@ def update_draft(session: Session, ctx: TenantContext, invoice_id: str, *, remov
                  line_amounts: dict[str, int] | None = None, **buyer) -> Invoice:
     """Buyer details of a draft (or of an invoice the tax authority rejected); drop lines of a draft; amounts
     of a replacement or adjustment draft."""
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.edit")
     invoice = _invoice(session, ctx, invoice_id)
     if invoice.status not in ("draft", "rejected"):
         raise Conflict("Only a draft can be changed; fix an issued invoice by replacing or adjusting it",
@@ -539,7 +539,7 @@ def update_draft(session: Session, ctx: TenantContext, invoice_id: str, *, remov
 
 
 def delete_draft(session: Session, ctx: TenantContext, invoice_id: str) -> None:
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.edit")
     invoice = _invoice(session, ctx, invoice_id)
     if invoice.status != "draft":
         raise Conflict("An issued invoice is never deleted: replace or adjust it", code="invoice_not_draft")
@@ -551,7 +551,7 @@ def delete_draft(session: Session, ctx: TenantContext, invoice_id: str) -> None:
 
 
 def _correctable(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
-    ctx.require(*CORRECTORS)
+    ctx = permissions.require(session, ctx, "invoices.correct")
     original = _invoice(session, ctx, invoice_id)
     if original.status not in ISSUED:
         raise Conflict("Only an issued invoice can be replaced or adjusted", code="invoice_not_issued")
@@ -834,7 +834,7 @@ def transmit_in_background(ids: list[str]) -> None:
 
 def resend(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
     """Send a signed invoice again now, after the connection was fixed."""
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.issue")
     invoice = _invoice(session, ctx, invoice_id)
     if invoice.gateway != "api" or invoice.status not in ("signed", "sent"):
         raise Conflict("Not waiting to be sent", code="invoice_not_waiting")
@@ -843,10 +843,10 @@ def resend(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
 
 def issue(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
     """Number (a draft), sign with the company certificate and send."""
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.issue")
     invoice = _invoice(session, ctx, invoice_id)
     if invoice.kind in ("replacement", "adjustment"):
-        ctx.require(*CORRECTORS)
+        ctx = permissions.require(session, ctx, "invoices.correct")
     if invoice.status not in ("draft", "rejected"):
         raise Conflict("Already issued", code="invoice_already_issued")
     setting = _require_settings(session, ctx.organization_id)
@@ -886,7 +886,7 @@ def issue(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
 def record_authority(session: Session, ctx: TenantContext, invoice_id: str, *, code: str | None,
                      rejected_reason: str | None = None) -> Invoice:
     """Manual sending: type in the code the tax authority gave, or its reason for refusing."""
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.issue")
     invoice = _invoice(session, ctx, invoice_id)
     if invoice.status not in ("signed", "sent"):
         raise Conflict("Only an invoice waiting for its code", code="invoice_not_waiting")
@@ -942,13 +942,13 @@ def invoice_out(session: Session, invoice: Invoice, *, with_lines: bool = True) 
 
 
 def get_invoice(session: Session, ctx: TenantContext, invoice_id: str) -> dict:
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.view")
     return invoice_out(session, _invoice(session, ctx, invoice_id))
 
 
 def list_invoices(session: Session, ctx: TenantContext, *, branch_id: str, month: str | None = None,
                   status: str | None = None, customer_id: str | None = None) -> dict:
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.view")
     branch = load_branch(session, ctx, branch_id)
     q = select(Invoice).where(Invoice.branch_id == branch.id)
     if customer_id:
@@ -980,7 +980,7 @@ def list_invoices(session: Session, ctx: TenantContext, *, branch_id: str, month
 
 
 def xml_document(session: Session, ctx: TenantContext, invoice_id: str) -> tuple[str, str]:
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.view")
     invoice = _invoice(session, ctx, invoice_id)
     if not invoice.xml:
         raise Conflict("Not signed yet", code="invoice_not_issued")
@@ -988,7 +988,7 @@ def xml_document(session: Session, ctx: TenantContext, invoice_id: str) -> tuple
 
 
 def verify_invoice(session: Session, ctx: TenantContext, invoice_id: str) -> dict:
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.view")
     invoice = _invoice(session, ctx, invoice_id)
     if not invoice.xml:
         raise Conflict("Not signed yet", code="invoice_not_issued")
@@ -1074,7 +1074,7 @@ th{{background:#f1f5f9}} .r{{text-align:right;white-space:nowrap}} .total td{{fo
 
 
 def invoice_html(session: Session, ctx: TenantContext, invoice_id: str) -> str:
-    ctx.require(*ISSUERS)
+    ctx = permissions.require(session, ctx, "invoices.view")
     return render_html(session, _invoice(session, ctx, invoice_id))
 
 

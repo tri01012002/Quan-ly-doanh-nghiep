@@ -6,7 +6,7 @@ For each employee of a branch and a month:
   personal leave are paid, sick leave is paid by social insurance, unpaid is not), the public holidays in the payroll
   settings (paid, Labour Code art. 112), and the days the accountant corrected by hand (half a day counts half);
   hours only from closed check-in / check-out pairs;
-- salary: monthly pay x paid days / standard workdays (capped at a full month), or hourly rate x hours worked plus
+- salary: monthly pay x paid days / standard workdays of the month (workdays.py; capped at a full month), or hourly rate x hours worked plus
   paid days off at ``hours_per_day``;
 - fixed allowances, commission (the month's commission statement), one-off bonuses / allowances;
 - employee social, health and unemployment insurance (8% + 1.5% + 1%) on the declared insurance salary up to the
@@ -45,7 +45,7 @@ from spa.models import (
     User,
 )
 from spa.models.payroll import ADJUSTMENT_KINDS, PAY_TYPES, TAX_MODES
-from spa.services import commissions, expenses, timesheet
+from spa.services import commissions, expenses, permissions, timesheet, workdays
 from spa.services.attendance import MAX_SESSION
 from spa.tenancy import TenantContext, load_branch
 
@@ -106,12 +106,12 @@ def _settings(session: Session, organization_id: str) -> dict:
 
 
 def get_settings(session: Session, ctx: TenantContext) -> dict:
-    ctx.require(*PAYROLL_ROLES)
+    ctx = permissions.require(session, ctx, "payroll.view")
     return _settings(session, ctx.organization_id)
 
 
 def update_settings(session: Session, ctx: TenantContext, **fields) -> dict:
-    ctx.require(*PAYROLL_ROLES)
+    ctx = permissions.require(session, ctx, "payroll.configure")
     row = _settings_row(session, ctx.organization_id)
     if row is None:
         row = PayrollSetting(organization_id=ctx.organization_id, holidays_json="[]", **DEFAULTS)
@@ -161,7 +161,7 @@ def _terms(pay: EmployeePay | None, employee: Employee) -> dict:
 
 
 def list_pay(session: Session, ctx: TenantContext, *, branch_id: str) -> list[dict]:
-    ctx.require(*PAYROLL_ROLES)
+    ctx = permissions.require(session, ctx, "payroll.view")
     load_branch(session, ctx, branch_id)
     rows = session.execute(
         select(Employee, EmployeePay).outerjoin(EmployeePay, EmployeePay.employee_id == Employee.id)
@@ -174,7 +174,7 @@ def list_pay(session: Session, ctx: TenantContext, *, branch_id: str) -> list[di
 
 
 def set_pay(session: Session, ctx: TenantContext, employee_id: str, **fields) -> dict:
-    ctx.require(*PAYROLL_ROLES)
+    ctx = permissions.require(session, ctx, "payroll.salary")
     employee = _employee(session, ctx, employee_id)
     pay = session.execute(select(EmployeePay).where(EmployeePay.employee_id == employee.id)).scalar_one_or_none()
     if pay is None:
@@ -221,7 +221,7 @@ def _ensure_open(session: Session, branch_id: str, month: str) -> None:
 
 def add_adjustment(session: Session, ctx: TenantContext, *, branch_id: str, month: str, employee_id: str,
                    kind: str, amount_vnd: int, note: str) -> PayrollAdjustment:
-    ctx.require(*PAYROLL_ROLES)
+    ctx = permissions.require(session, ctx, "payroll.adjust")
     load_branch(session, ctx, branch_id)
     commissions.parse_month(month)
     employee = _employee(session, ctx, employee_id)
@@ -243,7 +243,7 @@ def add_adjustment(session: Session, ctx: TenantContext, *, branch_id: str, mont
 
 
 def delete_adjustment(session: Session, ctx: TenantContext, adjustment_id: str) -> None:
-    ctx.require(*PAYROLL_ROLES)
+    ctx = permissions.require(session, ctx, "payroll.adjust_delete")
     row = session.get(PayrollAdjustment, adjustment_id)
     if row is None or row.organization_id != ctx.organization_id:
         raise NotFound("Not found", code="adjustment_not_found")
@@ -269,9 +269,9 @@ def _insurance(salary: int, settings: dict, rates: dict) -> dict:
 def _slip(employee: Employee, terms: dict, settings: dict, *, month_days: set[date], worked: set[date],
           worked_minutes: int, late_minutes: int, missing_checkout: int, leave_days: dict[date, str],
           commission_vnd: int, adjustments: list[PayrollAdjustment], half_days: set[date] = frozenset(),
-          holidays: set[date] | None = None) -> dict:
+          holidays: set[date] | None = None, half_leave: list[str] = ()) -> dict:
     """``holidays``: the paid holidays from the timesheet (worked ones included); None: from the settings.
-    ``half_days``: worked days that count half (timesheet corrections)."""
+    ``half_days``: worked days that count half (timesheet corrections). ``half_leave``: kinds of the half days off."""
     standard = settings["standard_workdays"]
     hired = employee.hired_on
     if holidays is None:
@@ -283,7 +283,13 @@ def _slip(employee: Employee, terms: dict, settings: dict, *, month_days: set[da
     holidays = set(holidays) - sick - unpaid
     paid_days_set = worked | paid_leave | holidays
     # In half days, so that half a day stays exact; without half days this is 2 x the number of paid days.
-    paid_halves = 2 * len(paid_days_set) - len((half_days & worked) - paid_leave - holidays)
+    paid_half_leave = sum(1 for t in half_leave if t in ("annual", "personal"))
+    paid_halves = 2 * len(paid_days_set) - len((half_days & worked) - paid_leave - holidays) + paid_half_leave
+
+    def with_halves(days: set[date], *kinds: str) -> float | int:
+        n = 2 * len(days) + sum(1 for t in half_leave if t in kinds)
+        return n // 2 if n % 2 == 0 else n / 2
+
     paid_days = paid_halves // 2 if paid_halves % 2 == 0 else paid_halves / 2
     warnings = []
     if terms.get("missing"):
@@ -298,7 +304,7 @@ def _slip(employee: Employee, terms: dict, settings: dict, *, month_days: set[da
     elif pay_type == "hourly":
         off_paid = len((paid_leave | holidays) - worked)
         base_pay = (terms["hourly_rate_vnd"] * worked_minutes + 30) // 60 \
-            + terms["hourly_rate_vnd"] * settings["hours_per_day"] * off_paid
+            + terms["hourly_rate_vnd"] * settings["hours_per_day"] * (2 * off_paid + paid_half_leave) // 2
     else:
         base_pay = 0
     allowance = terms["allowance_vnd"] if paid_days and pay_type != "none" else 0
@@ -341,8 +347,8 @@ def _slip(employee: Employee, terms: dict, settings: dict, *, month_days: set[da
         "standard_days": standard,
         "worked_days": len(worked) - len(half_days & worked) / 2 if half_days & worked else len(worked),
         "worked_minutes": worked_minutes,
-        "paid_leave_days": len(paid_leave), "holiday_days": len(holidays), "holidays_worked": len(worked & holidays),
-        "sick_days": len(sick), "unpaid_days": len(unpaid), "paid_days": paid_days,
+        "paid_leave_days": with_halves(paid_leave, "annual", "personal"), "holiday_days": len(holidays), "holidays_worked": len(worked & holidays),
+        "sick_days": with_halves(sick, "sick"), "unpaid_days": with_halves(unpaid, "unpaid"), "paid_days": paid_days,
         "late_minutes": late_minutes, "missing_checkout": missing_checkout,
         "base_pay_vnd": base_pay, "allowance_vnd": allowance, "commission_vnd": commission_vnd,
         "bonus_vnd": sums["bonus"] + sums["allowance"], "gross_vnd": gross,
@@ -361,7 +367,8 @@ def _compute(session: Session, ctx: TenantContext, branch: Branch, month: str) -
     first, last = commissions.parse_month(month)
     start, end = timeutil.range_bounds(first, last, branch.timezone)
     now = timeutil.now()
-    settings = _settings(session, ctx.organization_id)
+    settings = {**_settings(session, ctx.organization_id),
+                "standard_workdays": workdays.standard(session, ctx.organization_id, branch.id, month)}
     month_days = {first + timedelta(days=i) for i in range((last - first).days + 1)}
 
     commission = commissions.statement(session, ctx, branch_id=branch.id, month=month)
@@ -410,6 +417,7 @@ def _compute(session: Session, ctx: TenantContext, branch: Branch, month: str) -
             late_minutes=sum(r.late_minutes for r in own),
             missing_checkout=sum(1 for r in own if r.check_out_at is None and r.check_in_at + MAX_SESSION <= now),
             leave_days={d: c for d, c in codes.items() if c in timesheet.LEAVE_CODES},
+            half_leave=[t for e in sheet_days.values() for t in timesheet.half_leave_of(e)],
             commission_vnd=commission_by.get(employee.id, 0),
             adjustments=adjustments.get(employee.id, []),
         ))
@@ -424,7 +432,7 @@ def _totals(slips: list[dict]) -> dict:
 
 
 def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: str) -> dict:
-    ctx.require(*PAYROLL_ROLES)
+    ctx = permissions.require(session, ctx, "payroll.view")
     branch = load_branch(session, ctx, branch_id)
     first, last = commissions.parse_month(month)
     _, month_end = timeutil.range_bounds(first, last, branch.timezone)
@@ -479,7 +487,7 @@ def _expense_amount(slips: list[dict]) -> int:
 
 
 def close_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str) -> dict:
-    ctx.require(*PAYROLL_ROLES)
+    ctx = permissions.require(session, ctx, "payroll.close")
     branch = load_branch(session, ctx, branch_id)
     first, last = commissions.parse_month(month)
     _, month_end = timeutil.range_bounds(first, last, branch.timezone)
@@ -509,7 +517,7 @@ def close_month(session: Session, ctx: TenantContext, *, branch_id: str, month: 
 
 
 def reopen_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str) -> dict:
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "payroll.reopen")
     load_branch(session, ctx, branch_id)
     commissions.parse_month(month)
     period = _period(session, branch_id, month)
@@ -531,7 +539,7 @@ def record_expense(session: Session, ctx: TenantContext, *, branch_id: str, mont
                    confirm_duplicate: bool = False) -> dict:
     """One salary expense for the closed month (gross pay without commission + employer insurance). When salary
     vouchers were already typed for that month, the caller has to confirm: both would count in the profit report."""
-    ctx.require(*PAYROLL_ROLES)
+    ctx = permissions.require(session, ctx, "payroll.pay")
     load_branch(session, ctx, branch_id)
     period = _period(session, branch_id, month)
     if period is None:
@@ -565,6 +573,7 @@ def record_expense(session: Session, ctx: TenantContext, *, branch_id: str, mont
 # --------------------------------------------------------------------------- an employee's own payslips
 
 def my_slips(session: Session, ctx: TenantContext) -> list[dict]:
+    permissions.require(session, ctx, "payroll.own")
     if ctx.employee_id is None:
         raise Forbidden("Your account is not linked to an employee", code="no_employee")
     rows = session.execute(

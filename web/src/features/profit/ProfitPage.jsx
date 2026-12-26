@@ -9,7 +9,7 @@ import { dmy, Tile } from '../cashier/common.jsx'
 import { EXPENSE_CATEGORIES } from '../stock/common.js'
 import { TrendChart } from './TrendChart.jsx'
 
-export const canSeeProfit = (me) => can(me, 'reports.accounting') // Excel: xem báo cáo kế toán
+export const canSeeProfit = (me) => can(me, 'profit.view')
 
 const pct = (v) => (v == null ? '—' : `${String(v).replace('.', ',')}%`)
 const num = (v) => String(v).replace('.', ',')

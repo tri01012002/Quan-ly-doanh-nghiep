@@ -23,7 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
-from spa.errors import Conflict, Forbidden, InvalidRequest
+from spa.errors import Conflict, InvalidRequest
 from spa.models import (
     Booking,
     Branch,
@@ -33,6 +33,7 @@ from spa.models import (
     Service,
     CareRecord,
 )
+from spa.services import permissions
 from spa.tenancy import TenantContext
 
 MODELS = ("dental", "aesthetic", "therapy")
@@ -117,6 +118,13 @@ def _clean_list(models: list[str] | None, *, allow_empty: bool) -> list[str]:
     return [m for m in MODELS if m in models]
 
 
+def services_of(session: Session, ctx: TenantContext, services: list[Service]) -> list[Service]:
+    """Only the kinds of service the branches of this account offer."""
+    mine = {m for b in session.execute(select(Branch).where(
+        Branch.organization_id == ctx.organization_id, ctx.only(Branch.id))).scalars() for m in branch_models(b)}
+    return [s for s in services if service_model(s) in mine]
+
+
 def check_service_at_branch(branch: Branch, service: Service) -> None:
     model = service_model(service)
     if model not in branch_models(branch):
@@ -132,7 +140,7 @@ def check_record_at_branch(branch: Branch, model: str) -> None:
 
 def set_branch_models(session: Session, ctx: TenantContext, branch: Branch, models: list[str]) -> None:
     """Owner only (called from update_branch). A model still booked ahead cannot be switched off."""
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "branches.edit")
     models = _clean_list(models, allow_empty=False)
     dropped = [m for m in branch_models(branch) if m not in models]
     if dropped:
@@ -221,7 +229,7 @@ def _slug(label: str) -> str:
 def save_fields(session: Session, ctx: TenantContext, model: str, items: list[dict]) -> list[dict]:
     """Owner only. Built-in fields can be renamed, moved, hidden, made required or clinical, never removed
     (records keep their values). New fields get a key from their label, kept for good once used."""
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "business_models.configure")
     if model not in MODELS:
         raise InvalidRequest("Unknown business model", code="invalid_business_model")
     base = {f["key"]: f for f in _built_in(model)}
@@ -294,7 +302,7 @@ def _options(options, label: str) -> list[str]:
 
 def reset_fields(session: Session, ctx: TenantContext, model: str) -> list[dict]:
     """Back to the built-in fields (values already written stay in the records)."""
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "business_models.configure")
     row = _config_row(session, ctx.organization_id, model)
     if row is not None:
         session.delete(row)
@@ -307,12 +315,10 @@ def reset_fields(session: Session, ctx: TenantContext, model: str) -> list[dict]
 
 def overview(session: Session, ctx: TenantContext, days: int = 30) -> dict:
     """Every model side by side, over the branches this person sees."""
-    if not ctx.has_role(*VIEWERS):
-        raise Forbidden("Only the owner, managers and accountants see this")
+    ctx = permissions.require(session, ctx, "business_models.view")
     days = max(1, min(days, 366))
     query = select(Branch).where(Branch.organization_id == ctx.organization_id, Branch.is_active.is_(True))
-    if ctx.branch_id:
-        query = query.where(Branch.id == ctx.branch_id)
+    query = query.where(ctx.only(Branch.id))
     branches = list(session.execute(query.order_by(Branch.name)).scalars())
     branch_ids = [b.id for b in branches]
     since = timeutil.now() - timedelta(days=days)

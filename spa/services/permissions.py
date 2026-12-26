@@ -1,254 +1,397 @@
-"""Role permissions the owner can adjust (Cấu hình > Phân quyền).
+"""Who may do what, and to whose records (Cấu hình > Phân quyền).
 
-Each permission has a default set of roles. The owner may grant or withdraw it per role; only the
-differences are stored (``role_permissions``). The owner always has every permission and cannot be
-edited. Branch scope is separate: an account limited to a branch only ever acts on that branch.
+For every request the server puts together, from the database: the account's business role, the permissions of that
+role with the owner's changes, the exceptions made for that one account, and the limits nobody can grant past. The web
+app hides what an account cannot use, but the answer is always given here, so an API or an export address opened by hand
+says the same as the screen, and a permission withdrawn stops working at the next request.
 
-Permissions are checked on the server for every request (the web app only hides what you cannot use),
-so calling an API or an export URL directly gives the same answer as the screen.
+``require`` checks a permission and returns the context to go on with: the same account, limited to the branches the
+data scope of that function covers. ``people`` answers for scopes that are about persons (my team, my own, whoever I am
+assigned to). The catalogue of permissions is in ``permission_catalog``; what the owner's page does is in
+``permission_admin``.
 """
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from dataclasses import dataclass, field
+
+from sqlalchemy import false, select, true
 from sqlalchemy.orm import Session
 
-from spa.errors import Forbidden, InvalidRequest
-from spa.models import RolePermission
-from spa.models.org import ROLES
-from spa.tenancy import TenantContext
-
-# key -> (label, group, default roles besides the owner)
-PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
-    "customers.view": ("Xem danh sách và hồ sơ khách hàng", "Khách hàng",
-                       ("manager", "receptionist", "telesale", "technician", "doctor", "marketing", "accountant",
-                        "assistant", "cashier", "chief_accountant")),
-    "customers.edit": ("Thêm, sửa khách hàng; ghi chú chăm sóc; đổi trạng thái", "Khách hàng",
-                       ("manager", "receptionist", "telesale", "accountant", "chief_accountant")),
-    "customers.assign": ("Giao khách cho người phụ trách, đổi chi nhánh của khách", "Khách hàng",
-                         ("manager", "receptionist")),
-    # Excel nghiệp vụ kế toán, Phân quyền "Xem thông tin khách hàng": thu ngân, kế toán, kế toán trưởng "Có".
-    "customers.contact": ("Xem số điện thoại, email, ngày sinh, ghi chú của khách (không có: chỉ thấy số đã che)",
-                          "Khách hàng", ("manager", "receptionist", "telesale", "doctor", "cashier", "accountant",
-                                         "chief_accountant")),
-    "customers.export": ("Tải danh sách khách hàng (CSV)", "Khách hàng", ("manager",)),
-    "customers.merge": ("Xem danh sách nghi trùng, duyệt gộp hồ sơ khách", "Khách hàng", ("manager",)),
-    "customers.delete": ("Xóa (ẩn) và phục hồi hồ sơ khách", "Khách hàng", ("manager",)),
-    "customers.all_branches": ("Thấy khách của mọi chi nhánh (tài khoản không bị giới hạn chi nhánh)", "Khách hàng",
-                               ("manager", "receptionist", "telesale", "doctor", "marketing", "accountant", "cashier",
-                                "chief_accountant")),
-    "customers.collaborator": ("Gắn, đổi mã CTV (cộng tác viên) giới thiệu khách", "Khách hàng",
-                               ("manager", "receptionist", "accountant", "chief_accountant")),
-    "reports.export": ("Tải báo cáo (hoa hồng, chấm công…) ra file", "Báo cáo",
-                       ("manager", "accountant", "chief_accountant")),
-    # Accounting (Excel "Nghiệp vụ kế toán", sheet Phân quyền): "Có" = given by default, "Theo quyền" /
-    # "Không mặc định" = not given but the owner may grant it, "Không" = never (see NEVER below).
-    "revenue.record": ("Ghi nhận doanh thu: số tiền thu, giảm giá, nhân viên tư vấn / thực hiện / giới thiệu / phụ tá "
-                       "và tỷ lệ chia", "Kế toán", ("manager", "receptionist", "accountant", "chief_accountant")),
-    "payments.collect": ("Thu tiền (tiền mặt, chuyển khoản, thẻ, đặt cọc, tạm ứng), tạo và in phiếu thu, chốt két",
-                         "Kế toán", ("cashier", "accountant", "chief_accountant")),
-    "refunds.request": ("Lập phiếu hoàn tiền (chờ phê duyệt)", "Kế toán", ("accountant", "chief_accountant")),
-    "refunds.approve": ("Phê duyệt hoàn tiền", "Kế toán", ("chief_accountant",)),
-    "commissions.configure": ("Cấu hình chính sách hoa hồng (tỷ lệ, cách tính, ngày hiệu lực)", "Kế toán",
-                              ("chief_accountant",)),
-    "reports.accounting": ("Xem báo cáo kế toán: doanh thu ngày / tháng, theo nhân viên, theo CTV, hoa hồng, công nợ, "
-                           "lãi lỗ", "Kế toán", ("manager", "accountant", "chief_accountant")),
-    # Yêu cầu bổ sung 22/12/2026 (TC-KT-036, 037): khóa sổ theo kỳ và lịch sử thao tác cho vai trò kế toán.
-    "books.lock": ("Khóa sổ kế toán: chốt kỳ, không sửa được tiền và hàng của các ngày đã chốt", "Kế toán",
-                   ("accountant", "chief_accountant")),
-    # Not in the Excel matrix: kept as it was (owner, managers, accountants), plus the chief accountant.
-    "commissions.close": ("Chốt bảng hoa hồng tháng (không đổi theo tỷ lệ mới nữa)", "Kế toán",
-                          ("manager", "accountant", "chief_accountant")),
-    "audit.view": ("Xem lịch sử thao tác (ai sửa gì, lúc nào)", "Kế toán", ("accountant", "chief_accountant")),
-    # Phân hệ công & hoa hồng (yêu cầu bổ sung 22/12/2026): kế toán quản lý bảng công, chốt (xác nhận) bảng tổng hợp,
-    # theo dõi thanh toán, điều chỉnh (có lý do, tháng chưa chốt); quản lý / kế toán trưởng duyệt; mở lại tháng đã
-    # chốt theo quyền riêng.
-    "timesheet.manage": ("Kiểm tra, sửa bảng công (ngày công, nửa công, loại nghỉ), bắt buộc ghi lý do", "Kế toán",
-                         ("accountant", "chief_accountant")),
-    "commissions.approve": ("Duyệt hoặc trả lại bảng tổng hợp công & hoa hồng đã chốt", "Kế toán",
-                            ("manager", "chief_accountant")),
-    "commissions.pay": ("Ghi nhận đã thanh toán hoa hồng cho nhân viên / CTV", "Kế toán",
-                        ("accountant", "chief_accountant")),
-    "commissions.adjust": ("Điều chỉnh hoa hồng (cộng / trừ, bắt buộc lý do) trong tháng chưa chốt", "Kế toán",
-                           ("accountant", "chief_accountant")),
-    "commissions.reopen": ("Mở lại tháng hoa hồng đã chốt (bắt buộc lý do, lưu lịch sử; không mở khi đã trả)", "Kế toán",
-                           ("chief_accountant",)),
-    "collaborators.manage": ("Quản lý cộng tác viên: thêm, sửa, khóa CTV và mã giới thiệu", "Khách hàng",
-                             ("manager", "accountant", "chief_accountant")),
-    # Test nghiệm thu Điều 2-17.
-    "staff.manage": ("Thêm, sửa nhân viên và tạo tài khoản cho nhân viên cấp dưới (trong phạm vi chi nhánh của mình)",
-                     "Quản trị", ()),
-    "automation.manage": ("Xem, tạm dừng, chạy lại các quy trình tự động", "Quản trị", ("manager",)),
-    "tickets.manage": ("Theo dõi nghiệm thu: lỗi, yêu cầu thay đổi, bàn giao, sự cố", "Quản trị", ("manager",)),
-    "tickets.approve": ("Duyệt yêu cầu thay đổi, xác nhận nghiệm thu", "Quản trị", ()),
-    # Yêu cầu 26/12/2026: chủ spa thấy mọi khách, quản lý thấy khách của cơ sở mình, nhân viên chỉ thấy khách của mình.
-    "customers.everyone": ("Xem mọi khách của cơ sở (không có: chỉ khách mình được giao, mình làm dịch vụ hoặc mình mang về)",
-                           "Khách hàng", ("manager",)),
-    "customers.money": ("Thấy thêm khách đã có lịch hẹn, phiếu thu hoặc kế hoạch ở cơ sở, để thu tiền và đối soát",
-                        "Khách hàng", ("cashier", "accountant", "chief_accountant")),
-    "stock.value": ("Xem giá vốn và tổng giá trị tồn kho", "Kế toán", ("manager", "accountant", "chief_accountant")),
-    # Hợp đồng Điều 2.9, 5, 9, 10: chỉ tiêu KPI, chăm sóc khách, nội dung truyền thông, trợ lý nội bộ.
-    "kpi.propose": ("Lập chỉ tiêu KPI theo tháng (chủ spa duyệt mới có hiệu lực)", "Báo cáo", ("manager",)),
-    "care.view_all": ("Xem nhiệm vụ chăm sóc và hiệu quả telesales của mọi người (không có: chỉ thấy của mình)",
-                      "Khách hàng", ("manager",)),
-    "marketing.manage": ("Lập kế hoạch truyền thông, soạn nội dung, trang đăng ký, nhập kết quả, xử lý bình luận",
-                         "Truyền thông", ("manager", "marketing")),
-    "marketing.approve": ("Phê duyệt kế hoạch truyền thông và nội dung trước khi xuất bản", "Truyền thông", ("manager",)),
-    "marketing.review": ("Kiểm duyệt chuyên môn nội dung y khoa (Điều 9.4)", "Truyền thông", ("doctor",)),
-    "assistant.use": ("Hỏi trợ lý AI nội bộ (chỉ trả lời trong phạm vi dữ liệu được xem)", "Báo cáo",
-                      ("manager", "receptionist", "telesale", "technician", "doctor", "marketing", "accountant",
-                       "assistant", "cashier", "chief_accountant")),
-    "security.view": ("Xem nhật ký truy cập dữ liệu khách và cảnh báo bảo mật", "Bảo mật", ()),
-    "records.view": ("Xem hồ sơ dịch vụ / điều trị và lịch tái khám", "Hồ sơ dịch vụ",
-                     ("manager", "receptionist", "technician", "doctor", "assistant")),
-    "records.edit": ("Mở hồ sơ, ghi buổi làm, ghi chú, chuyển người phụ trách, hẹn tái khám", "Hồ sơ dịch vụ",
-                     ("manager", "receptionist", "technician", "doctor", "assistant")),
-    "records.clinical": ("Ghi chẩn đoán, chỉ định, chống chỉ định, phác đồ; đóng hồ sơ (quyết định chuyên môn)",
-                         "Hồ sơ dịch vụ", ("doctor",)),
-    "records.files": ("Xem, tải lên tệp đính kèm hồ sơ (phim, ảnh trước/sau, cam kết)", "Hồ sơ dịch vụ",
-                      ("manager", "technician", "doctor", "assistant")),
-}
-# Professional decisions are not the owner's by right: an owner who is not a doctor does not sign a diagnosis.
-# The owner has it only when their account is linked to an employee in the doctors' department.
-# The same goes for checking medical content before it is published.
-NOT_IMPLICIT_FOR_OWNER = {"records.clinical", "marketing.review"}
-# "Không" in the Excel matrix: the owner cannot grant these to that role either.
-NEVER: dict[str, tuple[str, ...]] = {
-    "refunds.request": ("cashier", "manager", "receptionist"),
-    "refunds.approve": ("cashier", "manager", "receptionist"),
-    "commissions.configure": ("cashier", "receptionist"),
-    "books.lock": ("cashier", "manager", "receptionist"),
-    "audit.view": ("receptionist",),
-    # Who handles money at the desk or books customers does not approve or adjust commission.
-    "commissions.approve": ("cashier", "receptionist"),
-    "commissions.adjust": ("cashier", "receptionist"),
-    "commissions.reopen": ("cashier", "receptionist"),
-    # Medical content is checked by someone with the professional qualification.
-    "marketing.review": ("manager", "receptionist", "telesale", "technician", "marketing", "accountant", "assistant",
-                         "cashier", "chief_accountant"),
-}
-# What spas that existed before these permissions could already do: the migration (0031) stores these as
-# overrides for them, so nobody loses a daily task on upgrade. New spas start from the Excel defaults.
-LEGACY_GRANTS: tuple[tuple[str, str], ...] = (
-    ("manager", "payments.collect"), ("receptionist", "payments.collect"),
-    ("manager", "audit.view"), ("accountant", "refunds.approve"),
+from spa.errors import Forbidden
+from spa.models import (
+    AccessRole,
+    Branch,
+    Company,
+    DataScope,
+    Employee,
+    Membership,
+    RolePermission,
+    StaffTeam,
+    StaffTeamMember,
+    UserPermission,
 )
+from spa.services import permission_catalog as catalog
+from spa.services.permission_catalog import (  # noqa: F401  (used through this module)
+    LEGACY_GRANTS,
+    NEVER,
+    NOT_IMPLICIT_FOR_OWNER,
+    PERMISSIONS,
+    PROFILES,
+    RESOURCES,
+)
+from spa.tenancy import TenantContext, branches_of, works_in
+
+ROWS = {row.id: row for row in catalog.ROWS}
+SPA_MODELS = {"therapy", "aesthetic"}
+# Row action -> the part of a resource whose scope may be narrower than viewing.
+_SCOPE_ACTION = {"approve": "approve", "reject": "approve", "cancel": "approve"}
 
 
-def never(role: str, permission: str) -> bool:
-    return role in NEVER.get(permission, ())
+def never(base_role: str, permission: str) -> bool:
+    return base_role in NEVER.get(permission, ())
 
 
-def grant_legacy(session: Session, organization_id: str) -> None:
-    """Store LEGACY_GRANTS for one spa (what migration 0031 does for spas that already exist)."""
-    existing = _overrides(session, organization_id)
-    for role, key in LEGACY_GRANTS:
-        if (role, key) not in existing:
-            session.add(RolePermission(organization_id=organization_id, role=role, permission=key, allowed=True))
-    session.commit()
+def clear_cache(session: Session) -> None:
     session.info.pop("permissions_cache", None)
-EDITABLE_ROLES = tuple(r for r in ROLES if r != "owner")
 
 
-def _overrides(session: Session, organization_id: str) -> dict[tuple[str, str], bool]:
+# --------------------------------------------------------------------------- which business role
+
+
+@dataclass(frozen=True)
+class Role:
+    key: str
+    base_role: str
+    defaults_from: str  # a key of PROFILES
+
+
+def role_of(session: Session, organization_id: str, key: str) -> Role | None:
+    if key in PROFILES:
+        return Role(key, PROFILES[key].base_role, key)
+    row = session.execute(select(AccessRole).where(
+        AccessRole.organization_id == organization_id, AccessRole.key == key)).scalar_one_or_none()
+    return Role(row.key, row.base_role, row.defaults_from) if row else None
+
+
+def role_name(session: Session, organization_id: str, key: str) -> str:
+    row = session.execute(select(AccessRole.name).where(
+        AccessRole.organization_id == organization_id, AccessRole.key == key)).scalar_one_or_none()
+    return row or (PROFILES[key].name if key in PROFILES else key)
+
+
+def leads_team(session: Session, employee_id: str | None) -> bool:
+    return employee_id is not None and session.execute(select(StaffTeam.id).where(
+        StaffTeam.lead_employee_id == employee_id, StaffTeam.is_active.is_(True)).limit(1)).first() is not None
+
+
+def find_profile(session: Session, organization_id: str, *, role: str, access_role: str | None,
+                 branch_ids: frozenset[str] | None, employee_id: str | None) -> str:
+    """The business role of an account: the one the owner chose, or else found from its branch and team."""
+    if access_role:
+        chosen = role_of(session, organization_id, access_role)
+        if chosen is not None and chosen.base_role == role:
+            return chosen.key
+    if role == "manager" and branch_ids is not None and len(branch_ids) == 1:
+        models = set((session.execute(select(Branch.business_models).where(
+            Branch.id.in_(branch_ids))).scalar() or "").split(","))
+        return "manager_spa" if models & SPA_MODELS else "manager_dental"
+    if role == "technician" and leads_team(session, employee_id):
+        return "team_lead"
+    return role
+
+
+# --------------------------------------------------------------------------- what the role and the account add up to
+
+
+@dataclass(frozen=True)
+class ScopeChoice:
+    scope: str
+    branch_ids: frozenset[str] | None = None
+
+
+@dataclass
+class Access:
+    role: Role
+    inherited: set[str]  # what the role gives
+    exceptions: dict[str, bool]
+    allowed: set[str]
+    role_scopes: dict[tuple[str, str], ScopeChoice] = field(default_factory=dict)
+    user_scopes: dict[tuple[str, str], ScopeChoice] = field(default_factory=dict)
+
+    def scope(self, resource: str, action: str = "") -> ScopeChoice:
+        found = self.user_scopes.get((resource, action)) or self.role_scopes.get((resource, action))
+        return found or ScopeChoice(default_scope(resource, action, self.role.defaults_from))
+
+
+def default_scope(resource: str, action: str, defaults_from: str) -> str:
+    spec = RESOURCES[resource]
+    if defaults_from == "owner":
+        return "all"
+    return (spec.action_defaults[action] if action else spec.defaults)[defaults_from]
+
+
+def role_overrides(session: Session, organization_id: str) -> dict[tuple[str, str], bool]:
     rows = session.execute(select(RolePermission).where(RolePermission.organization_id == organization_id)).scalars()
-    return {(r.role, r.permission): r.allowed for r in rows}
+    return {(r.role, r.permission): r.allowed for r in rows if r.permission in PERMISSIONS}
 
 
-def allowed_for(session: Session, organization_id: str, role: str) -> set[str]:
-    if role == "owner":
+def role_allows(role: Role, key: str, overrides: dict[tuple[str, str], bool]) -> bool:
+    return not never(role.base_role, key) and overrides.get((role.key, key), role.defaults_from in PERMISSIONS[key].default)
+
+
+def allowed_for(session: Session, organization_id: str, role_key: str) -> set[str]:
+    """What a role gives, without exceptions for one account."""
+    if role_key == "owner":
         return set(PERMISSIONS) - NOT_IMPLICIT_FOR_OWNER
-    overrides = _overrides(session, organization_id)
-    result = set()
-    for key, (_, _, defaults) in PERMISSIONS.items():
-        if never(role, key):
-            continue
-        if overrides.get((role, key), role in defaults):
-            result.add(key)
-    return result
+    role = role_of(session, organization_id, role_key)
+    overrides = role_overrides(session, organization_id)
+    return {key for key in PERMISSIONS if role is not None and role_allows(role, key, overrides)}
 
 
-def roles_with(session: Session, organization_id: str, permission: str, *, among: tuple[str, ...]) -> tuple[str, ...]:
-    return tuple(r for r in among if permission in allowed_for(session, organization_id, r))
+def scope_choices(session: Session, organization_id: str, subject_type: str, subject_id: str) -> dict[tuple[str, str], ScopeChoice]:
+    rows = session.execute(select(DataScope).where(
+        DataScope.organization_id == organization_id, DataScope.subject_type == subject_type,
+        DataScope.subject_id == subject_id)).scalars()
+    return {(r.resource, r.action): ScopeChoice(r.scope, frozenset(b for b in (r.branch_ids or "").split(",") if b)
+                                                if r.scope == "selected" else None)
+            for r in rows if r.resource in RESOURCES and r.scope in RESOURCES[r.resource].kinds}
+
+
+def access_of(session: Session, organization_id: str, user_id: str, profile: str, base_role: str) -> Access:
+    cache = session.info.setdefault("permissions_cache", {})
+    key = (organization_id, user_id, profile, base_role)
+    if key in cache:
+        return cache[key]
+    role = role_of(session, organization_id, profile) or Role(base_role, base_role, base_role)
+    inherited = allowed_for(session, organization_id, role.key)
+    exceptions = dict(session.execute(select(UserPermission.permission, UserPermission.allowed).where(
+        UserPermission.organization_id == organization_id, UserPermission.user_id == user_id)).all())
+    exceptions = {k: v for k, v in exceptions.items() if k in PERMISSIONS}
+    allowed = {k for k in PERMISSIONS if exceptions.get(k, k in inherited) and not never(role.base_role, k)}
+    cache[key] = Access(role, inherited, exceptions, allowed,
+                        scope_choices(session, organization_id, "role", role.key),
+                        scope_choices(session, organization_id, "user", user_id))
+    return cache[key]
+
+
+def _internal(ctx: TenantContext) -> bool:
+    return ctx.user_id in (None, "system")  # AI receptionist, background jobs
+
+
+def profile_of(session: Session, ctx: TenantContext) -> str:
+    return ctx.profile or find_profile(session, ctx.organization_id, role=ctx.role, access_role=ctx.access_role,
+                                       branch_ids=ctx.branch_ids, employee_id=ctx.employee_id)
+
+
+def access(session: Session, ctx: TenantContext) -> Access:
+    return access_of(session, ctx.organization_id, ctx.user_id, profile_of(session, ctx), ctx.role)
+
+
+def _scope_action(resource: str, action: str) -> str:
+    """The key under which a row's action is scoped: "" for viewing or where one scope covers everything."""
+    if action == "view":
+        return ""
+    actions = RESOURCES[resource].actions
+    wanted = _SCOPE_ACTION.get(action, "edit")
+    return wanted if wanted in actions else "edit" if "edit" in actions else ""
 
 
 def has(session: Session, ctx: TenantContext, permission: str) -> bool:
-    if permission not in PERMISSIONS:
-        raise KeyError(permission)
+    found = PERMISSIONS[permission]  # KeyError on a typo
     if ctx.role == "owner" and permission in NOT_IMPLICIT_FOR_OWNER:
         return _owner_is_doctor(session, ctx)
-    if ctx.role == "owner" or ctx.user_id in (None, "system"):
-        return True  # owner, and internal contexts (AI assistant, background jobs)
-    cache = session.info.setdefault("permissions_cache", {})
-    key = (ctx.organization_id, ctx.role)
-    if key not in cache:
-        cache[key] = allowed_for(session, ctx.organization_id, ctx.role)
-    return permission in cache[key]
+    if ctx.role == "owner" or _internal(ctx):
+        return True
+    mine = access(session, ctx)
+    if permission not in mine.allowed:
+        return False
+    resource = ROWS[found.row].scope
+    return resource is None or "none" not in (
+        mine.scope(resource).scope, mine.scope(resource, _scope_action(resource, found.action)).scope)
+
+
+def has_any(session: Session, ctx: TenantContext, *keys: str) -> bool:
+    return any(has(session, ctx, key) for key in keys)
 
 
 def _owner_is_doctor(session: Session, ctx: TenantContext) -> bool:
     if not ctx.employee_id:
         return False
-    from spa.models import Employee  # noqa: PLC0415
-
     employee = session.get(Employee, ctx.employee_id)
     return employee is not None and employee.department == "doctor"
 
 
-def require(session: Session, ctx: TenantContext, permission: str) -> None:
-    if not has(session, ctx, permission):
-        raise Forbidden("Your role does not have this permission", code="permission_denied",
-                        details={"permission": permission})
+def refuse(permission: str) -> Forbidden:
+    return Forbidden("Your role does not have this permission", code="permission_denied",
+                     details={"permission": permission, "label": PERMISSIONS[permission].label})
 
 
+def require(session: Session, ctx: TenantContext, *keys: str) -> TenantContext:
+    """Refuse unless the account has one of these permissions. Returns the context limited to the branches that
+    function covers for the account: go on with it."""
+    for key in keys:
+        if has(session, ctx, key):
+            resource = ROWS[PERMISSIONS[key].row].scope
+            if resource is None or ctx.role == "owner" or _internal(ctx):
+                return ctx
+            return ctx.within(people(session, ctx, resource, PERMISSIONS[key].action).branch_ids)
+    raise refuse(keys[0])
+
+
+# --------------------------------------------------------------------------- whose records
+
+
+@dataclass(frozen=True)
+class People:
+    """The branches and the staff a data scope covers; None means no limit of that kind."""
+
+    kind: str
+    branch_ids: frozenset[str] | None = None
+    employee_ids: frozenset[str] | None = None
+
+    def covers(self, employee_id: str | None, branch_id: str | None) -> bool:
+        return (self.branch_ids is None or branch_id in self.branch_ids) and \
+            (self.employee_ids is None or employee_id in self.employee_ids)
+
+    def where(self, employee_column, branch_column=None):
+        condition = true() if self.employee_ids is None else employee_column.in_(sorted(self.employee_ids)) \
+            if self.employee_ids else false()
+        if branch_column is not None and self.branch_ids is not None:
+            condition = condition & branch_column.in_(sorted(self.branch_ids))
+        return condition
+
+    @property
+    def everyone(self) -> bool:
+        return self.employee_ids is None
+
+
+def users_of(session: Session, ctx: TenantContext, reach: People) -> set[str]:
+    """The accounts behind the staff a scope covers, the asker always included."""
+    if not reach.employee_ids:
+        return {ctx.user_id}
+    return {ctx.user_id, *session.execute(select(Employee.user_id).where(
+        Employee.id.in_(reach.employee_ids), Employee.user_id.is_not(None))).scalars()}
+
+
+def team_ids(session: Session, employee_id: str | None) -> frozenset[str]:
+    """Whoever is in the teams this person leads (or, for someone who leads none, in their own teams)."""
+    if employee_id is None:
+        return frozenset()
+    teams = session.execute(select(StaffTeam.id).where(
+        StaffTeam.lead_employee_id == employee_id, StaffTeam.is_active.is_(True))).scalars().all()
+    if not teams:
+        teams = session.execute(select(StaffTeamMember.team_id).join(StaffTeam, StaffTeam.id == StaffTeamMember.team_id).where(
+            StaffTeamMember.employee_id == employee_id, StaffTeam.is_active.is_(True))).scalars().all()
+    members = session.execute(select(StaffTeamMember.employee_id).where(StaffTeamMember.team_id.in_(teams))).scalars()
+    return frozenset({employee_id, *members})
+
+
+def _place(session: Session, ctx: TenantContext, choice: ScopeChoice) -> frozenset[str] | None:
+    """Branches a scope about places covers, inside the account's own."""
+    if choice.scope == "selected":
+        chosen = choice.branch_ids or frozenset()
+        return chosen if ctx.branch_ids is None else chosen & ctx.branch_ids
+    if choice.scope in ("company", "brand", "branch") and ctx.branch_ids is None and ctx.employee_id:
+        # An account open to every branch, with a function kept to where its holder works.
+        home = session.get(Employee, ctx.employee_id).branch_id
+        if choice.scope == "branch":
+            return None  # the owner opened every branch to the account: those are its branches
+        column = Branch.company_id if choice.scope == "company" else Company.brand
+        value = session.execute(select(column).select_from(Branch).outerjoin(
+            Company, Company.id == Branch.company_id).where(Branch.id == home)).scalar()
+        if value is None:
+            return frozenset({home})
+        return frozenset(session.execute(select(Branch.id).outerjoin(Company, Company.id == Branch.company_id).where(
+            Branch.organization_id == ctx.organization_id, column == value)).scalars())
+    return ctx.branch_ids
+
+
+def _resolve(session: Session, ctx: TenantContext, choice: ScopeChoice) -> People:
+    kind, me = choice.scope, ctx.employee_id
+    if kind in catalog.BRANCH_KINDS:
+        return People(kind, _place(session, ctx, choice))
+    if kind == "financial":
+        return People(kind, ctx.branch_ids)
+    if kind == "none":
+        return People(kind, frozenset(), frozenset())
+    if kind == "team":
+        return People(kind, ctx.branch_ids, team_ids(session, me))
+    if kind == "department" and me:
+        employee = session.get(Employee, me)
+        query = select(Employee.id).where(Employee.organization_id == ctx.organization_id,
+                                          Employee.department == employee.department, ctx.only(Employee.branch_id))
+        return People(kind, ctx.branch_ids, frozenset(session.execute(query).scalars()))
+    return People(kind, ctx.branch_ids, frozenset({me} if me else ()))
+
+
+def people(session: Session, ctx: TenantContext, resource: str, action: str = "view") -> People:
+    """Whose records of this resource the account reaches when doing ``action`` (never more than it may see)."""
+    if ctx.role == "owner" or _internal(ctx):
+        return People("all", ctx.branch_ids)
+    mine = access(session, ctx)
+    seen = _resolve(session, ctx, mine.scope(resource))
+    wanted = _scope_action(resource, action)
+    if not wanted:
+        return seen
+    found = _resolve(session, ctx, mine.scope(resource, wanted))
+
+    def both(a, b):
+        return b if a is None else a if b is None else a & b
+
+    return People(found.kind if found.employee_ids is not None or seen.employee_ids is None else seen.kind,
+                  both(seen.branch_ids, found.branch_ids), both(seen.employee_ids, found.employee_ids))
+
+
+# --------------------------------------------------------------------------- which accounts
+
+
+def context_of(session: Session, membership: Membership) -> TenantContext:
+    """The context another account of the spa would act in (who to notify, what the owner's page shows)."""
+    employee_id = session.execute(select(Employee.id).where(
+        Employee.organization_id == membership.organization_id, Employee.user_id == membership.user_id)).scalar_one_or_none()
+    branch_ids = branches_of(session, membership)
+    return TenantContext(
+        user_id=membership.user_id, organization_id=membership.organization_id, role=membership.role,
+        branch_ids=branch_ids, employee_id=employee_id, access_role=membership.access_role,
+        profile=find_profile(session, membership.organization_id, role=membership.role, access_role=membership.access_role,
+                             branch_ids=branch_ids, employee_id=employee_id))
+
+
+def users_with(session: Session, organization_id: str, permission: str, branch_id: str | None = None) -> set[str]:
+    """Active accounts that have a permission (in this branch): whom to tell that something waits for them."""
+    query = select(Membership).where(Membership.organization_id == organization_id, Membership.status == "active")
+    if branch_id:
+        query = query.where(works_in(branch_id))
+    return {m.user_id for m in session.execute(query).scalars() if has(session, context_of(session, m), permission)}
+
+
+def grant_legacy(session: Session, organization_id: str) -> None:
+    """Store LEGACY_GRANTS for one spa (what migrations 0031 and 0038 do for spas that already exist)."""
+    existing = role_overrides(session, organization_id)
+    for base, old in LEGACY_GRANTS:
+        for role in catalog.SPLIT_FROM.get(base, (base,)):
+            for key in catalog.SPLIT.get(old, (old,)):
+                if (role, key) not in existing:
+                    session.add(RolePermission(organization_id=organization_id, role=role, permission=key, allowed=True))
+    session.commit()
+    clear_cache(session)
+
+
+# The owner's page (kept here so callers have one place to look).
 def matrix(session: Session, ctx: TenantContext) -> dict:
-    """Every permission and which roles have it. Owners and managers may look; only the owner changes it."""
-    ctx.require("owner", "manager", "chief_accountant")
-    overrides = _overrides(session, ctx.organization_id)
-    items = []
-    for key, (label, group, defaults) in PERMISSIONS.items():
-        roles = {role: not never(role, key) and overrides.get((role, key), role in defaults) for role in EDITABLE_ROLES}
-        items.append({"key": key, "label": label, "group": group, "roles": roles,
-                      "defaults": {role: role in defaults for role in EDITABLE_ROLES},
-                      "locked": [role for role in EDITABLE_ROLES if never(role, key)]})
-    return {"roles": list(EDITABLE_ROLES), "permissions": items}
+    from spa.services import permission_admin  # noqa: PLC0415
+
+    return permission_admin.matrix(session, ctx)
 
 
-def set_matrix(session: Session, ctx: TenantContext, changes: list[dict]) -> dict:
-    """Apply [{permission, role, allowed}]. A value equal to the default removes the override."""
-    ctx.require_settings_editor()
-    for change in changes:
-        key, role, allowed = change["permission"], change["role"], bool(change["allowed"])
-        if key not in PERMISSIONS:
-            raise InvalidRequest(f"Unknown permission {key}", code="unknown_permission")
-        if role not in EDITABLE_ROLES:
-            raise InvalidRequest("The owner's permissions cannot be changed", code="owner_permissions_fixed")
-        if allowed and never(role, key):
-            raise Forbidden("This role may never have this permission", code="permission_never_allowed",
-                            details={"permission": key, "role": role})
-        row = session.execute(select(RolePermission).where(
-            RolePermission.organization_id == ctx.organization_id, RolePermission.role == role,
-            RolePermission.permission == key,
-        )).scalar_one_or_none()
-        default = role in PERMISSIONS[key][2]
-        if allowed == default:
-            if row is not None:
-                session.delete(row)
-        elif row is None:
-            session.add(RolePermission(organization_id=ctx.organization_id, role=role, permission=key, allowed=allowed))
-        else:
-            row.allowed = allowed
-    session.commit()
-    session.info.pop("permissions_cache", None)
-    return matrix(session, ctx)
+def set_matrix(session: Session, ctx: TenantContext, changes: list[dict], **kwargs) -> dict:
+    from spa.services import permission_admin  # noqa: PLC0415
+
+    return permission_admin.save(session, ctx, changes=changes, **kwargs)
 
 
-def reset(session: Session, ctx: TenantContext) -> dict:
-    ctx.require_settings_editor()
-    rows = session.execute(select(RolePermission).where(RolePermission.organization_id == ctx.organization_id)).scalars()
-    for row in rows:
-        session.delete(row)  # one by one so each removal is in the change log
-    session.commit()
-    session.info.pop("permissions_cache", None)
-    return matrix(session, ctx)
+def reset(session: Session, ctx: TenantContext, role: str | None = None) -> dict:
+    from spa.services import permission_admin  # noqa: PLC0415
 
+    return permission_admin.reset(session, ctx, role)

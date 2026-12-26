@@ -10,10 +10,9 @@
 
 from __future__ import annotations
 
-import dataclasses
 from datetime import date, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
@@ -21,12 +20,10 @@ from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Booking, Branch, CategoryLead, Employee, Membership, Service, User
 from spa.models.booking import ACTIVE_STATUSES
 from spa.models.catalog import SERVICE_CATEGORIES
-from spa.services import bookings, notifications
+from spa.services import bookings, notifications, permissions
 from spa.services import customers as customer_records
-from spa.tenancy import EVERYONE, TenantContext, load_branch
+from spa.tenancy import TenantContext, load_branch
 
-# Who sees and works every category's queue without being a lead.
-ALL_CATEGORIES_ROLES = ("owner", "manager", "receptionist")
 # "Not accepted yet" lists bookings starting within this many hours.
 UNACCEPTED_WINDOW_HOURS = 24
 
@@ -35,7 +32,7 @@ UNACCEPTED_WINDOW_HOURS = 24
 
 
 def list_leads(session: Session, ctx: TenantContext) -> dict:
-    ctx.require("owner", "manager")
+    ctx = permissions.require(session, ctx, "category_leads.view")
     rows = session.execute(
         select(CategoryLead, User.full_name).join(User, User.id == CategoryLead.user_id)
         .where(CategoryLead.organization_id == ctx.organization_id).order_by(User.full_name)
@@ -48,7 +45,7 @@ def list_leads(session: Session, ctx: TenantContext) -> dict:
 
 def set_leads(session: Session, ctx: TenantContext, category: str, user_ids: list[str]) -> dict:
     """Replace the leads of one category (every branch)."""
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "category_leads.assign")
     if category not in SERVICE_CATEGORIES:
         raise InvalidRequest(f"category must be one of {SERVICE_CATEGORIES}")
     wanted = set(user_ids)
@@ -69,14 +66,22 @@ def set_leads(session: Session, ctx: TenantContext, category: str, user_ids: lis
 
 
 def my_categories(session: Session, ctx: TenantContext) -> set[str] | None:
-    """Categories this user may assign; None = all of them."""
-    if ctx.role in ALL_CATEGORIES_ROLES:
+    """Categories this user may assign; None = all of them (the front desk, managers, a team leader without a
+    category of their own: their team is the limit then)."""
+    reach = permissions.people(session, ctx, "bookings")
+    if reach.everyone and permissions.has(session, ctx, "bookings.assign"):
         return None
     query = select(CategoryLead.category).where(
         CategoryLead.organization_id == ctx.organization_id, CategoryLead.user_id == ctx.user_id)
-    if ctx.branch_id:
-        query = query.where(or_(CategoryLead.branch_id.is_(None), CategoryLead.branch_id == ctx.branch_id))
-    return set(session.execute(query).scalars())
+    query = query.where(ctx.only_or_shared(CategoryLead.branch_id))
+    found = set(session.execute(query).scalars())
+    return None if not found and reach.kind == "team" and permissions.leads_team(session, ctx.employee_id) else found
+
+
+def _team(session: Session, ctx: TenantContext) -> frozenset[str] | None:
+    """A team leader gives work to their own team only; None: whoever is qualified."""
+    reach = permissions.people(session, ctx, "bookings")
+    return reach.employee_ids if reach.kind in ("team", "department") else None
 
 
 def _check_lead(session: Session, ctx: TenantContext, booking: Booking) -> Service:
@@ -85,6 +90,9 @@ def _check_lead(session: Session, ctx: TenantContext, booking: Booking) -> Servi
     if allowed is not None and service.category not in allowed:
         raise Forbidden("You do not lead this category", code="not_category_lead")
     ctx.check_branch(booking.branch_id)
+    team = _team(session, ctx)
+    if team is not None and booking.employee_id not in team:
+        raise Forbidden("This booking belongs to another team", code="not_your_team")
     return service
 
 
@@ -93,7 +101,7 @@ def _check_lead(session: Session, ctx: TenantContext, booking: Booking) -> Servi
 
 def queue(session: Session, ctx: TenantContext, *, branch_id: str, day: date | None = None) -> dict:
     """What needs a decision, and every booking still to come on ``day`` (today if not given) with who does it."""
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "bookings.assign")
     branch = load_branch(session, ctx, branch_id)
     allowed = my_categories(session, ctx)
     if allowed is not None and not allowed:
@@ -104,6 +112,9 @@ def queue(session: Session, ctx: TenantContext, *, branch_id: str, day: date | N
                     Booking.status.in_(("held", "confirmed")), Booking.start_at > now))
     if allowed is not None:
         query = query.where(Service.category.in_(allowed))
+    team = _team(session, ctx)
+    if team is not None:
+        query = query.where(Booking.employee_id.in_(team))
     to_assign = session.execute(query.where(Booking.needs_assignment.is_(True))
                                 .order_by(Booking.start_at)).all()
     unaccepted = session.execute(query.where(
@@ -137,12 +148,13 @@ def queue(session: Session, ctx: TenantContext, *, branch_id: str, day: date | N
 
 def candidates(session: Session, ctx: TenantContext, booking_id: str) -> list[dict]:
     """Staff qualified for the service and free at the booking's time (the current one first)."""
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "bookings.assign")
     booking = session.get(Booking, booking_id)
     if booking is None or booking.organization_id != ctx.organization_id:
         raise NotFound("Booking not found")
     service = _check_lead(session, ctx, booking)
-    free = bookings.free_performers(session, booking, service)
+    team = _team(session, ctx)
+    free = [e for e in bookings.free_performers(session, booking, service) if team is None or e.id in team]
     branch = session.get(Branch, booking.branch_id)
     local_day = booking.start_at.astimezone(timeutil.zone(branch.timezone)).date()
     start, end = timeutil.day_bounds(local_day, branch.timezone)
@@ -160,7 +172,7 @@ def candidates(session: Session, ctx: TenantContext, booking_id: str) -> list[di
 
 def assign(session: Session, ctx: TenantContext, booking_id: str, *, employee_id: str, expected_version: int) -> Booking:
     """Keep the person the system picked (same ``employee_id``) or give the booking to someone else."""
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "bookings.assign")
     booking = session.get(Booking, booking_id)
     if booking is None or booking.organization_id != ctx.organization_id:
         raise NotFound("Booking not found")
@@ -180,9 +192,10 @@ def assign(session: Session, ctx: TenantContext, booking_id: str, *, employee_id
                              "Đã chốt bạn làm: ", skip=ctx.user_id)
         session.commit()
         return booking
-    # A lead may be a technician or doctor: they act as the front desk for this one change.
-    acting = dataclasses.replace(ctx, role="receptionist") if ctx.role not in bookings.FRONT_DESK else ctx
-    booking = bookings.reschedule(session, acting, booking.id, expected_version=expected_version,
+    team = _team(session, ctx)
+    if team is not None and employee_id not in team:
+        raise Forbidden("You give work to your own team only", code="not_your_team")
+    booking = bookings.reschedule(session, ctx, booking.id, expected_version=expected_version,
                                   start_at=booking.start_at, employee_id=employee_id, why="assigned")
     booking.needs_assignment = False
     session.commit()
@@ -194,7 +207,7 @@ def assign(session: Session, ctx: TenantContext, booking_id: str, *, employee_id
 
 def accept(session: Session, ctx: TenantContext, booking_id: str) -> Booking:
     """The performer confirms they have seen their booking ("Đã nhận việc")."""
-    ctx.require(*EVERYONE)
+    ctx = permissions.require(session, ctx, "bookings.view")
     booking = session.get(Booking, booking_id)
     if booking is None or booking.organization_id != ctx.organization_id:
         raise NotFound("Booking not found")

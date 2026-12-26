@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { DEPARTMENTS } from '../../lib/labels.js'
+import { can, DEPARTMENTS } from '../../lib/labels.js'
 import { addDays, fmtTime, hhmm, minutesInDay, todayIn, zonedIso, zonedParts } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, useAction, useLoad } from './common.jsx'
 
 const SHORT_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 const PRESETS = [
@@ -34,7 +34,7 @@ const fmtDate = (day) => day.slice(8, 10) + '/' + day.slice(5, 7)
 
 export default function ShiftsSection({ me, branch }) {
   // Shifts are the one settings screen managers change too (their branch's staff).
-  const canEdit = canEditSettings(me) || me.role === 'manager'
+  const canEdit = can(me, 'shifts.add')
   const tz = branch.timezone
   const [week, setWeek] = useState(() => mondayOf(todayIn(tz)))
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week])
@@ -133,7 +133,7 @@ export default function ShiftsSection({ me, branch }) {
                       {cell(e.id, d).map((s) => (
                         <div key={s.id} className={`flex items-center justify-between rounded-md px-1.5 py-1 text-xs ${Date.parse(s.end_at) <= Date.now() ? 'bg-slate-100 text-slate-500' : 'bg-indigo-100 text-indigo-900'}`} title={s.note || undefined}>
                           <span>{fmtTime(s.start_at, tz)}–{fmtTime(s.end_at, tz)}</span>
-                          {canEdit && Date.parse(s.end_at) > Date.now() && <button
+                          {can(me, 'shifts.cancel') && Date.parse(s.end_at) > Date.now() && <button
                             type="button"
                             className="text-indigo-400 hover:text-rose-600"
                             aria-label={`Hủy ca ${e.full_name} ${fmtDate(d)} ${fmtTime(s.start_at, tz)}`}

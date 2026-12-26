@@ -1,10 +1,11 @@
+import { can } from '../../lib/labels.js'
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
 import { fmtDateTime, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
-import { MANAGER_ROLES, MoneyInput } from './common.jsx'
+import { MoneyInput } from './common.jsx'
 
 // What staff may give without asking (spa/services/finance.py FREE_DISCOUNT_PCT).
 const FREE_PCT = 10
@@ -22,7 +23,7 @@ export function DiscountDialog({ me, item, onClose, onSaved }) {
   const [reason, setReason] = useState('')
   const { busy, error, run } = useAction()
   const large = amount * 100 > gross * FREE_PCT
-  const manager = MANAGER_ROLES.includes(me.role)
+  const manager = can(me, 'discounts.approve')
   const save = () => run(async () => onSaved(large
     ? await api(`/finance/plan-items/${item.id}/discount-request`, { method: 'POST', body: { discount_vnd: amount, reason: reason.trim() } })
     : await api(`/finance/plan-items/${item.id}`, { method: 'PATCH', body: { discount_vnd: amount } })))
@@ -63,7 +64,7 @@ export function DiscountRequests({ me, branch }) {
   const [rows, error, reload] = useLoad(() => api('/finance/discount-requests', { params: { branch_id: branch.id } }), [branch.id])
   const [rejecting, setRejecting] = useState(null)
   const { busy, error: actionError, setError, run } = useAction()
-  const manager = MANAGER_ROLES.includes(me.role)
+  const manager = can(me, 'discounts.approve')
   const decide = (id, what, note) => run(async () => { await api(`/finance/discount-requests/${id}/${what}`, { method: 'POST', body: { note } }); setRejecting(null); await reload() })
   return (
     <div className="space-y-3">

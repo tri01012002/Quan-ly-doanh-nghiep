@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
@@ -6,8 +7,8 @@ import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../comp
 import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, METHODS, MoneyInput, Tile } from '../cashier/common.jsx'
 import {
-  EXPENSE_CATEGORIES, LAB_STATUS, MATERIAL_CATEGORIES, monthStart, MOVEMENT_KINDS, qty, SPENDER_ROLES, STOCK_ADMIN_ROLES,
-  STOCK_ROLES, SUPPLIER_KINDS,
+  EXPENSE_CATEGORIES, LAB_STATUS, MATERIAL_CATEGORIES, monthStart, MOVEMENT_KINDS, qty,
+  SUPPLIER_KINDS,
 } from './common.js'
 import { ExpenseDialog } from './ExpenseDialog.jsx'
 import {
@@ -19,12 +20,13 @@ const ALL_VIEWS = [
   ['stock', 'Tồn kho'], ['receipts', 'Nhập hàng'], ['norms', 'Định mức'], ['labs', 'Labo'],
   ['expenses', 'Sổ chi'], ['suppliers', 'Nhà cung cấp'],
 ]
+const NEEDS = { stock: 'stock.view', receipts: 'stock.receive', norms: 'stock.view', labs: 'labo.view', expenses: 'expenses.view', suppliers: 'suppliers.view' }
 const go = (view) => { window.location.hash = `#/stock?view=${view}` }
 const small = '!px-2 !py-0.5 text-xs'
 
 export default function StockPage({ me, branch, view: routeView }) {
-  const staff = STOCK_ROLES.includes(me.role)
-  const views = ALL_VIEWS.filter(([k]) => staff || ['stock', 'norms', 'labs'].includes(k))
+  const staff = can(me, 'expenses.view')
+  const views = ALL_VIEWS.filter(([k]) => can(me, NEEDS[k]))
   const view = views.some(([k]) => k === routeView) ? routeView : views[0][0]
   return (
     <div className="h-full overflow-y-auto bg-slate-50">
@@ -66,12 +68,10 @@ function Warnings({ m }) {
 
 function Stock({ me, branch }) {
   const [data, error, reload] = useLoad(() => api('/stock', { params: { branch_id: branch.id } }), [branch.id], LIVE)
-  const [suppliers] = useLoad(() => (STOCK_ROLES.includes(me.role) ? api('/suppliers') : Promise.resolve([])), [me.role])
+  const [suppliers] = useLoad(() => (can(me, 'suppliers.view') ? api('/suppliers') : Promise.resolve([])), [])
   const [filter, setFilter] = useState('')
   const [open, setOpen] = useState(null)
   const [dialog, setDialog] = useState(null)
-  const admin = STOCK_ADMIN_ROLES.includes(me.role)
-  const staff = STOCK_ROLES.includes(me.role)
   const done = () => { setDialog(null); reload() }
   const tz = branch.timezone
   const rows = (data?.materials || []).filter((m) => {
@@ -98,8 +98,8 @@ function Stock({ me, branch }) {
           {filter === 'warn' ? 'Xem tất cả' : 'Chỉ cần xử lý'}
         </Button>
         <span className="mr-auto" />
-        {admin && <Button onClick={() => setDialog({ type: 'material' })}>+ Vật tư</Button>}
-        {staff && <Button variant="primary" onClick={() => setDialog({ type: 'receive' })}>+ Nhập hàng</Button>}
+        {can(me, 'materials.add') && <Button onClick={() => setDialog({ type: 'material' })}>+ Vật tư</Button>}
+        {can(me, 'stock.receive') && <Button variant="primary" onClick={() => setDialog({ type: 'receive' })}>+ Nhập hàng</Button>}
       </div>
       {data && (rows.length === 0 ? <Card className="p-4 text-sm text-slate-500">Chưa có vật tư nào.</Card> : (
         <Card className="overflow-x-auto">
@@ -108,13 +108,13 @@ function Stock({ me, branch }) {
             <tbody className="divide-y divide-slate-100">
               {rows.map((m) => (
                 <Row key={m.id} m={m} open={open === m.id} onToggle={() => setOpen(open === m.id ? null : m.id)}
-                     staff={staff} admin={admin} onDialog={(type, extra) => setDialog({ type, material: m, ...extra })} />
+                     me={me} onDialog={(type, extra) => setDialog({ type, material: m, ...extra })} />
               ))}
             </tbody>
           </table>
         </Card>
       ))}
-      {staff && <Movements branch={branch} tz={tz} />}
+      {can(me, 'stock.receive') && <Movements branch={branch} tz={tz} />}
       {dialog?.type === 'material' && <MaterialDialog material={dialog.material} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.type === 'receive' && data && suppliers && (
         <GoodsReceiptDialog branch={branch} materials={data.materials} suppliers={suppliers} onClose={() => setDialog(null)} onSaved={done} />
@@ -127,7 +127,7 @@ function Stock({ me, branch }) {
   )
 }
 
-function Row({ m, open, onToggle, staff, admin, onDialog }) {
+function Row({ m, open, onToggle, me, onDialog }) {
   return (
     <>
       <tr className={m.is_active ? '' : 'text-slate-400'}>
@@ -144,9 +144,9 @@ function Row({ m, open, onToggle, staff, admin, onDialog }) {
         <Td><Warnings m={m} /></Td>
         <Td className="whitespace-nowrap text-right">
           <span className="inline-flex gap-1">
-            {staff && <Button className={small} onClick={() => onDialog('use')}>Xuất dùng</Button>}
-            {admin && <Button className={small} onClick={() => onDialog('count')}>Kiểm kê</Button>}
-            {admin && <Button className={small} onClick={() => onDialog('material')}>Sửa</Button>}
+            {can(me, 'stock.use') && <Button className={small} onClick={() => onDialog('use')}>Xuất dùng</Button>}
+            {can(me, 'stock.count') && <Button className={small} onClick={() => onDialog('count')}>Kiểm kê</Button>}
+            {can(me, 'materials.edit') && <Button className={small} onClick={() => onDialog('material')}>Sửa</Button>}
           </span>
         </Td>
       </tr>
@@ -166,7 +166,7 @@ function Row({ m, open, onToggle, staff, admin, onDialog }) {
                       <Td className="text-right">
                         <span className="inline-flex gap-1">
                           <Button className={small} onClick={() => onDialog('trace', { lot: l })}>Truy xuất</Button>
-                          {admin && <Button variant="danger" className={small} onClick={() => onDialog('writeoff', { lot: l })}>Hủy hàng</Button>}
+                          {can(me, 'stock.write_off') && <Button variant="danger" className={small} onClick={() => onDialog('writeoff', { lot: l })}>Hủy hàng</Button>}
                         </span>
                       </Td>
                     </tr>
@@ -226,7 +226,7 @@ function Receipts({ me, branch }) {
   const [stock] = useLoad(() => api('/stock', { params: { branch_id: branch.id } }), [branch.id])
   const [suppliers] = useLoad(() => api('/suppliers'), [])
   const [dialog, setDialog] = useState(null)
-  const admin = STOCK_ADMIN_ROLES.includes(me.role)
+  const admin = can(me, 'stock.void')
   const done = () => { setDialog(null); reload() }
   const live = (data || []).filter((r) => !r.voided_at)
   return (
@@ -274,7 +274,7 @@ function Norms({ me, branch }) {
   const [data, error, reload] = useLoad(() => api('/service-materials'), [])
   const [materials] = useLoad(() => api('/stock', { params: { branch_id: branch.id } }), [branch.id])
   const [editing, setEditing] = useState(null)
-  const owner = me.role === 'owner'
+  const owner = can(me, 'services.materials')
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-600">
@@ -375,7 +375,7 @@ function Expenses({ me, branch }) {
   const [start, setStart] = useState(monthStart(today))
   const [end, setEnd] = useState(today)
   const [data, error, reload] = useLoad(() => api('/expenses', { params: { branch_id: branch.id, start, end } }), [branch.id, start, end], LIVE)
-  const spender = SPENDER_ROLES.includes(me.role)
+  const spender = can(me, 'expenses.recurring')
   const [fixed, fixedError, reloadFixed] = useLoad(() => api('/fixed-costs', { params: { branch_id: branch.id } }), [branch.id], LIVE)
   const [suppliers] = useLoad(() => api('/suppliers'), [])
   const [dialog, setDialog] = useState(null)
@@ -458,7 +458,7 @@ function Expenses({ me, branch }) {
                   <Td className="whitespace-nowrap">{e.recorded_by}</Td>
                   <Td className="text-right no-underline">
                     {e.voided_at ? <Badge className="bg-rose-50 text-rose-700" title={e.void_reason}>Đã hủy</Badge>
-                      : spender && !e.closed && <Button variant="danger" className={small} onClick={() => setDialog({ type: 'void', expense: e })}>Hủy</Button>}
+                      : can(me, 'expenses.void') && !e.closed && <Button variant="danger" className={small} onClick={() => setDialog({ type: 'void', expense: e })}>Hủy</Button>}
                   </Td>
                 </tr>
               ))}
@@ -518,7 +518,7 @@ function Suppliers({ me, branch }) {
   const [showAll, setShowAll] = useState(false)
   const [data, error, reload] = useLoad(() => api('/suppliers', { params: { include_inactive: showAll } }), [showAll])
   const [dialog, setDialog] = useState(null)
-  const editor = SPENDER_ROLES.includes(me.role)
+  const editor = can(me, 'suppliers.edit')
   const done = () => { setDialog(null); reload() }
   const owed = (data || []).reduce((s, x) => s + Math.max(x.owed_vnd || 0, 0), 0)
   return (
@@ -527,7 +527,7 @@ function Suppliers({ me, branch }) {
         <span className="text-sm text-slate-600">Đang nợ tổng cộng <b className="tabular-nums text-slate-900">{vnd(owed)}</b></span>
         <Button className="ml-2" onClick={() => setShowAll(!showAll)} aria-pressed={showAll}>{showAll ? 'Ẩn đã ngừng' : 'Hiện cả đã ngừng'}</Button>
         <span className="mr-auto" />
-        {editor && <Button variant="primary" onClick={() => setDialog({ type: 'edit' })}>+ Nhà cung cấp / labo</Button>}
+        {can(me, 'suppliers.add') && <Button variant="primary" onClick={() => setDialog({ type: 'edit' })}>+ Nhà cung cấp / labo</Button>}
       </div>
       <ErrorBanner error={error} />
       {data && (data.length === 0 ? <Card className="p-4 text-sm text-slate-500">Chưa có nhà cung cấp.</Card> : (
@@ -547,7 +547,7 @@ function Suppliers({ me, branch }) {
                     <span className="inline-flex gap-1">
                       <Button className={small} onClick={() => setDialog({ type: 'statement', supplier: s })}>Chi tiết</Button>
                       {editor && <Button className={small} onClick={() => setDialog({ type: 'edit', supplier: s })}>Sửa</Button>}
-                      {editor && s.owed_vnd > 0 && <Button className={small} onClick={() => setDialog({ type: 'pay', supplier: s })}>Trả tiền</Button>}
+                      {can(me, 'expenses.large') && s.owed_vnd > 0 && <Button className={small} onClick={() => setDialog({ type: 'pay', supplier: s })}>Trả tiền</Button>}
                     </span>
                   </Td>
                 </tr>
@@ -559,7 +559,7 @@ function Suppliers({ me, branch }) {
       {dialog?.type === 'edit' && <SupplierDialog supplier={dialog.supplier} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.type === 'statement' && (
         <StatementDialog supplier={dialog.supplier} tz={branch.timezone} onClose={() => setDialog(null)}
-                         onPay={editor ? () => setDialog({ type: 'pay', supplier: dialog.supplier }) : null} />
+                         onPay={can(me, 'expenses.large') ? () => setDialog({ type: 'pay', supplier: dialog.supplier }) : null} />
       )}
       {dialog?.type === 'pay' && (
         <ExpenseDialog me={me} branch={branch} suppliers={data} onClose={() => setDialog(null)} onSaved={done}

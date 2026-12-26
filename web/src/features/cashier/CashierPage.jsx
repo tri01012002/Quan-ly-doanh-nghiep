@@ -6,19 +6,18 @@ import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../comp
 import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { CustomerPicker } from '../calendar/NewBookingDialog.jsx'
 import {
-  canPlan, dmy, isCashier, ITEM_STATUS, MANAGER_ROLES, METHODS, MoneyInput, PLAN_STATUS, PLANNER_ROLES, recordsRevenue, Tile,
+  canPlan, dmy, isCashier, ITEM_STATUS, METHODS, MoneyInput, PLAN_STATUS, recordsRevenue, Tile,
 } from './common.jsx'
 import { RecordServiceDialog } from './RecordService.jsx'
 import { BookingStaff } from '../calendar/BookingStaff.jsx'
-import { INVOICE_ROLES } from '../invoices/common.js'
 import { BuyerDialog, PaymentDialog, ReceiptDialog, VoidDialog } from './PaymentDialogs.jsx'
 import { DiscountDialog, DiscountNote, DiscountRequests } from './Discounts.jsx'
 import { InstallmentsDialog, ItemDoneDialog, PlanDialog, SellPackageDialog } from './PlanDialogs.jsx'
 import { QUOTE_STATE, QuoteVersionDialog, Quotes, SendQuoteDialog } from './QuoteViews.jsx'
 import { Receivables } from './Receivables.jsx'
 import { RevenueReports } from './RevenueReports.jsx'
-import { PERIOD_ROLES, PeriodLock } from './PeriodLock.jsx'
-import { can } from '../../lib/labels.js'
+import { PeriodLock } from './PeriodLock.jsx'
+import { canAny, can } from '../../lib/labels.js'
 import { RefundRequestTable, Refunds, useRefundDecision } from './RefundViews.jsx'
 import { ExpenseDialog } from '../stock/ExpenseDialog.jsx'
 import { LabOrderDialog } from '../stock/StockDialogs.jsx'
@@ -28,12 +27,12 @@ import { LAB_STATUS, qty } from '../stock/common.js'
 // Each view and who opens it (Excel nghiệp vụ kế toán, Phân quyền): thu tiền "payments.collect", báo cáo
 // "reports.accounting", hoàn tiền "refunds.request" / "refunds.approve", khóa sổ "books.lock".
 const reports = (me) => can(me, 'reports.accounting')
-const refunds = (me) => can(me, 'refunds.request') || can(me, 'refunds.approve') // Thu ngân: Hoàn tiền "Không"
+const refunds = (me) => canAny(me, 'refunds.request', 'refunds.approve') // Thu ngân: Hoàn tiền "Không"
 const VIEWS = [
-  ['today', 'Hôm nay', isCashier], ['drawer', 'Chốt két', isCashier], ['debts', 'Công nợ', (me) => isCashier(me) || reports(me)],
-  ['quotes', 'Báo giá', isCashier], ['discounts', 'Giảm giá', (me) => MANAGER_ROLES.includes(me.role) || reports(me)], ['refunds', 'Hoàn tiền', refunds],
+  ['today', 'Hôm nay', (me) => can(me, 'payments.view')], ['drawer', 'Chốt két', (me) => canAny(me, 'payments.view', 'payments.close_drawer')], ['debts', 'Công nợ', (me) => canAny(me, 'debts.view', 'payments.collect')],
+  ['quotes', 'Báo giá', (me) => can(me, 'customer_services.view')], ['discounts', 'Giảm giá', (me) => canAny(me, 'discounts.approve', 'reports.accounting')], ['refunds', 'Hoàn tiền', refunds],
   ['receivables', 'Phải thu', reports], ['revenue', 'Báo cáo doanh thu', reports], ['customer', 'Khách & kế hoạch'],
-  ['period', 'Khóa sổ', (me) => PERIOD_ROLES.includes(me.role) || can(me, 'books.lock')],
+  ['period', 'Khóa sổ', (me) => canAny(me, 'books.view', 'books.lock')],
 ]
 const go = (view, customerId) => {
   window.location.hash = customerId ? `#/cashier/${customerId}` : `#/cashier?view=${view}`
@@ -75,7 +74,7 @@ export default function CashierPage({ me, branch, branches = [], customerId, vie
         {view === 'refunds' && <Refunds key={tick} me={me} branch={branch} onReceipt={setReceipt} />}
         {view === 'receivables' && can(me, 'reports.accounting') && <Receivables key={tick} me={me} branch={branch} branches={branches} />}
         {view === 'revenue' && can(me, 'reports.accounting') && <RevenueReports branch={branch} />}
-        {view === 'period' && (PERIOD_ROLES.includes(me.role) || can(me, 'books.lock')) && <PeriodLock me={me} />}
+        {view === 'period' && (canAny(me, 'books.view', 'books.lock')) && <PeriodLock me={me} />}
         {view === 'customer' && <CustomerView key={`${customerId}-${tick}`} me={me} branch={branch} customerId={customerId}
                                               onReceipt={setReceipt} />}
       </div>
@@ -97,7 +96,7 @@ function Today({ me, branch, onReceipt }) {
   const { error: actError, run } = useAction()
   const confirm = (p) => run(async () => { await api(`/finance/payments/${p.id}/confirm`, { method: 'POST' }); reload() })
   const open = (p) => run(async () => onReceipt(await api(`/finance/payments/${p.id}/receipt`)))
-  const manager = MANAGER_ROLES.includes(me.role)
+  const manager = can(me, 'payments.void')
 
   return (
     <div className="space-y-4">
@@ -251,7 +250,7 @@ function Drawer({ me, branch, onReceipt }) {
                 {data.unconfirmed_count > 0 && <span className="text-amber-700">{data.unconfirmed_count} khoản chưa đối soát</span>}
               </div>
             </Card>
-            <PaymentTable payments={[...data.payments].reverse()} tz={tz} manager={MANAGER_ROLES.includes(me.role)}
+            <PaymentTable payments={[...data.payments].reverse()} tz={tz} manager={can(me, 'payments.void')}
                           onOpen={open} onConfirm={confirm} onVoid={setVoiding} empty="Chưa có phiếu nào từ lần chốt trước." />
           </div>
           <Card className="h-fit space-y-3 p-4">
@@ -434,9 +433,9 @@ function Account({ me, branch, customerId, onReceipt }) {
   const tz = branch.timezone
   const cashier = isCashier(me)
   const planner = canPlan(me) // writes quotes and plans
-  const doer = PLANNER_ROLES.includes(me.role) // marks a line done
+  const doer = can(me, 'sessions.complete') // marks a line done
   const recorder = recordsRevenue(me) // records a service done, and who took part
-  const manager = MANAGER_ROLES.includes(me.role)
+  const manager = can(me, 'payments.void')
   const close = () => setDialog(null)
   const saved = () => { setDialog(null); reload() }
   const act = (path, body) => run(async () => { await api(path, { method: 'POST', body }); reload() })
@@ -465,9 +464,9 @@ function Account({ me, branch, customerId, onReceipt }) {
           {cashier && <Button variant="primary" onClick={() => setDialog({ type: 'pay' })}>Thu tiền</Button>}
           {can(me, 'refunds.request') && data.paid_vnd > 0 && <Button variant="danger" onClick={() => setDialog({ type: 'refund' })}>Đề nghị hoàn tiền</Button>}
           {recorder && <Button onClick={() => setDialog({ type: 'record' })}>+ Ghi nhận dịch vụ</Button>}
-          {['owner', 'manager', 'receptionist'].includes(me.role) && <Button onClick={() => setDialog({ type: 'package' })}>+ Bán gói</Button>}
+          {can(me, 'packages.sell') && <Button onClick={() => setDialog({ type: 'package' })}>+ Bán gói</Button>}
           {planner && <Button onClick={() => setDialog({ type: 'plan' })}>{doer ? '+ Kế hoạch điều trị' : '+ Báo giá / giao dịch'}</Button>}
-          {cashier && INVOICE_ROLES.includes(me.role) && <Button onClick={() => setDialog({ type: 'invoice' })}>Xuất hóa đơn</Button>}
+          {cashier && can(me, 'invoices.create') && <Button onClick={() => setDialog({ type: 'invoice' })}>Xuất hóa đơn</Button>}
           {cashier && <Button onClick={() => setDialog({ type: 'buyer' })}>Thông tin hóa đơn</Button>}
         </div>
       </Card>
@@ -482,7 +481,7 @@ function Account({ me, branch, customerId, onReceipt }) {
       {decision.dialogs}
 
       {data.plans.map((p) => (
-        <PlanCard key={p.id} plan={p} tz={tz} me={me} cashier={cashier} planner={planner} doer={doer} recorder={recorder} manager={manager}
+        <PlanCard key={p.id} plan={p} tz={tz} me={me} cashier={cashier} planner={planner} doer={doer} recorder={recorder}
                   onAccept={() => act(`/finance/plans/${p.id}/accept`)}
                   onSend={() => setDialog({ type: 'send', plan: p })}
                   onVersion={(v) => setDialog({ type: 'version', plan: p, version: v })}
@@ -497,7 +496,7 @@ function Account({ me, branch, customerId, onReceipt }) {
                   onExtend={() => setDialog({ type: 'expiry', plan: p })} />
       ))}
 
-      <ClinicalExtras branch={branch} customer={c} planner={doer} />
+      <ClinicalExtras branch={branch} customer={c} planner={can(me, 'labo.add')} />
 
       <Card className="overflow-x-auto">
         <div className="px-4 py-2 text-sm font-medium text-slate-700">Lịch sử tiền</div>
@@ -584,7 +583,7 @@ function packageSessions(items) {
   return [...by.values()]
 }
 
-function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, manager, onAccept, onSend, onVersion, onCancel, onSchedule, onPay, onDone, onRecord, onDiscount, onCancelItem, onUndo, onExtend }) {
+function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, me, onAccept, onSend, onVersion, onCancel, onSchedule, onPay, onDone, onRecord, onDiscount, onCancelItem, onUndo, onExtend }) {
   const status = p.status === 'draft' || p.quote_state === 'declined' ? QUOTE_STATE[p.quote_state] : PLAN_STATUS[p.status]
   const open = ['draft', 'accepted'].includes(p.status)
   const today = todayIn(tz)
@@ -624,11 +623,11 @@ function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, manager, onAc
         </div>
         <div className="flex flex-wrap gap-1.5">
           {p.status === 'draft' && planner && !p.sent_at && <Button variant="primary" onClick={onSend}>{p.version > 1 ? `Gửi lại bản ${p.version}` : 'Gửi báo giá'}</Button>}
-          {p.status === 'draft' && planner && <Button variant="success" onClick={onAccept}>Khách đồng ý</Button>}
+          {p.status === 'draft' && can(me, 'customer_services.confirm') && <Button variant="success" onClick={onAccept}>Khách đồng ý</Button>}
           {['accepted', 'completed'].includes(p.status) && cashier && p.remaining_vnd > 0 && <Button variant="primary" onClick={onPay}>Thu cho kế hoạch</Button>}
-          {isPackage && p.expires_on && p.status === 'accepted' && manager && <Button onClick={onExtend}>Gia hạn</Button>}
+          {isPackage && p.expires_on && p.status === 'accepted' && can(me, 'packages.sell') && <Button onClick={onExtend}>Gia hạn</Button>}
           {open && (planner || cashier) && <Button onClick={onSchedule}>{p.installments.length ? 'Sửa lịch trả góp' : 'Lịch trả góp'}</Button>}
-          {open && (p.status === 'draft' ? planner : manager) && <Button variant="danger" onClick={onCancel}>{p.status === 'draft' ? 'Khách không làm' : 'Dừng điều trị'}</Button>}
+          {open && (p.status === 'draft' ? planner : can(me, 'customer_services.cancel')) && <Button variant="danger" onClick={onCancel}>{p.status === 'draft' ? 'Khách không làm' : 'Dừng điều trị'}</Button>}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-x-6 gap-y-1 px-4 py-3 text-sm sm:grid-cols-5">
@@ -670,9 +669,9 @@ function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, manager, onAc
                 <Td className="whitespace-nowrap text-right no-underline">
                   {i.status === 'planned' && p.status === 'accepted' && doer && <Button variant="success" className="!px-2 !py-0.5 text-xs" onClick={() => onDone(i)}>Đã làm</Button>}
                   {i.status === 'planned' && p.status === 'accepted' && !doer && recorder && <Button variant="success" className="!px-2 !py-0.5 text-xs" onClick={() => onRecord(i)}>Ghi nhận đã làm</Button>}
-                  {i.status === 'planned' && open && planner && !isPackage && i.discount_request?.status !== 'pending' && <Button className="ml-1 !px-2 !py-0.5 text-xs" onClick={() => onDiscount(i)}>Giảm giá</Button>}
-                  {i.status === 'planned' && open && planner && <Button className="ml-1 !px-2 !py-0.5 text-xs" onClick={() => onCancelItem(i)}>Bỏ</Button>}
-                  {i.status === 'done' && manager && <Button className="!px-2 !py-0.5 text-xs" onClick={() => onUndo(i)} title="Đánh dấu nhầm">Hoàn tác</Button>}
+                  {i.status === 'planned' && open && can(me, 'discounts.request') && !isPackage && i.discount_request?.status !== 'pending' && <Button className="ml-1 !px-2 !py-0.5 text-xs" onClick={() => onDiscount(i)}>Giảm giá</Button>}
+                  {i.status === 'planned' && open && planner && (p.status === 'draft' || can(me, 'customer_services.cancel')) && <Button className="ml-1 !px-2 !py-0.5 text-xs" onClick={() => onCancelItem(i)}>Bỏ</Button>}
+                  {i.status === 'done' && can(me, 'sessions.undo') && <Button className="!px-2 !py-0.5 text-xs" onClick={() => onUndo(i)} title="Đánh dấu nhầm">Hoàn tác</Button>}
                 </Td>
               </tr>
             ))}

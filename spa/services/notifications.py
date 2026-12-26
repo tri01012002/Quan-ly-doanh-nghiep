@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.models import Booking, Branch, CategoryLead, Customer, Employee, Membership, Service, StaffNotification
-from spa.tenancy import TenantContext
+from spa.tenancy import TenantContext, works_in
 
 RETENTION_DAYS = 60
 CHANNEL_LABELS = {"app": "App khách", "ai_agent": "Trợ lý AI", "phone": "điện thoại", "walk_in": "khách đến trực tiếp",
@@ -58,7 +58,7 @@ def leads_for(session: Session, organization_id: str, category: str, branch_id: 
         users = set(session.execute(select(Membership.user_id).where(
             Membership.organization_id == organization_id, Membership.status == "active",
             Membership.role.in_(roles),
-            or_(Membership.branch_id.is_(None), Membership.branch_id == branch_id))).scalars())
+            works_in(branch_id))).scalars())
         if users:
             return users
     return set()
@@ -153,7 +153,7 @@ def role_users(session: Session, organization_id: str, roles: tuple[str, ...], b
     query = select(Membership.user_id).where(Membership.organization_id == organization_id,
                                              Membership.status == "active", Membership.role.in_(roles))
     if branch_id:
-        query = query.where(or_(Membership.branch_id.is_(None), Membership.branch_id == branch_id))
+        query = query.where(works_in(branch_id))
     return set(session.execute(query).scalars())
 
 

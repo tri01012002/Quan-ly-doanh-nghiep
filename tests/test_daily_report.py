@@ -179,7 +179,7 @@ def test_who_may_set_it_up(world, clock):
     branch_manager = resolve_context(w.session, user.id, None)
     with pytest.raises(Forbidden) as err:
         daily_report.create_link_code(w.session, branch_manager)
-    assert err.value.code == "report_all_branches_only"
+    assert err.value.code == "permission_denied"
     with pytest.raises(Forbidden):
         daily_report.create_link_code(w.session, w.ctx_for("receptionist"))
     assert daily_report.create_link_code(w.session, w.ctx_for("manager"))["code"]

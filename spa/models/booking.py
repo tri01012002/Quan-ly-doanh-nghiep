@@ -44,6 +44,9 @@ class Booking(Base):
     request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     note: Mapped[str | None] = mapped_column(Text)
+    # Written by whoever does the service: what to know while doing it, and how it went.
+    work_note: Mapped[str | None] = mapped_column(Text)
+    result_note: Mapped[str | None] = mapped_column(Text)
     cancel_reason: Mapped[str | None] = mapped_column(String(500))
     # The customer booked "anyone" themselves (app, AI chat): the system picked the person and the
     # category lead should check it (keep or change). Cleared once a lead has done so.

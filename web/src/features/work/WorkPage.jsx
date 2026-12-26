@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { CHANNELS, SERVICE_CATEGORIES } from '../../lib/labels.js'
+import { can, CHANNELS, SERVICE_CATEGORIES } from '../../lib/labels.js'
 import { addDays, fmtDay, fmtTime, todayIn, zonedParts } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Modal, usePolling } from '../../components/ui.jsx'
 
@@ -12,7 +12,7 @@ const hours = (minutes) => (minutes ? `${Math.floor(minutes / 60)}g${minutes % 6
  *  that the person doing them has not accepted yet; and every coming booking of a day, to change who does it. */
 export default function WorkPage({ me, branch, categories }) {
   // Technicians and doctors see only their own column on the calendar: no link for them.
-  const seesCalendar = !['technician', 'doctor'].includes(me.role)
+  const seesCalendar = can(me, 'bookings.add')
   const tz = branch.timezone
   const today = todayIn(tz)
   const [day, setDay] = useState(today)

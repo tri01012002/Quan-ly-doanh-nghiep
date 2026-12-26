@@ -1,14 +1,14 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { RESOURCE_TYPES, resourceTypeLabel } from '../../lib/labels.js'
+import { can, RESOURCE_TYPES, resourceTypeLabel } from '../../lib/labels.js'
 import { Button, ErrorBanner, Field, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Td, Th, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, useAction, useLoad } from './common.jsx'
 
 const OTHER = '__other'
 
 export default function ResourcesSection({ me, branch }) {
-  const canEdit = canEditSettings(me)
+  const canEdit = can(me, 'resources.add')
   const [resources, error, reload] = useLoad(() => api(`/branches/${branch.id}/resources`), [branch.id])
   const [form, setForm] = useState({ name: '', type: 'room', custom: '' })
   const { busy, error: actionError, setError, run } = useAction()
@@ -79,7 +79,7 @@ export default function ResourcesSection({ me, branch }) {
                     <Td className={r.is_active ? '' : 'text-slate-400'}>{r.name}</Td>
                     <Td><StatusBadge active={r.is_active} off="Tạm tắt" /></Td>
                     <Td className="text-right">
-                      {canEdit && <Button variant="ghost" className="!py-0.5 text-xs" disabled={busy} onClick={() => setActive(r, !r.is_active)}>
+                      {can(me, r.is_active ? 'resources.lock' : 'resources.unlock') && <Button variant="ghost" className="!py-0.5 text-xs" disabled={busy} onClick={() => setActive(r, !r.is_active)}>
                         {r.is_active ? 'Tạm tắt' : 'Bật lại'}
                       </Button>}
                     </Td>

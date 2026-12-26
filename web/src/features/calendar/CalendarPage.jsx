@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { useEffect, useMemo, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
@@ -9,7 +10,6 @@ import NewBookingDialog from './NewBookingDialog.jsx'
 import RescheduleDialog from './RescheduleDialog.jsx'
 
 const OCCUPYING = ['held', 'confirmed', 'checked_in', 'completed']
-const FRONT_DESK = ['owner', 'manager', 'receptionist', 'telesale']
 
 /** Booked minutes (service + cleanup) inside each employee's shifts, as a share of shift minutes. */
 export function fillRates(data, day, tz) {
@@ -52,7 +52,7 @@ export default function CalendarPage({ me, branch, branches = [], initialDay, in
   const view = data && data.day === day ? data : null
   const rates = useMemo(() => (view ? fillRates(view, day, tz) : {}), [view, day, tz])
   const selected = view?.bookings.find((b) => b.id === selectedId) || null
-  const canBook = FRONT_DESK.includes(me.role)
+  const canBook = can(me, 'bookings.add')
 
   const stats = useMemo(() => {
     if (!view) return null
@@ -119,7 +119,7 @@ export default function CalendarPage({ me, branch, branches = [], initialDay, in
             selectedId={selectedId}
             onSelect={setSelectedId}
             onCreate={canBook ? (slot) => setCreating(slot) : null}
-            onMove={canBook ? ({ booking, employeeId, minutes, problem }) => {
+            onMove={can(me, 'bookings.edit') ? ({ booking, employeeId, minutes, problem }) => {
               if (problem) setNotice(`Không chuyển được lịch của ${booking.customer_name} tới đó: ${problem.toLowerCase()}.`)
               else setMoving({ booking, initial: { day, employeeId, minutes } })
             } : null}

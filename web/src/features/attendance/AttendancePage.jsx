@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 
+import { can } from '../../lib/labels.js'
 import { api } from '../../lib/api.js'
 import { addDays, fmtDay, fmtTime, todayIn } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner } from '../../components/ui.jsx'
 import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { deviceHealth } from '../settings/TimeClockSection.jsx'
 
-export const ATTENDANCE_ROLES = ['owner', 'manager']
 
 // What became of each punch (spa/models/devices.py PUNCH_RESULTS).
 const RESULTS = {
@@ -28,7 +28,7 @@ const mondayOf = (day) => {
 const hours = (minutes) => (minutes ? `${Math.floor(minutes / 60)}g${String(minutes % 60).padStart(2, '0')}` : '–')
 const dm = (day) => day.slice(8, 10) + '/' + day.slice(5, 7)
 
-export default function AttendancePage({ branch }) {
+export default function AttendancePage({ me, branch }) {
   const tz = branch.timezone
   const today = todayIn(tz)
   const [week, setWeek] = useState(() => mondayOf(today))
@@ -55,7 +55,7 @@ export default function AttendancePage({ branch }) {
           </div>
         </div>
 
-        <Devices devices={devices} error={statusError} onImported={() => { reloadStatus(); reloadPunches() }} />
+        <Devices me={me} devices={devices} error={statusError} onImported={() => { reloadStatus(); reloadPunches() }} />
 
         <section>
           <h2 className="mb-2 font-medium text-slate-900">Tổng hợp tuần</h2>
@@ -129,7 +129,7 @@ export default function AttendancePage({ branch }) {
   )
 }
 
-function Devices({ devices, error, onImported }) {
+function Devices({ me, devices, error, onImported }) {
   if (error) return <ErrorBanner error={error} />
   if (devices.length === 0) {
     return (
@@ -141,12 +141,12 @@ function Devices({ devices, error, onImported }) {
   }
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      {devices.map((d) => <DeviceRow key={d.id} device={d} onImported={onImported} />)}
+      {devices.map((d) => <DeviceRow me={me} key={d.id} device={d} onImported={onImported} />)}
     </div>
   )
 }
 
-function DeviceRow({ device, onImported }) {
+function DeviceRow({ me, device, onImported }) {
   const input = useRef(null)
   const action = useAction()
   const [result, setResult] = useState(null)
@@ -163,7 +163,7 @@ function DeviceRow({ device, onImported }) {
         {device.unmapped_punches > 0 && (
           <a href="#/settings/time-clock" className="text-xs text-amber-700 underline">{device.unmapped_punches} lần chấm chưa gán nhân viên</a>
         )}
-        <Button className="ml-auto !py-1 text-xs" disabled={action.busy} onClick={() => input.current?.click()}>Tải file từ máy (USB)</Button>
+        {can(me, 'attendance.import') && <Button className="ml-auto !py-1 text-xs" disabled={action.busy} onClick={() => input.current?.click()}>Tải file từ máy (USB)</Button>}
         <input ref={input} type="file" accept=".dat,.txt,.log" className="hidden" aria-label={`File chấm công ${device.display_name}`}
                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f) }} />
       </div>

@@ -153,7 +153,7 @@ def test_refunds_only_through_approval_in_the_api(client, spa):
     # A new spa: the Excel defaults. The cashier takes money, an accountant asks, the chief accountant approves.
     def account(email, name, role):
         res = client.post(f"{API}/staff-accounts", headers=spa["owner"], json={
-            "email": email, "full_name": name, "password": "Spa-test-pass-26", "role": role})
+            "email": email, "full_name": name, "password": "Spa-test-pass-26", "role": role, "all_branches": True})
         assert res.status_code == 201, res.text
         return login(client, email)
 

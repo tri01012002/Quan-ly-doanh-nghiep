@@ -91,7 +91,7 @@ const FIELDS = {
   commission_group: 'Nhóm hoa hồng', probation_until: 'Thử việc đến hết', commission_basis: 'Tính hoa hồng khi',
   service_group: 'Nhóm dịch vụ', staff_status: 'Áp dụng cho', base: 'Tính trên', tiers: 'Bậc thang', kind: 'Cách tính',
   rate_bp: 'Tỷ lệ (phần vạn)', effective_from: 'Hiệu lực từ',
-  day_kind: 'Ngày công', staff: 'Người tham gia', referrer_employee_id: 'Nhân viên giới thiệu', collaborator_id: 'Mã CTV',
+  standard_workdays: 'Số công chuẩn', day_kind: 'Ngày công', staff: 'Người tham gia', referrer_employee_id: 'Nhân viên giới thiệu', collaborator_id: 'Mã CTV',
   service_id: 'Dịch vụ', approval_note: 'Ghi chú duyệt', voided_at: 'Hủy lúc', void_reason: 'Lý do hủy',
   paid_on: 'Ngày chi', month: 'Tháng', total_vnd: 'Tổng', charged_vnd: 'Thực thu',
   company_id: 'Công ty', opening_hours: 'Giờ mở cửa', brand: 'Thương hiệu', website: 'Website',

@@ -341,7 +341,7 @@ def test_accounting_roles_see_the_customers_contact_details(world):
                             start_at=vn(10), idempotency_key=w.key())
     for role in ("cashier", "accountant", "chief_accountant"):
         assert customers.to_out(w.session, w.ctx_for(role), [c])[0]["phone"] == c.phone, role
-    front = w.ctx_for("receptionist")
+    front = w.ctx_for("telesale")
     assert customers.to_out(w.session, front, [c])[0]["phone"] != c.phone
     c.assigned_user_id = front.user_id
     w.session.commit()

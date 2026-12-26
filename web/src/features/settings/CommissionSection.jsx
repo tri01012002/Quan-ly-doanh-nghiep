@@ -58,7 +58,7 @@ export default function CommissionSection({ me, branch }) {
   const [editing, setEditing] = useState(null) // { role, service_id, service_group, employee_id, staff_status }
   const action = useAction()
   const canEdit = can(me, 'commissions.configure') // Excel: kế toán trưởng, chủ spa; kế toán khi được cấp
-  const shared = canEdit && !me.branch_id // rates shared by every branch: whole-company accounts only
+  const shared = canEdit && me.all_branches // rates shared by every branch: whole-company accounts only
 
   const current = (k) => data.scopes[k]?.current
   const setBasis = (basis) => action.run(async () => {

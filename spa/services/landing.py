@@ -70,18 +70,17 @@ def _stats(session: Session, rows: list[LandingPage], days: int = 30) -> dict[st
 
 
 def list_pages(session: Session, ctx: TenantContext) -> dict:
-    permissions.require(session, ctx, "marketing.manage")
+    ctx = permissions.require(session, ctx, "landing.edit")
     query = select(LandingPage).where(LandingPage.organization_id == ctx.organization_id)
-    if ctx.branch_id:
-        query = query.where((LandingPage.branch_id == ctx.branch_id) | LandingPage.branch_id.is_(None))
+    query = query.where(ctx.only_or_shared(LandingPage.branch_id))
     rows = list(session.execute(query.order_by(LandingPage.created_at.desc())).scalars())
     stats = _stats(session, rows)
-    return {"pages": [_out(r, stats[r.id]) for r in rows], "can_publish": permissions.has(session, ctx, "marketing.approve"), "days": 30}
+    return {"pages": [_out(r, stats[r.id]) for r in rows], "can_publish": permissions.has(session, ctx, "landing.publish"), "days": 30}
 
 
 def save_page(session: Session, ctx: TenantContext, page_id: str | None, **fields) -> dict:
     """Changing what a published page says takes it offline until it is approved again."""
-    permissions.require(session, ctx, "marketing.manage")
+    ctx = permissions.require(session, ctx, "landing.edit")
     if page_id is None:
         row = LandingPage(organization_id=ctx.organization_id, created_by_user_id=ctx.user_id, slug="", title="", privacy_text="",
                           theme="aesthetic", service_ids="[]", is_published=False, button_label="Đăng ký tư vấn",
@@ -125,7 +124,7 @@ def save_page(session: Session, ctx: TenantContext, page_id: str | None, **field
         raise InvalidRequest("A page needs a title and an address", code="landing_title")
     if not row.privacy_text:
         raise InvalidRequest("Write how the visitor's data is used", code="landing_privacy")
-    if changed and row.is_published and not permissions.has(session, ctx, "marketing.approve"):
+    if changed and row.is_published and not permissions.has(session, ctx, "landing.publish"):
         row.is_published = False
         _ask_approval(session, ctx, row)
     session.add(row)
@@ -140,13 +139,13 @@ def save_page(session: Session, ctx: TenantContext, page_id: str | None, **field
 def _ask_approval(session: Session, ctx: TenantContext, row: LandingPage) -> None:
     from spa.services.marketing import _tell  # noqa: PLC0415
 
-    _tell(session, ctx, "marketing.approve", row.branch_id, f"Trang đăng ký chờ duyệt: {row.title}", f"/l/{row.slug}",
+    _tell(session, ctx, "landing.publish", row.branch_id, f"Trang đăng ký chờ duyệt: {row.title}", f"/l/{row.slug}",
           "marketing?view=pages")
 
 
 def publish(session: Session, ctx: TenantContext, page_id: str, on: bool) -> dict:
     """Taking a page offline is always allowed for marketing; putting it online needs the approver."""
-    permissions.require(session, ctx, "marketing.approve" if on else "marketing.manage")
+    ctx = permissions.require(session, ctx, "landing.publish" if on else "landing.edit")
     row = _page(session, ctx, page_id)
     if on and not (row.branch_id or row.company_id):
         raise InvalidRequest("Pick the branch or the company the page is for", code="landing_owner")
@@ -156,7 +155,7 @@ def publish(session: Session, ctx: TenantContext, page_id: str, on: bool) -> dic
 
 
 def request_approval(session: Session, ctx: TenantContext, page_id: str) -> dict:
-    permissions.require(session, ctx, "marketing.manage")
+    ctx = permissions.require(session, ctx, "landing.edit")
     row = _page(session, ctx, page_id)
     if row.is_published:
         raise Conflict("The page is already online", code="landing_published")
@@ -167,7 +166,7 @@ def request_approval(session: Session, ctx: TenantContext, page_id: str) -> dict
 
 def submissions(session: Session, ctx: TenantContext, page_id: str) -> list[dict]:
     """The forms sent from a page, newest first; phone numbers only for who may see them."""
-    permissions.require(session, ctx, "marketing.manage")
+    ctx = permissions.require(session, ctx, "landing.edit")
     row = _page(session, ctx, page_id)
     contact = permissions.has(session, ctx, "customers.contact")
     rows = session.execute(select(LeadSubmission, Customer).join(Customer, Customer.id == LeadSubmission.customer_id).where(
@@ -220,7 +219,7 @@ def view_data(session: Session, row: LandingPage) -> dict:
 
 
 def preview(session: Session, ctx: TenantContext, page_id: str) -> dict:
-    permissions.require(session, ctx, "marketing.manage")
+    ctx = permissions.require(session, ctx, "landing.edit")
     return view_data(session, _page(session, ctx, page_id))
 
 
@@ -245,6 +244,12 @@ def public_view(session: Session, slug: str, source: str | None = None) -> dict:
     _count(session, row, source, views=1)
     session.commit()
     return data
+
+
+def lead_givers(session: Session, organization_id: str, branch_id: str | None) -> set[str]:
+    """Whoever may give a new customer to a colleague: told about leads nobody has yet. The owner is not."""
+    owners = notifications.role_users(session, organization_id, ("owner",))
+    return permissions.users_with(session, organization_id, "customers.assign", branch_id) - owners
 
 
 def submit(session: Session, slug: str, *, full_name: str, phone: str, message: str | None = None, service_id: str | None = None,
@@ -283,9 +288,8 @@ def submit(session: Session, slug: str, *, full_name: str, phone: str, message: 
     if not (is_new and care and care.auto_assign):
         # The assignment rules give a new lead to someone within a minute; without them, tell the people who call leads.
         # Nobody's yet: those who see every customer of the branch, to give it to someone.
-        targets = {customer.assigned_user_id} if customer.assigned_user_id else notifications.role_users(
-            session, row.organization_id, permissions.roles_with(
-                session, row.organization_id, "customers.everyone", among=("manager", "telesale", "receptionist")), row.branch_id)
+        targets = {customer.assigned_user_id} if customer.assigned_user_id else lead_givers(
+            session, row.organization_id, row.branch_id)
         notifications.send(session, row.organization_id, targets, "lead_assigned", f"Khách đăng ký từ trang {row.title}",
                            f"{customer.full_name}" + (f" · {wanted}" if wanted else ""), link=f"customers/{customer.id}")
     session.commit()
@@ -298,7 +302,7 @@ def _utm(value: str | None) -> str | None:
 
 def traffic(session: Session, ctx: TenantContext, start_day: date, end_day: date) -> list[dict]:
     """Views and forms per page and day, for the marketing report."""
-    permissions.require(session, ctx, "marketing.manage")
+    ctx = permissions.require(session, ctx, "landing.edit")
     pages = {p["id"]: p for p in list_pages(session, ctx)["pages"]}
     rows: dict = defaultdict(lambda: [0, 0])
     if pages:

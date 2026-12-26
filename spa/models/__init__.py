@@ -1,5 +1,14 @@
 """All ORM models; importing this module registers every table on Base.metadata."""
 
+from spa.models.access import (
+    AccessRole,
+    DataScope,
+    MembershipBranch,
+    PermissionChange,
+    StaffTeam,
+    StaffTeamMember,
+    UserPermission,
+)
 from spa.models.accounting import (
     AccountingConnection,
     InvoiceSendAttempt,
@@ -79,6 +88,9 @@ from spa.models.hr import (
     Certification,
     Employee,
     EmployeeSkill,
+    LeaveEvent,
+    LeaveFile,
+    LeavePolicy,
     LeaveRequest,
     Shift,
     TimesheetAdjustment,
@@ -102,7 +114,23 @@ from spa.models.package import ServicePackage, ServicePackageItem
 from spa.models.org import Branch, Membership, Organization, PeriodLockEvent, RolePermission, ScheduleLock, User
 from spa.models.records import BusinessModelConfig, CareRecord, RecordFollowUp, ServiceRecordEntry, ServiceRecordFile
 
+from spa.models.staff_app import AttendanceNetwork, EmployeePhoto, WeekRequest, WorkMonth
+
 __all__ = [
+    "AccessRole",
+    "DataScope",
+    "MembershipBranch",
+    "PermissionChange",
+    "StaffTeam",
+    "StaffTeamMember",
+    "UserPermission",
+    "LeaveEvent",
+    "LeaveFile",
+    "LeavePolicy",
+    "AttendanceNetwork",
+    "EmployeePhoto",
+    "WeekRequest",
+    "WorkMonth",
     "AssignmentRule",
     "AssistantQuery",
     "AutomationRule",

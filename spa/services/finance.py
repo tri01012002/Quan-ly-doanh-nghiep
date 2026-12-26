@@ -40,17 +40,12 @@ from spa.services import business_models
 from spa.services import commissions, periods, permissions
 from spa.services import customers as customer_records
 from spa.services.bookings import _event
-from spa.tenancy import MANAGERS, TenantContext, load_branch
+from spa.tenancy import TenantContext, load_branch
 
 # Taking money, receipts, the cash drawer: permission "payments.collect" (Cấu hình > Phân quyền; by default the
 # cashier, accountants and the owner). Refunds: "refunds.request" and "refunds.approve".
-PLANNERS = ("owner", "manager", "receptionist", "doctor", "technician")
-# Quotes and plans (services, unit price, discount, instalments) are also written by whoever records revenue:
-# permission "revenue.record" (Excel nghiệp vụ kế toán KT-003: the accountant records the service, its price and
-# discount). Marking a line done stays with the planners; the accountant records it as a completed visit
-# (bookings.record_service), so the people who took part and their commission are recorded with it.
-VIEWERS = ("owner", "manager", "receptionist", "accountant", "doctor", "technician")
-PERFORMERS = ("doctor", "technician")
+# Quotes and plans: "customer_services.*", and "customer_services.price" for a price other than the list's. Whose:
+# the data scope "customer_services" (a technician: only the lines they look after).
 # Staff may give up to this discount on a plan line; more needs the owner or a manager.
 FREE_DISCOUNT_PCT = 10
 MAX_AMOUNT = commissions.MAX_AMOUNT
@@ -60,20 +55,33 @@ MAX_ITEMS = 50
 # ------------------------------------------------------------------ helpers
 
 
-def _require_planner(session: Session, ctx: TenantContext) -> None:
-    if ctx.has_role(*PLANNERS):
-        return
-    permissions.require(session, ctx, "revenue.record")
+def _require_viewer(session: Session, ctx: TenantContext) -> TenantContext:
+    """Plans, quotes and a customer's account (what is owed, paid, receipts): whoever works on customers' services, and
+    whoever takes the money or records revenue (Excel nghiệp vụ kế toán: Thu ngân "Thu tiền", "Tạo phiếu thu" Có)."""
+    return permissions.require(session, ctx, "customer_services.view", "payments.collect", "revenue.record")
 
 
-def _require_viewer(session: Session, ctx: TenantContext) -> None:
-    """Plans, quotes and a customer's account (what is owed, paid, receipts): the roles above, and whoever takes
-    the money or records revenue (Excel nghiệp vụ kế toán: Thu ngân "Thu tiền", "Tạo phiếu thu" Có)."""
-    if ctx.has_role(*VIEWERS):
+def check_reach(session: Session, ctx: TenantContext, plan: TreatmentPlan, item: TreatmentPlanItem | None = None,
+                action: str = "edit") -> None:
+    """Whether the account's data scope covers this plan, or this line of it, for changing."""
+    reach = permissions.people(session, ctx, "customer_services", action)
+    if reach.everyone and (reach.branch_ids is None or plan.branch_id in reach.branch_ids):
         return
-    if permissions.has(session, ctx, "payments.collect") or permissions.has(session, ctx, "revenue.record"):
-        return
-    raise Forbidden("Your role cannot see customers' accounts", code="permission_denied")
+    if reach.kind in ("performed", "team", "department"):
+        ids = reach.employee_ids or frozenset()
+        mine = item is not None and (item.employee_id in ids or (
+            item.employee_id is None and item.added_by_user_id == ctx.user_id))
+        if not (mine or plan.doctor_employee_id in ids or (item is None and plan.created_by_user_id == ctx.user_id)):
+            raise Forbidden("You can only change the services you look after yourself", code="not_your_service")
+    if not customer_records.can_serve(session, ctx, plan.customer_id):
+        raise NotFound("Customer not found", code="customer_not_yours")
+
+
+def _check_charge(session: Session, ctx: TenantContext, plan: TreatmentPlan) -> None:
+    """What a customer already agreed to pay only changes through someone who may confirm it with them."""
+    if plan.status != "draft" and not permissions.has(session, ctx, "customer_services.confirm"):
+        raise Conflict("The customer already agreed to this plan: add the service to a new one, to be confirmed",
+                       code="service_needs_confirmation")
 
 
 def _money(value: int | None, code: str = "invalid_amount", *, positive: bool = True) -> int:
@@ -289,11 +297,31 @@ def _new_item(session: Session, ctx: TenantContext, raw: dict, order: int, branc
     business_models.check_service_at_branch(session.get(Branch, branch_id), service)
     item = TreatmentPlanItem(service_id=service.id, sort_order=order, added_by_user_id=ctx.user_id, status="planned",
                              quantity=1, discount_vnd=0)
-    _set_item_fields(ctx, item, {"unit_price_vnd": service.price_vnd, **{k: v for k, v in raw.items() if v is not None}})
+    item.unit_price_vnd = service.price_vnd
+    item.employee_id = check_performer(session, ctx, raw.get("employee_id"), branch_id)
+    _set_item_fields(session, ctx, item, {k: v for k, v in raw.items() if v is not None})
     return item
 
 
-def _set_item_fields(ctx: TenantContext, item: TreatmentPlanItem, raw: dict) -> None:
+def check_performer(session: Session, ctx: TenantContext, employee_id: str | None, branch_id: str) -> str | None:
+    """Who looks after a planned service. Someone who may not choose the performer is it themselves."""
+    if not permissions.has(session, ctx, "customer_services.performer"):
+        if employee_id not in (None, ctx.employee_id):
+            raise permissions.refuse("customer_services.performer")
+        return ctx.employee_id
+    employee = _employee(session, ctx, employee_id)
+    if employee is not None and (not employee.is_active or employee.branch_id != branch_id
+                                 or employee.department == "collaborator"):
+        raise InvalidRequest("This person does not work at the branch", code="performer_other_branch")
+    return employee.id if employee else None
+
+
+CHARGE_FIELDS = ("quantity", "unit_price_vnd", "discount_vnd")
+
+
+def _set_item_fields(session: Session, ctx: TenantContext, item: TreatmentPlanItem, raw: dict) -> None:
+    if any(raw.get(k) is not None and raw[k] != (getattr(item, k) or 0) for k in ("unit_price_vnd", "discount_vnd")):
+        permissions.require(session, ctx, "customer_services.price")  # otherwise the price list applies
     if "quantity" in raw:
         if not 1 <= raw["quantity"] <= 100:
             raise InvalidRequest("Quantity must be 1 to 100", code="invalid_quantity")
@@ -312,7 +340,7 @@ def _set_item_fields(ctx: TenantContext, item: TreatmentPlanItem, raw: dict) -> 
         raise InvalidRequest("Discount must be between 0 and the line amount", code="invalid_discount")
     # A line whose large discount a manager approved can still get a note or a tooth number from the staff.
     priced = {"quantity", "unit_price_vnd", "discount_vnd"} & raw.keys()
-    if priced and item.discount_vnd * 100 > gross * FREE_DISCOUNT_PCT and not ctx.is_manager:
+    if priced and item.discount_vnd * 100 > gross * FREE_DISCOUNT_PCT and not permissions.has(session, ctx, "discounts.approve"):
         raise Forbidden("A larger discount needs the owner or a manager", code="discount_needs_manager",
                         details={"max_pct": FREE_DISCOUNT_PCT})
 
@@ -346,8 +374,9 @@ def _last_discounts(session: Session, item_ids: list[str]) -> dict[str, Discount
 
 def request_discount(session: Session, ctx: TenantContext, item_id: str, *, discount_vnd: int, reason: str) -> dict:
     """Staff ask for more than the free limit on a quote line. The line keeps its price until a manager agrees."""
-    _require_planner(session, ctx)
+    ctx = permissions.require(session, ctx, "discounts.request")
     item, plan = _item(session, ctx, item_id)
+    check_reach(session, ctx, plan, item)
     if item.status != "planned" or plan.status in ("completed", "cancelled"):
         raise Conflict("Only a planned line can be changed", code="plan_item_locked")
     gross = item.unit_price_vnd * item.quantity
@@ -364,13 +393,13 @@ def request_discount(session: Session, ctx: TenantContext, item_id: str, *, disc
                           requested_by_user_id=ctx.user_id)
     session.add(row)
     session.flush()
-    if ctx.is_manager:
+    if permissions.has(session, ctx, "discounts.approve"):
         return decide_discount(session, ctx, row.id, approve=True, note=None)
     from spa.services import notifications  # noqa: PLC0415
 
     customer = session.get(Customer, plan.customer_id)
     notifications.send(
-        session, plan.organization_id, notifications.role_users(session, plan.organization_id, MANAGERS, plan.branch_id),
+        session, plan.organization_id, permissions.users_with(session, plan.organization_id, "discounts.approve", plan.branch_id),
         "approval", f"Xin giảm {round(100 * discount_vnd / gross)}%: {plan.title}",
         f"Khách {customer.full_name} · giảm {_vnd(discount_vnd)} trên {_vnd(gross)} · {reason}",
         link="cashier?view=discounts", skip=ctx.user_id)
@@ -380,7 +409,7 @@ def request_discount(session: Session, ctx: TenantContext, item_id: str, *, disc
 
 def decide_discount(session: Session, ctx: TenantContext, request_id: str, *, approve: bool, note: str | None) -> dict:
     """The owner or a manager answers. Approving puts the discount on the line (a sent quote becomes a new version)."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "discounts.approve" if approve else "discounts.reject")
     row = session.get(DiscountRequest, request_id)
     if row is None or row.organization_id != ctx.organization_id:
         raise NotFound("Discount request not found", code="discount_request_not_found")
@@ -432,7 +461,7 @@ def _discount_rows(session: Session, rows: list[DiscountRequest]) -> list[dict]:
 
 def discount_requests(session: Session, ctx: TenantContext, branch_id: str, status: str | None = None) -> list[dict]:
     """Large discounts of a branch, waiting ones first: what was asked, by whom, and who decided."""
-    _require_viewer(session, ctx)
+    ctx = _require_viewer(session, ctx)
     load_branch(session, ctx, branch_id)
     query = select(DiscountRequest).where(DiscountRequest.branch_id == branch_id)
     if status:
@@ -444,9 +473,10 @@ def discount_requests(session: Session, ctx: TenantContext, branch_id: str, stat
 
 def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, title: str,
                 items: list[dict], doctor_employee_id: str | None = None, note: str | None = None) -> TreatmentPlan:
-    _require_planner(session, ctx)
+    ctx = permissions.require(session, ctx, "customer_services.add")
     load_branch(session, ctx, branch_id)
     _customer(session, ctx, customer_id)
+    _check_sees(session, ctx, customer_id)
     _employee(session, ctx, doctor_employee_id)
     if not 1 <= len(items) <= MAX_ITEMS:
         raise InvalidRequest("A plan needs 1 to 50 lines", code="plan_items")
@@ -469,8 +499,9 @@ def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, custome
 
 
 def update_plan(session: Session, ctx: TenantContext, plan_id: str, **fields) -> TreatmentPlan:
-    _require_planner(session, ctx)
+    ctx = permissions.require(session, ctx, "customer_services.edit")
     plan = _plan(session, ctx, plan_id)
+    check_reach(session, ctx, plan)
     if plan.status in ("completed", "cancelled"):
         raise Conflict("This plan is closed", code="plan_closed")
     if "title" in fields and fields["title"] is not None:
@@ -486,7 +517,7 @@ def update_plan(session: Session, ctx: TenantContext, plan_id: str, **fields) ->
     if session.is_modified(plan):
         _revise(plan)
     if "expires_on" in fields and fields["expires_on"] != plan.expires_on:
-        if not ctx.is_manager:
+        if not permissions.has(session, ctx, "packages.edit") and not permissions.has(session, ctx, "sessions.undo"):
             raise Forbidden("Only the owner or a manager can change a package's expiry", code="expiry_needs_manager")
         plan.expires_on = fields["expires_on"]
     session.commit()
@@ -494,10 +525,12 @@ def update_plan(session: Session, ctx: TenantContext, plan_id: str, **fields) ->
 
 
 def add_item(session: Session, ctx: TenantContext, plan_id: str, raw: dict) -> TreatmentPlanItem:
-    _require_planner(session, ctx)
+    ctx = permissions.require(session, ctx, "customer_services.add")
     plan = _plan(session, ctx, plan_id)
+    check_reach(session, ctx, plan)
     if plan.status in ("completed", "cancelled"):
         raise Conflict("This plan is closed", code="plan_closed")
+    _check_charge(session, ctx, plan)
     count = session.execute(select(func.count()).select_from(TreatmentPlanItem)
                             .where(TreatmentPlanItem.plan_id == plan.id)).scalar_one()
     if count >= MAX_ITEMS:
@@ -513,11 +546,14 @@ def add_item(session: Session, ctx: TenantContext, plan_id: str, raw: dict) -> T
 
 
 def update_item(session: Session, ctx: TenantContext, item_id: str, **fields) -> TreatmentPlanItem:
-    _require_planner(session, ctx)
+    ctx = permissions.require(session, ctx, "customer_services.edit")
     item, plan = _item(session, ctx, item_id)
+    check_reach(session, ctx, plan, item)
     if item.status != "planned":
         raise Conflict("Only a planned line can be changed", code="plan_item_locked")
-    _set_item_fields(ctx, item, {k: v for k, v in fields.items() if v is not None or k in ("tooth", "description")})
+    if {k for k in CHARGE_FIELDS if fields.get(k) is not None and fields[k] != getattr(item, k)}:
+        _check_charge(session, ctx, plan)
+    _set_item_fields(session, ctx, item, {k: v for k, v in fields.items() if v is not None or k in ("tooth", "description")})
     if session.is_modified(item):
         _revise(plan)
         _record_discount(session, ctx, plan, item)
@@ -525,9 +561,25 @@ def update_item(session: Session, ctx: TenantContext, item_id: str, **fields) ->
     return item
 
 
+def change_service(session: Session, ctx: TenantContext, item: TreatmentPlanItem, plan: TreatmentPlan, service_id: str) -> None:
+    """Another service on an open line, at its price in the price list (the discount given for the old one goes). The
+    caller commits."""
+    _check_charge(session, ctx, plan)
+    service = session.get(Service, service_id)
+    if service is None or service.organization_id != ctx.organization_id or not service.is_active:
+        raise NotFound("Service not found")
+    business_models.check_service_at_branch(session.get(Branch, plan.branch_id), service)
+    item.service_id, item.unit_price_vnd, item.discount_vnd = service.id, service.price_vnd, 0
+    _revise(plan)
+
+
 def cancel_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPlanItem:
-    _require_planner(session, ctx)
+    ctx = permissions.require(session, ctx, "customer_services.cancel", "customer_services.edit")
     item, plan = _item(session, ctx, item_id)
+    check_reach(session, ctx, plan, item)
+    if not permissions.has(session, ctx, "customer_services.cancel") and not (
+            plan.status == "draft" and item.added_by_user_id == ctx.user_id):
+        raise permissions.refuse("customer_services.cancel")  # what they added themselves, while nobody confirmed it
     if item.status != "planned":
         raise Conflict("Only a planned line can be cancelled", code="plan_item_locked")
     item.status = "cancelled"
@@ -539,8 +591,9 @@ def cancel_item(session: Session, ctx: TenantContext, item_id: str) -> Treatment
 
 def accept_plan(session: Session, ctx: TenantContext, plan_id: str) -> TreatmentPlan:
     """The customer agreed to the quote: payments can go against it and lines can be done."""
-    _require_planner(session, ctx)
+    ctx = permissions.require(session, ctx, "customer_services.confirm")
     plan = _plan(session, ctx, plan_id)
+    check_reach(session, ctx, plan)
     if plan.status != "draft":
         raise Conflict("Only a quote can be accepted", code="plan_not_draft")
     if not session.execute(select(TreatmentPlanItem.id).where(TreatmentPlanItem.plan_id == plan.id,
@@ -564,10 +617,11 @@ def cancel_plan(session: Session, ctx: TenantContext, plan_id: str, reason: str 
     """A quote the customer declined, or treatment stopped. Work already done stays owed; lines not
     done are cancelled. Money paid stays on the customer's account (refund it separately if asked)."""
     plan = _plan(session, ctx, plan_id)
-    if plan.status == "draft":
-        _require_planner(session, ctx)
-    else:
-        ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "customer_services.cancel")
+    check_reach(session, ctx, plan)
+    if plan.status != "draft" and not permissions.has(session, ctx, "sessions.undo"):
+        raise Forbidden("Stopping a treatment the customer agreed to needs the owner or a manager",
+                        code="cancel_needs_manager")
     if plan.status in ("completed", "cancelled"):
         raise Conflict("This plan is closed", code="plan_closed")
     reason = _clean(reason, 500)
@@ -637,8 +691,9 @@ def _snapshot(session: Session, ctx: TenantContext, plan: TreatmentPlan, reason:
 def send_quote(session: Session, ctx: TenantContext, plan_id: str, *, valid_until: date | None = None) -> TreatmentPlan:
     """The quote goes to the customer (printed, sent by chat): its lines and prices are kept as they are now.
     The customer moves to "Cần gọi lại" with a call-back on the valid-until day (14 days by default)."""
-    _require_planner(session, ctx)
+    ctx = permissions.require(session, ctx, "customer_services.edit")
     plan = _plan(session, ctx, plan_id)
+    check_reach(session, ctx, plan)
     if plan.status != "draft":
         raise Conflict("Only a quote can be sent", code="plan_not_draft")
     if plan.sent_at is not None:
@@ -670,7 +725,7 @@ def send_quote(session: Session, ctx: TenantContext, plan_id: str, *, valid_unti
 
 def plan_version(session: Session, ctx: TenantContext, plan_id: str, version: int) -> dict:
     """A version as it was sent or accepted: to reprint it, or compare it with the current one."""
-    _require_viewer(session, ctx)
+    ctx = _require_viewer(session, ctx)
     plan = _plan(session, ctx, plan_id)
     _check_sees(session, ctx, plan.customer_id)
     row = _version_row(session, plan.id, version)
@@ -683,7 +738,7 @@ def plan_version(session: Session, ctx: TenantContext, plan_id: str, version: in
             "created_by": _user_names(session, {row.created_by_user_id}).get(row.created_by_user_id),
             "valid_until": row.valid_until, "total_vnd": row.total_vnd, **json.loads(row.snapshot),
             "customer_name": customer.full_name,
-            "customer_phone": None if ctx.role in PERFORMERS else customer.phone,
+            "customer_phone": customer.phone if permissions.has(session, ctx, "customers.contact") else None,
             "spa_name": org.name, "branch_name": branch.name, "branch_address": branch.address,
             "branch_phone": branch.phone, "current_version": plan.version, "plan_status": plan.status}
 
@@ -702,7 +757,7 @@ def quote_state(plan: TreatmentPlan, today: date) -> str:
 
 def quotes(session: Session, ctx: TenantContext, branch_id: str, state: str | None = None, days: int = 90) -> list[dict]:
     """Quotes of a branch for follow-up: those waiting for the customer first, oldest sent first."""
-    _require_viewer(session, ctx)
+    ctx = _require_viewer(session, ctx)
     branch = load_branch(session, ctx, branch_id)
     today = timeutil.local_today(branch.timezone)
     since = timeutil.now() - timedelta(days=days)
@@ -726,7 +781,7 @@ def quotes(session: Session, ctx: TenantContext, branch_id: str, state: str | No
         rows.append({
             "id": p.id, "title": p.title, "state": st, "status": p.status, "version": p.version,
             "customer_id": c.id, "customer_name": c.full_name,
-            "customer_phone": customer_records.mask_phone(c.phone) if ctx.role in PERFORMERS else c.phone,
+            "customer_phone": c.phone if permissions.has(session, ctx, "customers.contact") else customer_records.mask_phone(c.phone),
             # A declined quote has its lines cancelled: show what the customer was quoted (the last copy).
             "value_vnd": data[p.id]["versions"][-1]["total_vnd"] if st == "declined" and data[p.id]["versions"]
             else data[p.id]["figures"]["value_vnd"], "created_at": p.created_at,
@@ -753,8 +808,9 @@ def complete_item(session: Session, ctx: TenantContext, item_id: str, *, booking
     """The work on this line was done (from now on it is owed). ``booking_id``: the appointment it was
     done in; that booking then takes the line's price (so it is not charged twice and the commission
     follows what the customer was quoted)."""
-    ctx.require(*PLANNERS)
+    ctx = permissions.require(session, ctx, "sessions.complete")
     item, plan = _item(session, ctx, item_id)
+    check_reach(session, ctx, plan, item)
     mark_done(session, ctx, item, plan, booking_id=booking_id, employee_id=employee_id, lots=lots)
     session.commit()
     return item
@@ -797,7 +853,8 @@ def mark_done(session: Session, ctx: TenantContext, item: TreatmentPlanItem, pla
         item.booking_id = booking.id
         item.booking_charge_before_vnd = before
         employee_id = employee_id or booking.employee_id
-    if ctx.role in PERFORMERS:
+    employee_id = employee_id or item.employee_id
+    if not permissions.has(session, ctx, "customer_services.performer"):
         employee_id = employee_id or ctx.employee_id
     _employee(session, ctx, employee_id)
     item.status = "done"
@@ -820,7 +877,7 @@ def mark_done(session: Session, ctx: TenantContext, item: TreatmentPlanItem, pla
 
 def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPlanItem:
     """Marked done by mistake: back to planned (owner or manager). A linked booking gets its amount back."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "sessions.undo")
     item, plan = _item(session, ctx, item_id)
     if item.status != "done":
         raise Conflict("This line is not done", code="plan_item_not_done")
@@ -844,7 +901,7 @@ def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPl
                                       service_id=booking.service_id, factor=1, user_id=ctx.user_id,
                                       booking_id=booking.id, customer_id=booking.customer_id)
     item.status = "planned"
-    item.done_at = item.done_by_user_id = item.employee_id = item.booking_id = None
+    item.done_at = item.done_by_user_id = item.booking_id = None  # who looks after it stays
     item.booking_charge_before_vnd = None
     if plan.status == "completed" and plan.cancel_reason is None:
         plan.status = "accepted"
@@ -855,8 +912,7 @@ def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPl
 
 def set_installments(session: Session, ctx: TenantContext, plan_id: str, rows: list[dict]) -> list[PlanInstallment]:
     """Replace the plan's payment schedule. The amounts must add up to the plan value."""
-    if not ctx.has_role(*PLANNERS):
-        permissions.require(session, ctx, "payments.collect")
+    ctx = permissions.require(session, ctx, "customer_services.confirm", "payments.collect")
     plan = _plan(session, ctx, plan_id)
     if plan.status in ("completed", "cancelled"):
         raise Conflict("This plan is closed", code="plan_closed")
@@ -915,7 +971,7 @@ def _employee_names(session: Session, ids: set) -> dict[str, str]:
 
 
 def get_plan(session: Session, ctx: TenantContext, plan_id: str) -> dict:
-    _require_viewer(session, ctx)
+    ctx = _require_viewer(session, ctx)
     plan = _plan(session, ctx, plan_id)
     _check_sees(session, ctx, plan.customer_id)
     branch = session.get(Branch, plan.branch_id)
@@ -941,9 +997,9 @@ def record_payment(session: Session, ctx: TenantContext, *, branch_id: str, cust
     what the customer owes as services are done. The same amount taken from the same customer again within
     two minutes is refused as a double entry unless ``allow_duplicate``."""
     if kind == "payment":
-        permissions.require(session, ctx, "payments.collect")
+        ctx = permissions.require(session, ctx, "payments.collect")
     elif not _approved:
-        ctx.require("owner")  # a refund otherwise goes through a request and its approval
+        raise_unless_owner(ctx)  # a refund otherwise goes through a request and its approval
     if kind not in ("payment", "refund"):
         raise InvalidRequest("Unknown kind", code="invalid_kind")
     if method not in PAYMENT_METHODS:
@@ -1061,6 +1117,11 @@ def _check_duplicate(session: Session, customer_id: str, amount: int, method: st
                        details={"receipt_no": same.receipt_no, "received_at": same.received_at.isoformat()})
 
 
+def raise_unless_owner(ctx: TenantContext) -> None:
+    if ctx.role != "owner":
+        raise Forbidden("A refund goes through a request and its approval", code="role_forbidden")
+
+
 def _payment(session: Session, ctx: TenantContext, payment_id: str) -> Payment:
     payment = session.get(Payment, payment_id)
     if payment is None or payment.organization_id != ctx.organization_id:
@@ -1072,7 +1133,7 @@ def _payment(session: Session, ctx: TenantContext, payment_id: str) -> Payment:
 def void_payment(session: Session, ctx: TenantContext, payment_id: str, reason: str | None) -> Payment:
     """Cancel a receipt entered by mistake (owner or manager), before the drawer is closed. The number
     stays used and the receipt is kept, marked void, so the sequence has no gaps."""
-    ctx.require(*MANAGERS, "chief_accountant")
+    ctx = permissions.require(session, ctx, "payments.void")
     payment = _payment(session, ctx, payment_id)
     reason = _clean(reason, 500)
     if not reason:
@@ -1091,7 +1152,7 @@ def void_payment(session: Session, ctx: TenantContext, payment_id: str, reason: 
 
 def confirm_payment(session: Session, ctx: TenantContext, payment_id: str) -> Payment:
     """Seen on the bank / card / e-wallet statement."""
-    permissions.require(session, ctx, "payments.collect")
+    ctx = permissions.require(session, ctx, "payments.confirm")
     payment = _payment(session, ctx, payment_id)
     if payment.method == "cash":
         raise InvalidRequest("Cash is checked when the drawer is closed", code="cash_not_confirmed")
@@ -1135,7 +1196,7 @@ def _signed(p: Payment) -> int:
 
 def day_summary(session: Session, ctx: TenantContext, branch_id: str, day: date) -> dict:
     """One day at the front desk: money collected by method, and the work done that day (owed)."""
-    permissions.require(session, ctx, "payments.collect")
+    ctx = permissions.require(session, ctx, "payments.view")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(day, day, branch.timezone)
     payments = session.execute(select(Payment).where(Payment.branch_id == branch_id, Payment.received_at >= start,
@@ -1168,7 +1229,7 @@ def day_summary(session: Session, ctx: TenantContext, branch_id: str, day: date)
 
 def receipt(session: Session, ctx: TenantContext, payment_id: str) -> dict:
     """What goes on the printed receipt (biên nhận): not a VAT invoice."""
-    permissions.require(session, ctx, "payments.collect")
+    ctx = permissions.require(session, ctx, "payments.print")
     payment = _payment(session, ctx, payment_id)
     branch = session.get(Branch, payment.branch_id)
     org = session.get(Organization, payment.organization_id)
@@ -1193,11 +1254,11 @@ def receipt(session: Session, ctx: TenantContext, payment_id: str) -> dict:
 # ------------------------------------------------------------------ refunds with approval
 
 def can_see_debts(session: Session, ctx: TenantContext) -> bool:
-    return permissions.has(session, ctx, "payments.collect") or permissions.has(session, ctx, "reports.accounting")
+    return permissions.has_any(session, ctx, "payments.collect", "debts.view")
 
 
 def _sees_refunds(session: Session, ctx: TenantContext) -> bool:
-    return permissions.has(session, ctx, "refunds.request") or permissions.has(session, ctx, "refunds.approve")
+    return permissions.has_any(session, ctx, "refunds.request", "refunds.approve")
 
 
 def _refundable(session: Session, ctx: TenantContext, customer_id: str, plan_id: str | None,
@@ -1295,7 +1356,7 @@ def request_refund(session: Session, ctx: TenantContext, *, branch_id: str, cust
                    method: str, reason: str | None, plan_id: str | None = None,
                    reference: str | None = None, booking_id: str | None = None) -> RefundRequest:
     """Ask to give money back. Nothing moves until someone approves (see approve_refund)."""
-    permissions.require(session, ctx, "refunds.request")
+    ctx = permissions.require(session, ctx, "refunds.request")
     if method not in PAYMENT_METHODS:
         raise InvalidRequest("Unknown payment method", code="invalid_method")
     _money(amount_vnd)
@@ -1345,7 +1406,7 @@ def _refund_request(session: Session, ctx: TenantContext, request_id: str) -> Re
 def approve_refund(session: Session, ctx: TenantContext, request_id: str, note: str | None = None) -> Payment:
     """Approve: the refund receipt (PC…) is made now, by the approver. Someone else than the person who
     asked, except the owner."""
-    permissions.require(session, ctx, "refunds.approve")
+    ctx = permissions.require(session, ctx, "refunds.approve")
     request = _refund_request(session, ctx, request_id)
     if request.requested_by_user_id == ctx.user_id and ctx.role != "owner":
         raise Forbidden("Someone else has to approve your own request", code="refund_self_approval")
@@ -1367,7 +1428,7 @@ def reject_refund(session: Session, ctx: TenantContext, request_id: str, note: s
     request = _refund_request(session, ctx, request_id)
     own = request.requested_by_user_id == ctx.user_id
     if not own:
-        permissions.require(session, ctx, "refunds.approve")
+        ctx = permissions.require(session, ctx, "refunds.reject")
     note = _clean(note, 500)
     if not own and not note:
         raise InvalidRequest("Say why the refund is refused", code="refund_reject_reason_required")
@@ -1420,7 +1481,7 @@ def refund_requests_out(session: Session, ctx: TenantContext, rows: list[RefundR
 
 def customer_account(session: Session, ctx: TenantContext, customer_id: str) -> dict:
     """Everything owed and paid by one customer: plans, work done, receipts, balance."""
-    _require_viewer(session, ctx)
+    ctx = _require_viewer(session, ctx)
     customer = _customer(session, ctx, customer_id)
     _check_sees(session, ctx, customer.id)
     branch_tz = "Asia/Ho_Chi_Minh"
@@ -1457,7 +1518,7 @@ def customer_account(session: Session, ctx: TenantContext, customer_id: str) -> 
         history.append({"type": row["kind"], "at": row["received_at"], **row})
     history.sort(key=lambda r: r["at"], reverse=True)
     overdue = sum(d["figures"]["overdue_vnd"] for d in data.values())
-    hide_phone = ctx.role in PERFORMERS
+    hide_phone = not permissions.has(session, ctx, "customers.contact")
     return {
         "customer": {"id": customer.id, "full_name": customer.full_name,
                      "phone": None if hide_phone else customer.phone},
@@ -1561,7 +1622,7 @@ def _drawer_figures(payments: list[Payment], expenses: list[Expense], last: Cash
 def drawer(session: Session, ctx: TenantContext, branch_id: str) -> dict:
     """What should be in the drawer now: opening cash + cash taken − cash refunded − cash expenses since
     the last closing."""
-    permissions.require(session, ctx, "payments.collect")
+    ctx = permissions.require(session, ctx, "payments.view")
     load_branch(session, ctx, branch_id)
     last = _last_closing(session, branch_id)
     payments = _open_payments(session, branch_id)
@@ -1579,7 +1640,7 @@ def close_drawer(session: Session, ctx: TenantContext, branch_id: str, *, counte
                  payment_count: int, note: str | None = None, expense_count: int | None = None) -> CashClosing:
     """Count the drawer. ``payment_count`` is what the person saw: if a receipt came in meanwhile, they
     recount. A difference needs a note. Receipts in a closed drawer can no longer be cancelled."""
-    permissions.require(session, ctx, "payments.collect")
+    ctx = permissions.require(session, ctx, "payments.close_drawer")
     load_branch(session, ctx, branch_id)
     _money(counted_cash_vnd, positive=False)
     _money(kept_cash_vnd, positive=False)
@@ -1626,7 +1687,7 @@ def closing_out(session: Session, c: CashClosing) -> dict:
 
 
 def closings(session: Session, ctx: TenantContext, branch_id: str, limit: int = 30) -> list[dict]:
-    permissions.require(session, ctx, "payments.collect")
+    ctx = permissions.require(session, ctx, "payments.view")
     load_branch(session, ctx, branch_id)
     rows = session.execute(select(CashClosing).where(CashClosing.branch_id == branch_id)
                            .order_by(CashClosing.closed_at.desc()).limit(limit)).scalars().all()

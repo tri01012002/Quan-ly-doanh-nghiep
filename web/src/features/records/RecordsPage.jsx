@@ -51,7 +51,7 @@ export default function RecordsPage({ me, branch, selectedId, view }) {
           <div className="flex gap-2">
             <input className={inputClass} placeholder="Tìm mã hồ sơ, tên khách, số điện thoại" value={filters.q}
                    onChange={(e) => set('q', e.target.value)} />
-            {can(me, 'records.edit') && <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => setCreating(true)}>Mở hồ sơ</Button>}
+            {can(me, 'records.add') && <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => setCreating(true)}>Mở hồ sơ</Button>}
           </div>
           <div className="flex flex-wrap gap-2">
             <select className={selectClass} value={filters.status} onChange={(e) => set('status', e.target.value)} aria-label="Trạng thái">

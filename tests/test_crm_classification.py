@@ -41,7 +41,8 @@ def spa(client):
 
     def account(email, name, role, branch_id=None):
         res = client.post(f"{API}/staff-accounts", headers=owner, json={
-            "email": email, "full_name": name, "password": "Spa-test-pass-26", "role": role, "branch_id": branch_id})
+            "email": email, "full_name": name, "password": "Spa-test-pass-26", "role": role, "branch_id": branch_id,
+            "all_branches": branch_id is None})
         assert res.status_code == 201, res.text
         return res.json()["id"], login(client, email)
 

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { SERVICE_CATEGORIES } from '../../lib/labels.js'
+import { can, SERVICE_CATEGORIES } from '../../lib/labels.js'
 import { fmtDateTime } from '../../lib/time.js'
 import { Badge, Button, ConfirmDialog, Empty, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, SectionHeader, useAction, useLoad } from './common.jsx'
 
 /** Call scripts, questions and objections: written by managers, seen by staff once approved (contract 5.2). */
-export default function GuidesSection({ branch }) {
+export default function GuidesSection({ me, branch }) {
   const [data, error, reload] = useLoad(() => api('/call-guides', { params: { manage: true } }), [])
   const [editing, setEditing] = useState(null)
   const [removing, setRemoving] = useState(null)
@@ -16,13 +16,13 @@ export default function GuidesSection({ branch }) {
   return (
     <>
       <SectionHeader title="Kịch bản cuộc gọi" description="Nhân viên chỉ thấy kịch bản đã duyệt. Chỗ trong ngoặc vuông là để nhân viên thay khi gọi. Sửa nội dung thì phải duyệt lại. Không viết cam kết kết quả điều trị.">
-        <Button variant="primary" onClick={() => setEditing({ kind: 'stage', stage: 'opening', language: 'vi' })}>Thêm kịch bản</Button>
+        {can(me, 'guides.edit') && <Button variant="primary" onClick={() => setEditing({ kind: 'stage', stage: 'opening', language: 'vi' })}>Thêm kịch bản</Button>}
       </SectionHeader>
       <ErrorBanner error={error || actionError} onClose={actionError ? () => setError(null) : undefined} />
       {data && !data.guides.length && (
         <Card className="p-8"><Empty>
           <div><p>Chưa có kịch bản nào.</p><p className="mb-4 mt-1">Có thể bắt đầu từ bộ mẫu trung tính, sửa theo cách nói của cơ sở rồi duyệt.</p>
-            <Button disabled={busy} onClick={() => act('/call-guides/starters')}>Thêm bộ kịch bản mẫu</Button></div>
+            {can(me, 'guides.edit') && <Button disabled={busy} onClick={() => act('/call-guides/starters')}>Thêm bộ kịch bản mẫu</Button>}</div>
         </Empty></Card>
       )}
       <div className="space-y-2">
@@ -37,9 +37,9 @@ export default function GuidesSection({ branch }) {
                 <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{g.body}</p>
               </div>
               <div className="flex gap-2">
-                {!g.approved && <Button variant="primary" disabled={busy} onClick={() => act(`/call-guides/${g.id}/approve`)}>Duyệt</Button>}
-                <Button onClick={() => setEditing(g)}>Sửa</Button>
-                <Button variant="ghost" onClick={() => setRemoving(g)}>Xóa</Button>
+                {!g.approved && can(me, 'guides.approve') && <Button variant="primary" disabled={busy} onClick={() => act(`/call-guides/${g.id}/approve`)}>Duyệt</Button>}
+                {can(me, 'guides.edit') && <Button onClick={() => setEditing(g)}>Sửa</Button>}
+                {can(me, 'guides.delete') && <Button variant="ghost" onClick={() => setRemoving(g)}>Xóa</Button>}
               </div>
             </div>
           </Card>

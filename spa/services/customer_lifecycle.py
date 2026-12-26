@@ -173,7 +173,7 @@ def duplicate_pairs(session: Session, ctx: TenantContext) -> list[dict]:
 
 
 def request_merge(session: Session, ctx: TenantContext, *, keep_id: str, merge_id: str, reason: str | None) -> CustomerMergeRequest:
-    permissions.require(session, ctx, "customers.edit")
+    ctx = permissions.require(session, ctx, "customers.merge_request")
     if keep_id == merge_id:
         raise InvalidRequest("Choose two different records", code="merge_same_customer")
     keep, merge = _live(session, ctx, keep_id), _live(session, ctx, merge_id)
@@ -204,7 +204,7 @@ def _request(session: Session, ctx: TenantContext, request_id: str) -> CustomerM
 
 
 def approve_merge(session: Session, ctx: TenantContext, request_id: str, note: str | None = None) -> CustomerMergeRequest:
-    permissions.require(session, ctx, "customers.merge")
+    ctx = permissions.require(session, ctx, "customers.merge_approve")
     row = _request(session, ctx, request_id)
     if row.requested_by_user_id == _user(ctx) and ctx.role != "owner":
         raise Forbidden("Someone else approves a merge you asked for", code="merge_self_approval")
@@ -258,7 +258,7 @@ def reject_merge(session: Session, ctx: TenantContext, request_id: str, note: st
     row = _request(session, ctx, request_id)
     own = row.requested_by_user_id == _user(ctx)
     if not own:
-        permissions.require(session, ctx, "customers.merge")
+        ctx = permissions.require(session, ctx, "customers.merge_reject")
         if not (note or "").strip():
             raise InvalidRequest("Say why the merge is refused", code="merge_reject_reason_required")
     row.status = "cancelled" if own else "rejected"
@@ -331,7 +331,7 @@ def hide(session: Session, ctx: TenantContext, customer_id: str, reason: str | N
 
 
 def restore(session: Session, ctx: TenantContext, customer_id: str) -> Customer:
-    permissions.require(session, ctx, "customers.delete")
+    ctx = permissions.require(session, ctx, "customers.restore")
     customer = customers.get_customer(session, ctx, customer_id, include_hidden=True)
     if not customers.can_see(session, ctx, customer):
         raise NotFound("Customer not found")
@@ -347,7 +347,7 @@ def restore(session: Session, ctx: TenantContext, customer_id: str) -> Customer:
 
 
 def hidden(session: Session, ctx: TenantContext) -> list[dict]:
-    permissions.require(session, ctx, "customers.delete")
+    ctx = permissions.require(session, ctx, "customers.restore")
     rows = [c for c in session.execute(select(Customer).where(
         Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_not(None))
         .order_by(Customer.deleted_at.desc()).limit(300)).scalars() if customers.can_see(session, ctx, c)]
@@ -397,7 +397,7 @@ def record_lead(session: Session, ctx: TenantContext, customer: Customer, *, ful
 
 
 def record_lead_api(session: Session, ctx: TenantContext, customer_id: str, **fields) -> Customer:
-    permissions.require(session, ctx, "customers.edit")
+    ctx = permissions.require(session, ctx, "customers.add")
     # Another branch's customer too: the front desk only saw a masked "Khách cũ", the lead still goes to them.
     customer = customers.get_customer(session, ctx, customer_id, include_hidden=True)
     if customer.assigned_user_id is None and customers.own_only(session, ctx):

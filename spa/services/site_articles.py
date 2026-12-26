@@ -32,8 +32,7 @@ FIELDS = ("title", "body", "kind", "channel", "brief", "kpi", "owner_user_id", "
 
 
 def _viewer(session: Session, ctx: TenantContext) -> None:
-    if not any(permissions.has(session, ctx, p) for p in ("marketing.manage", "marketing.approve", "marketing.review")):
-        permissions.require(session, ctx, "marketing.manage")
+    permissions.require(session, ctx, "marketing.view", "landing.edit", "marketing.approve", "marketing.review")
 
 
 def _get(session: Session, ctx: TenantContext, item_id: str) -> SiteArticle:
@@ -71,7 +70,7 @@ def _check(session: Session, ctx: TenantContext, fields: dict) -> dict:
 
 
 def create(session: Session, ctx: TenantContext, **fields) -> dict:
-    permissions.require(session, ctx, "marketing.manage")
+    permissions.require(session, ctx, "landing.edit")
     fields = _check(session, ctx, {k: v for k, v in fields.items() if k in FIELDS and v is not None})
     if "title" not in fields:
         raise InvalidRequest("Give it a title", code="content_title")
@@ -95,7 +94,7 @@ def _new(session: Session, ctx: TenantContext, **fields) -> SiteArticle:
 
 def translate(session: Session, ctx: TenantContext, item_id: str, language: str) -> dict:
     """A translation to work on, starting from the approved text of the original."""
-    permissions.require(session, ctx, "marketing.manage")
+    permissions.require(session, ctx, "landing.edit")
     source = _get(session, ctx, item_id)
     if source.source_item_id:
         raise InvalidRequest("Translate the original, not a translation", code="content_translate_original")
@@ -115,7 +114,7 @@ def translate(session: Session, ctx: TenantContext, item_id: str, language: str)
 
 
 def update(session: Session, ctx: TenantContext, item_id: str, *, expected_version: int | None = None, **fields) -> dict:
-    permissions.require(session, ctx, "marketing.manage")
+    permissions.require(session, ctx, "landing.edit")
     item = _get(session, ctx, item_id)
     if item.stage == "archived":
         raise Conflict("Archived", code="content_archived")
@@ -155,7 +154,7 @@ def act(session: Session, ctx: TenantContext, item_id: str, action: str, note: s
     item = _get(session, ctx, item_id)
     note = (note or "").strip() or None
     if action in ("plan", "produce", "submit", "reviewed_source", "archive"):
-        permissions.require(session, ctx, "marketing.manage")
+        permissions.require(session, ctx, "landing.edit")
     if action == "plan":
         _need(item.stage == "idea", "Only an idea is planned", "content_stage")
         _need(item.owner_user_id and item.deadline and item.brief, "Fill in the person, the deadline and the brief", "content_plan_missing")
@@ -276,7 +275,7 @@ def out(session: Session, ctx: TenantContext, item_id: str) -> dict:
                                   SiteArticle.source_item_id == item.id)).scalars()],
             "events": [{"version": e.version, "action": e.action, "note": e.note, "by": names.get(e.user_id),
                         "at": e.created_at, "title": e.title, "body": e.body} for e in events],
-            "can_edit": permissions.has(session, ctx, "marketing.manage"),
+            "can_edit": permissions.has(session, ctx, "landing.edit"),
             "can_approve": permissions.has(session, ctx, "marketing.approve"),
             "can_approve_medical": permissions.has(session, ctx, "marketing.review")}
 

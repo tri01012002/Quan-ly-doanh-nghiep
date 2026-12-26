@@ -36,6 +36,7 @@ from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import (
     ChatMember, ChatMessage, ChatRoom, DriveAccess, DriveFile, DriveFolder, Employee, Membership, User,
 )
+from spa.services import permissions
 from spa.tenancy import EVERYONE, TenantContext
 
 FOLDER_CREATORS = ("owner", "manager", "accountant")
@@ -77,6 +78,7 @@ def _active_ids(session: Session, organization_id: str, user_ids) -> set[str]:
 
 def people(session: Session, ctx: TenantContext) -> list[dict]:
     """Everyone the user can message: active accounts of the organization, with their job title."""
+    permissions.require(session, ctx, "chat.use", "drive.use")
     rows = session.execute(
         select(User.id, User.full_name, Membership.role, Employee.job_title)
         .join(Membership, Membership.user_id == User.id)
@@ -91,6 +93,7 @@ def people(session: Session, ctx: TenantContext) -> list[dict]:
 
 
 def _room(session: Session, ctx: TenantContext, room_id: str) -> tuple[ChatRoom, ChatMember]:
+    permissions.require(session, ctx, "chat.use")
     room = session.get(ChatRoom, room_id)
     if room is None or room.organization_id != ctx.organization_id:
         raise NotFound("Chat not found", code="chat_not_found")
@@ -143,6 +146,7 @@ def _room_out(session: Session, ctx: TenantContext, room: ChatRoom, member: Chat
 
 
 def list_rooms(session: Session, ctx: TenantContext) -> list[dict]:
+    permissions.require(session, ctx, "chat.use")
     rows = session.execute(select(ChatRoom, ChatMember).join(ChatMember, ChatMember.room_id == ChatRoom.id)
                            .where(ChatRoom.organization_id == ctx.organization_id, ChatMember.user_id == ctx.user_id)
                            .order_by(func.coalesce(ChatRoom.last_message_at, ChatRoom.created_at).desc())).all()
@@ -155,6 +159,8 @@ def get_room(session: Session, ctx: TenantContext, room_id: str) -> dict:
 
 
 def unread_total(session: Session, ctx: TenantContext) -> int:
+    if not permissions.has(session, ctx, "chat.use"):
+        return 0
     q = (select(func.count()).select_from(ChatMessage)
          .join(ChatMember, and_(ChatMember.room_id == ChatMessage.room_id, ChatMember.user_id == ctx.user_id))
          .where(ChatMessage.organization_id == ctx.organization_id, ChatMessage.deleted_at.is_(None),
@@ -164,6 +170,7 @@ def unread_total(session: Session, ctx: TenantContext) -> int:
 
 
 def open_direct(session: Session, ctx: TenantContext, user_id: str) -> dict:
+    permissions.require(session, ctx, "chat.use")
     if user_id == ctx.user_id:
         raise InvalidRequest("You cannot message yourself", code="chat_self")
     if user_id not in _active_ids(session, ctx.organization_id, [user_id]):
@@ -190,6 +197,7 @@ def _group_name(name: str | None) -> str:
 
 
 def create_group(session: Session, ctx: TenantContext, *, name: str, user_ids: list[str]) -> dict:
+    permissions.require(session, ctx, "chat.use")
     name = _group_name(name)
     others = set(user_ids) - {ctx.user_id}
     if not others:
@@ -356,6 +364,7 @@ def delete_message(session: Session, ctx: TenantContext, message_id: str) -> Non
 
 
 def _folder(session: Session, ctx: TenantContext, folder_id: str, *, deleted: bool = False) -> DriveFolder:
+    permissions.require(session, ctx, "drive.use")
     folder = session.get(DriveFolder, folder_id)
     if folder is None or folder.organization_id != ctx.organization_id or (folder.deleted_at and not deleted):
         raise NotFound("Folder not found", code="folder_not_found")
@@ -404,6 +413,7 @@ def _need(session: Session, ctx: TenantContext, folder: DriveFolder, level: str)
 
 def _file(session: Session, ctx: TenantContext, file_id: str, *, deleted: bool = False) -> DriveFile:
     f = session.get(DriveFile, file_id)
+    permissions.require(session, ctx, *(("chat.use", "drive.use") if f is not None and f.scope == "chat" else ("drive.use",)))
     if f is None or f.organization_id != ctx.organization_id or (f.deleted_at and not deleted):
         raise NotFound("File not found", code="file_not_found")
     return f
@@ -447,6 +457,7 @@ def _file_out(f: DriveFile, names: dict, level: str | None = None) -> dict:
 
 def browse(session: Session, ctx: TenantContext, *, space: str, folder_id: str | None = None) -> dict:
     """One level of a folder: sub-folders and files, the path to it, and what the user may do there."""
+    permissions.require(session, ctx, "drive.use")
     if space not in ("shared", "mine"):
         raise InvalidRequest("space must be shared or mine", code="drive_space")
     scope = "shared" if space == "shared" else "personal"
@@ -486,7 +497,7 @@ def browse(session: Session, ctx: TenantContext, *, space: str, folder_id: str |
     return {
         "space": space, "folder": _folder_out(folder, level) if folder else None,
         "path": _crumbs(session, folder), "level": level,
-        "can_create_top": scope == "shared" and folder is None and ctx.has_role(*FOLDER_CREATORS),
+        "can_create_top": scope == "shared" and folder is None and permissions.has(session, ctx, "drive.folders"),
         "can_manage_access": can_manage,
         "folders": folders_out, "files": [_file_out(f, names, level) for f in files],
     }
@@ -502,6 +513,7 @@ def _visible_shared_roots(session: Session, ctx: TenantContext) -> dict[str, str
 
 def search(session: Session, ctx: TenantContext, q: str) -> list[dict]:
     """Files whose name contains ``q``, among the shared folders the user can open and their own documents."""
+    permissions.require(session, ctx, "drive.use")
     q = (q or "").strip()
     if len(q) < 2:
         return []
@@ -563,7 +575,7 @@ def create_folder(session: Session, ctx: TenantContext, *, space: str, name: str
             _need(session, ctx, parent, "edit")
             root_id = parent.root_id or parent.id
         else:
-            if not ctx.has_role(*FOLDER_CREATORS):
+            if not permissions.has(session, ctx, "drive.folders"):
                 raise Forbidden("Only the owner, managers and the accountant make top folders",
                                 code="drive_top_forbidden")
             root_id = None
@@ -719,6 +731,7 @@ def delete_file(session: Session, ctx: TenantContext, file_id: str) -> None:
 
 def trash(session: Session, ctx: TenantContext) -> list[dict]:
     """Files the user deleted (or that sat in their personal space), still restorable."""
+    permissions.require(session, ctx, "drive.use")
     since = timeutil.now() - timedelta(days=TRASH_DAYS)
     files = list(session.execute(select(DriveFile).where(
         DriveFile.organization_id == ctx.organization_id, DriveFile.scope != "chat",

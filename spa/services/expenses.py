@@ -17,7 +17,7 @@ from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Branch, Expense, GoodsReceipt, LabOrder, PayrollPeriod, RecurringExpense, Supplier, User
 from spa.models.finance import PAYMENT_METHODS
 from spa.models.inventory import EXPENSE_CATEGORIES, SUPPLIER_KINDS
-from spa.services import commissions, periods
+from spa.services import commissions, periods, permissions
 from spa.services.finance import _next_number
 from spa.tenancy import TenantContext, load_branch
 
@@ -56,7 +56,7 @@ def _supplier(session: Session, ctx: TenantContext, supplier_id: str | None) -> 
 
 def create_supplier(session: Session, ctx: TenantContext, *, name: str, kind: str = "material", phone: str | None = None,
                     tax_code: str | None = None, address: str | None = None, note: str | None = None) -> Supplier:
-    ctx.require(*SUPPLIER_EDITORS)
+    ctx = permissions.require(session, ctx, "suppliers.add")
     if kind not in SUPPLIER_KINDS:
         raise InvalidRequest("Unknown supplier kind", code="invalid_supplier_kind")
     name = _clean(name, 200)
@@ -74,7 +74,7 @@ def create_supplier(session: Session, ctx: TenantContext, *, name: str, kind: st
 
 
 def update_supplier(session: Session, ctx: TenantContext, supplier_id: str, **fields) -> Supplier:
-    ctx.require(*SUPPLIER_EDITORS)
+    ctx = permissions.require(session, ctx, "suppliers.edit")
     supplier = _supplier(session, ctx, supplier_id)
     for key, limit in (("phone", 32), ("tax_code", 20), ("address", 500), ("note", 500)):
         if key in fields:
@@ -115,12 +115,12 @@ def supplier_balances(session: Session, organization_id: str) -> dict[str, dict]
 
 
 def list_suppliers(session: Session, ctx: TenantContext, *, include_inactive: bool = False) -> list[dict]:
-    ctx.require(*VIEWERS, "doctor", "technician")
+    ctx = permissions.require(session, ctx, "suppliers.view")
     query = select(Supplier).where(Supplier.organization_id == ctx.organization_id).order_by(Supplier.name)
     if not include_inactive:
         query = query.where(Supplier.is_active.is_(True))
     balances = supplier_balances(session, ctx.organization_id)
-    show_money = ctx.has_role(*VIEWERS)
+    show_money = permissions.has(session, ctx, "expenses.view")
     rows = []
     for s in session.execute(query).scalars():
         b = balances.get(s.id, {"bought_vnd": 0, "paid_vnd": 0, "owed_vnd": 0})
@@ -132,7 +132,7 @@ def list_suppliers(session: Session, ctx: TenantContext, *, include_inactive: bo
 
 def supplier_statement(session: Session, ctx: TenantContext, supplier_id: str) -> dict:
     """Everything bought from and paid to one supplier, newest first."""
-    ctx.require(*VIEWERS)
+    ctx = permissions.require(session, ctx, "expenses.view")
     supplier = _supplier(session, ctx, supplier_id)
     entries = []
     for g in session.execute(select(GoodsReceipt).where(GoodsReceipt.supplier_id == supplier.id)).scalars():
@@ -163,12 +163,11 @@ def record_expense(session: Session, ctx: TenantContext, *, branch_id: str, cate
     """Record money paid out. The front desk may pay small costs in cash; everything else is the owner,
     a manager or the accountant. Cash is today's (it leaves the drawer now); transfers can be entered later.
     A salary voucher for a month whose payroll expense is already recorded needs ``confirm_duplicate``."""
-    if ctx.role in PETTY_ROLES:
+    ctx = permissions.require(session, ctx, "expenses.add")
+    if not permissions.has(session, ctx, "expenses.large"):
         if method != "cash" or category not in PETTY_CATEGORIES or amount_vnd > PETTY_LIMIT_VND:
             raise Forbidden("The front desk only pays small costs in cash", code="petty_cash_only",
                             details={"limit_vnd": PETTY_LIMIT_VND})
-    else:
-        ctx.require(*SPENDERS)
     if category not in EXPENSE_CATEGORIES:
         raise InvalidRequest("Unknown category", code="invalid_category")
     if method not in PAYMENT_METHODS:
@@ -232,7 +231,7 @@ def _expense(session: Session, ctx: TenantContext, expense_id: str) -> Expense:
 
 
 def void_expense(session: Session, ctx: TenantContext, expense_id: str, reason: str | None) -> Expense:
-    ctx.require(*VOIDERS)
+    ctx = permissions.require(session, ctx, "expenses.void")
     expense = _expense(session, ctx, expense_id)
     reason = _clean(reason, 500)
     if not reason:
@@ -265,13 +264,13 @@ def expenses_out(session: Session, rows: list[Expense]) -> list[dict]:
 
 def list_expenses(session: Session, ctx: TenantContext, branch_id: str, start_day: date, end_day: date,
                   category: str | None = None) -> dict:
-    ctx.require(*VIEWERS)
+    ctx = permissions.require(session, ctx, "expenses.view")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
     query = select(Expense).where(Expense.branch_id == branch_id, Expense.paid_at >= start, Expense.paid_at < end)
     if category:
         query = query.where(Expense.category == category)
-    if ctx.role in PETTY_ROLES:
+    if not permissions.has(session, ctx, "expenses.large"):  # whoever only pays small costs sees their own
         query = query.where(Expense.recorded_by_user_id == ctx.user_id)
     rows = session.execute(query.order_by(Expense.paid_at.desc())).scalars().all()
     live = [e for e in rows if e.voided_at is None]
@@ -291,7 +290,7 @@ def list_expenses(session: Session, ctx: TenantContext, branch_id: str, start_da
 
 def create_recurring(session: Session, ctx: TenantContext, *, branch_id: str, name: str, category: str, amount_vnd: int,
                      day_of_month: int, method: str = "bank_transfer", supplier_id: str | None = None) -> RecurringExpense:
-    ctx.require(*SPENDERS)
+    ctx = permissions.require(session, ctx, "expenses.recurring")
     load_branch(session, ctx, branch_id)
     if category not in EXPENSE_CATEGORIES or category == "supplier":
         raise InvalidRequest("Unknown category", code="invalid_category")
@@ -310,7 +309,7 @@ def create_recurring(session: Session, ctx: TenantContext, *, branch_id: str, na
 
 
 def update_recurring(session: Session, ctx: TenantContext, recurring_id: str, **fields) -> RecurringExpense:
-    ctx.require(*SPENDERS)
+    ctx = permissions.require(session, ctx, "expenses.recurring")
     row = session.get(RecurringExpense, recurring_id)
     if row is None or row.organization_id != ctx.organization_id:
         raise NotFound("Fixed cost not found", code="recurring_not_found")
@@ -332,7 +331,7 @@ def update_recurring(session: Session, ctx: TenantContext, recurring_id: str, **
 
 def recurring_status(session: Session, ctx: TenantContext, branch_id: str, month: str | None = None) -> list[dict]:
     """Fixed costs of a month and whether each was paid (an expense linked to it for that month)."""
-    ctx.require(*VIEWERS)
+    ctx = permissions.require(session, ctx, "expenses.view")
     branch = load_branch(session, ctx, branch_id)
     today = timeutil.local_today(branch.timezone)
     month = month or f"{today.year:04d}-{today.month:02d}"

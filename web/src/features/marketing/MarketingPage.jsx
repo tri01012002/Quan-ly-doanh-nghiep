@@ -1,5 +1,5 @@
 import { api } from '../../lib/api.js'
-import { can } from '../../lib/labels.js'
+import { canAny } from '../../lib/labels.js'
 import { ErrorBanner } from '../../components/ui.jsx'
 import { useLoad } from '../settings/common.jsx'
 import Campaigns, { CampaignDetail } from './Campaigns.jsx'
@@ -12,7 +12,7 @@ import { seesComments, seesForms, seesPlans, seesSources } from './common.jsx'
 
 const VIEWS = [
   ['campaigns', 'Chiến dịch', seesPlans], ['contents', 'Kho nội dung', seesPlans], ['calendar', 'Lịch đăng', seesPlans],
-  ['pages', 'Trang đăng ký', (me) => can(me, 'marketing.manage')], ['comments', 'Bình luận', seesComments],
+  ['pages', 'Trang đăng ký', (me) => canAny(me, 'landing.edit', 'landing.publish')], ['comments', 'Bình luận', seesComments],
   ['site', 'Bài trên web', seesPlans], ['sources', 'Nguồn khách & chi phí', seesSources], ['forms', 'Form trên web', seesForms],
 ]
 

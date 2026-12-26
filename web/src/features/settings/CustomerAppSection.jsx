@@ -1,8 +1,9 @@
+import { can } from '../../lib/labels.js'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../lib/api.js'
 import { Button, ErrorBanner, Field, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, Toggle, canEditSettings, toInt, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, Toggle, toInt, useAction, useLoad } from './common.jsx'
 
 export default function CustomerAppSection({ me }) {
   const [data, error, reload] = useLoad(() => api('/customer-app/settings'), [])
@@ -11,7 +12,7 @@ export default function CustomerAppSection({ me }) {
   const [max, setMax] = useState('')
   const [qr, setQr] = useState(null)
   const [copied, setCopied] = useState(false)
-  const edit = canEditSettings(me)
+  const edit = can(me, 'customer_app.configure')
   useEffect(() => { if (data) { setCutoff(String(data.cancel_cutoff_hours)); setMax(String(data.max_upcoming_bookings)) } }, [data])
 
   const link = data ? `${window.location.origin}/app.html?spa=${data.organization_id}` : ''

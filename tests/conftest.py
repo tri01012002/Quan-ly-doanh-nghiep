@@ -90,7 +90,7 @@ class World:
         self._seq += 1
         user = setup.create_staff_account(
             self.session, self.owner, email=f"user{self._seq}@spa.test", full_name=f"User {self._seq}",
-            password="Spa-test-pass-26", role=role, branch_id=None, employee_id=employee.id if employee else None,
+            password="Spa-test-pass-26", role=role, branch_id=None, employee_id=employee.id if employee else None, all_branches=True,
         )
         return resolve_context(self.session, user.id, None)
 

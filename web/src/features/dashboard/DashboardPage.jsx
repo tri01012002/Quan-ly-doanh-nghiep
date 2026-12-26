@@ -58,7 +58,7 @@ export default function DashboardPage({ me, branch, branches, params }) {
               {definitions.changed_since_approval ? 'Cách tính đã đổi, chờ chủ spa duyệt lại' : 'Cách tính chưa được chủ spa duyệt'}
             </a>
           )}
-          {WITH_FILTERS.includes(view) && can(me, 'reports.export') && (
+          {WITH_FILTERS.includes(view) && can(me, 'dashboard.export') && (
             <Button className="ml-auto" disabled={busy || !valid} onClick={() => run(() => downloadCsv(view === 'telesales' ? 'telesales' : 'overview', query))}>
               Xuất CSV
             </Button>
@@ -159,7 +159,7 @@ function FilterBar({ me, today, range, setRange, filters, setFilters, branches }
         {pick('source', 'Nguồn khách', CUSTOMER_SOURCES)}
         {used > 0 && <Button variant="ghost" onClick={() => setFilters({})}>Bỏ {used} bộ lọc</Button>}
       </div>
-      {me.branch_id && <p className="text-xs text-slate-500">Tài khoản của bạn chỉ xem số liệu cơ sở được giao.</p>}
+      {!me.all_branches && <p className="text-xs text-slate-500">Tài khoản của bạn chỉ xem số liệu cơ sở được giao.</p>}
     </Card>
   )
 }
@@ -354,7 +354,7 @@ function DetailDialog({ me, metric, query, tz, onClose }) {
   return (
     <Modal wide title={data ? `${data.label}: ${metricText(data.unit, data.value)}` : 'Đang tải…'} onClose={onClose}
            footer={<>
-             {can(me, 'reports.export') && <Button className="mr-auto" disabled={busy || !data} onClick={() => run(() => downloadCsv(`detail:${metric}`, query))}>Xuất CSV</Button>}
+             {can(me, 'dashboard.export') && <Button className="mr-auto" disabled={busy || !data} onClick={() => run(() => downloadCsv(`detail:${metric}`, query))}>Xuất CSV</Button>}
              <Button onClick={onClose}>Đóng</Button>
            </>}>
       <ErrorBanner error={error || exportError} />

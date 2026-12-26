@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest
 from spa.models import TaxPeriod, TaxPeriodEvent, User
-from spa.services import tax
+from spa.services import permissions, tax
 from spa.tenancy import TenantContext
 
 PREPARERS = ("owner", "accountant")
@@ -100,11 +100,11 @@ def period_out(session: Session, ctx: TenantContext, period: str) -> dict:
         "checked": {"by": _name(session, row.checked_by_user_id), "at": row.checked_at} if row and row.checked_at else None,
         "approved": {"by": _name(session, row.approved_by_user_id), "at": row.approved_at} if row and row.approved_at else None,
         "can": {
-            "prepare": ctx.has_role(*PREPARERS) and status in ("draft", "prepared"),
-            "check": ctx.has_role(*CHECKERS) and status == "prepared" and row.prepared_by_user_id != ctx.user_id,
-            "approve": ctx.has_role(*APPROVERS) and status == "checked"
+            "prepare": permissions.has(session, ctx, "tax.prepare") and status in ("draft", "prepared"),
+            "check": permissions.has(session, ctx, "tax.check") and status == "prepared" and row.prepared_by_user_id != ctx.user_id,
+            "approve": permissions.has(session, ctx, "tax.approve") and status == "checked"
             and ctx.user_id not in (row.prepared_by_user_id, row.checked_by_user_id),
-            "reopen": ctx.role == "owner" and status != "draft",
+            "reopen": permissions.has(session, ctx, "tax.reopen") and status != "draft",
         },
     }
 
@@ -115,7 +115,7 @@ def get(session: Session, ctx: TenantContext, period: str) -> dict:
 
 
 def prepare(session: Session, ctx: TenantContext, period: str) -> dict:
-    ctx.require(*PREPARERS)
+    ctx = permissions.require(session, ctx, "tax.prepare")
     tax._branches(session, ctx)  # the whole company: refused before anything changes
     row = _period(session, ctx, period)
     if row.status == "approved":
@@ -135,7 +135,7 @@ def prepare(session: Session, ctx: TenantContext, period: str) -> dict:
 
 
 def check(session: Session, ctx: TenantContext, period: str) -> dict:
-    ctx.require(*CHECKERS)
+    ctx = permissions.require(session, ctx, "tax.check")
     tax._branches(session, ctx)  # the whole company: refused before anything changes
     row = _period(session, ctx, period)
     if row.status != "prepared":
@@ -152,7 +152,7 @@ def check(session: Session, ctx: TenantContext, period: str) -> dict:
 
 
 def approve(session: Session, ctx: TenantContext, period: str) -> dict:
-    ctx.require(*APPROVERS)
+    ctx = permissions.require(session, ctx, "tax.approve")
     tax._branches(session, ctx)  # the whole company: refused before anything changes
     row = _period(session, ctx, period)
     if row.status != "checked":
@@ -169,7 +169,7 @@ def approve(session: Session, ctx: TenantContext, period: str) -> dict:
 
 
 def reopen(session: Session, ctx: TenantContext, period: str, reason: str | None) -> dict:
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "tax.reopen")
     tax._branches(session, ctx)
     reason = (reason or "").strip()[:500]
     if not reason:

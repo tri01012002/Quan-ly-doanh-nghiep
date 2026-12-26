@@ -96,8 +96,12 @@ class Settings(BaseSettings):
     WEBSITE: str = "danama"
     WEBSITE_BRANCH_ID: str = ""
 
+    # The header the reverse proxy puts the visitor's address in, when it sets it itself and a visitor cannot
+    # (Cloudflare: CF-Connecting-IP). Empty: the address of the connection.
+    CLIENT_IP_HEADER: str = ""
+
     # Attendance: minutes of tolerance before a check-in counts as late
-    ATTENDANCE_GRACE_MINUTES: int = Field(default=5, ge=0, le=60)
+    ATTENDANCE_GRACE_MINUTES: int = Field(default=1, ge=0, le=60)
 
     # LLM (used from P1 onward; see spa/core/llm/provider.py)
     # none: staff answer every chat; rules: the built-in assistant without a model (spa/ai/rules.py, no key, no cost);

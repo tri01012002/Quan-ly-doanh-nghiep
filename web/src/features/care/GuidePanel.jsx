@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { SERVICE_CATEGORIES } from '../../lib/labels.js'
+import { can, SERVICE_CATEGORIES } from '../../lib/labels.js'
 import { ErrorBanner, inputClass } from '../../components/ui.jsx'
 import { Card, useLoad } from '../settings/common.jsx'
 
@@ -64,7 +64,7 @@ export default function GuidePanel({ me, compact = false }) {
       {data && !data.guides.length && (
         <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
           Chưa có kịch bản nào được duyệt.{' '}
-          {['owner', 'manager'].includes(me.role) ? <a className="text-indigo-700 underline" href="#/settings/guides">Soạn và duyệt ở Cấu hình, mục Kịch bản cuộc gọi</a> : 'Quản lý soạn và duyệt trong phần Cấu hình.'}
+          {can(me, 'guides.edit') ? <a className="text-indigo-700 underline" href="#/settings/guides">Soạn và duyệt ở Cấu hình, mục Kịch bản cuộc gọi</a> : 'Quản lý soạn và duyệt trong phần Cấu hình.'}
         </p>
       )}
       {!found && groups.map(([label, rows]) => (

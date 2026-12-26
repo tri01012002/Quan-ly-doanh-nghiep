@@ -1,3 +1,4 @@
+import { can } from '../../lib/labels.js'
 import { useEffect, useState } from 'react'
 
 import { api, getToken } from '../../lib/api.js'
@@ -5,8 +6,7 @@ import { addDays, fmtDateTime, todayIn } from '../../lib/time.js'
 import { Badge, Button, Empty, ErrorBanner, inputClass } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 
-const MANAGERS = ['owner', 'manager']
-export const canSeeCalls = (me) => MANAGERS.includes(me.role) || (['telesale', 'receptionist'].includes(me.role) && Boolean(me.employee_id))
+export const canSeeCalls = (me) => can(me, 'calls.view')
 
 const OUTCOMES = { answered: 'Nghe máy', no_answer: 'Không nghe', busy: 'Máy bận', failed: 'Lỗi gọi' }
 const OUTCOME_STYLE = {
@@ -37,7 +37,7 @@ export default function CallsPage({ me, branch, selectedId }) {
   const [list, listError, reload] = useLoad(() => api('/calls', { params: { ...range, employee_id: employee, outcome } }),
     [...key, employee, outcome])
   const [setup] = useLoad(() => api('/calls/setup-status'), [])
-  const manager = MANAGERS.includes(me.role)
+  const manager = can(me, 'calls.score')
 
   const open = (id) => { window.location.hash = id ? `#/calls/${id}` : '#/calls' }
   const people = summary?.employees || []

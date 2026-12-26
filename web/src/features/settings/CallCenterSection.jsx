@@ -1,8 +1,9 @@
+import { can } from '../../lib/labels.js'
 import { useEffect, useState } from 'react'
 
 import { api } from '../../lib/api.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Toggle, canEditSettings, toInt, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Toggle, toInt, useAction, useLoad } from './common.jsx'
 
 const PROVIDERS = { stringee: 'Stringee', generic: 'Tổng đài khác (định dạng chung)' }
 
@@ -18,7 +19,7 @@ export default function CallCenterSection({ me, branch }) {
         title="Tổng đài & chấm cuộc gọi"
         description="Tổng đài gửi bản ghi mỗi cuộc gọi về hệ thống: thống kê theo nhân viên (gọi, nghe máy, lịch đặt được, khách đến). Có ghi âm thì hệ thống chuyển giọng nói thành chữ và AI chấm theo kịch bản bên dưới; mỗi tiêu chí chấm đạt phải trích đúng câu trong cuộc gọi."
       >
-        {canEditSettings(me) && <Button variant="primary" onClick={() => setEditing({})}>Kết nối tổng đài</Button>}
+        {can(me, 'calls.configure') && <Button variant="primary" onClick={() => setEditing({})}>Kết nối tổng đài</Button>}
       </SectionHeader>
       <ErrorBanner error={error} />
       {setup && (
@@ -32,7 +33,7 @@ export default function CallCenterSection({ me, branch }) {
         {accounts && mine.length === 0 && (
           <Card className="p-4 text-sm text-slate-500">Chi nhánh {branch.name} chưa kết nối tổng đài.</Card>
         )}
-        {mine.map((a) => <AccountCard key={a.id} account={a} branch={branch} canEdit={canEditSettings(me)} onEdit={() => setEditing(a)} />)}
+        {mine.map((a) => <AccountCard key={a.id} account={a} branch={branch} canEdit={can(me, 'calls.configure')} onEdit={() => setEditing(a)} />)}
       </div>
       <Script me={me} />
       {editing && (
@@ -201,7 +202,7 @@ function Script({ me }) {
   const [minTalk, setMinTalk] = useState(30)
   const action = useAction()
   useEffect(() => { if (data) { setRows(data.criteria); setMinTalk(data.min_talk_seconds) } }, [data])
-  const canEdit = canEditSettings(me)
+  const canEdit = can(me, 'calls.configure')
   const change = (i, k, v) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
   const add = () => setRows([...rows, { key: '', label: '', description: '', weight: 1 }])
   const save = () => action.run(async () => {

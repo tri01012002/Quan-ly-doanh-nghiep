@@ -47,7 +47,8 @@ from spa.models import (
 from spa.services import (attendance, automation, calls, employees, expenses, finance, inventory, invoices, leave, profit, recalls,
                           reports, signin)
 from spa.services.textsearch import fold
-from spa.tenancy import MANAGERS, TenantContext
+from spa.services import permissions
+from spa.tenancy import TenantContext
 
 logger = logging.getLogger(__name__)
 
@@ -66,9 +67,9 @@ def _system(organization_id: str) -> TenantContext:
     return TenantContext(user_id="system", organization_id=organization_id, role="owner")
 
 
-def _require_all_branches(ctx: TenantContext) -> None:
-    ctx.require(*MANAGERS)
-    if ctx.branch_id is not None:
+def _require_all_branches(session: Session, ctx: TenantContext) -> None:
+    permissions.require(session, ctx, "daily_report.view")
+    if ctx.branch_ids is not None:
         raise Forbidden("The daily report covers every branch: only the owner or a manager of all branches",
                         code="report_all_branches_only")
 
@@ -150,7 +151,10 @@ def _branch_facts(session: Session, ctx: TenantContext, branch: Branch, day: dat
     low_waiting = session.execute(select(func.count()).select_from(BookingRating).where(
         BookingRating.branch_id == branch.id, BookingRating.needs_follow_up.is_(True),
         BookingRating.followed_up_at.is_(None))).scalar_one()
-    tomorrow_on_leave = sorted(session.get(Employee, employee_id).full_name for employee_id in away)
+    half_away = leave.approved_halves(session, branch.id, tomorrow, tomorrow)
+    tomorrow_on_leave = sorted([*(session.get(Employee, i).full_name for i in away), *(
+        f"{session.get(Employee, i).full_name} ({' và '.join(leave.PART_LABELS[p] for p, _ in d[tomorrow])})"
+        for i, d in half_away.items() if tomorrow in d)])
     leave_pending = session.execute(select(func.count()).select_from(LeaveRequest).where(
         LeaveRequest.branch_id == branch.id, LeaveRequest.status == "pending",
         LeaveRequest.end_day >= day)).scalar_one()
@@ -512,7 +516,7 @@ def run_due(session: Session, llm=None, now: datetime | None = None) -> int:
 # --------------------------------------------------------------------------- settings (API)
 
 def get_settings(session: Session, ctx: TenantContext) -> dict:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "daily_report.view")
     org = session.get(Organization, ctx.organization_id)
     accounts = session.execute(select(ChannelAccount).where(
         ChannelAccount.organization_id == ctx.organization_id, ChannelAccount.channel == "zalo_oa",
@@ -528,13 +532,13 @@ def get_settings(session: Session, ctx: TenantContext) -> dict:
     return {"enabled": org.daily_report_enabled, "time": org.daily_report_time,
             "timezone": _timezone(session, ctx.organization_id),
             "zalo_accounts": [{"id": a.id, "display_name": a.display_name} for a in accounts],
-            "recipients": recipients, "can_link": ctx.branch_id is None}
+            "recipients": recipients, "can_link": ctx.branch_ids is None}
 
 
 def update_settings(session: Session, ctx: TenantContext, *, enabled: bool | None = None,
                     time: str | None = None) -> dict:
-    _require_all_branches(ctx)
-    ctx.require_settings_editor()
+    _require_all_branches(session, ctx)
+    ctx = permissions.require(session, ctx, "daily_report.configure")
     org = session.get(Organization, ctx.organization_id)
     if time is not None:
         if not TIME.match(time):
@@ -547,7 +551,7 @@ def update_settings(session: Session, ctx: TenantContext, *, enabled: bool | Non
 
 
 def create_link_code(session: Session, ctx: TenantContext) -> dict:
-    _require_all_branches(ctx)
+    _require_all_branches(session, ctx)
     account = session.execute(select(ChannelAccount).where(
         ChannelAccount.organization_id == ctx.organization_id, ChannelAccount.channel == "zalo_oa",
         ChannelAccount.is_active.is_(True)).order_by(ChannelAccount.created_at)).scalars().first()
@@ -571,20 +575,20 @@ def remove_recipient(session: Session, ctx: TenantContext, recipient_id: str) ->
     if recipient is None or recipient.organization_id != ctx.organization_id:
         raise NotFound("Recipient not found")
     if recipient.user_id != ctx.user_id:
-        ctx.require("owner")
+        ctx = permissions.require(session, ctx, "daily_report.configure")
     session.delete(recipient)
     session.commit()
 
 
 def preview(session: Session, ctx: TenantContext, day: date) -> dict:
     """Figures and text for a day, without AI and without sending."""
-    _require_all_branches(ctx)
+    _require_all_branches(session, ctx)
     facts = build_facts(session, ctx.organization_id, day)
     return {"day": day, "facts": facts, "text": figures_text(facts)}
 
 
 def list_reports(session: Session, ctx: TenantContext, limit: int = 30) -> list[dict]:
-    _require_all_branches(ctx)
+    _require_all_branches(session, ctx)
     rows = session.execute(select(DailyReport).where(DailyReport.organization_id == ctx.organization_id)
                            .order_by(DailyReport.day.desc()).limit(limit)).scalars().all()
     out = []
@@ -600,8 +604,8 @@ def list_reports(session: Session, ctx: TenantContext, limit: int = 30) -> list[
 
 def send_test(session: Session, ctx: TenantContext, llm=None) -> dict:
     """Send today's figures so far to the linked recipients now, marked as a test. Nothing is stored."""
-    _require_all_branches(ctx)
-    ctx.require_settings_editor()
+    _require_all_branches(session, ctx)
+    ctx = permissions.require(session, ctx, "daily_report.configure")
     if not _recipients(session, ctx.organization_id):
         raise Conflict("Nobody has linked their Zalo yet", code="no_report_recipients")
     tz = _timezone(session, ctx.organization_id)

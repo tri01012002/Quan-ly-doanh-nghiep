@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { ROLES, SERVICE_CATEGORIES } from '../../lib/labels.js'
+import { can, ROLES, SERVICE_CATEGORIES } from '../../lib/labels.js'
 import { Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, canEditSettings, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, useAction, useLoad } from './common.jsx'
 
 /** Cấu hình → Phân việc theo hạng mục: who leads each service category. */
 export default function CategoryLeadsSection({ me }) {
@@ -13,7 +13,7 @@ export default function CategoryLeadsSection({ me }) {
   }, [])
   const action = useAction()
   const [adding, setAdding] = useState({})
-  const edit = canEditSettings(me)
+  const edit = can(me, 'category_leads.assign')
 
   const save = (category, userIds) => action.run(async () => {
     await api(`/work/leads/${category}`, { method: 'PUT', body: { user_ids: userIds } })

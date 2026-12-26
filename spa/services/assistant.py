@@ -24,10 +24,9 @@ from spa import timeutil
 from spa.config import settings
 from spa.errors import DomainError, Forbidden, InvalidRequest, TooManyRequests
 from spa.models import AssistantQuery, Booking, CallGuide, DiscountRequest, KpiTarget, RefundRequest, Service
-from spa.services import assistant_documents, care, dashboard, guides, kpi, knowledge, permissions
-from spa.services.reports import REPORT_ROLES
+from spa.services import assistant_documents, care, dashboard, kpi, knowledge, permissions
 from spa.services.textsearch import fold, rank, tokens
-from spa.tenancy import MANAGERS, TenantContext
+from spa.tenancy import TenantContext
 
 logger = logging.getLogger("spa.assistant")
 MAX_PER_HOUR = 60
@@ -115,7 +114,7 @@ def _source(title: str, link: str | None = None, detail: str | None = None) -> d
 
 def _figures(*metrics: str) -> Callable:
     def answer(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
-        ctx.require(*REPORT_ROLES)
+        ctx = permissions.require(session, ctx, "dashboard.view")
         start, end, label = period(question, today)
         board = dashboard.Board(session, ctx, dashboard.scope(session, ctx, start_day=start, end_day=end))
         rows = [{"label": dashboard.METRICS[m][0], "value": _show(board.value(m), dashboard.METRICS[m][1])} for m in metrics]
@@ -127,7 +126,7 @@ def _figures(*metrics: str) -> Callable:
 
 def _table(key: str, name: str, what: str, link: str) -> Callable:
     def answer(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
-        ctx.require(*REPORT_ROLES)
+        ctx = permissions.require(session, ctx, "dashboard.view")
         start, end, label = period(question, today)
         data = dashboard.overview(session, ctx, start_day=start, end_day=end)
         found = [r for r in data[key] if r.get("revenue_vnd") or r.get("new_customers") or r.get("bookings")][:10]
@@ -203,26 +202,33 @@ def _my_bookings(session: Session, ctx: TenantContext, question: str, today: dat
         [_source("Lịch hẹn", f"calendar?day={today}")], out
 
 
+WAITING = ("refunds.approve", "discounts.approve", "kpi.approve")
+
+
 def _waiting(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, *WAITING)
     org = ctx.organization_id
 
     def count(model, *extra) -> int:
         query = select(func.count()).select_from(model).where(model.organization_id == org, model.status == "pending", *extra)
-        if ctx.branch_id and hasattr(model, "branch_id"):
-            query = query.where(model.branch_id == ctx.branch_id)
+        if hasattr(model, "branch_id"):
+            query = query.where(ctx.only(model.branch_id))
         return session.execute(query).scalar_one()
 
     items = [("Yêu cầu hoàn tiền", count(RefundRequest), "cashier?view=refunds"),
              ("Yêu cầu giảm giá", count(DiscountRequest), "cashier?view=discounts"),
              ("Chỉ tiêu KPI", count(KpiTarget), "dashboard?view=kpi")]
+    allowed = (permissions.has_any(session, ctx, "refunds.request", "refunds.approve"),
+               permissions.has_any(session, ctx, "discounts.request", "discounts.approve"),
+               permissions.has_any(session, ctx, "kpi.view", "kpi.approve"))
+    items = [item for item, ok in zip(items, allowed, strict=True) if ok]
     total = sum(n for _, n, _ in items)
     return f"Có {total} việc đang chờ duyệt.", [_source(t, link) for t, n, link in items if n] or [_source("Điều hành", "dashboard")], \
         [{"label": t, "value": str(n)} for t, n, _ in items]
 
 
 def _definition(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
-    ctx.require(*REPORT_ROLES)
+    ctx = permissions.require(session, ctx, "metrics.view")
     found = rank(question, dashboard.METRICS.items(), lambda m: f"{m[1][0]} {m[1][0]} {m[1][2]}", 2)
     rows = [{"label": v[0], "value": v[2]} for _, v in found]
     if not rows:
@@ -285,7 +291,7 @@ def _documents(session: Session, ctx: TenantContext, question: str) -> Answer | 
             sources.append(_source(f"Kho kiến thức · {p['title']}", None, f"Phiên bản {p['version']}{since}"))
         else:
             sources.append(_source(f"Tài liệu · {p['title']}", "drive", f"Tải lên {p['uploaded_at']:%d/%m/%Y}"))
-    if ctx.has_role(*guides.READERS):
+    if permissions.has(session, ctx, "guides.view"):
         rows_g = list(session.execute(select(CallGuide).where(
             CallGuide.organization_id == ctx.organization_id, CallGuide.is_active.is_(True), CallGuide.approved_at.is_not(None),
             CallGuide.language == "vi")).scalars())
@@ -423,15 +429,15 @@ def home(session: Session, ctx: TenantContext) -> dict:
                                                         AssistantQuery.user_id == ctx.user_id)
                            .order_by(AssistantQuery.created_at.desc()).limit(20)).scalars()
     can = {"documents"}
-    if ctx.has_role(*REPORT_ROLES):
+    if permissions.has(session, ctx, "dashboard.view"):
         can |= {"revenue", "customers", "by_source", "kpi", "definition"}
-    if ctx.has_role(*REPORT_ROLES, "telesale", "receptionist"):
+    if permissions.has_any(session, ctx, "dashboard.view", "care.view"):
         can.add("telesales")
-    if ctx.has_role(*care.WORKERS):
+    if permissions.has(session, ctx, "care.view"):
         can.add("tasks")
     if ctx.employee_id:
         can.add("my_bookings")
-    if ctx.is_manager:
+    if permissions.has_any(session, ctx, *WAITING):
         can.add("waiting")
     return {"examples": [v for k, v in EXAMPLES.items() if k in can], "history": [_out(r) for r in rows],
             "ai_enabled": settings.ASSISTANT_USE_AI}

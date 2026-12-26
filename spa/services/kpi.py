@@ -14,7 +14,6 @@ from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import Branch, Employee, KpiTarget, User
 from spa.models.hr import DEPARTMENT_LABELS, DEPARTMENTS
 from spa.services import dashboard, notifications, permissions
-from spa.services.reports import REPORT_ROLES
 from spa.tenancy import TenantContext, load_branch
 
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -33,7 +32,7 @@ def _key(t: KpiTarget) -> tuple:
 
 def propose(session: Session, ctx: TenantContext, *, month: str, metric: str, target_value: int, branch_id: str | None = None,
             department: str | None = None, employee_id: str | None = None, note: str | None = None) -> KpiTarget:
-    permissions.require(session, ctx, "kpi.propose")
+    ctx = permissions.require(session, ctx, "kpi.propose")
     _month(month)
     if metric not in dashboard.TARGET_METRICS:
         raise InvalidRequest("No target can be set for this metric", code="unknown_metric")
@@ -46,7 +45,7 @@ def propose(session: Session, ctx: TenantContext, *, month: str, metric: str, ta
         raise InvalidRequest("Pick a department or a person", code="target_scope")
     if department and department not in DEPARTMENTS:
         raise InvalidRequest("Unknown department", code="invalid_department")
-    branch_id = branch_id or ctx.branch_id
+    branch_id = branch_id or ctx.branch_id  # their only branch, if it is one
     if branch_id:
         load_branch(session, ctx, branch_id)
     if employee_id:
@@ -79,7 +78,7 @@ def _load(session: Session, ctx: TenantContext, target_id: str) -> KpiTarget:
 
 
 def decide(session: Session, ctx: TenantContext, target_id: str, *, approve: bool, note: str | None = None) -> KpiTarget:
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "kpi.approve" if approve else "kpi.reject")
     row = _load(session, ctx, target_id)
     if row.status != "pending":
         raise Conflict("Already decided", code="target_decided")
@@ -101,19 +100,18 @@ def withdraw(session: Session, ctx: TenantContext, target_id: str) -> None:
     if row.status != "pending":
         raise Conflict("Already decided", code="target_decided")
     if row.created_by_user_id != ctx.user_id:
-        ctx.require("owner")
+        ctx = permissions.require(session, ctx, "kpi.withdraw")
     session.delete(row)
     session.commit()
 
 
 def progress(session: Session, ctx: TenantContext, month: str) -> dict:
     """The month's targets with the result so far. Of several approved targets for the same thing the latest counts."""
-    ctx.require(*REPORT_ROLES)
+    ctx = permissions.require(session, ctx, "kpi.view")
     first, last = _month(month)
     rows = list(session.execute(select(KpiTarget).where(KpiTarget.organization_id == ctx.organization_id,
                                                         KpiTarget.month == month).order_by(KpiTarget.created_at)).scalars())
-    if ctx.branch_id:
-        rows = [r for r in rows if r.branch_id == ctx.branch_id]
+    rows = [r for r in rows if ctx.sees_branch(r.branch_id)]
     current = {_key(r): r.id for r in rows if r.status == "approved"}
     branches = dict(session.execute(select(Branch.id, Branch.name).where(
         Branch.organization_id == ctx.organization_id)).all())
@@ -150,4 +148,4 @@ def progress(session: Session, ctx: TenantContext, month: str) -> dict:
     order = {"pending": 0, "approved": 1, "rejected": 3}
     out.sort(key=lambda r: (order[r["status"]] if r["in_force"] or r["status"] != "approved" else 2, r["label"], r["scope"]))
     return {"month": month, "month_over": timeutil.local_today("Asia/Ho_Chi_Minh") > last, "targets": out,
-            "can_propose": permissions.has(session, ctx, "kpi.propose"), "can_decide": ctx.role == "owner"}
+            "can_propose": permissions.has(session, ctx, "kpi.propose"), "can_decide": permissions.has(session, ctx, "kpi.approve")}

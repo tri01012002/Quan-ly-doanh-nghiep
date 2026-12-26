@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 
-import { DEPARTMENTS } from '../../lib/labels.js'
+import { can, DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime, vnd } from '../../lib/time.js'
 import { Badge, Button, inputClass } from '../../components/ui.jsx'
 import { Card, Td, Th } from '../settings/common.jsx'
@@ -21,7 +21,7 @@ const formula = (l) => (l.kind === 'fixed' ? `${vnd(l.amount_vnd)}${l.share_pct 
   : l.percent == null ? 'chưa có mức' : `${vnd(l.base_vnd)} × ${pct(l.percent)}`)
 
 /** Phân bổ hoa hồng: mỗi nhân viên, mỗi vai trò, từng dịch vụ và những người cùng tham gia. */
-export default function Allocation({ data, branch, month, all }) {
+export default function Allocation({ me, data, branch, month, all }) {
   const [open, setOpen] = useState(null)
   const [who, setWho] = useState('')
   const [role, setRole] = useState('')
@@ -87,7 +87,7 @@ export default function Allocation({ data, branch, month, all }) {
             {Object.entries(data.state_labels || {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <button type="button" className={`text-indigo-600 hover:underline ${who || role || state ? '' : 'invisible'}`} onClick={() => { setWho(''); setRole(''); setState('') }}>Bỏ lọc</button>
-          <div>{data.lines.length > 0 && <Button onClick={download}>Tải CSV phân bổ</Button>}</div>
+          <div>{data.lines.length > 0 && can(me, 'reports.export') && <Button onClick={download}>Tải CSV phân bổ</Button>}</div>
         </div>
       )}
 

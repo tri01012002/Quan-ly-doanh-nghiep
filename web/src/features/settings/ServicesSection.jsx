@@ -1,14 +1,14 @@
 import { useState } from 'react'
 
 import { api } from '../../lib/api.js'
-import { RESOURCE_TYPES, SERVICE_CATEGORIES, resourceTypeLabel } from '../../lib/labels.js'
+import { can, canAny, RESOURCE_TYPES, SERVICE_CATEGORIES, resourceTypeLabel } from '../../lib/labels.js'
 import { vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
-import { Card, SectionHeader, StatusBadge, Td, Th, canEditSettings, toInt, useAction, useLoad } from './common.jsx'
+import { Card, SectionHeader, StatusBadge, Td, Th, toInt, useAction, useLoad } from './common.jsx'
 import { VAT_RATES } from '../invoices/common.js'
 
 export default function ServicesSection({ me, branch }) {
-  const canEdit = canEditSettings(me)
+  const canEdit = canAny(me, 'services.edit', 'services.price', 'services.deactivate', 'services.restore')
   const [data, error, reload] = useLoad(async () => {
     const [services, resources] = await Promise.all([
       api('/services', { params: { include_inactive: true } }),
@@ -35,7 +35,7 @@ export default function ServicesSection({ me, branch }) {
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
           Hiện dịch vụ đã ngừng
         </label>
-        {canEdit && <Button variant="primary" onClick={() => setEditing({})}>+ Thêm dịch vụ</Button>}
+        {can(me, 'services.add') && <Button variant="primary" onClick={() => setEditing({})}>+ Thêm dịch vụ</Button>}
       </SectionHeader>
       <ErrorBanner error={error} />
       <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Lọc theo nhóm">
@@ -85,6 +85,7 @@ export default function ServicesSection({ me, branch }) {
       </Card>
       {editing && (
         <ServiceDialog
+          me={me}
           service={editing.id ? editing : null}
           knownTypes={typesHere}
           onClose={() => setEditing(null)}
@@ -95,7 +96,7 @@ export default function ServicesSection({ me, branch }) {
   )
 }
 
-function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
+function ServiceDialog({ me, service, knownTypes, onClose, onSaved }) {
   const [form, setForm] = useState(() => ({
     code: service?.code || '',
     name: service?.name || '',
@@ -109,6 +110,8 @@ function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
     vat_rate: service?.vat_rate || '',
   }))
   const { busy, error, run } = useAction()
+  const mayEdit = service ? can(me, 'services.edit') : true
+  const mayPrice = can(me, 'services.price')
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const types = [...new Set([...Object.keys(RESOURCE_TYPES), ...knownTypes, ...form.resource_types])]
   const toggleType = (t) => setForm((f) => ({
@@ -126,8 +129,12 @@ function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
       resource_types: form.resource_types,
       vat_rate: form.vat_rate || null,
     }
-    if (service) await api(`/services/${service.id}`, { method: 'PATCH', body: { ...body, is_active: form.is_active } })
-    else await api('/services', { method: 'POST', body: { ...body, code: form.code.trim() } })
+    if (!mayPrice) { delete body.price_vnd; delete body.vat_rate }
+    if (service) {
+      const all = { ...body, is_active: form.is_active }
+      const changed = Object.fromEntries(Object.entries(all).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(service[k] ?? null)))
+      if (Object.keys(changed).length) await api(`/services/${service.id}`, { method: 'PATCH', body: changed })
+    } else await api('/services', { method: 'POST', body: { ...body, code: form.code.trim() } })
     onSaved()
   })
 
@@ -140,6 +147,10 @@ function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
         <Button variant="primary" disabled={busy || !form.name.trim() || (!service && !form.code.trim())} onClick={save}>Lưu</Button>
       </>}
     >
+      {!service && !mayPrice && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Dịch vụ mới được lưu ở trạng thái ngừng và báo chủ spa đặt giá bán. Có giá rồi mới đưa vào kinh doanh.</p>
+      )}
+      <fieldset disabled={!mayEdit && !mayPrice} className="min-w-0 space-y-4">
       <div className="grid grid-cols-3 gap-3">
         <Field label="Mã">
           <input className={inputClass} value={form.code} onChange={set('code')} disabled={Boolean(service)} placeholder="VD: FACIAL60" />
@@ -155,7 +166,7 @@ function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
           </select>
         </Field>
         <Field label="Giá (đồng)" hint={vnd(toInt(form.price_vnd))}>
-          <input className={inputClass} type="number" min="0" step="10000" value={form.price_vnd} onChange={set('price_vnd')} />
+          <input className={inputClass} type="number" min="0" step="10000" value={form.price_vnd} onChange={set('price_vnd')} disabled={!mayPrice} title={mayPrice ? undefined : 'Cần quyền sửa giá bán'} />
         </Field>
         <Field label="Thời lượng (phút)">
           <input className={inputClass} type="number" min="5" max="600" step="5" value={form.duration_minutes} onChange={set('duration_minutes')} />
@@ -164,7 +175,7 @@ function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
           <input className={inputClass} type="number" min="0" max="120" step="5" value={form.buffer_minutes} onChange={set('buffer_minutes')} />
         </Field>
         <Field label="Thuế GTGT trên hóa đơn" hint="Ví dụ tẩy trắng răng là làm đẹp nên chịu thuế, dù thuộc nhóm nha khoa">
-          <select className={inputClass} value={form.vat_rate} onChange={set('vat_rate')}>
+          <select className={inputClass} value={form.vat_rate} onChange={set('vat_rate')} disabled={!mayPrice}>
             <option value="">Theo mặc định của nhóm</option>
             {Object.entries(VAT_RATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
@@ -185,9 +196,10 @@ function ServiceDialog({ service, knownTypes, onClose, onSaved }) {
         </div>
         <p className="mt-1 text-xs text-slate-500">Mỗi lịch giữ một chỗ trống của từng loại đã chọn, ví dụ một phòng và một máy laser.</p>
       </div>
+      </fieldset>
       {service && (
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={form.is_active} onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))} />
+          <input type="checkbox" checked={form.is_active} disabled={!can(me, service.is_active ? 'services.deactivate' : 'services.restore')} onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))} />
           Đang kinh doanh (bỏ chọn để ngừng nhận lịch mới; lịch cũ giữ nguyên)
         </label>
       )}

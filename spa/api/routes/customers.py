@@ -10,6 +10,7 @@ from spa.schemas.api import (
     ReferrerIn,
     CustomerActivityOut,
     CustomerIn,
+    CustomerNoteEditIn,
     CustomerNoteIn,
     CustomerOut,
     CustomerUpdate,
@@ -159,6 +160,13 @@ def add_activity(customer_id: str, body: CustomerNoteIn, session: SessionDep, ct
     activity = customers.add_note(session, ctx, customer_id, **body.model_dump())
     return CustomerActivityOut(id=activity.id, kind=activity.kind, body=activity.body,
                                actor_name=activity.actor_name, created_at=activity.created_at)
+
+
+@router.patch("/{customer_id}/activities/{activity_id}")
+def edit_activity(customer_id: str, activity_id: str, body: CustomerNoteEditIn, session: SessionDep, ctx: ContextDep) -> dict:
+    """Correct a note one wrote; the earlier text stays in the change log."""
+    note = customers.edit_note(session, ctx, customer_id, activity_id, body.body)
+    return {"id": note.id, "body": note.body, "edited_at": note.edited_at}
 
 
 @router.get("/{customer_id}/changes")

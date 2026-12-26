@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import Branch, Certification, Employee, EmployeeSkill, Service
 from spa.models.hr import DEPARTMENTS
-from spa.services import audit, business_models, staff_access
-from spa.tenancy import EVERYONE, MANAGERS, TenantContext, load_branch
+from spa.services import audit, business_models, permissions, staff_access
+from spa.tenancy import TenantContext, load_branch
 
 
 def get_employee(session: Session, ctx: TenantContext, employee_id: str) -> Employee:
@@ -23,10 +23,33 @@ def get_employee(session: Session, ctx: TenantContext, employee_id: str) -> Empl
     return employee
 
 
+# What a field of the staff record needs beyond "staff.edit": each can be granted on its own.
+_FIELD_PERMISSIONS = {"job_title": "staff.title", "department": "staff.department", "branch_id": "staff.transfer",
+                      "annual_leave_days": "leave.configure"}
+# What everybody may know of a colleague (to book, to chat); the rest is for whoever sees staff records.
+PRIVATE_FIELDS = ("phone", "hired_on", "probation_until", "annual_leave_days")
+
+
+def shown(session: Session, ctx: TenantContext, rows: list[Employee]) -> list[dict]:
+    """Staff records as this account may see them: contact and contract details only with "staff.view", in scope."""
+    reach = permissions.people(session, ctx, "staff") if permissions.has(session, ctx, "staff.view") else None
+    out = []
+    for e in rows:
+        row = {c: getattr(e, c) for c in ("id", "branch_id", "user_id", "code", "full_name", "department", "job_title",
+                                          "business_models", "is_active", *PRIVATE_FIELDS)}
+        if e.id != ctx.employee_id and not (reach is not None and reach.covers(e.id, e.branch_id)):
+            row.update(dict.fromkeys(PRIVATE_FIELDS))
+        out.append(row)
+    return out
+
+
 def create_employee(session: Session, ctx: TenantContext, **fields) -> Employee:
-    staff_access.require(session, ctx)
+    ctx = permissions.require(session, ctx, "staff.add")
     if fields.get("department") not in DEPARTMENTS:
         raise InvalidRequest(f"department must be one of {DEPARTMENTS}")
+    staff_access.check_department(ctx, fields["department"])
+    if fields.get("annual_leave_days") is None or not permissions.has(session, ctx, "leave.configure"):
+        fields.pop("annual_leave_days", None)  # the usual allowance
     load_branch(session, ctx, fields["branch_id"])
     models = fields.pop("business_models", None)
     employee = Employee(organization_id=ctx.organization_id, **fields)
@@ -41,14 +64,22 @@ def create_employee(session: Session, ctx: TenantContext, **fields) -> Employee:
 
 
 def update_employee(session: Session, ctx: TenantContext, employee_id: str, **fields) -> Employee:
-    staff_access.require(session, ctx)
     employee = get_employee(session, ctx, employee_id)
+    if fields.get("annual_leave_days", 0) is None:
+        fields.pop("annual_leave_days")
+    fields = {k: v for k, v in fields.items() if k == "business_models" or getattr(employee, k) != v}
+    for key in sorted({_FIELD_PERMISSIONS.get(k, "staff.edit") for k in fields if k != "is_active"}
+                      or ({"staff.edit"} if "is_active" not in fields else set())):
+        permissions.require(session, ctx, key)
+    if "is_active" in fields:
+        permissions.require(session, ctx, "staff.unlock" if fields["is_active"] else "staff.lock")
+    staff_access.check_person(session, ctx, employee)
+    if "department" in fields:
+        staff_access.check_department(ctx, fields["department"])
     if "department" in fields and fields["department"] not in DEPARTMENTS:
         raise InvalidRequest(f"department must be one of {DEPARTMENTS}")
     if "branch_id" in fields:
         load_branch(session, ctx, fields["branch_id"])
-    if fields.get("annual_leave_days", 0) is None:
-        fields.pop("annual_leave_days")
     set_models = "business_models" in fields
     models = fields.pop("business_models", None)
     for key, value in fields.items():
@@ -72,9 +103,8 @@ def list_employees(
     department: str | None = None,
     include_inactive: bool = False,
 ) -> list[Employee]:
-    ctx.require(*EVERYONE)
     query = select(Employee).where(Employee.organization_id == ctx.organization_id)
-    branch_id = branch_id or ctx.branch_id
+    query = query.where(ctx.only(Employee.branch_id))
     if branch_id:
         ctx.check_branch(branch_id)
         query = query.where(Employee.branch_id == branch_id)
@@ -87,8 +117,9 @@ def list_employees(
 
 def set_skills(session: Session, ctx: TenantContext, employee_id: str, skills: list[tuple[str, int]]) -> list[EmployeeSkill]:
     """Replace the employee's skill list with (service_id, level) pairs."""
-    staff_access.require(session, ctx)
+    ctx = permissions.require(session, ctx, "staff.skills")
     employee = get_employee(session, ctx, employee_id)
+    staff_access.check_person(session, ctx, employee)
     service_ids = {service_id for service_id, _ in skills}
     if len(service_ids) != len(skills):
         raise InvalidRequest("Each service may appear only once")
@@ -129,8 +160,9 @@ def list_certifications(session: Session, ctx: TenantContext, employee_id: str) 
 
 
 def add_certification(session: Session, ctx: TenantContext, employee_id: str, **fields) -> Certification:
-    staff_access.require(session, ctx)
+    ctx = permissions.require(session, ctx, "staff.skills")
     employee = get_employee(session, ctx, employee_id)
+    staff_access.check_person(session, ctx, employee)
     issued_on, expires_on = fields.get("issued_on"), fields.get("expires_on")
     if issued_on and expires_on and expires_on < issued_on:
         raise InvalidRequest("expires_on is before issued_on")
@@ -142,7 +174,7 @@ def add_certification(session: Session, ctx: TenantContext, employee_id: str, **
 
 def expiring_certifications(session: Session, ctx: TenantContext, *, within_days: int, today: date) -> list[tuple[Certification, Employee]]:
     """Certifications that expire within N days (or already expired), for alerts."""
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "staff.view")
     query = (
         select(Certification, Employee)
         .join(Employee, Employee.id == Certification.employee_id)
@@ -154,6 +186,5 @@ def expiring_certifications(session: Session, ctx: TenantContext, *, within_days
         )
         .order_by(Certification.expires_on)
     )
-    if ctx.branch_id:
-        query = query.where(Employee.branch_id == ctx.branch_id)
+    query = query.where(ctx.only(Employee.branch_id))
     return [(cert, emp) for cert, emp in session.execute(query).all()]

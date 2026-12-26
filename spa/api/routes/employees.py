@@ -24,8 +24,8 @@ router = APIRouter(prefix="/employees", tags=["employees"])
 @router.get("", response_model=list[EmployeeOut])
 def list_employees(session: SessionDep, ctx: ContextDep, branch_id: str | None = None,
                    department: str | None = None, include_inactive: bool = False):
-    return employees.list_employees(session, ctx, branch_id=branch_id, department=department,
-                                    include_inactive=include_inactive)
+    return employees.shown(session, ctx, employees.list_employees(
+        session, ctx, branch_id=branch_id, department=department, include_inactive=include_inactive))
 
 
 @router.post("", response_model=EmployeeOut, status_code=status.HTTP_201_CREATED)
@@ -45,7 +45,7 @@ def expiring_certifications(session: SessionDep, ctx: ContextDep, within_days: i
 
 @router.get("/{employee_id}", response_model=EmployeeOut)
 def get_employee(employee_id: str, session: SessionDep, ctx: ContextDep):
-    return employees.get_employee(session, ctx, employee_id)
+    return employees.shown(session, ctx, [employees.get_employee(session, ctx, employee_id)])[0]
 
 
 @router.patch("/{employee_id}", response_model=EmployeeOut)

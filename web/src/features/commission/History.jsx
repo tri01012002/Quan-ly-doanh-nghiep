@@ -13,7 +13,7 @@ const TYPES = {
 const ACTIONS = { create: 'Tạo', update: 'Sửa', delete: 'Xóa' }
 const FIELDS = {
   status: 'Trạng thái', approved_by_user_id: 'Người duyệt', approved_at: 'Thời điểm duyệt', approval_note: 'Ghi chú duyệt',
-  reason: 'Lý do', day_kind: 'Ngày công', staff: 'Người tham gia', amount_vnd: 'Số tiền', method: 'Hình thức', voided_at: 'Hủy lúc',
+  reason: 'Lý do', standard_workdays: 'Số công chuẩn', day_kind: 'Ngày công', staff: 'Người tham gia', amount_vnd: 'Số tiền', method: 'Hình thức', voided_at: 'Hủy lúc',
   void_reason: 'Lý do hủy', rate_bp: 'Tỷ lệ (‱)', kind: 'Cách tính', is_active: 'Hoạt động', price_vnd: 'Giá', charged_vnd: 'Thực thu',
   employee_id: 'Nhân viên', total_vnd: 'Tổng', line_count: 'Số dòng', closed_at: 'Chốt lúc', closed_by_user_id: 'Người chốt',
   role: 'Vai trò', service_group: 'Nhóm dịch vụ', service_id: 'Dịch vụ', base: 'Tính trên', effective_from: 'Hiệu lực từ',

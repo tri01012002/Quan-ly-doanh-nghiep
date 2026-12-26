@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { BOOKING_STATUS, DEPARTMENTS } from '../../lib/labels.js'
+import { can, BOOKING_STATUS, DEPARTMENTS } from '../../lib/labels.js'
 import { addDays, fmtTime, todayIn } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner } from '../../components/ui.jsx'
 import { mondayOf } from '../settings/ShiftsSection.jsx'
@@ -9,7 +9,6 @@ import { LEAVE_TYPES } from '../leave/LeavePage.jsx'
 import TeamSchedule from './TeamSchedule.jsx'
 
 const DAY_NAMES = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
-const MANAGERS = ['owner', 'manager']
 
 const hours = (minutes) => {
   const h = Math.floor(minutes / 60)
@@ -26,7 +25,7 @@ const monthDays = (day) => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day
 export default function MySchedulePage({ me, branch }) {
   const tz = branch.timezone
   const today = todayIn(tz)
-  const manager = MANAGERS.includes(me.role)
+  const manager = can(me, 'schedule.team_view')
   const [range, setRange] = useState('week') // week | month
   const [anchor, setAnchor] = useState(today) // any day of the week / month shown
   const start = range === 'week' ? mondayOf(anchor) : `${anchor.slice(0, 7)}-01`
@@ -89,7 +88,7 @@ export default function MySchedulePage({ me, branch }) {
           <h1 className="mr-auto text-lg font-semibold text-slate-900">
             {employeeId === me.employee_id ? 'Lịch làm của tôi' : 'Lịch nhân viên'}
           </h1>
-          {manager && <a href="#/settings/shifts" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Xếp ca</a>}
+          {can(me, 'shifts.add') && <a href="#/settings/shifts" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Xếp ca</a>}
           {manager && (
             <select className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm" value={employeeId}
                     onChange={(e) => setEmployeeId(e.target.value)} aria-label="Nhân viên">

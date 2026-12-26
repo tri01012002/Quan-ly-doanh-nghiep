@@ -41,9 +41,7 @@ def _linked_bookings():
 def _branches(session: Session, ctx: TenantContext, branch_id: str | None) -> list[Branch]:
     if branch_id:
         return [load_branch(session, ctx, branch_id)]
-    if ctx.branch_id:
-        return [load_branch(session, ctx, ctx.branch_id)]
-    return session.execute(select(Branch).where(Branch.organization_id == ctx.organization_id)
+    return session.execute(select(Branch).where(Branch.organization_id == ctx.organization_id, ctx.only(Branch.id))
                            .order_by(Branch.name)).scalars().all()
 
 
@@ -91,7 +89,7 @@ def _signed(p: Payment) -> int:
 
 def report(session: Session, ctx: TenantContext, *, start_day: date, end_day: date,
            branch_id: str | None = None) -> dict:
-    permissions.require(session, ctx, "reports.accounting")
+    ctx = permissions.require(session, ctx, "debts.view")
     if end_day < start_day:
         raise InvalidRequest("The end day is before the start day", code="invalid_range")
     if (end_day - start_day).days >= MAX_DAYS:
@@ -183,7 +181,7 @@ METHOD_LABELS = {"cash": "Tiền mặt", "bank_transfer": "Chuyển khoản", "c
 def export_csv(session: Session, ctx: TenantContext, *, start_day: date, end_day: date,
                branch_id: str | None = None) -> str:
     """The detail lines, one per row, with the period's totals at the end (UTF-8 with BOM, opens in Excel)."""
-    permissions.require(session, ctx, "reports.export")
+    ctx = permissions.require(session, ctx, "reports.export")
     data = report(session, ctx, start_day=start_day, end_day=end_day, branch_id=branch_id)
     tz = "Asia/Ho_Chi_Minh"
     out = io.StringIO()

@@ -6,12 +6,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from spa.errors import Conflict, InvalidRequest, NotFound
-from spa.models import Resource, Service, ServiceResourceRequirement
+from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
+from spa.models import Branch, Resource, Service, ServiceResourceRequirement
 from spa.models.catalog import SERVICE_CATEGORIES
 from spa.models.invoice import VAT_RATES
-from spa.services import audit
-from spa.tenancy import MANAGERS, TenantContext, load_branch
+from spa.services import audit, business_models, notifications, permissions
+from spa.tenancy import TenantContext, load_branch
 
 
 def get_service(session: Session, ctx: TenantContext, service_id: str) -> Service:
@@ -44,8 +44,45 @@ def _check_vat(fields: dict) -> None:
             raise InvalidRequest(f"vat_rate must be one of {VAT_RATES}", code="invalid_vat_rate")
 
 
+def _check_models(session: Session, ctx: TenantContext, *categories: str) -> None:
+    """The price list is shared by the whole spa. Whoever is limited to some branches changes only services of the
+    business models those branches run (a spa manager: not the dental ones), and not of a model another branch runs too."""
+    if permissions.people(session, ctx, "services", "edit").kind == "all":
+        return
+    kind = permissions.PROFILES.get(permissions.access(session, ctx).role.defaults_from)
+    kind = kind.business_model if kind else None
+    branches = session.execute(select(Branch).where(Branch.organization_id == ctx.organization_id, Branch.is_active.is_(True),
+                                                    Branch.deleted_at.is_(None))).scalars().all()
+    mine = {m for b in branches if ctx.sees_branch(b.id) for m in business_models.branch_models(b)}
+    if kind:
+        mine &= {"dental"} if kind == "dental" else {"aesthetic", "therapy"}
+    for category in categories:
+        model = business_models.CATEGORY_MODEL.get(category)
+        if model not in mine:
+            raise Forbidden("This kind of service is not your branch's", code="service_other_model",
+                            details={"model_label": business_models.LABELS.get(model, category)})
+        shared = next((b.name for b in branches if not ctx.sees_branch(b.id) and model in business_models.branch_models(b)), None)
+        if shared:
+            raise Forbidden("Another branch offers this service too: the owner changes it", code="service_shared",
+                            details={"branch": shared})
+
+
+# What a field of a service needs beyond "services.edit": each can be granted on its own.
+_FIELD_PERMISSIONS = {"price_vnd": "services.price", "vat_rate": "services.price", "commission_group": "services.commission"}
+
+
 def create_service(session: Session, ctx: TenantContext, *, resource_types: list[str], **fields) -> Service:
-    ctx.require_settings_editor()
+    """Someone who may add services but not set prices: the service starts without a price and off, and the owner is
+    told to price it."""
+    ctx = permissions.require(session, ctx, "services.add")
+    if fields.get("category") in SERVICE_CATEGORIES:
+        _check_models(session, ctx, fields["category"])
+    for key, needed in _FIELD_PERMISSIONS.items():
+        if fields.get(key) and not permissions.has(session, ctx, needed):
+            raise permissions.refuse(needed)
+    unpriced = not permissions.has(session, ctx, "services.price")
+    if unpriced:
+        fields["is_active"] = False
     if fields.get("category") not in SERVICE_CATEGORIES:
         raise InvalidRequest(f"category must be one of {SERVICE_CATEGORIES}")
     _check_vat(fields)
@@ -60,16 +97,34 @@ def create_service(session: Session, ctx: TenantContext, *, resource_types: list
         session.add(ServiceResourceRequirement(service_id=service.id, resource_type=resource_type))
     audit.note(session, ctx.organization_id, entity_type="service", entity_id=service.id,
                label=f"{service.name} ({service.code})", changes={"resource_types": [[], sorted(set(resource_types))]})
+    if unpriced:
+        notifications.send(session, ctx.organization_id, permissions.users_with(session, ctx.organization_id, "services.price"),
+                           "approval", f"Dịch vụ mới chờ đặt giá: {service.name}",
+                           f"Mã {service.code}. Đặt giá bán rồi bật hoạt động để dùng.", link="settings/services",
+                           skip=ctx.user_id)
     session.commit()
     return service
 
 
 def update_service(session: Session, ctx: TenantContext, service_id: str, *, resource_types: list[str] | None, **fields) -> Service:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "services.edit", "services.price", "services.commission", "services.deactivate",
+                              "services.restore")
     service = get_service(session, ctx, service_id)
     if "category" in fields and fields["category"] not in SERVICE_CATEGORIES:
         raise InvalidRequest(f"category must be one of {SERVICE_CATEGORIES}")
     _check_vat(fields)
+    fields = {k: v for k, v in fields.items() if getattr(service, k) != v}
+    if resource_types is not None and sorted(set(resource_types)) == sorted(required_resource_types(session, service.id)):
+        resource_types = None
+    needed = {_FIELD_PERMISSIONS.get(k, "services.edit") for k in fields if k != "is_active"}
+    if resource_types is not None:
+        needed.add("services.edit")
+    if "is_active" in fields:
+        needed.add("services.restore" if fields["is_active"] else "services.deactivate")
+    for key in sorted(needed):
+        permissions.require(session, ctx, key)
+    if needed - {"services.commission"}:
+        _check_models(session, ctx, service.category, fields.get("category", service.category))
     for key, value in fields.items():
         setattr(service, key, value)
     if resource_types is not None:
@@ -91,7 +146,7 @@ def list_services(session: Session, ctx: TenantContext, *, include_inactive: boo
 
 
 def create_resource(session: Session, ctx: TenantContext, *, branch_id: str, name: str, resource_type: str) -> Resource:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "resources.add")
     load_branch(session, ctx, branch_id)
     resource = Resource(organization_id=ctx.organization_id, branch_id=branch_id, name=name, resource_type=resource_type)
     session.add(resource)
@@ -100,6 +155,7 @@ def create_resource(session: Session, ctx: TenantContext, *, branch_id: str, nam
 
 
 def list_resources(session: Session, ctx: TenantContext, branch_id: str) -> list[Resource]:
+    permissions.require(session, ctx, "resources.view", "bookings.add")
     load_branch(session, ctx, branch_id)
     return list(
         session.execute(
@@ -111,7 +167,7 @@ def list_resources(session: Session, ctx: TenantContext, branch_id: str) -> list
 
 
 def set_resource_active(session: Session, ctx: TenantContext, resource_id: str, is_active: bool) -> Resource:
-    ctx.require_settings_editor()
+    ctx = permissions.require(session, ctx, "resources.unlock" if is_active else "resources.lock")
     resource = session.get(Resource, resource_id)
     if resource is None or resource.organization_id != ctx.organization_id:
         raise NotFound("Resource not found")

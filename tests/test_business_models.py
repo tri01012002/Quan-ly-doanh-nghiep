@@ -66,7 +66,7 @@ def test_each_branch_sells_only_its_models(two, clock):
     # Switching a model off: refused while booked ahead, then allowed; only the owner.
     assert _code(lambda: business_models.set_branch_models(w.session, w.owner, w.apec, ["aesthetic"])) == "business_model_in_use"
     manager = w.ctx_for("manager")
-    assert _code(lambda: setup.update_branch(w.session, manager, w.branch_id, business_models=["dental"])) == "settings_owner_only"
+    assert _code(lambda: setup.update_branch(w.session, manager, w.branch_id, business_models=["dental"])) == "permission_denied"
     assert _code(lambda: setup.update_branch(w.session, w.owner, w.apec.id, business_models=[])) == "business_models_required"
     w.session.get(Booking, booking.id).status = "cancelled"
     w.session.commit()
@@ -103,7 +103,7 @@ def test_people_see_only_their_models(two):
 def test_fields_configured_per_model(two):
     w = two
     doctor = w.ctx_for("doctor", w.dentist)
-    assert _code(lambda: business_models.save_fields(w.session, w.ctx_for("manager"), "dental", [])) == "settings_owner_only"
+    assert _code(lambda: business_models.save_fields(w.session, w.ctx_for("manager"), "dental", [])) == "permission_denied"
     built = business_models.fields(w.session, w.org_id, "dental")
     items = [{"key": f["key"], "label": f["label"], "required": f["key"] == "chief_complaint",
               "hidden": f["key"] == "anesthesia", "clinical": f["clinical"]} for f in built]

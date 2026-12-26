@@ -39,10 +39,10 @@ from spa.models import (
     Service,
     User,
 )
-from spa.services import customers
+from spa.services import customers, permissions
 from spa.services.channels import account_config
 from spa.services.reminders import _zns_account, zns_phone
-from spa.tenancy import MANAGERS, TenantContext, load_branch
+from spa.tenancy import TenantContext, load_branch
 
 LOW = 3  # this score or below: call the customer back
 # Only visits finished recently: turning the feature on must not message last month's customers.
@@ -214,7 +214,7 @@ def submit(session: Session, token: str, ratings: list[dict]) -> dict:
 def summary(session: Session, ctx: TenantContext, *, branch_id: str, start_day: date, end_day: date) -> dict:
     """Scores for visits in the period, per employee, plus the low scores waiting for a call back
     (those regardless of the period, until someone calls)."""
-    ctx.require(*REPORT_ROLES)
+    ctx = permissions.require(session, ctx, "feedback.view")
     load_branch(session, ctx, branch_id)
     requests = session.execute(select(FeedbackRequest).where(
         FeedbackRequest.branch_id == branch_id, FeedbackRequest.visit_day >= start_day,
@@ -268,7 +268,7 @@ def rating_out(session: Session, ctx: TenantContext, r: BookingRating) -> dict:
         "comment": r.comment, "rated_at": r.rated_at,
         "customer_name": customers.names(session, ctx, [customer.id])[customer.id],
         # Managers call unhappy customers back; marketing and accounting see scores, not phone numbers.
-        "customer_phone": customer.phone if ctx.role in MANAGERS else None,
+        "customer_phone": customer.phone if permissions.has(session, ctx, "feedback.handle") else None,
         "employee_name": session.get(Employee, r.employee_id).full_name,
         "service_name": session.get(Service, r.service_id).name,
         "needs_follow_up": r.needs_follow_up, "followed_up_at": r.followed_up_at,
@@ -277,7 +277,7 @@ def rating_out(session: Session, ctx: TenantContext, r: BookingRating) -> dict:
 
 
 def record_follow_up(session: Session, ctx: TenantContext, rating_id: str, note: str | None) -> dict:
-    ctx.require(*MANAGERS)
+    ctx = permissions.require(session, ctx, "feedback.handle")
     r = session.get(BookingRating, rating_id)
     if r is None or r.organization_id != ctx.organization_id:
         raise NotFound("Rating not found")

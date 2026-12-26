@@ -565,7 +565,7 @@ def test_accountant_locks_books_reads_history_adjusts_and_reopens_when_granted(w
     s = w.session
     accountant, p, service = _setup(w)
     for key in ("books.lock", "audit.view", "commissions.adjust", "timesheet.manage", "commissions.close",
-                "commissions.pay", "collaborators.manage", "reports.export", "refunds.request"):
+                "commissions.pay", "collaborators.edit", "reports.export", "refunds.request"):
         assert key in permissions.allowed_for(s, w.org_id, "accountant"), key
     assert "commissions.reopen" not in permissions.allowed_for(s, w.org_id, "accountant")
 

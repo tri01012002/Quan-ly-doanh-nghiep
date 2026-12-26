@@ -39,7 +39,6 @@ from spa.models import (
 from spa.models.catalog import SERVICE_CATEGORIES
 from spa.models.hr import DEPARTMENTS
 from spa.services import companies, customers, permissions, receivables
-from spa.services.reports import REPORT_ROLES
 from spa.tenancy import TenantContext
 
 MAX_DAYS = 366
@@ -128,7 +127,7 @@ def scope(session: Session, ctx: TenantContext, *, start_day: date, end_day: dat
         branches = [b for b in branches if b.company_id == company_id]
     tz = branches[0].timezone if branches else "Asia/Ho_Chi_Minh"
     start, end = timeutil.range_bounds(start_day, end_day, tz)
-    result = Scope(branches=list(branches), whole_system=not (branch_id or company_id or ctx.branch_id), start_day=start_day,
+    result = Scope(branches=list(branches), whole_system=not (branch_id or company_id or ctx.branch_ids is not None), start_day=start_day,
                    end_day=end_day, start=start, end=end, category=category, source=source,
                    branch_ids=[b.id for b in branches])
     if employee_id or department:
@@ -445,7 +444,7 @@ def _split(board: Board, key_of_customer, key_of_booking, key_of_work) -> dict:
 
 
 def overview(session: Session, ctx: TenantContext, *, group: str | None = None, **filters) -> dict:
-    ctx.require(*REPORT_ROLES)
+    ctx = permissions.require(session, ctx, "dashboard.view")
     s = scope(session, ctx, **filters)
     board = Board(session, ctx, s)
     people = {e.id: e for e in session.execute(select(Employee).where(
@@ -543,7 +542,7 @@ DETAIL_LIMIT = 1000
 
 def detail(session: Session, ctx: TenantContext, metric: str, **filters) -> dict:
     """The rows a figure is made of. ``value`` is the figure; for rates ``counted`` marks the numerator."""
-    ctx.require(*REPORT_ROLES)
+    ctx = permissions.require(session, ctx, "dashboard.view")
     if metric not in METRICS:
         raise InvalidRequest("Unknown metric", code="unknown_metric")
     board = Board(session, ctx, scope(session, ctx, **filters))
@@ -611,8 +610,9 @@ def telesales(session: Session, ctx: TenantContext, **filters) -> dict:
     """Per person who works leads: customers given to them in the period, contacted, calls and their result, bookings,
     customers who came, converted, revenue; the same per department, branch and source. The customers followed are
     the new ones of the period; what they booked and paid counts up to now. Staff without the right see their own."""
-    if not (ctx.has_role(*REPORT_ROLES) or permissions.has(session, ctx, "care.view_all")):
-        ctx.require("telesale", "receptionist")
+    everyone = permissions.has(session, ctx, "dashboard.view") or permissions.people(session, ctx, "care").everyone
+    permissions.require(session, ctx, "dashboard.view", "care.view")
+    if not everyone:
         filters["employee_id"] = None
         filters["department"] = None
         only = ctx.user_id
@@ -757,7 +757,7 @@ def telesales(session: Session, ctx: TenantContext, **filters) -> dict:
 def definitions(session: Session, ctx: TenantContext) -> dict:
     """What every figure means, and whether the owner approved these formulas (contract 2.9: formulas do not change
     without approval)."""
-    ctx.require(*REPORT_ROLES)
+    ctx = permissions.require(session, ctx, "metrics.view")
     approvals = list(session.execute(select(MetricApproval).where(MetricApproval.organization_id == ctx.organization_id)
                                      .order_by(MetricApproval.version.desc())).scalars())
     names = dict(session.execute(select(User.id, User.full_name).where(
@@ -774,7 +774,7 @@ def definitions(session: Session, ctx: TenantContext) -> dict:
 
 
 def approve_definitions(session: Session, ctx: TenantContext, note: str | None = None) -> dict:
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "metrics.approve")
     state = definitions(session, ctx)
     if not state["approved"]:
         session.add(MetricApproval(organization_id=ctx.organization_id, definitions_hash=definitions_hash(),

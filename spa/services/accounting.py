@@ -57,6 +57,7 @@ from spa.models import (
     SyncItem,
     TaxPeriod,
 )
+from spa.services import permissions
 from spa.tenancy import TenantContext
 
 VIEWERS = ("owner", "manager", "accountant")
@@ -157,20 +158,20 @@ def field_map(conn: AccountingConnection) -> dict[str, list[dict]]:
     return {e: [{"source": s, "target": t, "required": r} for s, t, r in rows] for e, rows in DEFAULT_MAP.items()}
 
 
-def _require_viewer(ctx: TenantContext) -> None:
-    ctx.require(*VIEWERS)
-    if ctx.branch_id is not None and ctx.role != "owner":
+def _require_viewer(session: Session, ctx: TenantContext) -> None:
+    permissions.require(session, ctx, "accounting.view")
+    if ctx.branch_ids is not None:
         raise Forbidden("Accounting covers the whole company", code="accounting_whole_company_only")
 
 
-def _require_operator(ctx: TenantContext) -> None:
-    ctx.require(*OPERATORS)
-    if ctx.branch_id is not None and ctx.role != "owner":
+def _require_operator(session: Session, ctx: TenantContext) -> None:
+    permissions.require(session, ctx, "accounting.operate")
+    if ctx.branch_ids is not None:
         raise Forbidden("Accounting covers the whole company", code="accounting_whole_company_only")
 
 
 def connection_out(session: Session, ctx: TenantContext) -> dict:
-    _require_viewer(ctx)
+    _require_viewer(session, ctx)
     conn = _connection(session, ctx.organization_id)
     session.commit()
     counts = dict(session.execute(select(SyncItem.status, func.count()).where(
@@ -181,13 +182,13 @@ def connection_out(session: Session, ctx: TenantContext) -> dict:
         "last_run_at": conn.last_run_at, "counts": {s: counts.get(s, 0) for s in STATUS_LABELS},
         "mapping": field_map(conn), "source_fields": SOURCE_FIELDS, "identity": IDENTITY,
         "entity_labels": ENTITY_LABELS, "status_labels": STATUS_LABELS,
-        "can_operate": ctx.has_role(*OPERATORS),
+        "can_operate": permissions.has(session, ctx, "accounting.operate"),
     }
 
 
 def update_connection(session: Session, ctx: TenantContext, *, enabled: bool | None = None,
                       start_day: date | None = None, simulate_outage: bool | None = None) -> dict:
-    _require_operator(ctx)
+    _require_operator(session, ctx)
     conn = _connection(session, ctx.organization_id)
     if enabled is not None:
         conn.enabled = enabled
@@ -206,7 +207,7 @@ def update_connection(session: Session, ctx: TenantContext, *, enabled: bool | N
 
 def set_mapping(session: Session, ctx: TenantContext, mapping: dict[str, list[dict]]) -> dict:
     """Owner / accountant: which CRM field goes to which accounting field, and which must be filled."""
-    _require_operator(ctx)
+    _require_operator(session, ctx)
     conn = _connection(session, ctx.organization_id)
     current = field_map(conn)
     for entity, rows in mapping.items():
@@ -238,7 +239,7 @@ def set_mapping(session: Session, ctx: TenantContext, mapping: dict[str, list[di
 
 
 def reset_mapping(session: Session, ctx: TenantContext) -> dict:
-    _require_operator(ctx)
+    _require_operator(session, ctx)
     conn = _connection(session, ctx.organization_id)
     conn.field_map_json = None
     conn.updated_at = timeutil.now()
@@ -600,7 +601,7 @@ def run(session: Session, organization_id: str, *, force: bool = False) -> dict:
 
 
 def run_now(session: Session, ctx: TenantContext) -> dict:
-    _require_operator(ctx)
+    _require_operator(session, ctx)
     return run(session, ctx.organization_id, force=True)
 
 
@@ -620,7 +621,7 @@ def run_due(session: Session) -> int:
 def resend(session: Session, ctx: TenantContext, item_id: str) -> dict:
     """Send a record again as a new revision (after fixing a difference on the accounting side). Held back if its
     tax period was approved."""
-    _require_operator(ctx)
+    _require_operator(session, ctx)
     item = session.get(SyncItem, item_id)
     if item is None or item.organization_id != ctx.organization_id:
         raise NotFound("Sync item not found", code="sync_item_not_found")
@@ -656,7 +657,7 @@ def item_out(session: Session, item: SyncItem, *, with_attempts: bool = False) -
 
 def queue(session: Session, ctx: TenantContext, *, status: str | None = None, entity: str | None = None,
           limit: int = 200) -> list[dict]:
-    _require_viewer(ctx)
+    _require_viewer(session, ctx)
     q = select(SyncItem).where(SyncItem.organization_id == ctx.organization_id)
     if status == "problems":
         q = q.where(SyncItem.status.in_(("failed", "blocked")))
@@ -671,7 +672,7 @@ def queue(session: Session, ctx: TenantContext, *, status: str | None = None, en
 
 
 def item_detail(session: Session, ctx: TenantContext, item_id: str) -> dict:
-    _require_viewer(ctx)
+    _require_viewer(session, ctx)
     item = session.get(SyncItem, item_id)
     if item is None or item.organization_id != ctx.organization_id:
         raise NotFound("Sync item not found", code="sync_item_not_found")
@@ -680,7 +681,7 @@ def item_detail(session: Session, ctx: TenantContext, item_id: str) -> dict:
 
 def preview(session: Session, ctx: TenantContext, entity: str, source_id: str | None = None) -> dict:
     """Field by field: CRM value, accounting field, value sent, and what is missing or malformed (TC-003-04)."""
-    _require_viewer(ctx)
+    _require_viewer(session, ctx)
     if entity not in SOURCE_FIELDS:
         raise InvalidRequest("Unknown record type", code="mapping_entity")
     conn = _connection(session, ctx.organization_id)
@@ -703,7 +704,7 @@ def preview(session: Session, ctx: TenantContext, entity: str, source_id: str | 
 
 def reconcile(session: Session, ctx: TenantContext, *, start: date, end: date) -> dict:
     """CRM ↔ sent ↔ accounting for receipts and invoices of the period (TC-003-02, 07). Reports only."""
-    _require_viewer(ctx)
+    _require_viewer(session, ctx)
     if end < start or (end - start).days > 366:
         raise InvalidRequest("Pick up to one year, start before end", code="report_range")
     conn = _connection(session, ctx.organization_id)
@@ -819,7 +820,7 @@ def _record_out(record: LedgerRecord) -> dict:
 
 def ledger(session: Session, ctx: TenantContext, *, entity: str | None = None, q: str | None = None,
            limit: int = 200) -> list[dict]:
-    _require_viewer(ctx)
+    _require_viewer(session, ctx)
     query = select(LedgerRecord).where(LedgerRecord.organization_id == ctx.organization_id)
     if entity:
         query = query.where(LedgerRecord.entity == entity)
@@ -838,7 +839,7 @@ def ledger(session: Session, ctx: TenantContext, *, entity: str | None = None, q
 
 def trace(session: Session, ctx: TenantContext, remote_id: str) -> dict:
     """From a journal entry back to the CRM record, its sync history and its later corrections (TC-003-09)."""
-    _require_viewer(ctx)
+    _require_viewer(session, ctx)
     record = session.execute(select(LedgerRecord).where(
         LedgerRecord.organization_id == ctx.organization_id,
         func.upper(LedgerRecord.remote_id) == remote_id.strip().upper())).scalar_one_or_none()
@@ -883,7 +884,7 @@ def trace(session: Session, ctx: TenantContext, remote_id: str) -> dict:
 def sandbox_edit(session: Session, ctx: TenantContext, remote_id: str, *, field: str, value) -> dict:
     """Owner, test connection only: change an entry on the accounting side, as an accountant would by hand there,
     to try the reconciliation (TC-003-07). Never touches the CRM."""
-    ctx.require("owner")
+    ctx = permissions.require(session, ctx, "accounting.sandbox")
     conn = _connection(session, ctx.organization_id)
     if conn.provider != "sandbox":
         raise Forbidden("Only on the test accounting software", code="sandbox_only")
