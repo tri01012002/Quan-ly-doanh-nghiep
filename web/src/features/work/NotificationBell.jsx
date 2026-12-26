@@ -11,7 +11,6 @@ const KIND_DOT = {
   content: 'bg-indigo-500', comment: 'bg-sky-500', security: 'bg-rose-500',
 }
 
-const ago = (value) => { const r = relative(value); return r === 'vừa xong' ? r : `${r} trước` }
 
 /** The bell in the header: bookings, work to assign, care tasks, things to approve, alerts. Checks every 30 seconds;
  *  with the browser's permission, also pops a notification on the computer or phone. */
@@ -88,7 +87,7 @@ export default function NotificationBell() {
                   <span className="min-w-0 flex-1">
                     <span className={`block text-sm ${n.read_at ? 'text-slate-600' : 'font-medium text-slate-900'}`}>{n.title}</span>
                     {n.body && <span className="block truncate text-xs text-slate-500" title={n.body}>{n.body}</span>}
-                    <span className="block text-[11px] text-slate-400">{ago(n.created_at)}</span>
+                    <span className="block text-[11px] text-slate-400">{relative(n.created_at)}</span>
                   </span>
                 </button>
               </li>

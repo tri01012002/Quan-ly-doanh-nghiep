@@ -16,7 +16,7 @@ import json
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import event, inspect, select
+from sqlalchemy import event, inspect, or_, select
 from sqlalchemy.orm import Session
 
 from spa.db import new_id
@@ -395,6 +395,11 @@ def list_changes(session: Session, ctx: TenantContext, *, entity_type: str | Non
         query = query.where((ConfigChange.branch_id == ctx.branch_id) | ConfigChange.entity_type.in_(SHARED_TYPES))
     if ctx.role != "owner":
         query = query.where(ConfigChange.entity_type.not_in(OWNER_ONLY_TYPES))
+        # A customer's own changes (phone, name...) only to who may open that customer.
+        from spa.services import customers  # noqa: PLC0415
+
+        query = query.where(or_(ConfigChange.entity_type != "customer", ConfigChange.entity_id.in_(
+            select(Customer.id).where(customers.visible_condition(session, ctx)))))
     if entity_type:
         query = query.where(ConfigChange.entity_type == entity_type)
     if entity_id:

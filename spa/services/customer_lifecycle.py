@@ -139,7 +139,8 @@ def duplicate_pairs(session: Session, ctx: TenantContext) -> list[dict]:
     rows = list(session.execute(select(Customer).where(Customer.organization_id == ctx.organization_id,
                                                        Customer.deleted_at.is_(None))
                                 .order_by(Customer.created_at)).scalars())
-    rows = [c for c in rows if customers.can_see(session, ctx, c)]
+    visible = customers.visible_ids(session, ctx, [c.id for c in rows])
+    rows = [c for c in rows if c.id in visible]
     pending = {(r.keep_id, r.merge_id) for r in session.execute(select(CustomerMergeRequest).where(
         CustomerMergeRequest.organization_id == ctx.organization_id, CustomerMergeRequest.status == "pending")).scalars()}
     seen, out = set(), []
@@ -279,7 +280,10 @@ def merge_requests(session: Session, ctx: TenantContext, status: str | None = "p
     rows = list(session.execute(query.order_by(CustomerMergeRequest.requested_at.desc()).limit(200)).scalars())
     ids = {i for r in rows for i in (r.keep_id, r.merge_id)}
     people = {c.id: c for c in session.execute(select(Customer).where(Customer.id.in_(ids))).scalars()} if ids else {}
-    visible = [r for r in rows if customers.can_see(session, ctx, people[r.keep_id])]
+    seen = customers.visible_ids(session, ctx, people)
+    own_only = customers.own_only(session, ctx)  # staff: their own requests, and those between two of their customers
+    visible = [r for r in rows if r.keep_id in seen and (
+        not own_only or r.merge_id in seen or r.requested_by_user_id == _user(ctx))]
     rendered = {c["id"]: c for c in customers.to_out(session, ctx, list(people.values()))}
     names = dict(session.execute(select(User.id, User.full_name).where(User.id.in_(
         {u for r in visible for u in (r.requested_by_user_id, r.decided_by_user_id) if u}))).all()) if visible else {}
@@ -396,4 +400,6 @@ def record_lead_api(session: Session, ctx: TenantContext, customer_id: str, **fi
     permissions.require(session, ctx, "customers.edit")
     # Another branch's customer too: the front desk only saw a masked "Khách cũ", the lead still goes to them.
     customer = customers.get_customer(session, ctx, customer_id, include_hidden=True)
+    if customer.assigned_user_id is None and customers.own_only(session, ctx):
+        customer.assigned_user_id = ctx.user_id  # nobody's: whoever wrote the lead down looks after them
     return record_lead(session, ctx, customer, **fields)

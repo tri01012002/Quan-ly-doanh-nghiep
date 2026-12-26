@@ -42,8 +42,9 @@ def add_invoice_demo(session, owner, today: date) -> bool:
         when = datetime.combine(today + timedelta(days=days), datetime.min.time(), tz).replace(hour=hour, minute=minute)
         timeutil.set_clock(lambda: when.astimezone(timeutil.zone("UTC")))
 
-    clock(-6, 8)
-    invoices.save_settings(session, owner, **SELLER, gateway="demo", start_day=today - timedelta(days=6))
+    first = min(today.replace(day=1), today - timedelta(days=6))
+    clock((first - today).days, 8)
+    invoices.save_settings(session, owner, **SELLER, gateway="demo", start_day=first)
     invoices.make_test_certificate(session, owner)
     whiten = session.execute(select(Service).where(Service.organization_id == owner.organization_id,
                                                    Service.code == "WHITEN")).scalar_one_or_none()
@@ -51,12 +52,15 @@ def add_invoice_demo(session, owner, today: date) -> bool:
         whiten.vat_rate = "10"
         session.commit()
 
-    clock(-1, 9)
-    for row in invoices.unbilled(session, owner, branch.id)["days"]:
-        if row["day"] < today:  # each past day closed with a summary at the end of that day
-            clock((row["day"] - today).days, 21, 15)
-            summary = invoices.create_day_summary(session, owner, branch_id=branch.id, day=row["day"])
-            invoices.issue(session, owner, summary.id)
+    clock(-1, 23)
+    everywhere = session.execute(select(Branch.id).where(Branch.organization_id == owner.organization_id)
+                                 .order_by(Branch.created_at)).scalars().all()
+    # Each past day closed with a summary at the end of that day, day by day: numbers follow the dates.
+    for day, _, branch_id in sorted((row["day"], n, b) for n, b in enumerate(everywhere)
+                                    for row in invoices.unbilled(session, owner, b)["days"] if row["day"] < today):
+        clock((day - today).days, 21, 45)
+        summary = invoices.create_day_summary(session, owner, branch_id=branch_id, day=day)
+        invoices.issue(session, owner, summary.id)
 
     clock(0, 17)
     work = invoices.unbilled(session, owner, branch.id)["work"]

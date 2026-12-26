@@ -151,7 +151,7 @@ def _live_page(w, ctx, **extra):
 def test_landing_page_form_makes_a_customer(world, client):  # noqa: F811
     w = world
     s = w.session
-    mkt, tele = w.ctx_for("marketing"), w.ctx_for("telesale")
+    mkt, tele, manager = w.ctx_for("marketing"), w.ctx_for("telesale"), w.ctx_for("manager")
     plan = _approved_campaign(w, mkt)
     row = landing.save_page(s, mkt, None, **{**PAGE, "branch_id": w.branch_id, "service_ids": [w.facial.id], "campaign_id": plan["id"]})
     with pytest.raises(Forbidden):
@@ -181,7 +181,9 @@ def test_landing_page_form_makes_a_customer(world, client):  # noqa: F811
     assert (lead.source, lead.interest, lead.campaign_id, lead.branch_id, lead.marketing_consent) == \
         ("website", "Chăm sóc da", plan["id"], w.branch_id, False)
     assert s.query(LeadSubmission).one().consent_text == PAGE["privacy_text"]
-    assert s.query(StaffNotification).filter_by(user_id=tele.user_id, kind="lead_assigned").count() == 1
+    # Nobody's customer yet: the manager hears of it and gives it to someone. A telesale only sees their own.
+    assert s.query(StaffNotification).filter_by(user_id=manager.user_id, kind="lead_assigned").count() == 1
+    assert s.query(StaffNotification).filter_by(user_id=tele.user_id, kind="lead_assigned").count() == 0
 
     # A known number adds to the history and renames nobody; the visitor cannot tell the difference.
     second = client.post(url, json={**form, "full_name": "Người khác"})
@@ -252,6 +254,11 @@ def test_fanpage_comments(world, client, monkeypatch):  # noqa: F811
     with pytest.raises(InvalidRequest):
         marketing.update_comment(s, tele, other.id, status="ignored")
     s.rollback()
+    with pytest.raises(NotFound):  # not their customer
+        marketing.update_comment(s, tele, other.id, customer_id=w.customers[0].id)
+    s.rollback()
+    w.customers[0].assigned_user_id = tele.user_id
+    s.commit()
     marketing.update_comment(s, tele, other.id, customer_id=w.customers[0].id, assigned_user_id=tele.user_id)
     marketing.update_comment(s, tele, other.id, status="replied", note="Đã nhắn riêng")
     assert marketing.comments(s, tele)["counts"]["replied"] == 2

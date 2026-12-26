@@ -158,7 +158,7 @@ export default function CalendarPage({ me, branch, branches = [], initialDay, in
           branch={branch}
           initial={creating}
           onClose={() => setCreating(null)}
-          onCreated={(booking) => { setCreating(null); reload(); setSelectedId(booking.id) }}
+          onCreated={(booking, bookedDay) => { setCreating(null); setDay(bookedDay); reload(); setSelectedId(booking.id) }}
         />
       )}
     </div>

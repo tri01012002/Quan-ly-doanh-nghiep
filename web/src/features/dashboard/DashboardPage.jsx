@@ -5,7 +5,7 @@ import { can, DEPARTMENTS, SERVICE_CATEGORIES, sourceLabel, CUSTOMER_SOURCES } f
 import { addDays, fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Modal } from '../../components/ui.jsx'
 import { BarCell, ColumnChart } from '../../components/charts.jsx'
-import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import KpiView from './KpiView.jsx'
 import DefinitionsView from './DefinitionsView.jsx'
 import TelesalesView from './TelesalesView.jsx'
@@ -45,7 +45,7 @@ export default function DashboardPage({ me, branch, branches, params }) {
   const query = { ...range, ...filters }
   const key = JSON.stringify(query)
   const showsFigures = valid && WITH_FILTERS.includes(view) && view !== 'telesales'
-  const [data, error] = useLoad(() => (showsFigures ? api('/dashboard', { params: query }) : Promise.resolve(null)), [key, showsFigures])
+  const [data, error] = useLoad(() => (showsFigures ? api('/dashboard', { params: query }) : Promise.resolve(null)), [key, showsFigures], LIVE)
   const { busy, error: exportError, setError, run } = useAction()
 
   return (
@@ -369,7 +369,7 @@ function DetailDialog({ me, metric, query, tz, onClose }) {
               <tbody className="divide-y divide-slate-100">
                 {data.rows.map((r, i) => (
                   <tr key={`${r.customer_id}-${i}`}>
-                    <Td>{r.customer_id ? <a className="font-medium text-indigo-700 hover:underline" href={customerHref(me, r.customer_id)}>{r.customer_name}</a> : '–'}</Td>
+                    <Td>{r.customer_id ? <a className="font-medium text-indigo-700 hover:underline" href={customerHref(me, r.customer_id)}>{r.customer_name}</a> : <span className="text-slate-500">{r.customer_name || '–'}</span>}</Td>
                     <Td className="whitespace-nowrap">{r.at ? fmtDateTime(r.at, tz) : '–'}</Td>
                     <Td>{r.text}</Td>
                     {data.unit === 'vnd' && <Td className="whitespace-nowrap text-right tabular-nums">{vnd(r.amount_vnd)}</Td>}

@@ -141,13 +141,13 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
         {seesStaff && !['cancelled', 'expired', 'no_show'].includes(b.status) && (
           <BookingStaff booking={b} staff={staff} canEdit={charger && !paying} onChanged={onChanged} />
         )}
-        {b.customer_id && (['owner', 'manager', 'receptionist', 'telesale', 'marketing', 'doctor'].includes(me.role)
+        {b.customer_id && b.customer_open && (['owner', 'manager', 'receptionist', 'telesale', 'marketing', 'doctor'].includes(me.role)
           || (me.employee_id && me.employee_id === b.employee_id)) && (
           <a href={`#/customers/${b.customer_id}`} className="block rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-slate-100">
             Hồ sơ khách · lịch sử · hồ sơ dịch vụ →
           </a>
         )}
-        {charger && b.customer_id && (
+        {charger && b.customer_id && (b.customer_open || can(me, 'payments.collect')) && (
           <a href={`#/cashier/${b.customer_id}`} className="block rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-slate-100">
             Thu tiền · kế hoạch điều trị · công nợ của khách →
           </a>

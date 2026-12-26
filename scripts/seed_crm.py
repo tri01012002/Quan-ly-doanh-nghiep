@@ -93,14 +93,14 @@ def add_crm_demo(session, owner, today) -> bool:
         c.created_at = at(days_ago, 9)
         c.interest = interest
         ctx = staff.get(who) or owner
+        if who:  # given out first: staff only work with their own customers
+            crm.update_lead(session, owner, c.id, assigned_user_id=staff[who].user_id if staff.get(who) else None)
         for kind, body, ago in NOTES.get(phone, []):
             crm.add_note(session, ctx, c.id, kind=kind, body=body)
             note = session.execute(select(CustomerNote).where(CustomerNote.customer_id == c.id)
                                    .order_by(CustomerNote.created_at.desc())).scalars().first()
             note.created_at = at(ago, 15)
             c.last_contacted_at = at(ago, 15)
-        if who:
-            crm.update_lead(session, ctx, c.id, assigned_user_id=staff[who].user_id if staff.get(who) else None)
         if stage != c.lead_stage:
             crm.update_lead(session, ctx, c.id, stage=stage, lost_reason=reason)
         if follow is not None:

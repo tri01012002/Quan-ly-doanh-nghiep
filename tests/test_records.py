@@ -32,6 +32,9 @@ def _account(client, spa, email, name, role, branch_id=None):
 
 @pytest.fixture
 def people(client, spa):
+    # A small clinic where everybody treats everybody. Who sees whose customers: tests/test_customer_scope.py.
+    client.put(f"{API}/permissions", headers=spa["owner"], json=[
+        {"permission": "customers.everyone", "role": role, "allowed": True} for role in ("doctor", "technician")])
     return {"doctor": _account(client, spa, "bs@spa.test", "BS. Minh", "doctor", spa["b1"]), **spa}
 
 
@@ -153,6 +156,8 @@ def test_follow_ups_due_list_and_reminders(world, clock):
     w = world
     clock.set(vn(9))  # Monday 14/12
     front = w.ctx_for("receptionist")
+    w.customers[0].assigned_user_id = front.user_id
+    w.session.commit()
     record = records.create_record(w.session, front, customer_id=w.customers[0].id, branch_id=w.branch_id,
                                    model="aesthetic", title="Laser trị nám")
     with pytest.raises(Exception) as err:

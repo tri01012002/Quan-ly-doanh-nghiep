@@ -11,7 +11,7 @@ import json
 from collections import defaultdict
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
@@ -36,6 +36,7 @@ from spa.models import (
 from spa.models.org import ROLES
 from spa.models.marketing import CONTENT_KINDS, CONTENT_STATUSES, CONTENT_STEPS, PLATFORMS
 from spa.services import companies, dashboard, notifications, permissions, receivables
+from spa.services import customers as customer_records
 from spa.tenancy import TenantContext, load_branch
 
 STEP_LABELS = {"research": "Nghiên cứu", "idea": "Ý tưởng", "plan": "Lập kế hoạch", "writing": "Viết nội dung / kịch bản",
@@ -667,19 +668,22 @@ def comments(session: Session, ctx: TenantContext, *, status: str | None = None)
     query = select(PageComment).where(PageComment.organization_id == ctx.organization_id)
     if ctx.branch_id:
         query = query.where(PageComment.branch_id == ctx.branch_id)
+    if customer_records.own_only(session, ctx) and not permissions.has(session, ctx, "marketing.manage"):
+        query = query.where(or_(PageComment.assigned_user_id.is_(None), PageComment.assigned_user_id == ctx.user_id))
     counts = dict(session.execute(query.with_only_columns(PageComment.status, func.count()).group_by(PageComment.status)).all())
     if status:
         query = query.where(PageComment.status == status)
     rows = list(session.execute(query.order_by(PageComment.created_at.desc()).limit(200)).scalars())
     names = _names(session, {r.assigned_user_id for r in rows} | {r.handled_by_user_id for r in rows})
     customers = dict(session.execute(select(Customer.id, Customer.full_name).where(
-        Customer.id.in_({r.customer_id for r in rows if r.customer_id}))).all()) if rows else {}
+        Customer.id.in_(customer_records.visible_ids(session, ctx, {r.customer_id for r in rows})))).all()) if rows else {}
     pages = dict(session.execute(select(ChannelAccount.id, ChannelAccount.display_name).where(
         ChannelAccount.organization_id == ctx.organization_id)).all())
     return {"counts": {s: counts.get(s, 0) for s in ("new", "replied", "ignored")}, "comments": [{
         "id": r.id, "page": pages.get(r.channel_account_id), "author_name": r.author_name, "text": r.text, "status": r.status,
         "created_at": r.created_at, "assigned_user_id": r.assigned_user_id, "assigned_name": names.get(r.assigned_user_id),
-        "customer_id": r.customer_id, "customer_name": customers.get(r.customer_id), "note": r.note, "handled_at": r.handled_at,
+        "customer_id": r.customer_id if r.customer_id in customers else None, "customer_name": customers.get(r.customer_id),
+        "note": r.note, "handled_at": r.handled_at,
         "handled_by": names.get(r.handled_by_user_id),
         "url": f"https://www.facebook.com/{r.external_id}" if r.external_id.replace("_", "").isdigit() else None} for r in rows]}
 

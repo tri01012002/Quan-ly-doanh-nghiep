@@ -57,7 +57,7 @@ class RecordUpdate(_In):
 @router.get("/customers")
 def list_customers(session: SessionDep, ctx: ContextDep, q: str | None = None, stage: str | None = None,
                    assigned: str | None = None, source: str | None = None, temperature: str | None = None,
-                   follow_up: str | None = None, limit: int = Query(default=50, ge=1, le=200),
+                   follow_up: str | None = None, limit: int = Query(default=50, ge=1, le=5000),
                    offset: int = Query(default=0, ge=0)) -> dict:
     return crm.list_customers(session, ctx, q=q, stage=stage, assigned=assigned, source=source,
                               temperature=temperature, follow_up=follow_up, limit=limit, offset=offset)

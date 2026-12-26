@@ -21,6 +21,7 @@ services:
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?chay demo.ps1 truoc}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?chay demo.ps1 truoc}
       DEMO_RESET_NIGHTLY: ${DEMO_RESET_NIGHTLY:-true}
+      DEMO_LIVE: ${DEMO_LIVE:-true}   # dữ liệu giả tự phát sinh hằng ngày (scripts/demo_live.py)
     ports:   # chỉ máy này; bên ngoài vào qua Cloudflare
       - "127.0.0.1:${DEMO_PORT:-8000}:8000"   # CRM
       - "127.0.0.1:${WEB_PORT:-8001}:8001"    # website Danama

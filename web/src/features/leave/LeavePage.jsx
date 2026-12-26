@@ -4,7 +4,7 @@ import { api } from '../../lib/api.js'
 import { DEPARTMENTS } from '../../lib/labels.js'
 import { addDays, todayIn } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 
 const MANAGERS = ['owner', 'manager']
 export const canSeeLeave = (me) => MANAGERS.includes(me.role) || Boolean(me.employee_id)
@@ -32,8 +32,8 @@ export default function LeavePage({ branch, me }) {
   const [year, setYear] = useState(Number(today.slice(0, 4)))
   const manager = MANAGERS.includes(me.role)
   const params = { branch_id: branch.id, year }
-  const [requests, reqError, reloadRequests] = useLoad(() => api('/leave/requests', { params }), [branch.id, year])
-  const [balances, balError, reloadBalances] = useLoad(() => api('/leave/balances', { params }), [branch.id, year])
+  const [requests, reqError, reloadRequests] = useLoad(() => api('/leave/requests', { params }), [branch.id, year], LIVE)
+  const [balances, balError, reloadBalances] = useLoad(() => api('/leave/balances', { params }), [branch.id, year], LIVE)
   const [creating, setCreating] = useState(false)
   const [notice, setNotice] = useState(null)
   const reload = () => { reloadRequests(); reloadBalances() }

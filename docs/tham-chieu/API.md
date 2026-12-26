@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-503 thao tác trên 423 đường dẫn.
+505 thao tác trên 425 đường dẫn.
 
 - Địa chỉ gốc: `https://<tên miền>/api/v1`. Dữ liệu vào và ra là JSON (UTF-8), thời gian ISO 8601 có múi giờ, tiền là số nguyên đồng.
 - Đăng nhập: `POST /api/v1/auth/login` trả `access_token`; các lệnh sau gửi `Authorization: Bearer <token>`. Tài khoản bật hai lớp phải gọi thêm `POST /api/v1/auth/login/code`.
@@ -119,13 +119,14 @@
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
 | GET | `/api/v1/availability` | 🔒 | Free start times for a service on a day, with the employees who can take each one. | tham số: `branch_id`*, `service_id`*, `day`*, `employee_id`, `customer_id`, `exclude_booking_id` |
+| GET | `/api/v1/availability/hours` | 🔒 | The day in one-hour boxes for each person trained for the service: free, or why not (booking dialog). | tham số: `branch_id`*, `service_id`*, `day`*, `customer_id` |
 
 ## bookings
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
 | GET | `/api/v1/bookings` | 🔒 | List Bookings | tham số: `branch_id`*, `start_day`*, `end_day`*, `employee_id`, `customer_id`, `status` |
-| POST | `/api/v1/bookings` | 🔒 | Book (or hold) a slot. Retrying with the same idempotency_key returns the same booking (200). | gửi: `branch_id`*, `customer_id`*, `service_id`*, `start_at`*, `employee_id`, `hold`, `channel`, `sales_employee_id`, `note`, `idempotency_key`* |
+| POST | `/api/v1/bookings` | 🔒 | Book (or hold) a slot. Retrying with the same idempotency_key returns the same booking (200). | gửi: `branch_id`*, `customer_id`*, `service_id`*, `start_at`*, `employee_id`, `hold`, `channel`, `sales_employee_id`, `note`, `back_to_back`, `idempotency_key`* |
 | POST | `/api/v1/bookings/record` | 🔒 | Record a service already done (accountant, front desk: permission "revenue.record"): a completed visit with its price and discount; then PUT /bookings/{id}/staff for the people who took part. | gửi: `branch_id`*, `customer_id`*, `employee_id`*, `service_id`, `done_at`, `discount_vnd`, `plan_item_id`, `note`, `idempotency_key`, `staff` |
 | GET | `/api/v1/bookings/{booking_id}` | 🔒 | Get Booking |  |
 | POST | `/api/v1/bookings/{booking_id}/accept` | 🔒 | Accept |  |
@@ -363,7 +364,7 @@
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
-| GET | `/api/v1/customers` | 🔒 | Search by name (with or without accents) or phone number, with optional filters. | tham số: `q`, `lead_status`, `tier`, `source`, `assigned`, `branch_id`, `follow_up_due`, `limit` |
+| GET | `/api/v1/customers` | 🔒 | Search by name (with or without accents) or phone number, with optional filters. Only customers the account may see; ``desk`` (booking a visit, taking money): also anybody's customer by the whole phone number, masked. | tham số: `q`, `lead_status`, `tier`, `source`, `assigned`, `branch_id`, `follow_up_due`, `desk`, `limit` |
 | POST | `/api/v1/customers` | 🔒 | Create Customer | gửi: `full_name`*, `phone`*, `email`, `gender`, `date_of_birth`, `source`, `marketing_consent`, `notes`, `lead_status`, `tier`, `interest`, `assigned_user_id`, `branch_id`, `next_follow_up_on`, `country`, `language`, `timezone` |
 | GET | `/api/v1/customers/assignees` | 🔒 | Staff accounts that can look after customers. |  |
 | GET | `/api/v1/customers/duplicates` | 🔒 | Pairs of records that look like one person (customers.merge). |  |
@@ -873,6 +874,12 @@
 | POST | `/api/v1/tax/periods/{period}/reopen` | 🔒 | Tax Reopen | gửi: `reason` |
 | GET | `/api/v1/tax/vat` | 🔒 | Vat | tham số: `period`* |
 
+## team-schedule
+
+| Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
+|---|---|---|---|---|
+| GET | `/api/v1/team-schedule` | 🔒 | Everyone's shifts, leave and bookings per day, in the past or to come (owner and managers). | tham số: `branch_id`*, `start_day`*, `days` |
+
 ## tickets
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
@@ -907,4 +914,4 @@
 | GET | `/api/v1/work/leads` | 🔒 | List Leads |  |
 | PUT | `/api/v1/work/leads/{category}` | 🔒 | Set Leads | gửi: `user_ids` |
 | GET | `/api/v1/work/me` | 🔒 | Which categories this user assigns (null: all of them; []: none, so no queue screen). |  |
-| GET | `/api/v1/work/queue` | 🔒 | Work Queue | tham số: `branch_id`* |
+| GET | `/api/v1/work/queue` | 🔒 | Work Queue | tham số: `branch_id`*, `day` |

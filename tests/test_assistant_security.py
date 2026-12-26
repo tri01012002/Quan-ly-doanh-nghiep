@@ -111,6 +111,9 @@ def test_opening_customers_is_logged_and_unusual_access_raises_an_alert(world, c
     extra = [client.post(f"{API}/customers", headers=headers, json={"full_name": f"K{i}", "phone": f"09111111{i:02d}", "source": "walk_in"}).json()
              for i in range(2)]
     ids = [c.id for c in w.customers] + [c["id"] for c in extra]
+    for c in w.customers:
+        c.assigned_user_id = front.user_id
+    s.commit()
     assert client.get(f"{API}/customers/{ids[0]}", headers=headers).status_code == 200
     client.get(f"{API}/customers/{ids[0]}", headers=headers)  # again within 10 minutes: the same access
     s.expire_all()

@@ -10,7 +10,7 @@ export const CHANNELS = {
   walk_in: { label: 'Vãng lai', className: 'bg-slate-100 text-slate-700' },
   tiktok: { label: 'TikTok', className: 'bg-pink-100 text-pink-700' },
   instagram: { label: 'Instagram', className: 'bg-fuchsia-100 text-fuchsia-700' },
-  ai_agent: { label: 'AI', className: 'bg-indigo-100 text-indigo-700' },
+  ai_agent: { label: 'AI', className: 'bg-orange-100 text-orange-800' },
   app: { label: 'App khách', className: 'bg-teal-100 text-teal-700' },
   other: { label: 'Khác', className: 'bg-slate-100 text-slate-700' },
 }

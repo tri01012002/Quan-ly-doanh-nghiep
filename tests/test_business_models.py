@@ -85,12 +85,15 @@ def test_people_see_only_their_models(two):
                                    model="dental", title="Trám răng")
     massage = records.create_record(w.session, w.owner, customer_id=w.customers[1].id, branch_id=w.branch_id,
                                     model="therapy", title="Massage")
+    assert records.list_records(w.session, doctor) == []  # not their customer yet
+    w.customers[1].assigned_user_id = doctor.user_id
+    w.session.commit()
     assert [r["id"] for r in records.list_records(w.session, doctor)] == [dental.id]
     assert _code(lambda: records.get_record(w.session, doctor, massage.id)) == "record_not_found"
     assert _code(lambda: records.create_record(w.session, doctor, customer_id=w.customers[1].id, branch_id=w.branch_id,
                                                model="aesthetic", title="Laser")) == "model_not_yours"
-    # Front desk (no list of their own) sees every model of the branch.
-    front = w.ctx_for("receptionist", w.employees["Lan"])
+    # A manager (no list of their own) sees every model of the branch.
+    front = w.ctx_for("manager")
     assert {r["id"] for r in records.list_records(w.session, front)} == {dental.id, massage.id}
     # Moving the doctor to APEC keeps only what APEC runs.
     employees.update_employee(w.session, w.owner, nurse.id, branch_id=w.apec.id)
@@ -115,7 +118,7 @@ def test_fields_configured_per_model(two):
     assert business_models.fields(w.session, w.org_id, "therapy") == business_models._built_in("therapy")
 
     rec = records.create_record(w.session, w.owner, customer_id=w.customers[2].id, branch_id=w.apec.id,
-                                model="dental", title="Khám tổng quát",
+                                model="dental", title="Khám tổng quát", owner_employee_id=w.dentist.id,
                                 fields={"chief_complaint": "Ê buốt", "c_bao_hiem_nha_khoa": "PVI"})
     assert _code(lambda: records.update_record(w.session, w.owner, rec.id, fields={"c_bao_hiem_nha_khoa": "AIA"})) \
         == "invalid_record_field"

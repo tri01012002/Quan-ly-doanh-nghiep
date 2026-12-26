@@ -27,6 +27,7 @@ from spa.models import (
     TreatmentPlanItem,
 )
 from spa.services import automation, finance, invoices, permissions
+from spa.services import customers as customer_records
 from spa.tenancy import TenantContext
 
 logger = logging.getLogger(__name__)
@@ -213,8 +214,9 @@ def run_due(session: Session) -> dict[str, int]:
 
 def _customer(session: Session, ctx: TenantContext, customer_id: str) -> Customer:
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
-        raise NotFound("Customer not found")
+    if customer is None or customer.organization_id != ctx.organization_id or \
+            not customer_records.can_serve(session, ctx, customer.id):
+        raise NotFound("Customer not found", code="customer_not_yours")
     return customer
 
 

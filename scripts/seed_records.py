@@ -51,6 +51,9 @@ def add_records_demo(session, owner, today: date) -> bool:
                              .limit(4)).scalars().all()
     if len(people) < 4:
         return False
+    for c in people:  # the front desk opens records of its own customers
+        c.assigned_user_id = front.user_id
+    session.commit()
     try:
         # Dental: diagnosis and indication by the doctor, signed; follow-up in 2 days.
         clock(-9, 9)
@@ -101,9 +104,9 @@ def add_records_demo(session, owner, today: date) -> bool:
         records.add_entry(session, hoa, neck.id, kind="visit", body="Buổi 1: chườm nóng, massage cơ thang. Mức đau sau buổi 5/10.")
         clock(-8, 10)
         records.add_entry(session, hoa, neck.id, kind="visit", body="Buổi 2: thêm kéo giãn cơ nâng vai. Đau 4/10.")
+        records.update_record(session, hoa, neck.id, fields={"pain_score": 4})
         records.update_record(session, front, neck.id, set_owner=True, owner_employee_id=employee("Ngọc"),
                               transfer_note="KTV Hoa nghỉ phép 2 tuần, khách đang ở buổi 3/10")
-        records.update_record(session, hoa, neck.id, fields={"pain_score": 4})
         records.add_follow_up(session, front, neck.id, due_on=today - timedelta(days=1),  # set 8 days ago: now late
                               note="Buổi 3/10")
 

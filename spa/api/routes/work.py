@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter
 from pydantic import Field
 
@@ -45,8 +47,8 @@ def my_work(session: SessionDep, ctx: ContextDep) -> dict:
 
 
 @router.get("/work/queue")
-def work_queue(branch_id: str, session: SessionDep, ctx: ContextDep) -> dict:
-    return assignments.queue(session, ctx, branch_id=branch_id)
+def work_queue(branch_id: str, session: SessionDep, ctx: ContextDep, day: date | None = None) -> dict:
+    return assignments.queue(session, ctx, branch_id=branch_id, day=day)
 
 
 @router.get("/work/bookings/{booking_id}/candidates")

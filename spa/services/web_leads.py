@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -152,7 +152,8 @@ def to_customer(session: Session, lead: WebLead, *, marketing_consent: bool = Fa
     if automation.assign_lead(session, customer) is None:
         title = f"Khách để lại thông tin trên website: {customer.full_name}"
         to = {customer.assigned_user_id} if customer.assigned_user_id else automation.people(
-            session, lead.organization_id, ("manager", "receptionist"), lead.branch_id)
+            session, lead.organization_id, permissions.roles_with(session, lead.organization_id, "customers.everyone",
+                                                                  among=("manager", "receptionist")), lead.branch_id)
         automation.notify(session, lead.organization_id, to, title, lead.interest or lead.message)
         session.commit()
     return customer
@@ -164,6 +165,9 @@ def listing(session: Session, ctx: TenantContext, *, status: str | None = None, 
     where = [WebLead.organization_id == ctx.organization_id, WebLead.created_at >= since]
     if ctx.branch_id:
         where.append((WebLead.branch_id.is_(None)) | (WebLead.branch_id == ctx.branch_id))
+    if customers.own_only(session, ctx):  # forms caught as spam are nobody's customer yet
+        where.append(or_(WebLead.status == "spam", WebLead.customer_id.in_(
+            select(Customer.id).where(customers.visible_condition(session, ctx)))))
     counts = dict(session.execute(select(WebLead.status, func.count()).where(*where).group_by(WebLead.status)).all())
     if status:
         where.append(WebLead.status == status)

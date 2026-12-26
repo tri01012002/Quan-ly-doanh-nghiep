@@ -198,15 +198,18 @@ def log(session: Session, ctx: TenantContext, *, key: str | None = None, status:
     permissions.require(session, ctx, "automation.manage")
     limit = max(1, min(limit, 300))
     out = []
-    q = select(AutomationRun, Customer.full_name).outerjoin(Customer, Customer.id == AutomationRun.customer_id).where(
-        AutomationRun.organization_id == ctx.organization_id)
+    from spa.services import customers  # noqa: PLC0415
+
+    q = select(AutomationRun).where(AutomationRun.organization_id == ctx.organization_id)
     if key:
         q = q.where(AutomationRun.key == key)
     if status:
         q = q.where(AutomationRun.status == status)
-    for run, name in session.execute(q.order_by(AutomationRun.created_at.desc()).limit(limit)):
+    runs = session.execute(q.order_by(AutomationRun.created_at.desc()).limit(limit)).scalars().all()
+    names = customers.names(session, ctx, [r.customer_id for r in runs])
+    for run in runs:
         out.append({"id": run.id, "type": "run", "key": run.key, "label": RULES.get(run.key, {}).get("label", run.key),
-                    "status": run.status, "detail": run.detail, "customer_name": name, "at": run.created_at})
+                    "status": run.status, "detail": run.detail, "customer_name": names.get(run.customer_id), "at": run.created_at})
     q = select(OutboundMessage, ChannelAccount.display_name).join(
         ChannelAccount, ChannelAccount.id == OutboundMessage.channel_account_id).where(
         OutboundMessage.organization_id == ctx.organization_id, OutboundMessage.kind != "chat_reply")

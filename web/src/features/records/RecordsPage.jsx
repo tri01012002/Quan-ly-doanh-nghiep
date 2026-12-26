@@ -159,7 +159,7 @@ function NewRecordDialog({ branch, schema, employees, onClose, onSaved }) {
     <Modal title="Mở hồ sơ dịch vụ" onClose={onClose}
            footer={<><Button variant="ghost" onClick={onClose}>Thôi</Button>
              <Button variant="primary" disabled={busy || !customer || !form.title.trim()} onClick={save}>Mở hồ sơ</Button></>}>
-      <Field label="Khách"><CustomerPicker value={customer} onChange={setCustomer} /></Field>
+      <Field label="Khách"><CustomerPicker value={customer} onChange={setCustomer} desk={false} /></Field>
       <Field label="Mô hình" hint={`Chi nhánh ${branch.name} chạy: ${models.map((k) => schema[k].label).join(', ')}. Mỗi mô hình có trường hồ sơ riêng.`}>
         <select className={inputClass} value={form.model} onChange={set('model')}>
           {models.map((k) => <option key={k} value={k}>{schema[k].label}</option>)}

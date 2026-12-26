@@ -2,19 +2,21 @@ import { useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
 import { CHANNELS, SERVICE_CATEGORIES } from '../../lib/labels.js'
-import { fmtTime, todayIn, zonedParts } from '../../lib/time.js'
+import { addDays, fmtDay, fmtTime, todayIn, zonedParts } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Modal, usePolling } from '../../components/ui.jsx'
 
 const hours = (minutes) => (minutes ? `${Math.floor(minutes / 60)}g${minutes % 60 ? String(minutes % 60).padStart(2, '0') : ''} đã có lịch` : 'chưa có lịch')
 
 /** "Phân việc": for category leads (and the owner, managers, front desk). Bookings customers made
- *  themselves with "ai cũng được", to keep or give to someone else, and bookings starting within a day
- *  that the person doing them has not accepted yet. */
+ *  themselves with "ai cũng được", to keep or give to someone else; bookings starting within a day
+ *  that the person doing them has not accepted yet; and every coming booking of a day, to change who does it. */
 export default function WorkPage({ me, branch, categories }) {
   // Technicians and doctors see only their own column on the calendar: no link for them.
   const seesCalendar = !['technician', 'doctor'].includes(me.role)
   const tz = branch.timezone
-  const [data, loadError, reload] = usePolling(() => api('/work/queue', { params: { branch_id: branch.id } }), 30000, [branch.id])
+  const today = todayIn(tz)
+  const [day, setDay] = useState(today)
+  const [data, loadError, reload] = usePolling(() => api('/work/queue', { params: { branch_id: branch.id, day } }), 30000, [branch.id, day])
   const [choosing, setChoosing] = useState(null)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
@@ -37,7 +39,6 @@ export default function WorkPage({ me, branch, categories }) {
   }
 
   const scope = categories === null ? 'mọi hạng mục' : categories.map((c) => SERVICE_CATEGORIES[c] || c).join(', ')
-  const today = todayIn(tz)
   const when = (item) => {
     const day = zonedParts(item.start_at, tz).day
     const label = day === today ? 'Hôm nay' : `${day.slice(8, 10)}/${day.slice(5, 7)}`
@@ -49,6 +50,7 @@ export default function WorkPage({ me, branch, categories }) {
       <div className="mx-auto max-w-4xl space-y-5 p-4">
         <div>
           <h1 className="text-lg font-semibold text-slate-900">Phân việc</h1>
+          <p className="text-sm text-slate-700">Quyết định ai làm lịch nào: chốt người cho khách tự đặt, đổi người khi ai đó bận hoặc quá tải, và xem ai chưa nhận việc.</p>
           <p className="text-sm text-slate-500">Hạng mục bạn phụ trách: <span className="font-medium text-slate-700">{scope}</span>. Tự cập nhật mỗi 30 giây.</p>
         </div>
         <ErrorBanner error={error || (loadError && errorText(loadError))} onClose={() => setError(null)} />
@@ -91,6 +93,35 @@ export default function WorkPage({ me, branch, categories }) {
                 <div className="flex gap-2">
                   <Button disabled={busy === item.id} onClick={() => setChoosing(item)}>Đổi người…</Button>
                   {seesCalendar && <a href={`#/calendar?day=${zonedParts(item.start_at, tz).day}&booking=${item.id}`} className="inline-flex items-center rounded-lg px-3 py-1.5 text-sm text-indigo-700 hover:bg-indigo-50">Xem trên lịch</a>}
+                </div>
+              </Card>
+            ))}
+          </section>
+
+          <section aria-labelledby="planned" className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="planned" className="font-semibold text-slate-900">Lịch sắp tới và người làm</h2>
+              <Badge className="bg-indigo-100 text-indigo-800">{data.day === day ? data.planned.length : '…'}</Badge>
+              <div className="ml-auto flex items-center gap-1">
+                <Button className="!px-2" disabled={day <= today} onClick={() => setDay(addDays(day, -1))} aria-label="Ngày trước">‹</Button>
+                <Button onClick={() => setDay(today)}>Hôm nay</Button>
+                <Button onClick={() => setDay(addDays(today, 1))}>Ngày mai</Button>
+                <Button className="!px-2" onClick={() => setDay(addDays(day, 1))} aria-label="Ngày sau">›</Button>
+                <input type="date" className="rounded-lg border border-slate-300 px-2 py-1 text-sm" min={today} value={day}
+                       onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Chọn ngày phân việc" />
+              </div>
+            </div>
+            <p className="text-xs text-slate-500">{fmtDay(day)}: mọi lịch chưa tới giờ. Bấm “Đổi người…” để giao cho người khác đang trong ca và rảnh giờ đó.</p>
+            {data.day === day && data.planned.length === 0 && <Empty>{day === today ? 'Hôm nay không còn lịch nào sắp tới. Xem ngày mai hoặc chọn ngày khác.' : 'Ngày này chưa có lịch nào.'}</Empty>}
+            {data.day === day && data.planned.map((item) => (
+              <Card key={item.id} item={item} when={when(item)} tz={tz}>
+                <div className="text-sm text-slate-600">
+                  Người làm: <span className="font-medium text-slate-900">{item.employee_name}</span>
+                  <span className={`ml-2 text-xs ${item.accepted_at ? 'text-emerald-700' : 'text-amber-700'}`}>{item.needs_assignment ? 'chờ chốt người' : item.accepted_at ? '✓ đã nhận việc' : 'chưa nhận việc'}</span>
+                </div>
+                <div className="flex gap-2">
+                  <Button disabled={busy === item.id} onClick={() => setChoosing(item)}>Đổi người…</Button>
+                  {seesCalendar && <a href={`#/calendar?day=${day}&booking=${item.id}`} className="inline-flex items-center rounded-lg px-3 py-1.5 text-sm text-indigo-700 hover:bg-indigo-50">Xem trên lịch</a>}
                 </div>
               </Card>
             ))}

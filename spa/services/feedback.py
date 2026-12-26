@@ -39,6 +39,7 @@ from spa.models import (
     Service,
     User,
 )
+from spa.services import customers
 from spa.services.channels import account_config
 from spa.services.reminders import _zns_account, zns_phone
 from spa.tenancy import MANAGERS, TenantContext, load_branch
@@ -265,7 +266,7 @@ def rating_out(session: Session, ctx: TenantContext, r: BookingRating) -> dict:
     return {
         "id": r.id, "booking_id": r.booking_id, "visit_day": request.visit_day, "rating": r.rating,
         "comment": r.comment, "rated_at": r.rated_at,
-        "customer_name": customer.full_name,
+        "customer_name": customers.names(session, ctx, [customer.id])[customer.id],
         # Managers call unhappy customers back; marketing and accounting see scores, not phone numbers.
         "customer_phone": customer.phone if ctx.role in MANAGERS else None,
         "employee_name": session.get(Employee, r.employee_id).full_name,

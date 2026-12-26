@@ -34,4 +34,5 @@ storage/demo_run.*
 storage/demo_backups/
 storage/demo_recordings/
 storage/demo_jobs.log
+storage/demo_live.log
 .DS_Store

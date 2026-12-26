@@ -1,10 +1,17 @@
 """Customer records (CRM): lead source, consent, classification, hand-over and care history.
 
-Who may do what comes from spa.services.permissions (owner-editable). Branch scope: an account limited
-to a branch sees customers of its branch and customers not yet given a branch; an exact phone number
-search still finds a customer of another branch (a returning customer booking elsewhere), shown with
-the phone masked. Contact details are masked for roles without ``customers.contact``, in lists,
-search, details and the CSV export alike.
+Who may do what comes from spa.services.permissions (owner-editable). Who sees which customers:
+
+* the owner: every customer of every branch;
+* a manager (whoever has "customers.everyone") of a branch: the branch's own customers, whoever came to or has a
+  visit at it, and new ones no branch has taken yet;
+* other staff: only their own customers (``_mine``): given to them, served by them, or brought in by them while
+  nobody else looks after the customer;
+* who takes and books the money ("customers.money"): also whoever has a visit, a receipt or a plan at their branch.
+
+To book a visit or take money for somebody else's customer, the desk types the whole phone number (``desk``) and gets
+the name and the masked phone, not the record. Contact details are masked for roles without ``customers.contact``, in
+lists, search, details and the CSV export alike.
 """
 
 from __future__ import annotations
@@ -16,13 +23,14 @@ import re
 import unicodedata
 from datetime import date
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, not_, or_, select, true
 from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import (
-    Booking, Branch, CareRecord, ConfigChange, Customer, CustomerActivity, Employee, Membership, TreatmentPlan, User,
+    Booking, Branch, CareRecord, CareTask, ConfigChange, Conversation, Customer, CustomerActivity, Employee, LandingPage,
+    LeadSubmission, MarketingCampaign, Membership, Payment, TreatmentPlan, User,
 )
 from spa.models.crm import LEAD_SOURCES, LEAD_STATUSES, TIERS
 from spa.services import permissions
@@ -147,64 +155,143 @@ def _check_branch(session: Session, ctx: TenantContext, branch_id: str | None) -
 
 
 # ---- visibility
-def _scoped(session: Session, ctx: TenantContext) -> bool:
-    """True when this account only sees its own branch's customers."""
-    return ctx.branch_id is not None or not permissions.has(session, ctx, "customers.all_branches")
-
-
-def _visible_branch_ids(session: Session, ctx: TenantContext) -> list[str] | None:
-    """None = every branch. Otherwise the branches whose customers this account sees."""
-    if not _scoped(session, ctx):
-        return None
-    if ctx.branch_id:
-        return [ctx.branch_id]
-    # Not limited to a branch but without the all-branches permission: only customers given to them
-    # and customers no branch has taken yet.
-    return []
-
-
-def _own_only(session: Session, ctx: TenantContext) -> bool:
-    """True for whoever only sees customers they serve (doctors, technicians, assistants by default)."""
+def own_only(session: Session, ctx: TenantContext) -> bool:
+    """True for whoever only sees their own customers: every role but the owner and managers, by default."""
     return not permissions.has(session, ctx, "customers.everyone")
 
 
-def _mine(ctx: TenantContext):
-    """Customers this person was given, serves or served (a visit, a care record, a treatment plan)."""
-    conditions = [Customer.assigned_user_id == ctx.user_id]
+def _dealt_with(branch_id: str | None = None):
+    """Customers with a visit booked (whatever became of it), a receipt or a plan at the branch (None: at any)."""
+    visits = select(Booking.customer_id).where(Booking.status.notin_(("held", "expired")))
+    receipts = select(Payment.customer_id).where(Payment.voided_at.is_(None))
+    plans = select(TreatmentPlan.customer_id)
+    if branch_id:
+        visits, receipts, plans = (visits.where(Booking.branch_id == branch_id), receipts.where(Payment.branch_id == branch_id),
+                                   plans.where(TreatmentPlan.branch_id == branch_id))
+    return or_(Customer.id.in_(visits), Customer.id.in_(receipts), Customer.id.in_(plans))
+
+
+def _mine(session: Session, ctx: TenantContext):
+    """This person's customers. Given to them, or to contact (a care task, a chat they answer), or served by them (a
+    visit, a care record, a treatment plan). Whoever sold or booked the visit, made the quote, took the money or ran the
+    campaign counts only while nobody looks after the customer: booking for a colleague's customer does not open their record."""
+    live = Booking.status.notin_(("expired", "cancelled"))
+    campaigns = select(MarketingCampaign.id).where(or_(MarketingCampaign.owner_user_id == ctx.user_id,
+                                                       MarketingCampaign.created_by_user_id == ctx.user_id))
+    pages = select(LandingPage.id).where(LandingPage.created_by_user_id == ctx.user_id)
+    brought = [
+        Customer.campaign_id.in_(campaigns),
+        Customer.id.in_(select(LeadSubmission.customer_id).where(or_(
+            LeadSubmission.campaign_id.in_(campaigns), LeadSubmission.page_id.in_(pages)))),
+        Customer.id.in_(select(Booking.customer_id).where(Booking.created_by_user_id == ctx.user_id, live)),
+        Customer.id.in_(select(TreatmentPlan.customer_id).where(TreatmentPlan.created_by_user_id == ctx.user_id)),
+        Customer.id.in_(select(Payment.customer_id).where(Payment.received_by_user_id == ctx.user_id, Payment.voided_at.is_(None))),
+    ]
+    if ctx.employee_id:
+        brought.append(Customer.id.in_(select(Booking.customer_id).where(Booking.sales_employee_id == ctx.employee_id, live)))
+    conditions = [
+        Customer.assigned_user_id == ctx.user_id,
+        Customer.id.in_(select(CareTask.customer_id).where(CareTask.assigned_user_id == ctx.user_id, CareTask.status == "open")),
+        Customer.id.in_(select(Conversation.customer_id).where(Conversation.assigned_user_id == ctx.user_id,
+                                                               Conversation.customer_id.is_not(None))),
+        and_(Customer.assigned_user_id.is_(None), or_(*brought)),
+    ]
     if ctx.employee_id:
         me = ctx.employee_id
         conditions += [
-            Customer.id.in_(select(Booking.customer_id).where(
-                or_(Booking.employee_id == me, Booking.assistant_employee_id == me),
-                Booking.status.notin_(("expired", "cancelled")))),
+            Customer.id.in_(select(Booking.customer_id).where(live, or_(
+                Booking.employee_id == me, Booking.assistant_employee_id == me))),
             Customer.id.in_(select(CareRecord.customer_id).where(CareRecord.owner_employee_id == me)),
             Customer.id.in_(select(TreatmentPlan.customer_id).where(TreatmentPlan.doctor_employee_id == me)),
         ]
+    if permissions.has(session, ctx, "customers.money"):
+        conditions.append(_dealt_with(ctx.branch_id))
     return or_(*conditions)
 
 
+def _branch_scope(session: Session, ctx: TenantContext):
+    """The customers of the account's branch; None = every branch."""
+    mine = and_(Customer.assigned_user_id.is_not(None), Customer.assigned_user_id == ctx.user_id)
+    if ctx.branch_id:
+        return or_(Customer.branch_id == ctx.branch_id, mine, _dealt_with(ctx.branch_id),
+                   and_(Customer.branch_id.is_(None), not_(_dealt_with())))
+    if permissions.has(session, ctx, "customers.all_branches"):
+        return None
+    # Not limited to a branch but without the all-branches permission: only customers given to them
+    # and customers no branch has taken yet.
+    return or_(Customer.branch_id.is_(None), mine)
+
+
+def _scope(session: Session, ctx: TenantContext):
+    scope = _mine(session, ctx) if own_only(session, ctx) else _branch_scope(session, ctx)
+    return true() if scope is None else scope
+
+
 def visible_condition(session: Session, ctx: TenantContext):
-    """SQL condition for the customers this account may see: not hidden, its branches, and its own ones only
-    without "customers.everyone". Shared by the customer list and Customer 360."""
-    parts = [Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_(None)]
-    if _own_only(session, ctx):
-        return and_(*parts, _mine(ctx))  # whoever serves a customer sees them, whichever branch the record is in
-    branches = _visible_branch_ids(session, ctx)
-    if branches is not None:
-        scope = [Customer.branch_id.is_(None), Customer.assigned_user_id == ctx.user_id]
-        if branches:
-            scope.append(Customer.branch_id.in_(branches))
-        parts.append(or_(*scope))
-    return and_(*parts)
+    """SQL condition for the customers this account may see: in its organization, not hidden, and in its scope (see
+    the top of this file). Shared by every screen that lists customers."""
+    return and_(Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_(None), _scope(session, ctx))
+
+
+def counted_condition(session: Session, ctx: TenantContext):
+    """For totals without names (customers per source...): who runs marketing or the accounts counts the whole branch,
+    not only the customers they may open."""
+    if permissions.has(session, ctx, "marketing.manage") or permissions.has(session, ctx, "reports.accounting"):
+        scope = _branch_scope(session, ctx)
+        return and_(Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_(None),
+                    true() if scope is None else scope)
+    return visible_condition(session, ctx)
+
+
+def visible_ids(session: Session, ctx: TenantContext, ids) -> set[str]:
+    """Which of these customers this account may see (removed records too, for whoever restores them)."""
+    ids = [i for i in set(ids) if i]
+    seen: set[str] = set()
+    scope = _scope(session, ctx)
+    for n in range(0, len(ids), 500):
+        seen |= set(session.execute(select(Customer.id).where(
+            Customer.id.in_(ids[n:n + 500]), Customer.organization_id == ctx.organization_id, scope)).scalars())
+    return seen
 
 
 def can_see(session: Session, ctx: TenantContext, customer: Customer) -> bool:
-    if _own_only(session, ctx):
-        return session.execute(select(Customer.id).where(Customer.id == customer.id, _mine(ctx))).first() is not None
-    branches = _visible_branch_ids(session, ctx)
-    if branches is None or customer.branch_id is None or customer.branch_id in branches:
+    return customer.id in visible_ids(session, ctx, [customer.id])
+
+
+def can_serve(session: Session, ctx: TenantContext, customer_id: str) -> bool:
+    """Whether this account may open the customer's plans, payments and invoice details: its own customers, and for
+    staff who take the money or keep the accounts anybody's, as the customer is standing at the desk."""
+    if own_only(session, ctx) and (permissions.has(session, ctx, "payments.collect")
+                                   or permissions.has(session, ctx, "reports.accounting")):
         return True
-    return customer.assigned_user_id is not None and customer.assigned_user_id == ctx.user_id
+    return bool(visible_ids(session, ctx, [customer_id]))
+
+
+HIDDEN_NAME = "Khách của người khác"
+# They receive people at the door and the till: they need the name of whoever comes, even a colleague's customer.
+RECEIVE = ("receptionist", "cashier")
+
+
+def names(session: Session, ctx: TenantContext, ids, *, at_the_desk: bool = False) -> dict[str, str]:
+    """Names for the rows of a report or a day's work: the row counts for everyone, the name only shows to who may see
+    the customer. ``at_the_desk``: today's visits, where the front desk and the till need every name."""
+    ids = {i for i in ids if i}
+    found = dict(session.execute(select(Customer.id, Customer.full_name).where(
+        Customer.id.in_(ids), Customer.organization_id == ctx.organization_id)).all()) if ids else {}
+    if at_the_desk and ctx.role in RECEIVE:
+        return found
+    seen = visible_ids(session, ctx, found)
+    return {k: v if k in seen else HIDDEN_NAME for k, v in found.items()}
+
+
+def scope_out(session: Session, ctx: TenantContext) -> dict:
+    """What the lists are made of, to say on the screen: all, branch, money or mine."""
+    if own_only(session, ctx):
+        return {"kind": "money" if permissions.has(session, ctx, "customers.money") else "mine"}
+    if _branch_scope(session, ctx) is None:
+        return {"kind": "all"}
+    branch = session.get(Branch, ctx.branch_id) if ctx.branch_id else None
+    return {"kind": "branch", "branch_name": branch.name if branch else None}
 
 
 def get_customer(session: Session, ctx: TenantContext, customer_id: str, *, include_hidden: bool = False) -> Customer:
@@ -242,6 +329,7 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
     ctv_ids = {c.collaborator_id for c in items if c.collaborator_id} | \
         {c.referrer_employee_id for c in items if c.referrer_employee_id}
     ctvs = {e.id: e for e in session.execute(select(Employee).where(Employee.id.in_(ctv_ids))).scalars()} if ctv_ids else {}
+    seen = visible_ids(session, ctx, [c.id for c in items]) if contact else set()
     out = []
     for c in items:
         row = {
@@ -261,10 +349,18 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
             "referrer_code": ctvs[c.referrer_employee_id].code if c.referrer_employee_id in ctvs else None,
             "referrer_name": ctvs[c.referrer_employee_id].full_name if c.referrer_employee_id in ctvs else None,
         }
-        if not contact or not can_see(session, ctx, c):
+        if c.id not in seen:
             row.update(phone=mask_phone(c.phone), email=None, date_of_birth=None, notes=None, contact_hidden=True)
         out.append(row)
     return out
+
+
+def _at_the_till(session: Session, ctx: TenantContext, customer_id: str) -> Customer:
+    """Who brought a customer goes on the record before the first payment: whoever takes money may open any customer's
+    account, so they may put it on a newcomer too."""
+    if permissions.has(session, ctx, "payments.collect"):
+        return get_customer(session, ctx, customer_id)
+    return get_visible_customer(session, ctx, customer_id)
 
 
 def collaborators(session: Session, ctx: TenantContext) -> list[dict]:
@@ -280,7 +376,7 @@ def set_collaborator(session: Session, ctx: TenantContext, customer_id: str, cod
     """Put the CTV (by their code, e.g. CTV001) who brought the customer on the record, or take it off (None).
     The code must belong to an active collaborator of this spa (Excel KT-002, TC-KT-002)."""
     permissions.require(session, ctx, "customers.collaborator")
-    customer = get_visible_customer(session, ctx, customer_id)
+    customer = _at_the_till(session, ctx, customer_id)
     code = (code or "").strip().upper()
     collaborator_id = None
     if code:
@@ -309,7 +405,7 @@ def set_referrer(session: Session, ctx: TenantContext, customer_id: str, employe
     A staff member, not a CTV (a CTV goes in the CTV code). Their "Giới thiệu" commission applies to the
     customer's services that do not name a referrer of their own; one person may also consult or do the service."""
     permissions.require(session, ctx, "customers.collaborator")
-    customer = get_visible_customer(session, ctx, customer_id)
+    customer = _at_the_till(session, ctx, customer_id)
     employee = None
     if employee_id:
         employee = session.get(Employee, employee_id)
@@ -396,6 +492,8 @@ def create_customer(session: Session, ctx: TenantContext, **fields) -> Customer:
     if fields.get("assigned_user_id") and fields["assigned_user_id"] != ctx.user_id:
         permissions.require(session, ctx, "customers.assign")
     _check_assignee(session, ctx, fields.get("assigned_user_id"))
+    if not fields.get("assigned_user_id") and own_only(session, ctx):
+        fields["assigned_user_id"] = ctx.user_id  # who brings a customer in looks after them until a manager decides
     fields.setdefault("branch_id", None)
     if fields["branch_id"] is None:
         fields["branch_id"] = ctx.branch_id
@@ -505,12 +603,7 @@ def mark_status_from_booking(session: Session, customer_id: str, status: str) ->
 # ---- lists
 def _filtered(session: Session, ctx: TenantContext, *, q: str | None = None, lead_status: str | None = None,
               tier: str | None = None, source: str | None = None, assigned: str | None = None,
-              branch_id: str | None = None, follow_up_due: bool = False):
-    query = select(Customer).where(Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_(None))
-    own_only = _own_only(session, ctx)
-    if own_only:
-        query = query.where(_mine(ctx))
-    branches = None if own_only else _visible_branch_ids(session, ctx)
+              branch_id: str | None = None, follow_up_due: bool = False, desk: bool = False):
     exact_phone = None
     if q:
         term = q.strip()
@@ -518,13 +611,11 @@ def _filtered(session: Session, ctx: TenantContext, *, q: str | None = None, lea
             exact_phone = normalize_phone(term)
         except InvalidRequest:
             exact_phone = None
-    if branches is not None:
-        scope = [Customer.branch_id.is_(None), Customer.assigned_user_id == ctx.user_id]
-        if branches:
-            scope.append(Customer.branch_id.in_(branches))
-        if exact_phone:
-            scope.append(Customer.phone == exact_phone)
-        query = query.where(or_(*scope))
+    scope = _scope(session, ctx)
+    if desk and exact_phone and (permissions.has(session, ctx, "customers.edit")
+                                 or permissions.has(session, ctx, "payments.collect")):
+        scope = or_(scope, Customer.phone == exact_phone)  # shown masked: see to_out
+    query = select(Customer).where(Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_(None), scope)
     if q:
         term = q.strip()
         folded = fold(term)
@@ -584,7 +675,7 @@ def counts(session: Session, ctx: TenantContext, **filters) -> dict:
     due = session.execute(select(func.count()).select_from(
         _filtered(session, ctx, follow_up_due=True, **{k: v for k, v in filters.items() if k != "follow_up_due"})
         .subquery())).scalar_one()
-    return {"by_status": result, "total": sum(result.values()), "follow_up_due": due}
+    return {"by_status": result, "total": sum(result.values()), "follow_up_due": due, "scope": scope_out(session, ctx)}
 
 
 def activities(session: Session, ctx: TenantContext, customer_id: str) -> list[dict]:

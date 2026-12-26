@@ -4,7 +4,7 @@ import { api } from '../../lib/api.js'
 import { can } from '../../lib/labels.js'
 import { addDays, todayIn, vnd } from '../../lib/time.js'
 import { ErrorBanner, inputClass } from '../../components/ui.jsx'
-import { Card, Td, Th, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, Td, Th, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
 import { EXPENSE_CATEGORIES } from '../stock/common.js'
 import { TrendChart } from './TrendChart.jsx'
@@ -39,7 +39,7 @@ export default function ProfitPage({ branch }) {
   const [range, setRange] = useState({ key: 'month', start: options[2][2], end: options[2][3] })
   const [tab, setTab] = useState('services')
   const [data, error] = useLoad(() => api('/profit', { params: { branch_id: branch.id, start: range.start, end: range.end } }),
-    [branch.id, range.start, range.end])
+    [branch.id, range.start, range.end], LIVE)
   const [trend, trendError] = useLoad(() => api('/profit/trend', { params: { branch_id: branch.id, months: 6 } }), [branch.id])
   const setCustom = (key) => (e) => e.target.value && setRange((r) => ({ ...r, key: 'custom', [key]: e.target.value }))
 

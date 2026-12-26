@@ -27,6 +27,13 @@ def my_week(start_day: date, session: SessionDep, ctx: ContextDep, employee_id: 
     return shifts.week_of(session, ctx, start_day=start_day, days=days, employee_id=employee_id)
 
 
+@router.get("/team-schedule")
+def team_schedule(branch_id: str, start_day: date, session: SessionDep, ctx: ContextDep,
+                  days: int = Query(default=7, ge=1, le=31)) -> dict:
+    """Everyone's shifts, leave and bookings per day, in the past or to come (owner and managers)."""
+    return shifts.team_schedule(session, ctx, branch_id=branch_id, start_day=start_day, days=days)
+
+
 @router.post("/shifts", response_model=list[ShiftOut], status_code=status.HTTP_201_CREATED)
 def create_shifts(body: ShiftBatchIn, session: SessionDep, ctx: ContextDep):
     """Create one or many shifts (e.g. a whole week). All or nothing."""

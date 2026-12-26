@@ -2,7 +2,8 @@
 #   powershell -ExecutionPolicy Bypass -File .\lan.ps1          bật, hoặc cập nhật sau khi git pull
 #   powershell -ExecutionPolicy Bypass -File .\lan.ps1 info     xem địa chỉ, trạng thái
 #   powershell -ExecutionPolicy Bypass -File .\lan.ps1 stop     tắt (dữ liệu vẫn giữ)
-param([ValidateSet('start', 'info', 'stop')][string]$Action = 'start')
+#   powershell -ExecutionPolicy Bypass -File .\lan.ps1 reset    tạo lại dữ liệu mẫu từ đầu (mất mọi thứ đã nhập thử)
+param([ValidateSet('start', 'info', 'stop', 'reset')][string]$Action = 'start')
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 Set-Location $PSScriptRoot
 $EnvFile = Join-Path $PSScriptRoot '.env'
@@ -31,6 +32,13 @@ $compose = @('compose', '-p', 'danama-lan', '--env-file', $EnvFile,
     '-f', '..\demo\docker-compose.yml', '-f', 'docker-compose.lan.yml')
 
 if ($Action -eq 'stop') { & docker @compose down; exit $LASTEXITCODE }
+if ($Action -eq 'reset') {
+    & docker @compose exec crm rm -f /app/storage/demo/made-on
+    if ($LASTEXITCODE -ne 0) { Write-Host 'Hệ thống chưa chạy. Chạy lan.ps1 trước.'; exit 1 }
+    & docker @compose restart crm
+    Write-Host 'Đang tạo lại dữ liệu mẫu, khoảng 1 phút.'
+    exit $LASTEXITCODE
+}
 if ($Action -eq 'start') {
     & docker @compose up -d --build --wait --wait-timeout 300 crm
     if ($LASTEXITCODE -ne 0) { & docker @compose logs --tail 40 crm; Write-Host 'Không bật được, xem lỗi ở trên.'; exit 1 }

@@ -11,17 +11,18 @@
 from __future__ import annotations
 
 import dataclasses
-from datetime import timedelta
+from datetime import date, timedelta
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
-from spa.models import Booking, Branch, CategoryLead, Customer, Employee, Membership, Service, User
+from spa.models import Booking, Branch, CategoryLead, Employee, Membership, Service, User
 from spa.models.booking import ACTIVE_STATUSES
 from spa.models.catalog import SERVICE_CATEGORIES
 from spa.services import bookings, notifications
+from spa.services import customers as customer_records
 from spa.tenancy import EVERYONE, TenantContext, load_branch
 
 # Who sees and works every category's queue without being a lead.
@@ -90,7 +91,8 @@ def _check_lead(session: Session, ctx: TenantContext, booking: Booking) -> Servi
 # --------------------------------------------------------------------------- the queue
 
 
-def queue(session: Session, ctx: TenantContext, *, branch_id: str) -> dict:
+def queue(session: Session, ctx: TenantContext, *, branch_id: str, day: date | None = None) -> dict:
+    """What needs a decision, and every booking still to come on ``day`` (today if not given) with who does it."""
     ctx.require(*EVERYONE)
     branch = load_branch(session, ctx, branch_id)
     allowed = my_categories(session, ctx)
@@ -107,9 +109,12 @@ def queue(session: Session, ctx: TenantContext, *, branch_id: str) -> dict:
     unaccepted = session.execute(query.where(
         Booking.needs_assignment.is_(False), Booking.status == "confirmed", Booking.accepted_at.is_(None),
         Booking.start_at < now + timedelta(hours=UNACCEPTED_WINDOW_HOURS)).order_by(Booking.start_at)).all()
-    rows = [b for b, _ in to_assign] + [b for b, _ in unaccepted]
-    customers = dict(session.execute(select(Customer.id, Customer.full_name).where(
-        Customer.id.in_({b.customer_id for b in rows}))).all()) if rows else {}
+    day = day or timeutil.local_today(branch.timezone)
+    day_start, day_end = timeutil.day_bounds(day, branch.timezone)
+    planned = session.execute(query.where(Booking.start_at >= day_start, Booking.start_at < day_end)
+                              .order_by(Booking.start_at)).all()
+    rows = [b for b, _ in to_assign] + [b for b, _ in unaccepted] + [b for b, _ in planned]
+    customers = customer_records.names(session, ctx, [b.customer_id for b in rows], at_the_desk=True)
     employees = dict(session.execute(select(Employee.id, Employee.full_name).where(
         Employee.id.in_({b.employee_id for b in rows}))).all()) if rows else {}
 
@@ -118,13 +123,15 @@ def queue(session: Session, ctx: TenantContext, *, branch_id: str) -> dict:
                 "service_id": s.id, "service_name": s.name, "category": s.category,
                 "customer_name": customers.get(b.customer_id), "employee_id": b.employee_id,
                 "employee_name": employees.get(b.employee_id), "note": b.note, "version": b.version,
-                "accepted_at": b.accepted_at}
+                "accepted_at": b.accepted_at, "needs_assignment": b.needs_assignment}
 
     return {
         "categories": None if allowed is None else sorted(allowed),
         "to_assign": [item(b, s) for b, s in to_assign],
         "not_accepted": [item(b, s) for b, s in unaccepted],
         "window_hours": UNACCEPTED_WINDOW_HOURS,
+        "day": day,
+        "planned": [item(b, s) for b, s in planned],
     }
 
 

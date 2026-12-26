@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { addDays, fmtDateTime, fmtTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { CustomerPicker } from '../calendar/NewBookingDialog.jsx'
 import {
   canPlan, dmy, isCashier, ITEM_STATUS, MANAGER_ROLES, METHODS, MoneyInput, PLAN_STATUS, PLANNER_ROLES, recordsRevenue, Tile,
@@ -92,7 +92,7 @@ export default function CashierPage({ me, branch, branches = [], customerId, vie
 
 function Today({ me, branch, onReceipt }) {
   const [day, setDay] = useState(todayIn(branch.timezone))
-  const [data, error, reload] = useLoad(() => api('/finance/day', { params: { branch_id: branch.id, day } }), [branch.id, day])
+  const [data, error, reload] = useLoad(() => api('/finance/day', { params: { branch_id: branch.id, day } }), [branch.id, day], LIVE)
   const [voiding, setVoiding] = useState(null)
   const { error: actError, run } = useAction()
   const confirm = (p) => run(async () => { await api(`/finance/payments/${p.id}/confirm`, { method: 'POST' }); reload() })
@@ -182,11 +182,13 @@ function PaymentTable({ payments, tz, manager, onOpen, onConfirm, onVoid, empty 
 // ---------------------------------------------------------------- drawer
 
 function Drawer({ me, branch, onReceipt }) {
-  const [data, error, reload] = useLoad(() => api('/finance/drawer', { params: { branch_id: branch.id } }), [branch.id])
-  const [history, historyError, reloadHistory] = useLoad(() => api('/finance/closings', { params: { branch_id: branch.id } }), [branch.id])
+  const [history, historyError, reloadHistory] = useLoad(() => api('/finance/closings', { params: { branch_id: branch.id } }), [branch.id], LIVE)
   const [counted, setCounted] = useState(0)
   const [kept, setKept] = useState(0)
   const [note, setNote] = useState('')
+  // Kept still while someone counts: the amounts they compare with must not change under them.
+  const [data, error, reload] = useLoad(() => api('/finance/drawer', { params: { branch_id: branch.id } }), [branch.id],
+    counted || kept || note ? {} : LIVE)
   const [done, setDone] = useState(null)
   const [voiding, setVoiding] = useState(null)
   const [spending, setSpending] = useState(false)
@@ -319,7 +321,7 @@ function Money({ label, value, sign = '', strong = false }) {
 // ---------------------------------------------------------------- debts
 
 function Debts({ branch }) {
-  const [data, error] = useLoad(() => api('/finance/debts', { params: { branch_id: branch.id } }), [branch.id])
+  const [data, error] = useLoad(() => api('/finance/debts', { params: { branch_id: branch.id } }), [branch.id], LIVE)
   return (
     <div className="space-y-4">
       <ErrorBanner error={error} />
@@ -380,7 +382,7 @@ function CustomerView({ me, branch, customerId, onReceipt }) {
     return (
       <Card className="max-w-xl space-y-3 p-4">
         <p className="text-sm text-slate-600">Tìm khách để xem kế hoạch điều trị, tiền đã trả, còn nợ, lịch trả góp.</p>
-        <CustomerPicker value={picked} onChange={(c) => { setPicked(c); if (c) go('customer', c.id) }} />
+        <CustomerPicker value={picked} desk={isCashier(me)} onChange={(c) => { setPicked(c); if (c) go('customer', c.id) }} />
       </Card>
     )
   }

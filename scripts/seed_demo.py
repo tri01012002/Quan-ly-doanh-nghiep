@@ -34,7 +34,7 @@ from sqlalchemy import select, update  # noqa: E402
 
 from spa import models, timeutil  # noqa: E402,F401
 from spa.db import SessionLocal  # noqa: E402
-from spa.models import Conversation, Message, Organization, OutboundMessage  # noqa: E402
+from spa.models import Branch, Conversation, Message, Organization, OutboundMessage  # noqa: E402
 from spa.services import (  # noqa: E402
     bookings, catalog, channels, conversations, customers, employees, knowledge, setup, shifts,
 )
@@ -62,6 +62,8 @@ def main() -> None:
                           owner_password=PASSWORD)
     owner = resolve_context(session, ids["user_id"], None)
     branch = ids["branch_id"]
+    session.get(Branch, branch).created_at = at(9, days=-400)  # the first branch: before APEC, added further down
+    session.commit()
 
     svc = {
         "facial": catalog.create_service(session, owner, code="FACIAL", name="Chăm sóc da chuyên sâu", category="spa",
@@ -114,6 +116,9 @@ def main() -> None:
         ("thungan@spa.demo", "Bảo (thu ngân)", "cashier", branch, None),
         ("hoa@spa.demo", "Hoa", "technician", branch, "Hoa"),
         ("bacsi@spa.demo", "BS. Minh", "doctor", branch, "BS. Minh"),
+        # From the start: they look after some of this month's customers (scripts/demo_live.py, IN_CHARGE).
+        ("telesale@spa.demo", "Tuấn (telesale)", "telesale", branch, None),
+        ("marketing@spa.demo", "Linh (marketing)", "marketing", branch, None),
     ]:  # mai@, ngoc@ and ketoan@ come with their employees and payroll in scripts/seed_roles.py
         accounts[email] = setup.create_staff_account(
             session, owner, email=email, full_name=full_name, password=PASSWORD, role=role, branch_id=branch_id,
@@ -246,6 +251,9 @@ def main() -> None:
     from scripts.seed_leave import add_leave_demo
 
     add_leave_demo(session, owner, today)  # two approved leaves, two waiting for a decision
+    from scripts import demo_live
+
+    demo_live.add_history(session, owner, today)  # this month's visits so far; the steps below pay and stock them
     from scripts.seed_feedback import add_feedback_demo
 
     add_feedback_demo(session, owner, today)  # customer scores for recent visits, one low
@@ -255,9 +263,6 @@ def main() -> None:
     from scripts.seed_stock import add_stock_demo
 
     add_stock_demo(session, owner, today)  # suppliers, stock and usage, lab orders, a month of expenses
-    from scripts.seed_invoices import add_invoice_demo
-
-    add_invoice_demo(session, owner, today)  # invoice settings, a test certificate, the last days' invoices
     from scripts.seed_recalls import add_recall_demo
 
     add_recall_demo(session, owner, today)  # recall rules, customers due for their 6-month check-up
@@ -282,9 +287,18 @@ def main() -> None:
     from spa.services import commission_policy
 
     commission_policy.apply_dental(session, owner)  # dental services added above get their commission group
+    # APEC's own month: visits, payments, drawer, stock, expenses, punches and leave up to last night.
+    apec = session.execute(select(Branch.id).where(Branch.name == "APEC")).scalar_one()
+    demo_live.catch_up(session, owner, until=at(0).astimezone(ZoneInfo("UTC")), branch_ids=[apec])
+    from scripts.seed_invoices import add_invoice_demo
+
+    add_invoice_demo(session, owner, today)  # invoice settings, a test certificate, this month's invoices so far
     # Last, so the add-ons above (which book for every customer) leave these as leads.
     # Leads not booked yet, to try classification, hand-over and call-backs (Khách hàng tab).
     reception_id = accounts["letan@spa.demo"].id
+    # The first customers get somebody who looks after them (staff only see their own); two stay for the manager to give.
+    for customer, email in zip(cust, ("letan", "letan", "letan", "letan", "telesale", "telesale")):
+        customers.update_customer(session, owner, customer.id, assigned_user_id=accounts[f"{email}@spa.demo"].id)
     leads = [
         ("Phan Thị Kim Ngân", "0901234571", "facebook", "Massage cổ vai gáy", "new", "normal", None, None),
         ("Lý Văn Tài", "0901234572", "tiktok", "Tẩy trắng răng", "contacted", "potential", reception_id, None),
@@ -324,6 +338,9 @@ def main() -> None:
     from scripts.seed_operations import add_operations_demo
 
     add_operations_demo(session, owner, today)  # automatic invoices, automations, website forms, content, acceptance
+
+    demo_live.catch_up(session, owner)  # today so far, both branches; scripts/demo_live.py goes on from here
+    demo_live.settle_customer_dates(session)
 
     print(f"Demo data created for {today}. Log in as owner@spa.demo / {PASSWORD}")
 

@@ -115,6 +115,8 @@ def _record(session: Session, ctx: TenantContext, record_id: str) -> CareRecord:
     limited = business_models.ctx_models(session, ctx)
     if limited is not None and record.model not in limited:
         raise NotFound("Record not found", code="record_not_found")
+    if customer_records.own_only(session, ctx) and not customer_records.visible_ids(session, ctx, [record.customer_id]):
+        raise NotFound("Record not found", code="record_not_found")  # a colleague's customer
     return record
 
 
@@ -198,6 +200,8 @@ def create_record(session: Session, ctx: TenantContext, *, customer_id: str, bra
     permissions.require(session, ctx, "records.edit")
     branch = load_branch(session, ctx, branch_id)
     customer = customer_records.get_customer(session, ctx, customer_id)
+    if customer_records.own_only(session, ctx) and not customer_records.can_see(session, ctx, customer):
+        raise NotFound("Customer not found")
     booking = None
     if booking_id:
         booking = session.get(Booking, booking_id)
@@ -344,6 +348,9 @@ def list_records(session: Session, ctx: TenantContext, *, branch_id: str | None 
     query = select(CareRecord).where(CareRecord.organization_id == ctx.organization_id)
     if ctx.branch_id:
         query = query.where(CareRecord.branch_id == ctx.branch_id)
+    if customer_records.own_only(session, ctx):
+        query = query.where(CareRecord.customer_id.in_(select(Customer.id).where(
+            customer_records.visible_condition(session, ctx))))
     limited = business_models.ctx_models(session, ctx)
     if limited is not None:
         query = query.where(CareRecord.model.in_(limited))
@@ -558,6 +565,10 @@ def due_follow_ups(session: Session, ctx: TenantContext, branch_id: str, days: i
         .order_by(RecordFollowUp.due_on)).scalars().all()
     records = {r.id: r for r in session.execute(select(CareRecord).where(
         CareRecord.id.in_({f.record_id for f in rows}))).scalars()} if rows else {}
+    if customer_records.own_only(session, ctx):
+        seen = customer_records.visible_ids(session, ctx, [r.customer_id for r in records.values()])
+        records = {k: r for k, r in records.items() if r.customer_id in seen}
+        rows = [f for f in rows if f.record_id in records]
     summaries = {s["id"]: s for s in record_summary(session, ctx, list(records.values()))}
     return [{**follow_up_out(f), "days_left": (f.due_on - today).days, "record": summaries[f.record_id]} for f in rows]
 

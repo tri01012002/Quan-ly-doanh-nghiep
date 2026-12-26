@@ -95,10 +95,13 @@ def test_pain_scale_and_skin_trends(world, clock):
     assert crm.update_record(s, owner, later["id"], chart=None)["chart"] is None
 
     # Same readers as the records: a technician who never served this customer, or a receptionist, cannot see them.
-    with pytest.raises(NotFound):
-        crm.customer_charts(s, hoa, customer.id)
-    with pytest.raises(Forbidden):
-        crm.customer_charts(s, world.ctx_for("receptionist", world.employees["Lan"]), customer.id)
+    front = world.ctx_for("receptionist", world.employees["Lan"])
+    for ctx in (hoa, front):
+        with pytest.raises(NotFound):
+            crm.customer_charts(s, ctx, customer.id)
+    crm.update_lead(s, owner, customer.id, assigned_user_id=front.user_id)
+    with pytest.raises(Forbidden):  # not even of their own customer
+        crm.customer_charts(s, front, customer.id)
 
 
 def test_options_match_the_validators():

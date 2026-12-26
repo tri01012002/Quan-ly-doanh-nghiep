@@ -72,6 +72,10 @@ def test_who_is_due_and_contacting_them(world, clock):
     w = world
     rule = _world(w, clock)
     desk = w.ctx_for("receptionist")
+    assert recalls.recall_list(w.session, desk, w.branch_id)["rows"] == []  # nobody's customers: the manager's to give out
+    for c in w.customers:
+        c.assigned_user_id = desk.user_id
+    w.session.commit()
     clock.set(vn(16, 30))
     out = recalls.recall_list(w.session, desk, w.branch_id)
     assert out["counts"] == {"todo": 2, "scheduled": 1, "no_consent": 1, "stopped": 1}

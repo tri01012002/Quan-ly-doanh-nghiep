@@ -31,7 +31,7 @@ export default function InboxPage({ me, branch, selectedId }) {
                 role="tab"
                 aria-selected={filter === f.key}
                 onClick={() => setFilter(f.key)}
-                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm ${filter === f.key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-sm ${filter === f.key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
               >
                 {f.label}
                 {f.key === 'waiting' && waiting?.length > 0 && (

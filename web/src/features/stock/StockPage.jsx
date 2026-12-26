@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { addDays, fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, METHODS, MoneyInput, Tile } from '../cashier/common.jsx'
 import {
   EXPENSE_CATEGORIES, LAB_STATUS, MATERIAL_CATEGORIES, monthStart, MOVEMENT_KINDS, qty, SPENDER_ROLES, STOCK_ADMIN_ROLES,
@@ -65,7 +65,7 @@ function Warnings({ m }) {
 }
 
 function Stock({ me, branch }) {
-  const [data, error, reload] = useLoad(() => api('/stock', { params: { branch_id: branch.id } }), [branch.id])
+  const [data, error, reload] = useLoad(() => api('/stock', { params: { branch_id: branch.id } }), [branch.id], LIVE)
   const [suppliers] = useLoad(() => (STOCK_ROLES.includes(me.role) ? api('/suppliers') : Promise.resolve([])), [me.role])
   const [filter, setFilter] = useState('')
   const [open, setOpen] = useState(null)
@@ -184,7 +184,7 @@ function Row({ m, open, onToggle, staff, admin, onDialog }) {
 function Movements({ branch, tz }) {
   const today = todayIn(tz)
   const [start, setStart] = useState(addDays(today, -6))
-  const [data, error] = useLoad(() => api('/stock/movements', { params: { branch_id: branch.id, start, end: today } }), [branch.id, start])
+  const [data, error] = useLoad(() => api('/stock/movements', { params: { branch_id: branch.id, start, end: today } }), [branch.id, start], LIVE)
   return (
     <Card className="overflow-x-auto">
       <div className="flex items-center gap-2 px-4 py-2">
@@ -222,7 +222,7 @@ function Movements({ branch, tz }) {
 function Receipts({ me, branch }) {
   const today = todayIn(branch.timezone)
   const [start, setStart] = useState(monthStart(today))
-  const [data, error, reload] = useLoad(() => api('/stock/receipts', { params: { branch_id: branch.id, start, end: today } }), [branch.id, start])
+  const [data, error, reload] = useLoad(() => api('/stock/receipts', { params: { branch_id: branch.id, start, end: today } }), [branch.id, start], LIVE)
   const [stock] = useLoad(() => api('/stock', { params: { branch_id: branch.id } }), [branch.id])
   const [suppliers] = useLoad(() => api('/suppliers'), [])
   const [dialog, setDialog] = useState(null)
@@ -374,9 +374,9 @@ function Expenses({ me, branch }) {
   const today = todayIn(branch.timezone)
   const [start, setStart] = useState(monthStart(today))
   const [end, setEnd] = useState(today)
-  const [data, error, reload] = useLoad(() => api('/expenses', { params: { branch_id: branch.id, start, end } }), [branch.id, start, end])
+  const [data, error, reload] = useLoad(() => api('/expenses', { params: { branch_id: branch.id, start, end } }), [branch.id, start, end], LIVE)
   const spender = SPENDER_ROLES.includes(me.role)
-  const [fixed, fixedError, reloadFixed] = useLoad(() => api('/fixed-costs', { params: { branch_id: branch.id } }), [branch.id])
+  const [fixed, fixedError, reloadFixed] = useLoad(() => api('/fixed-costs', { params: { branch_id: branch.id } }), [branch.id], LIVE)
   const [suppliers] = useLoad(() => api('/suppliers'), [])
   const [dialog, setDialog] = useState(null)
   const done = () => { setDialog(null); reload(); reloadFixed() }

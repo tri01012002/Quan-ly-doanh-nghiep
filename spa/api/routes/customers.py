@@ -32,10 +32,11 @@ def _filters(lead_status, tier, source, assigned, branch_id, follow_up_due) -> d
 def search_customers(session: SessionDep, ctx: ContextDep, q: str | None = None,
                      lead_status: str | None = None, tier: str | None = None, source: str | None = None,
                      assigned: str | None = Query(default=None, description='"me", "none" or a user id'),
-                     branch_id: str | None = None, follow_up_due: bool = False,
-                     limit: int = Query(default=50, ge=1, le=500)):
-    """Search by name (with or without accents) or phone number, with optional filters."""
-    items = customers.search_customers(session, ctx, q=q, limit=limit,
+                     branch_id: str | None = None, follow_up_due: bool = False, desk: bool = False,
+                     limit: int = Query(default=50, ge=1, le=5000)):
+    """Search by name (with or without accents) or phone number, with optional filters. Only customers the account may
+    see; ``desk`` (booking a visit, taking money): also anybody's customer by the whole phone number, masked."""
+    items = customers.search_customers(session, ctx, q=q, limit=limit, desk=desk,
                                        **_filters(lead_status, tier, source, assigned, branch_id, follow_up_due))
     return customers.to_out(session, ctx, items)
 

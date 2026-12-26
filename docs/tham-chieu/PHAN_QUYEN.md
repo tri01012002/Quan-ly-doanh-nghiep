@@ -20,7 +20,8 @@
 | Thấy khách của mọi chi nhánh (tài khoản không bị giới hạn chi nhánh) (`customers.all_branches`) | ✓ | ✓ | ✓ | – | ✓ | ✓ | ✓ | ✓ | ✓ | – |
 | Gắn, đổi mã CTV (cộng tác viên) giới thiệu khách (`customers.collaborator`) | ✓ | ✓ | – | – | – | – | ✓ | ✓ | – | – |
 | Quản lý cộng tác viên: thêm, sửa, khóa CTV và mã giới thiệu (`collaborators.manage`) | ✓ | – | – | – | – | – | ✓ | ✓ | – | – |
-| Xem mọi khách (không có: chỉ khách mình làm dịch vụ hoặc được giao) (`customers.everyone`) | ✓ | ✓ | ✓ | – | – | ✓ | ✓ | ✓ | ✓ | – |
+| Xem mọi khách của cơ sở (không có: chỉ khách mình được giao, mình làm dịch vụ hoặc mình mang về) (`customers.everyone`) | ✓ | – | – | – | – | – | – | – | – | – |
+| Thấy thêm khách đã có lịch hẹn, phiếu thu hoặc kế hoạch ở cơ sở, để thu tiền và đối soát (`customers.money`) | – | – | – | – | – | – | ✓ | ✓ | ✓ | – |
 | Xem nhiệm vụ chăm sóc và hiệu quả telesales của mọi người (không có: chỉ thấy của mình) (`care.view_all`) | ✓ | – | – | – | – | – | – | – | – | – |
 
 ## Báo cáo

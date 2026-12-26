@@ -33,6 +33,7 @@ from spa.models import (
 )
 from spa.models.inventory import MATERIAL_CATEGORIES
 from spa.services import commissions, periods, permissions
+from spa.services import customers as customer_records
 from spa.services.finance import _next_number
 from spa.tenancy import TenantContext, load_branch
 
@@ -541,7 +542,7 @@ def movements(session: Session, ctx: TenantContext, branch_id: str, start_day: d
     if material_id:
         query = query.where(StockMovement.material_id == material_id)
     rows = session.execute(query.order_by(StockMovement.at.desc()).limit(500)).scalars().all()
-    return _hide_costs(session, ctx, _movements_out(session, rows))
+    return _hide_costs(session, ctx, _movements_out(session, ctx, rows))
 
 
 def _hide_costs(session: Session, ctx: TenantContext, rows: list[dict]) -> list[dict]:
@@ -553,12 +554,12 @@ def _hide_costs(session: Session, ctx: TenantContext, rows: list[dict]) -> list[
     return rows
 
 
-def _movements_out(session: Session, rows: list[StockMovement]) -> list[dict]:
+def _movements_out(session: Session, ctx: TenantContext, rows: list[StockMovement]) -> list[dict]:
     if not rows:
         return []
     materials = {m.id: m for m in session.execute(select(Material).where(Material.id.in_({r.material_id for r in rows}))).scalars()}
     lots = dict(session.execute(select(StockLot.id, StockLot.lot_no).where(StockLot.id.in_({r.lot_id for r in rows if r.lot_id}))).all())
-    customers = dict(session.execute(select(Customer.id, Customer.full_name).where(Customer.id.in_({r.customer_id for r in rows if r.customer_id}))).all())
+    customers = customer_records.names(session, ctx, [r.customer_id for r in rows])
     services = dict(session.execute(select(Service.id, Service.name).where(Service.id.in_({r.service_id for r in rows if r.service_id}))).all())
     users = dict(session.execute(select(User.id, User.full_name).where(User.id.in_({r.user_id for r in rows if r.user_id}))).all())
     return [{"id": r.id, "at": r.at, "kind": r.kind, "reason": r.reason, "material_id": r.material_id,
@@ -577,20 +578,21 @@ def trace_lot(session: Session, ctx: TenantContext, lot_id: str) -> dict:
     rows = session.execute(select(StockMovement).where(StockMovement.lot_id == lot.id)
                            .order_by(StockMovement.at)).scalars().all()
     return {"lot_no": lot.lot_no, "material": material.name, "expiry_day": lot.expiry_day,
-            "quantity": units(lot.quantity_milli), "left": units(lot.left_milli), "movements": _movements_out(session, rows)}
+            "quantity": units(lot.quantity_milli), "left": units(lot.left_milli), "movements": _movements_out(session, ctx, rows)}
 
 
 def customer_materials(session: Session, ctx: TenantContext, customer_id: str) -> list[dict]:
     """Lot-tracked materials (implants) a patient received: for their record and warranty."""
     ctx.require(*STOCK_USERS, "doctor", "technician")
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
+    if customer is None or customer.organization_id != ctx.organization_id or (
+            not customer_records.can_serve(session, ctx, customer.id)):
         raise NotFound("Customer not found")
     rows = session.execute(select(StockMovement).join(Material, Material.id == StockMovement.material_id).where(
         StockMovement.customer_id == customer.id, Material.track_lots.is_(True),
         StockMovement.kind.in_(("use", "return"))).order_by(StockMovement.at)).scalars().all()
     net: dict[tuple, dict] = {}
-    for row in _movements_out(session, rows):
+    for row in _movements_out(session, ctx, rows):
         key = (row["material_id"], row["lot_no"], row["plan_item_id"] or row["booking_id"])
         entry = net.setdefault(key, {**row, "quantity": 0.0})
         entry["quantity"] = round(entry["quantity"] - row["quantity"], 3)
@@ -720,7 +722,7 @@ def lab_orders(session: Session, ctx: TenantContext, branch_id: str, *, open_onl
     if not rows:
         return []
     suppliers = dict(session.execute(select(Supplier.id, Supplier.name).where(Supplier.id.in_({r.supplier_id for r in rows}))).all())
-    customers = dict(session.execute(select(Customer.id, Customer.full_name).where(Customer.id.in_({r.customer_id for r in rows}))).all())
+    customers = customer_records.names(session, ctx, [r.customer_id for r in rows])
     doctors = dict(session.execute(select(Employee.id, Employee.full_name).where(
         Employee.id.in_({r.doctor_employee_id for r in rows if r.doctor_employee_id}))).all())
     return [{"id": r.id, "supplier_id": r.supplier_id, "supplier_name": suppliers.get(r.supplier_id),

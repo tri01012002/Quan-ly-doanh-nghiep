@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { api } from '../../lib/api.js'
 import { addDays, fmtDay, fmtTime, todayIn } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner } from '../../components/ui.jsx'
-import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { deviceHealth } from '../settings/TimeClockSection.jsx'
 
 export const ATTENDANCE_ROLES = ['owner', 'manager']
@@ -35,9 +35,9 @@ export default function AttendancePage({ branch }) {
   const [day, setDay] = useState(today)
   const [summary, sumError] = useLoad(
     () => api('/attendance/summary', { params: { branch_id: branch.id, start_day: week, end_day: addDays(week, 6) } }),
-    [branch.id, week])
+    [branch.id, week], LIVE)
   const [punches, punchError, reloadPunches] = useLoad(
-    () => api('/attendance/punches', { params: { branch_id: branch.id, day } }), [branch.id, day])
+    () => api('/attendance/punches', { params: { branch_id: branch.id, day } }), [branch.id, day], LIVE)
   const [status, statusError, reloadStatus] = useLoad(() => api('/attendance/devices-status'), [])
   const devices = (status?.devices || []).filter((d) => d.branch_id === branch.id)
   const rows = (summary || []).filter((r) => r.planned_shifts || r.worked_minutes || r.off_shift_checkins || r.leave_days)

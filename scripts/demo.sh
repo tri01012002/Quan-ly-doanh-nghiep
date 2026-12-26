@@ -57,5 +57,8 @@ echo ""
 # Tác vụ nền: nhắc lịch, tự chia khách, tự xuất hóa đơn, đồng bộ... chạy cùng máy chủ và tắt cùng máy chủ.
 "$PY" -m spa.jobs --interval 20 >storage/demo_jobs.log 2>&1 &
 JOBS=$!
-trap 'kill $JOBS 2>/dev/null || true' EXIT INT TERM
+# Dữ liệu demo tự phát sinh theo giờ: lịch hẹn, thu tiền, hóa đơn, kho, chấm công, nghỉ phép.
+DEMO_LIVE=true "$PY" scripts/demo_live.py >storage/demo_live.log 2>&1 &
+LIVE=$!
+trap 'kill $JOBS $LIVE 2>/dev/null || true' EXIT INT TERM
 "$PY" -m uvicorn spa.main:app --host "$HOST" --port "$PORT"

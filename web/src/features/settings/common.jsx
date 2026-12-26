@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { errorText } from '../../lib/api.js'
 
+/** For a list people keep open: fetched again every minute, so new visits, payments and punches show up by themselves. */
+export const LIVE = { every: 60000 }
+
 /** Loads once (and again whenever deps change); returns [data, error, reload]. */
-export function useLoad(load, deps) {
+export function useLoad(load, deps, { every = 0 } = {}) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -11,6 +14,19 @@ export function useLoad(load, deps) {
   const reload = useCallback(() => run().then((value) => { setData(value); setError(null) })
     .catch((err) => setError(errorText(err))), [run])
   useEffect(() => { setData(null); reload() }, [reload])
+  useEffect(() => {
+    if (!every) return undefined
+    let alive = true
+    const timer = setInterval(() => {
+      if (document.hidden || document.querySelector('[role="dialog"]')) return // nobody looking, or a form open over the list
+      run().then((value) => {
+        if (!alive) return
+        setData((shown) => (JSON.stringify(shown) === JSON.stringify(value) ? shown : value)) // nothing new: nothing redrawn
+        setError(null)
+      }).catch((err) => { if (alive) setError(errorText(err)) })
+    }, every)
+    return () => { alive = false; clearInterval(timer) }
+  }, [run, every])
   return [data, error, reload]
 }
 

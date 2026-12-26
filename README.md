@@ -69,8 +69,9 @@ Dùng PostgreSQL: chạy `docker compose up -d`, đặt
   (bảng `booking_reservations`). Hai lịch trùng giờ trên cùng một đối tượng sẽ bị từ chối với mã lỗi rõ ràng:
   `employee_busy`, `customer_busy`, `resource_unavailable`, `employee_not_on_shift`.
 - Thời gian dọn phòng (`buffer_minutes`) chặn nhân viên và phòng sau dịch vụ, nhưng không chặn khách.
-- Không chỉ định nhân viên thì hệ thống **chọn người ít lịch nhất** trong số người có kỹ năng và đang trong ca,
-  để chia việc đều.
+- Không chỉ định nhân viên (app khách, trợ lý AI) thì hệ thống **chọn người ít lịch nhất** trong số người có kỹ năng và
+  đang trong ca, để chia việc đều. Ở quầy, lễ tân chọn nhân viên theo tên, chọn ngày và một ô giờ (8h–9h, 9h–10h…); ô không
+  đặt được hiện nhạt kèm lý do (`GET /availability/hours`).
 - Mỗi chi nhánh có một dòng khóa (`schedule_locks`), nên hai người đặt cùng lúc không thể lấy trùng một slot.
   Đây là kỹ thuật mutex của interview, và có test 5 luồng đặt đồng thời để kiểm chứng.
 - `idempotency_key`: gửi lại cùng request (mất mạng, AI thử lại) sẽ trả về đúng lịch cũ, không tạo lịch trùng.
@@ -472,6 +473,11 @@ API: `/profit?branch_id&start&end` (GET), `/profit/trend?branch_id&months=6` (GE
 
 Tab **Khách hàng** (ai có quyền xem khách):
 
+- **Ai thấy khách nào** (`spa/services/customers.py`, kiểm ở máy chủ cho mọi danh sách, báo cáo và hồ sơ): chủ spa thấy
+  toàn bộ; quản lý thấy khách của cơ sở mình (`customers.everyone`); nhân viên chỉ thấy khách của mình: được giao, mình
+  làm hoặc phụ, có việc chăm sóc / cuộc trò chuyện của mình, hoặc mình mang về khi chưa có ai phụ trách. Thu ngân, kế toán
+  thấy thêm khách đã có lịch hẹn, phiếu thu hoặc kế hoạch ở cơ sở (`customers.money`). Ở quầy, gõ đủ số điện thoại thì ra
+  khách của người khác với số đã che (`desk=true`). Báo cáo vẫn đếm đủ, chỉ ẩn tên. Kiểm thử: `tests/test_customer_scope.py`.
 - **Danh sách và bộ lọc**: tìm theo tên có dấu hoặc không dấu, một phần tên hay số điện thoại; lọc theo trạng thái (đếm
   từng trạng thái), phân loại, nguồn, người phụ trách ("khách của tôi", "chưa có người phụ trách") và **đến hạn gọi lại**.
 - **Trạng thái** (Mới, Đã liên hệ, Cần gọi lại, Đã hẹn, Đã sử dụng dịch vụ, Từ chối), **phân loại** (Thường, Tiềm năng,
@@ -924,9 +930,10 @@ thử `docker compose` thật (máy dev không có Docker) và chưa thử sao l
   một buổi trong gói (doanh thu, hoa hồng KTV theo số này), khách không trả thêm. Kỹ thuật viên tự bấm hoàn thành lịch của
   mình cũng trừ được buổi. Máy chủ kiểm trước khi đổi gì: buổi phải của đúng khách, đúng dịch vụ, chưa dùng, gói chưa hết
   hạn; bị từ chối thì lịch vẫn ở trạng thái đang phục vụ.
-- **Lịch làm** (tab "Lịch của tôi"; chủ và quản lý thấy "Lịch nhân viên" và chọn người): tuần làm việc của một nhân
-  viên, mỗi ngày: ca, ngày nghỉ đã duyệt, các lịch hẹn (giờ, dịch vụ, khách, trạng thái); tổng giờ trong ca, giờ có khách,
-  % kín lịch. Bấm lịch hẹn để mở ngày đó ở Lịch hẹn. Nhân viên chỉ xem được lịch của mình.
+- **Lịch làm** (tab "Lịch của tôi"; chủ và quản lý thấy "Lịch nhân viên" và chọn người): tuần hoặc tháng làm việc của một
+  nhân viên, mỗi ngày: ca, ngày nghỉ đã duyệt, các lịch hẹn (giờ, dịch vụ, khách, trạng thái); tổng giờ trong ca, giờ có
+  khách, % kín lịch. Bấm lịch hẹn để mở ngày đó ở Lịch hẹn. Nhân viên chỉ xem được lịch của mình. Chủ và quản lý xem được
+  **cả cơ sở** trên một bảng, tuần đã qua lẫn sắp tới (`GET /team-schedule?branch_id&start_day&days`).
 - **Quản lý xếp ca**: ngoài chủ spa, quản lý cũng thêm / hủy ca ở Cấu hình → Xếp ca (quản lý bị giới hạn chi nhánh chỉ
   xếp được nhân viên chi nhánh mình). Các mục Cấu hình khác vẫn chỉ chủ sửa. Mọi lần thêm / hủy ca ghi ở Nhật ký thay đổi.
 
@@ -993,6 +1000,8 @@ video được hủy ở cuối. Đổi giao diện thì chạy lại để có 
   rảnh giờ đó (cùng quy tắc phòng / máy như lúc đặt), kèm số giờ đã có lịch hôm đó. Khách đổi lịch trên app mà hệ
   thống xếp người khác thì lịch quay lại hàng chờ.
 - **"Chưa bấm Đã nhận việc"**: lịch trong 24 giờ tới mà người làm chưa xác nhận đã thấy, để nhắc trực tiếp.
+- **"Lịch sắp tới và người làm"**: mọi lịch chưa tới giờ của một ngày bất kỳ trong hạng mục mình phụ trách, đổi người ngay
+  tại chỗ (`GET /work/queue?branch_id&day`).
 - **Thông báo cho nhân viên** (chuông 🔔 trên đầu trang, tự cập nhật 30 giây; cho phép thì máy tính / điện thoại hiện
   thông báo của trình duyệt): người làm được báo khi có lịch mới, đổi giờ, bị chuyển cho người khác, được giao, hoặc
   lịch bị hủy (kèm lý do); không ai bị báo về việc chính mình vừa làm. Trưởng hạng mục được báo lịch cần chốt và khi
@@ -1188,7 +1197,7 @@ Migration `0036`, sau `0035_contract_features`.
 - **Tài liệu cho trợ lý nội bộ** (`assistant_documents.py`): chỉ đọc tài liệu người hỏi được mở; bài tri thức có ngày hiệu lực, phiên bản, đối tượng.
 - **Tình trạng hệ thống** (`system_status.py`), đo tải `scripts/load_test.py`.
 - **Cơ sở**: giờ mở cửa (chặn lịch ngoài giờ), xóa mềm và phục hồi. **Quyền mới**: `staff.manage` (mặc định tắt), `customers.everyone`
-  (bác sĩ, KTV, phụ tá mặc định không có: chỉ thấy khách mình làm), `stock.value`, `automation.manage`, `tickets.*`.
+  (mặc định chỉ quản lý; xem "Ai thấy khách nào"), `customers.money` (thu ngân, kế toán, kế toán trưởng), `stock.value`, `automation.manage`, `tickets.*`.
 - **Đã sửa**: migration cũ không chạy trên PostgreSQL; `docker-compose.prod.yml`: Caddy không khởi động khi để trống `ACME_EMAIL`, sao lưu ban đêm ghi vào ổ chỉ đọc nên luôn lỗi (nay dùng volume `spa_backups`, đổi bằng `BACKUP_HOST_DIR`); Khách 360 không lọc theo chi nhánh và hiện cả khách đã xóa; không lưu được cổng hóa đơn "sandbox";
   tin nhắn mất khi token kênh hết hạn (nay giữ lại chờ token mới).
 ## Có gì trong đợt bổ sung theo hợp đồng (Điều 2 đến 10, tháng 12/2026)

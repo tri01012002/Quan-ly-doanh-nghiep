@@ -38,7 +38,7 @@ from spa.models import (
 )
 from spa.models.catalog import SERVICE_CATEGORIES
 from spa.models.hr import DEPARTMENTS
-from spa.services import companies, permissions, receivables
+from spa.services import companies, customers, permissions, receivables
 from spa.services.reports import REPORT_ROLES
 from spa.tenancy import TenantContext
 
@@ -551,10 +551,13 @@ def detail(session: Session, ctx: TenantContext, metric: str, **filters) -> dict
     rows: list[dict] = []
     if value is not None or metric not in WHOLE_BRANCH_ONLY:
         rows = _detail_rows(session, board, metric)
-    names = dict(session.execute(select(Customer.id, Customer.full_name).where(
-        Customer.id.in_({r["customer_id"] for r in rows if r["customer_id"]}))).all()) if rows else {}
+    names = customers.names(session, ctx, [r["customer_id"] for r in rows])
     for r in rows:
         r["customer_name"] = names.get(r["customer_id"])
+        if r["customer_name"] == customers.HIDDEN_NAME:
+            r["customer_id"] = None  # nothing to open
+            if metric == "care_on_time_rate":
+                r["text"] = r["text"].rpartition(" · ")[2]  # the task's title has the name in it
     label, unit, formula, origin = METRICS[metric]
     return {"metric": metric, "label": label, "unit": unit, "formula": formula, "source": origin, "value": value,
             "total": len(rows), "counted": sum(r["counted"] for r in rows), "rows": rows[:DETAIL_LIMIT]}

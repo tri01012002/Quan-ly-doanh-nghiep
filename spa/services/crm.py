@@ -246,7 +246,7 @@ def list_customers(session: Session, ctx: TenantContext, *, q: str | None = None
         query = query.order_by(Customer.follow_up_at)
     else:
         query = query.order_by(Customer.created_at.desc())
-    customers = list(session.execute(query.limit(2000)).scalars())
+    customers = list(session.execute(query.limit(5000)).scalars())
     signals = _signals(session, ctx.organization_id, [c.id for c in customers])
     names = _names(session, [c.assigned_user_id for c in customers])
     rules = _score_rules(session, ctx)
@@ -254,7 +254,7 @@ def list_customers(session: Session, ctx: TenantContext, *, q: str | None = None
     if temperature:
         rows = [r for r in rows if r["temperature"] == temperature]
         rows.sort(key=lambda r: -r["score"])
-    return {"total": len(rows), "items": rows[offset:offset + max(1, min(limit, 200))]}
+    return {"total": len(rows), "items": rows[offset:offset + max(1, limit)]}
 
 
 def pipeline(session: Session, ctx: TenantContext) -> dict:
@@ -281,6 +281,7 @@ def pipeline(session: Session, ctx: TenantContext) -> dict:
         "hot": temps.count("hot"), "warm": temps.count("warm"), "cold": temps.count("cold"),
         "new_this_week": session.execute(select(func.count()).select_from(Customer).where(
             seen, Customer.created_at >= week_ago)).scalar(),
+        "scope": customer_service.scope_out(session, ctx),
     }
 
 
@@ -337,6 +338,9 @@ def _note(session: Session, ctx: TenantContext | None, customer: Customer, kind:
 
 def update_lead(session: Session, ctx: TenantContext, customer_id: str, **fields) -> dict:
     """Stage, owner, call-back time, interest, lost reason; and the consent to keep health data."""
+    from spa.services import customers as customer_service  # noqa: PLC0415
+    from spa.services import permissions  # noqa: PLC0415
+
     customer, full = _open(session, ctx, customer_id)
     consent = fields.pop("health_consent", None)
     if consent is not None:
@@ -354,6 +358,8 @@ def update_lead(session: Session, ctx: TenantContext, customer_id: str, **fields
             if uid and uid not in {a["user_id"] for a in assignees(session, ctx)}:
                 raise InvalidRequest("This person cannot be given leads", code="lead_assignee")
             if uid != customer.assigned_user_id:
+                if uid != ctx.user_id:  # the same rule as in the customer's record
+                    permissions.require(session, ctx, "customers.assign")
                 customer.assigned_user_id = uid
                 name = _names(session, [uid]).get(uid) if uid else None
                 _note(session, ctx, customer, "stage", f"Giao cho {name}" if name else "Bỏ người phụ trách")
@@ -375,6 +381,8 @@ def update_lead(session: Session, ctx: TenantContext, customer_id: str, **fields
                 customer.follow_up_at = None
             _note(session, ctx, customer, "stage", text + (f" ({reason})" if stage == "lost" else ""))
     session.commit()
+    if not customer_service.can_see(session, ctx, customer):  # given to a colleague: no longer this person's
+        return {"id": customer.id, "full_name": customer.full_name, "handed_over": True}
     return profile(session, ctx, customer.id)
 
 
@@ -651,7 +659,7 @@ def source_report(session: Session, ctx: TenantContext, *, start_day: date, end_
     end = datetime.combine(end_day + timedelta(days=1), time(), tzinfo=tz)
     from spa.services import customers as customer_service  # noqa: PLC0415
 
-    new = list(session.execute(select(Customer).where(customer_service.visible_condition(session, ctx),
+    new = list(session.execute(select(Customer).where(customer_service.counted_condition(session, ctx),
                                                       Customer.created_at >= start, Customer.created_at < end)).scalars())
     ids = [c.id for c in new]
     booked = set(session.execute(select(Booking.customer_id).where(

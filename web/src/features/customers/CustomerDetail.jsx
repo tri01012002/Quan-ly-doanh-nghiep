@@ -9,6 +9,7 @@ import { customerFieldErrors, FieldError } from './NewCustomerDialog.jsx'
 import { canSeeCashier, PLAN_STATUS } from '../cashier/common.jsx'
 import { QUOTE_STATE } from '../cashier/QuoteViews.jsx'
 import { dmy, MODEL_BADGE, RECORD_STATUS } from '../records/common.js'
+import { HandedOver } from './scope.jsx'
 import { DeleteCustomerButton, DuplicatesCard } from './CustomerLifecycle.jsx'
 
 const TZ = 'Asia/Ho_Chi_Minh'
@@ -229,6 +230,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [handedOver, setHandedOver] = useState(false)
 
   const canEdit = can(me, 'customers.edit')
   const canAssign = can(me, 'customers.assign')
@@ -241,7 +243,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
       setHistory(h)
       setError(null)
     } catch (err) {
-      setError(err.status === 404 ? 'Không tìm thấy khách, hoặc khách thuộc chi nhánh khác.' : errorText(err))
+      setError(err.status === 404 ? 'Không tìm thấy khách, hoặc khách không thuộc danh sách của bạn.' : errorText(err))
     }
   }, [customerId])
 
@@ -250,6 +252,7 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
     if (showChanges) api(`/customers/${customerId}/changes`).then(setChanges).catch((err) => setError(errorText(err)))
   }, [showChanges, customerId, customer])
 
+  if (handedOver) return <div className="p-6"><HandedOver name={customer.full_name} href="#/customers" /></div>
   if (error && !customer) return <div className="p-6"><ErrorBanner error={error} /></div>
   if (!customer || !form) return <div className="p-6 text-sm text-slate-500">Đang tải…</div>
 
@@ -267,7 +270,12 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
     try {
       const body = {}
       for (const k of dirty) body[k] = form[k] === '' ? null : form[k]
-      await api(`/customers/${customerId}`, { method: 'PATCH', body })
+      const out = await api(`/customers/${customerId}`, { method: 'PATCH', body })
+      if (body.assigned_user_id !== undefined && out.contact_hidden && !customer.contact_hidden) {
+        setHandedOver(true)
+        onChanged()
+        return
+      }
       setSaved(true)
       await load()
       onChanged()

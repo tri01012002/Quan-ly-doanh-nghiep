@@ -4,7 +4,7 @@ import { api } from '../../lib/api.js'
 import { DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import Payslip, { ADJUSTMENTS, hours, monthLabel, PAY_TYPES, TAX_MODES } from './Payslip.jsx'
 
 export const PAYROLL_ROLES = ['owner', 'accountant', 'chief_accountant']
@@ -37,7 +37,7 @@ export default function PayrollPage({ me, branch, view }) {
           <h1 className="mr-2 text-lg font-semibold text-slate-900">Lương</h1>
           {tabs.map(([key, label]) => (
             <a key={key} href={`#/payroll?view=${key}`}
-               className={`rounded-lg px-3 py-1 text-sm ${current === key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-200'}`}>
+               className={`rounded-lg px-3 py-1 text-sm ${current === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-200'}`}>
               {label}
             </a>
           ))}
@@ -56,7 +56,7 @@ function MonthView({ me, branch }) {
   const [month, setMonth] = useState(() => shiftMonth(todayIn(branch.timezone).slice(0, 7), -1))
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(null) // slip being given a bonus / deduction
-  const [data, error, reload] = useLoad(() => api('/payroll', { params: { branch_id: branch.id, month } }), [branch.id, month])
+  const [data, error, reload] = useLoad(() => api('/payroll', { params: { branch_id: branch.id, month } }), [branch.id, month], LIVE)
   const action = useAction()
   const closed = data?.status === 'closed'
 

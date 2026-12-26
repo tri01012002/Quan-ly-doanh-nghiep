@@ -148,7 +148,7 @@ export function NewRefundDialog({ branch, customer: initial = null, onClose, onC
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (customer || q.trim().length < 2) { setResults([]); return undefined }
-    const timer = setTimeout(() => api('/customers', { params: { q, limit: 8 } }).then(setResults).catch((e) => setError(errorText(e))), 250)
+    const timer = setTimeout(() => api('/customers', { params: { q, limit: 8, desk: true } }).then(setResults).catch((e) => setError(errorText(e))), 250)
     return () => clearTimeout(timer)
   }, [q, customer])
   useEffect(() => {

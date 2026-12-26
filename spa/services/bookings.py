@@ -21,7 +21,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import and_, delete, not_, select, update
+from sqlalchemy import and_, delete, not_, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -88,11 +88,14 @@ def _busy(
     end: datetime,
     now: datetime,
     exclude_booking_id: str | None,
+    visits_only: bool = False,
 ) -> dict[str, list[tuple[datetime, datetime]]]:
+    """When each person / room is taken; ``visits_only``: without the cleaning time kept after each visit."""
     if not keys:
         return {}
+    times = (Booking.start_at, Booking.end_at) if visits_only else (BookingReservation.start_at, BookingReservation.end_at)
     query = (
-        select(BookingReservation.key, BookingReservation.start_at, BookingReservation.end_at)
+        select(BookingReservation.key, *times)
         .join(Booking, Booking.id == BookingReservation.booking_id)
         .where(
             BookingReservation.organization_id == organization_id,
@@ -139,7 +142,11 @@ class _Choice:
 
 @dataclass
 class _Planner:
-    """Snapshot of shifts and reservations for one service over a time window."""
+    """Snapshot of shifts and reservations for one service over a time window.
+
+    ``back_to_back``: the front desk books one customer right after another; only the visits themselves must not
+    overlap, not the cleaning time between them.
+    """
 
     session: Session
     organization_id: str
@@ -151,6 +158,7 @@ class _Planner:
     now: datetime
     customer_id: str | None = None
     exclude_booking_id: str | None = None
+    back_to_back: bool = False
     shifts: dict[str, list[tuple[datetime, datetime]]] = field(init=False)
     employee_busy: dict[str, list[tuple[datetime, datetime]]] = field(init=False)
     resources_by_type: dict[str, list[Resource]] = field(init=False)
@@ -175,7 +183,8 @@ class _Planner:
             ):
                 self.shifts[employee_id].append((s, e))
         args = (self.window_start, span_end, self.now, self.exclude_booking_id)
-        self.employee_busy = _busy(self.session, self.organization_id, "employee", employee_ids, *args)
+        self.employee_busy = _busy(self.session, self.organization_id, "employee", employee_ids, *args,
+                                   visits_only=self.back_to_back)
         self.required_types = required_resource_types(self.session, self.service.id)
         self.resources_by_type = defaultdict(list)
         if self.required_types:
@@ -190,7 +199,10 @@ class _Planner:
             ).scalars():
                 self.resources_by_type[resource.resource_type].append(resource)
         resource_ids = [r.id for rs in self.resources_by_type.values() for r in rs]
-        self.resource_busy = _busy(self.session, self.organization_id, "resource", resource_ids, *args)
+        self.resource_busy = _busy(self.session, self.organization_id, "resource", resource_ids, *args,
+                                   visits_only=self.back_to_back)
+        self.uncleaned = (_busy(self.session, self.organization_id, "resource", resource_ids, *args)
+                          if self.back_to_back else {})
         self.branch = self.session.get(Branch, self.branch_id)
         self.customer_busy = (
             _busy(self.session, self.organization_id, "customer", [self.customer_id], *args).get(self.customer_id, [])
@@ -208,7 +220,7 @@ class _Planner:
     def plan(self, start: datetime, employee_id: str | None = None) -> tuple[_Choice | None, str]:
         """Best assignment for a booking starting at ``start``, or (None, reason)."""
         end = start + self.duration
-        block_end = end + self.buffer
+        block_end = end if self.back_to_back else end + self.buffer
         if not hours.is_open(self.branch, start, end):
             return None, "outside_opening_hours"
         if not _free(self.customer_busy, start, end):
@@ -218,6 +230,8 @@ class _Planner:
             free = [r for r in self.resources_by_type.get(resource_type, []) if _free(self.resource_busy.get(r.id, []), start, block_end)]
             if not free:
                 return None, "resource_unavailable"
+            # A room already cleaned first, when bookings follow each other closely.
+            free.sort(key=lambda r: not _free(self.uncleaned.get(r.id, []), start, end + self.buffer))
             resources[resource_type] = free[0].id
         candidates = [e for e in self.employees if employee_id is None or e.id == employee_id]
         on_shift = [e for e in candidates if self.on_shift(e.id, start)]
@@ -386,6 +400,80 @@ def find_slots(
     ]
 
 
+def day_hours(session: Session, ctx: TenantContext, *, branch_id: str, service_id: str, day: date,
+              customer_id: str | None = None) -> dict:
+    """The day in one-hour boxes (8-9h, 9-10h…) for each person trained for the service, for the booking dialog.
+
+    An hour in which the person already has a customer is ``booked``. In the others the visit starts as early in the
+    hour as possible (on the hour, unless the shift starts later or part of the hour is gone). ``free`` is what
+    ``create_booking`` takes, with ``back_to_back`` when there is no time to clean before the next or after the last
+    customer: the front desk may do that, the app and the chat never offer it. Otherwise the reason is given: past,
+    off_shift, closed, no_room, customer_busy or too_short (the visit does not fit before the next customer or the end
+    of the shift).
+    """
+    ctx.require(*FRONT_DESK)
+    branch = load_branch(session, ctx, branch_id)
+    service = session.get(Service, service_id)
+    if service is None or service.organization_id != ctx.organization_id or not service.is_active:
+        raise NotFound("Service not found")
+    business_models.check_service_at_branch(branch, service)
+    now = timeutil.now()
+    employees = _qualified_employees(session, ctx.organization_id, branch_id, service_id)
+    day_start, day_end = timeutil.day_bounds(day, branch.timezone)
+    planner, close = (_Planner(session, ctx.organization_id, branch_id, service, employees, day_start, day_end, now,
+                               customer_id, back_to_back=tight) for tight in (False, True))
+    earliest = now + timedelta(minutes=settings.BOOKING_MIN_LEAD_MINUTES)
+    latest = now + timedelta(days=settings.BOOKING_MAX_HORIZON_DAYS)
+    step, hour = timedelta(minutes=settings.BOOKING_SLOT_STEP_MINUTES), timedelta(hours=1)
+    visits: dict[str, list[tuple[datetime, datetime]]] = defaultdict(list)  # without the cleaning time after them
+    for employee_id, s, e in session.execute(select(Booking.employee_id, Booking.start_at, Booking.end_at).where(
+            Booking.employee_id.in_([e.id for e in employees]), Booking.start_at < day_end, Booking.end_at > day_start,
+            or_(Booking.status == "completed", _active_reservation_filter(now)))):
+        visits[employee_id].append((s, e))
+
+    def box(employee: Employee, start: datetime) -> dict:
+        end = start + hour
+        if not _free(visits[employee.id], start, end):
+            return {"state": "booked"}
+        if end <= earliest:
+            return {"state": "past"}
+        if start > latest:
+            return {"state": "too_far"}
+        if not any(s < end and e > start for s, e in planner.shifts.get(employee.id, [])):
+            return {"state": "off_shift"}
+        reasons = []
+        at = start
+        while at < end:
+            if at >= earliest:
+                if planner.plan(at, employee.id)[0] is not None:
+                    return {"state": "free", "start_at": at, "end_at": at + planner.duration, "back_to_back": False}
+                choice, reason = close.plan(at, employee.id)
+                if choice is not None:
+                    return {"state": "free", "start_at": at, "end_at": at + planner.duration, "back_to_back": True}
+                reasons.append(reason)
+            at += step
+        last = reasons[-1] if reasons else "past"
+        return {"state": {"outside_opening_hours": "closed", "resource_unavailable": "no_room",
+                          "customer_busy": "customer_busy", "past": "past"}.get(last, "too_short")}
+
+    # The hours shown: when the branch is open, else from the first to the last shift, else 8:00-20:00.
+    spans = [(int(a[:2]), int(b[:2]) + (b[3:] != "00")) for a, b in (hours.parse(branch) or {}).get(str(day.weekday()), [])]
+    zone = timeutil.zone(branch.timezone)
+    if not spans:
+        for rows in planner.shifts.values():
+            for s, e in rows:
+                a, b = max(s, day_start).astimezone(zone), (min(e, day_end) - timedelta(minutes=1)).astimezone(zone)
+                spans.append((a.hour, b.hour + 1))
+    first, last_hour = (min(a for a, _ in spans), max(b for _, b in spans)) if spans else (8, 20)
+    return {
+        "day": day, "duration_minutes": service.duration_minutes, "buffer_minutes": service.buffer_minutes,
+        "employees": [{"id": e.id, "full_name": e.full_name, "on_shift": bool(planner.shifts.get(e.id)),
+                       "bookings": len(visits[e.id])} for e in employees],
+        "hours": [{"hour": h, "people": {e.id: box(e, day_start + h * hour) for e in employees}}
+                  for h in range(first, last_hour)],
+    }
+
+
 # --------------------------------------------------------------------------- create
 
 
@@ -420,8 +508,12 @@ def create_booking(
     sales_employee_id: str | None = None,
     note: str | None = None,
     conversation_id: str | None = None,
+    back_to_back: bool = False,
 ) -> tuple[Booking, bool]:
-    """Create a booking (confirmed, or a short ``held`` reservation). Returns (booking, created)."""
+    """Create a booking (confirmed, or a short ``held`` reservation). Returns (booking, created).
+
+    ``back_to_back``: the front desk picked this hour knowing there is no cleaning time before or after it. Visits
+    themselves never overlap."""
     ctx.require(*FRONT_DESK)
     if channel not in BOOKING_CHANNELS:
         raise InvalidRequest(f"channel must be one of {BOOKING_CHANNELS}")
@@ -458,6 +550,9 @@ def create_booking(
     end_at = start_at + timedelta(minutes=service.duration_minutes)
     planner = _Planner(session, ctx.organization_id, branch_id, service, qualified, start_at, end_at, now, customer.id)
     choice, reason = planner.plan(start_at, employee_id)
+    if choice is None and back_to_back and employee_id is not None and ctx.user_id is not None:
+        choice, reason = _Planner(session, ctx.organization_id, branch_id, service, qualified, start_at, end_at, now,
+                                  customer.id, back_to_back=True).plan(start_at, employee_id)
     if choice is None:
         session.rollback()
         raise Conflict(_REASON_MESSAGES[reason], code=reason)
@@ -872,6 +967,10 @@ def reschedule(
         planner = _Planner(session, ctx.organization_id, target_branch_id, service, qualified, start_at, end_at, now,
                            booking.customer_id, exclude_booking_id=booking.id)
         choice, refusal = planner.plan(start_at, employee_id)
+        if choice is None and why == "assigned":  # same time, another person: as the front desk may book it
+            choice, refusal = _Planner(session, ctx.organization_id, target_branch_id, service, qualified, start_at, end_at,
+                                       now, booking.customer_id, exclude_booking_id=booking.id,
+                                       back_to_back=True).plan(start_at, employee_id)
         if choice is None:
             raise Conflict(_REASON_MESSAGES[refusal], code=refusal)
     except (Conflict, InvalidRequest, NotFound):
@@ -907,7 +1006,7 @@ def free_performers(session: Session, booking: Booking, service: Service) -> lis
     rooms/machines as when booking), the current performer included."""
     qualified = _qualified_employees(session, booking.organization_id, booking.branch_id, booking.service_id)
     planner = _Planner(session, booking.organization_id, booking.branch_id, service, qualified, booking.start_at,
-                       booking.end_at, timeutil.now(), booking.customer_id, exclude_booking_id=booking.id)
+                       booking.end_at, timeutil.now(), booking.customer_id, exclude_booking_id=booking.id, back_to_back=True)
     return [e for e in qualified if planner.plan(booking.start_at, e.id)[0] is not None]
 
 

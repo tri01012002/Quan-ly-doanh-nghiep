@@ -109,6 +109,7 @@ def test_duplicate_phone_reports_existing_customer(client, spa):
 def test_classify_assign_and_history(client, spa):
     customer = new_customer(client, spa["telesale"], interest="Massage cổ vai gáy", notes="Khách hỏi giá qua fanpage")
     assert customer["lead_status"] == "new" and customer["branch_id"] is None
+    assert customer["assigned_name"] == "Tuấn"  # who brings a customer in looks after them
     cid = customer["id"]
     # Telesale calls: the status moves to "contacted" and a call-back date is set.
     res = client.post(f"{API}/customers/{cid}/activities", headers=spa["telesale"], json={
@@ -119,6 +120,8 @@ def test_classify_assign_and_history(client, spa):
     res = client.patch(f"{API}/customers/{cid}", headers=spa["telesale"], json={"assigned_user_id": spa["reception_id"]})
     assert res.status_code == 403 and res.json()["error"]["code"] == "permission_denied"
     # ...the receptionist can, and can set a tier and branch.
+    client.patch(f"{API}/customers/{cid}", headers=spa["manager"], json={"assigned_user_id": spa["reception_id"]})
+    assert client.get(f"{API}/customers/{cid}", headers=spa["telesale"]).status_code == 404  # someone else's now
     res = client.patch(f"{API}/customers/{cid}", headers=spa["manager"], json={
         "assigned_user_id": spa["telesale_id"], "tier": "vip", "branch_id": spa["b1"], "phone": "0987654321"})
     assert res.status_code == 200, res.text
@@ -130,7 +133,7 @@ def test_classify_assign_and_history(client, spa):
     assert ("note", "Khách hỏi giá qua fanpage", "Tuấn") in texts  # the note typed at creation is shown
     assert ("call", "Khách hẹn cuối tuần gọi lại", "Tuấn") in texts
     assert ("status", "Trạng thái: Mới → Cần gọi lại", "Tuấn") in texts
-    assert ("assign", "Người phụ trách: chưa có → Tuấn", "Quản lý Hà") in texts
+    assert ("assign", "Người phụ trách: Thảo → Tuấn", "Quản lý Hà") in texts
     assert ("tier", "Phân loại: Thường → VIP", "Quản lý Hà") in texts
 
     changes = client.get(f"{API}/customers/{cid}/changes", headers=spa["manager"]).json()
@@ -241,8 +244,12 @@ def test_branch_limited_accounts_do_not_see_other_branches(client, spa):
                               ("get", f"/customers/{other['id']}/activities", None)]:
         res = client.request(method, f"{API}{url}", headers=spa["reception"], json=body)
         assert res.status_code == 404, (url, res.text)
-    # A returning customer of the other branch can still be found by their full phone number, masked.
-    found = client.get(f"{API}/customers", headers=spa["reception"], params={"q": "0933444555"}).json()
+    # A returning customer of the other branch can still be found to book a visit, by the full phone number, masked.
+    # Not in the customer list, nor by a part of the number or the name.
+    assert client.get(f"{API}/customers", headers=spa["reception"], params={"q": "0933444555"}).json() == []
+    for part in ("093344455", "Lê Văn Bình"):
+        assert client.get(f"{API}/customers", headers=spa["reception"], params={"q": part, "desk": True}).json() == []
+    found = client.get(f"{API}/customers", headers=spa["reception"], params={"q": "0933444555", "desk": True}).json()
     assert [(c["full_name"], c["phone"]) for c in found] == [("Lê Văn Bình", "093****555")]
     # Accounts not limited to a branch see both.
     assert len(client.get(f"{API}/customers", headers=spa["manager"]).json()) == 2
@@ -252,6 +259,8 @@ def test_branch_limited_accounts_do_not_see_other_branches(client, spa):
 def test_branch_move_and_lock_take_effect_immediately(client, spa):
     other = new_customer(client, spa["reception2"], full_name="Lê Văn Bình", phone="0933444555")
     token = spa["reception"]
+    client.put(f"{API}/permissions", headers=spa["owner"], json=[  # a desk that looks after the whole branch
+        {"permission": "customers.everyone", "role": "receptionist", "allowed": True}])
     assert client.get(f"{API}/customers/{other['id']}", headers=token).status_code == 404
     res = client.patch(f"{API}/staff-accounts/{spa['reception_id']}", headers=spa["owner"], json={"branch_id": spa["b2"]})
     assert res.status_code == 200, res.text

@@ -39,6 +39,7 @@ from spa.models import (
 )
 from spa.models.catalog import VAT_GROUP
 from spa.models.invoice import AUTO_ISSUE, GATEWAYS, VAT_RATES
+from spa.services import customers as customer_records
 from spa.services import einvoice_xml
 from spa.services.finance import amount_in_words
 from spa.tenancy import TenantContext, load_branch
@@ -346,6 +347,13 @@ def _work_out(rows: list[dict]) -> list[dict]:
                                "list_amount_vnd", "amount_vnd", "vat_rate")} for r in rows]
 
 
+def _shown(session: Session, ctx: TenantContext, customer_id: str | None, ids: list[str | None]) -> set[str]:
+    """Customers whose rows may be listed: one's own, plus the one opened at the desk by who takes the money."""
+    if customer_id and customer_records.can_serve(session, ctx, customer_id):
+        return {customer_id}
+    return customer_records.visible_ids(session, ctx, [i for i in ids if i])
+
+
 def unbilled(session: Session, ctx: TenantContext, branch_id: str, *, customer_id: str | None = None,
              day: date | None = None) -> dict:
     ctx.require(*ISSUERS)
@@ -359,7 +367,8 @@ def unbilled(session: Session, ctx: TenantContext, branch_id: str, *, customer_i
     for r in rows:
         by_day[r["work_day"]]["count"] += 1
         by_day[r["work_day"]]["amount_vnd"] += r["amount_vnd"]
-    return {"work": _work_out(rows), "amount_vnd": sum(r["amount_vnd"] for r in rows),
+    seen = _shown(session, ctx, customer_id, [r["customer_id"] for r in rows])  # the sums count everybody
+    return {"work": _work_out([r for r in rows if r["customer_id"] in seen]), "amount_vnd": sum(r["amount_vnd"] for r in rows),
             "days": [{"day": d, **v} for d, v in sorted(by_day.items())]}
 
 
@@ -426,8 +435,9 @@ def create_for_customer(session: Session, ctx: TenantContext, *, branch_id: str,
     branch = load_branch(session, ctx, branch_id)
     setting = _require_settings(session, ctx.organization_id)
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
-        raise NotFound("Customer not found")
+    if customer is None or customer.organization_id != ctx.organization_id or \
+            not customer_records.can_serve(session, ctx, customer.id):
+        raise NotFound("Customer not found", code="customer_not_yours")
     available = {r["key"]: r for r in _work(session, branch, setting, customer_id=customer_id)}
     if not work_keys:
         raise InvalidRequest("Choose the work to bill", code="invoice_no_work")
@@ -474,6 +484,8 @@ def _invoice(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
     if invoice is None or invoice.organization_id != ctx.organization_id:
         raise NotFound("Invoice not found")
     ctx.check_branch(invoice.branch_id)
+    if invoice.customer_id and not customer_records.can_serve(session, ctx, invoice.customer_id):
+        raise NotFound("Invoice not found")  # a colleague's customer
     return invoice
 
 
@@ -954,6 +966,8 @@ def list_invoices(session: Session, ctx: TenantContext, *, branch_id: str, month
         q = q.where(((Invoice.issue_day >= first) & (Invoice.issue_day < last)) | (Invoice.status == "draft"))
     rows = session.execute(q.order_by(Invoice.issue_day.desc().nulls_first(), Invoice.number.desc(),
                                       Invoice.created_at.desc())).scalars().all()
+    seen = _shown(session, ctx, customer_id, [i.customer_id for i in rows])
+    rows = [i for i in rows if i.customer_id is None or i.customer_id in seen]
     setting = _settings(session, ctx.organization_id)
     counts = dict(session.execute(select(Invoice.status, func.count()).where(
         Invoice.branch_id == branch.id).group_by(Invoice.status)).all())

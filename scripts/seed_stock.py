@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import sys
 from datetime import date, datetime, timedelta
+from math import ceil
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -51,6 +52,7 @@ MATERIALS = [  # code, name, unit, category, track lots, minimum
     ("SERUM", "Serum HA chăm sóc da", "lọ", "consumable", False, 3),
     ("GEL", "Gel tẩy trắng răng", "ống", "consumable", False, 4),
 ]
+COSTS = {"GANG": 2_500, "KHAU": 800, "TE": 18_000, "COMP": 395_000, "ETCH": 250_000, "SERUM": 320_000, "GEL": 150_000}
 NORMS = {  # service code -> {material code: quantity}
     "FACIAL": {"GANG": 1, "SERUM": 0.1},
     "LASER": {"GANG": 1},
@@ -115,6 +117,17 @@ def add_stock_demo(session, owner, today: date) -> bool:
     clock(at(-12, 15))
     inventory.receive_goods(session, front, branch_id=branch.id, supplier_id=dealer.id, invoice_no="0004650",
                             lines=[line("KHAU", 100, 800), line("TE", 20, 18_000, "LD2410", today + timedelta(days=330))])
+
+    # Another delivery for this month's visits made by demo_live.py: exactly what they use up.
+    needed: dict[str, float] = {}
+    for (code,) in session.execute(select(Service.code).join(Booking, Booking.service_id == Service.id).where(
+            Booking.branch_id == branch.id, Booking.status == "completed", Booking.idempotency_key.startswith("live-"))):
+        for material, quantity in NORMS.get(code, {}).items():
+            needed[material] = needed.get(material, 0) + quantity
+    if needed:
+        clock(at(min(-today.day, -26), 14))
+        inventory.receive_goods(session, front, branch_id=branch.id, supplier_id=dealer.id, invoice_no="0004588", lines=[
+            line(code, ceil(quantity), COSTS[code]) for code, quantity in sorted(needed.items())])
 
     # Every visit and plan line done in the last month takes its standard usage, at the time it was done.
     since = at(-65, 0)

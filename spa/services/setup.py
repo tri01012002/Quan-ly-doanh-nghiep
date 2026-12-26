@@ -174,7 +174,7 @@ def create_branch(session: Session, ctx: TenantContext, *, name: str, timezone: 
 def list_branches(session: Session, ctx: TenantContext, *, include_inactive: bool = False) -> list[Branch]:
     """Active branches; owners and managers may also ask for turned-off ones (to turn them back on)."""
     query = select(Branch).where(Branch.organization_id == ctx.organization_id,
-                                 Branch.deleted_at.is_(None)).order_by(Branch.name)
+                                 Branch.deleted_at.is_(None)).order_by(Branch.created_at, Branch.name)
     if ctx.branch_id:
         query = query.where(Branch.id == ctx.branch_id)
     if not (include_inactive and ctx.role in MANAGERS):

@@ -71,6 +71,7 @@ const MESSAGES = {
   chat_empty: 'Nhập nội dung hoặc đính kèm tệp',
   chat_too_long: 'Tin nhắn quá dài (tối đa 4.000 ký tự)',
   message_not_yours: 'Chỉ thu hồi được tin của chính mình',
+  customer_not_yours: 'Khách này không thuộc danh sách của bạn, hoặc chưa có lịch hẹn, phiếu thu nào ở cơ sở của bạn',
   person_not_found: 'Không tìm thấy người này, hoặc tài khoản đã bị khóa',
   folder_not_found: 'Không tìm thấy thư mục, hoặc bạn không có quyền xem',
   file_not_found: 'Không tìm thấy tệp, hoặc bạn không có quyền xem',

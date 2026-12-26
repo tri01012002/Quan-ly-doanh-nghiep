@@ -13,6 +13,44 @@ Mỗi người chỉ thấy màn hình của vai trò mình. Chủ spa có thể
 - **Tin nhắn, Tài liệu**: trao đổi nội bộ và tệp dùng chung.
 - **Trợ lý**: gõ câu hỏi như "Doanh thu tháng này bao nhiêu?". Câu trả lời luôn ghi nguồn và chỉ dùng dữ liệu anh/chị được xem. Trợ lý không trả lời về lương người khác, thông tin riêng của khách và chuyên môn y khoa.
 
+## Menu bên trái
+
+Ô **xanh dương chữ trắng** là **tên nhóm**, chỉ để phân loại, không bấm được. Các dòng bên dưới mới là chức năng. Mỗi vai trò chỉ thấy những dòng mình được dùng.
+
+| Nhóm | Gồm |
+|---|---|
+| **Tổng quan** | Điều hành |
+| **Khách hàng** | Hộp thư, Danh sách khách, Khách 360, Việc chăm sóc, Tái khám, Cuộc gọi, Marketing |
+| **Lịch và dịch vụ** | Lịch hẹn, Phân việc, Hồ sơ dịch vụ, Lịch nhân viên |
+| **Tiền và hàng** | Thu ngân, Hóa đơn điện tử, Kho & chi, Kế toán, Lãi lỗ, Báo cáo |
+| **Nhân sự** | Nhân viên, Chấm công, Nghỉ phép, Công & hoa hồng, Lương |
+
+Những màn dễ nhầm với nhau:
+
+- **Danh sách khách** để tìm, thêm, phân loại, giao người phụ trách, gộp hồ sơ trùng. **Khách 360** để theo từng khách từ lúc mới hỏi tới lúc thành khách: đang ở bước nào, đã nói gì, đã làm gì, đã trả bao nhiêu.
+- **Lịch hẹn** xem theo khách và giờ, dùng để đặt, đổi, hủy. **Phân việc** xem theo việc, dùng để quyết định ai làm. **Lịch nhân viên** xem theo người: ca, ngày nghỉ, số khách.
+
+Ô nhóm, tab đang mở và nút chính dùng chung một màu xanh dương.
+
+## Ai thấy khách nào
+
+| Vai trò | Thấy |
+|---|---|
+| **Chủ spa** | Toàn bộ khách của mọi cơ sở |
+| **Quản lý** | Khách của cơ sở mình |
+| **Lễ tân, telesale, marketing, kỹ thuật viên, bác sĩ, phụ tá** | Chỉ khách của mình |
+| **Thu ngân, kế toán, kế toán trưởng** | Khách của mình, thêm khách đã có lịch hẹn, phiếu thu hoặc kế hoạch điều trị ở cơ sở, để thu tiền và đối soát |
+
+**Khách của mình** là khách được giao cho mình phụ trách, khách mình làm dịch vụ hoặc phụ, khách mình đang có việc chăm sóc hay cuộc trò chuyện. Khách chưa có ai phụ trách thì người đã tạo, đặt lịch hoặc mang khách về cũng thấy.
+
+- Dòng chữ nhỏ trên **Danh sách khách** và **Khách 360** ghi rõ mình đang xem khách nào.
+- Khách mới chưa có ai phụ trách chỉ chủ spa và quản lý thấy. Giao khách ở ô **Người phụ trách** trong hồ sơ. Giao xong, người cũ không còn mở được khách đó.
+- Khách của người khác tới quầy hoặc gọi tới: ở hộp **Đặt lịch mới** và ở **Thu ngân**, gõ **đủ số điện thoại**. Phần mềm hiện tên và số đã che, đủ để đặt lịch hoặc thu tiền.
+- Trên **Lịch hẹn**, lễ tân và thu ngân vẫn thấy tên mọi khách trong ngày để đón khách. Telesale và marketing thấy giờ đã có lịch, còn tên ghi là "Khách của người khác".
+- Chủ spa đổi được ở **Cấu hình → Phân quyền**: "Xem mọi khách của cơ sở" và "Thấy thêm khách đã có lịch hẹn, phiếu thu hoặc kế hoạch ở cơ sở".
+
+Các màn tiền, kho, chấm công, nghỉ phép, hoa hồng, lương và báo cáo **tự cập nhật mỗi phút**. Khi đang mở một hộp nhập liệu hoặc đang đếm két thì màn hình đứng yên để không mất số đang gõ.
+
 ## Chủ spa
 
 | Muốn | Vào |
@@ -39,13 +77,17 @@ Chủ spa không ghi chẩn đoán và không kiểm duyệt nội dung y khoa t
 - **Lập chỉ tiêu KPI**: **Điều hành → Chỉ tiêu KPI**, chọn tháng, cơ sở, bộ phận hoặc nhân viên, rồi gửi chủ spa duyệt.
 - **Quy tắc chia khách**: **Cấu hình → Chăm sóc tự động**. Quy tắc xét từ trên xuống, dùng quy tắc đầu tiên khớp.
 - **Kịch bản cuộc gọi**: **Cấu hình → Kịch bản cuộc gọi**. Nhân viên chỉ thấy kịch bản đã duyệt.
-- **Lịch, ca, chấm công, nghỉ phép**: **Lịch nhân viên**, **Chấm công**, **Nghỉ phép**.
+- **Lịch nhân viên**: xem **Tuần** hoặc **Tháng**, **Cả cơ sở** hoặc từng người. Bấm ‹ › hoặc chọn ngày để xem tuần đã qua và tuần sắp tới. Bấm tên để xem riêng một người, bấm ngày để mở lịch hẹn ngày đó. Thêm ca ở nút **Xếp ca**.
+- **Phân việc**: ba phần. *Cần chốt người làm*: khách tự đặt và chọn "Ai cũng được", bấm **Giữ** hoặc **Đổi người…**. *Chưa bấm "Đã nhận việc"*: lịch sắp tới mà người làm chưa xác nhận. *Lịch sắp tới và người làm*: mọi lịch của một ngày, đổi người được ngay.
+- **Chấm công, nghỉ phép**: **Chấm công**, **Nghỉ phép**.
+- **Giao khách**: **Danh sách khách**, lọc **Chưa có người phụ trách**, mở hồ sơ rồi chọn **Người phụ trách**. Nhân viên chỉ thấy khách sau khi được giao, hoặc bật chia khách tự động ở **Cấu hình → Chăm sóc tự động**.
 - **Gộp hồ sơ trùng, phục hồi hồ sơ đã xóa**: **Khách hàng**.
 
 ## Lễ tân
 
 1. Khách mới: **Khách hàng → Thêm khách**, chọn đúng **Nguồn** vì báo cáo nguồn khách lấy từ đây.
 2. Đặt, đổi, hủy lịch: **Lịch hẹn**. Khách tới thì bấm **Khách đã đến**, làm xong bấm **Hoàn thành**.
+   Đặt lịch mới: chọn **Dịch vụ**, **Khách hàng**, **Nhân viên** theo tên, **Ngày làm**, rồi chọn một ô giờ (8h–9h, 9h–10h…). Ô nhạt màu không bấm được và ghi lý do: đã có lịch, đã qua, không có ca, đóng cửa, hết phòng, khách bận hoặc không đủ giờ. Đặt xong là lịch đã xác nhận, không còn bước giữ chỗ 10 phút.
 3. Tin nhắn từ web, Messenger, Zalo và bình luận fanpage: **Hộp thư**. **Marketing → Bình luận** để theo dõi, giao việc; bình luận trả lời ở Hộp thư thì tự đóng.
 4. Báo giá: **Kế hoạch điều trị**. Muốn giảm giá, bấm **Giảm giá** ở dòng dịch vụ và ghi lý do.
 5. Việc phải gọi hôm nay: **Chăm sóc**. Gọi xong bấm **Ghi kết quả**; phần mềm tự tạo việc tiếp theo.
@@ -115,4 +157,5 @@ Như kế toán, thêm: phê duyệt hoàn tiền, cấu hình chính sách hoa 
 | Không thấy màn hình cần dùng | Vai trò chưa có quyền; nhờ chủ spa cấp ở **Phân quyền** |
 | Không sửa được phiếu thu, chi | Ngày đó đã khóa sổ. Lập phiếu điều chỉnh ở ngày hiện tại |
 | Không thấy khách của cơ sở khác | Tài khoản chỉ thuộc một cơ sở. Đúng thiết kế |
+| Không tìm ra một khách, hoặc báo "không thuộc danh sách của bạn" | Khách do người khác phụ trách. Nhờ quản lý giao lại, hoặc gõ đủ số điện thoại khi đặt lịch, thu tiền |
 | Chăm sóc không tự tạo việc | Chủ spa chưa bật ở **Chăm sóc tự động**, hoặc tiến trình nền không chạy (xem [VAN_HANH.md](VAN_HANH.md)) |

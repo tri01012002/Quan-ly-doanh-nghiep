@@ -38,6 +38,7 @@ from spa.models import (
 )
 from spa.models.booking import ACTIVE_STATUSES
 from spa.models.recall import CONTACT_RESULTS
+from spa.services import customers as customer_records
 from spa.services.channels import account_config
 from spa.services.reminders import _zns_account, zns_phone
 from spa.tenancy import FRONT_DESK, TenantContext, load_branch
@@ -258,6 +259,9 @@ def recall_list(session: Session, ctx: TenantContext, branch_id: str, view: str 
         raise InvalidRequest("Unknown view", code="invalid_view")
     today = timeutil.local_today(branch.timezone)
     rows = due_list(session, ctx.organization_id, branch_id=branch.id, today=today)
+    if customer_records.own_only(session, ctx):
+        seen = customer_records.visible_ids(session, ctx, [r.customer_id for r in rows])
+        rows = [r for r in rows if r.customer_id in seen]
     counts = {k: sum(r.state in states for r in rows) for k, states in VIEWS.items()}
     chosen = [r for r in rows if r.state in VIEWS[view]]
     # Call-backs promised for a later day wait until that day.
@@ -302,7 +306,8 @@ def _find(session: Session, ctx: TenantContext, customer_id: str, rule_id: str) 
     if rule is None or rule.organization_id != ctx.organization_id:
         raise NotFound("Rule not found")
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
+    if customer is None or customer.organization_id != ctx.organization_id or (
+            customer_records.own_only(session, ctx) and not customer_records.can_see(session, ctx, customer)):
         raise NotFound("Customer not found")
     rows = [r for r in due_list(session, ctx.organization_id, rules=[rule]) if r.customer_id == customer_id]
     if not rows:

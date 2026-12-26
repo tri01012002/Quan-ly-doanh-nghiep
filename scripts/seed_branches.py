@@ -50,7 +50,7 @@ def add_branches_demo(session, owner, today: date) -> bool:
             employees.update_employee(session, owner, staff[name].id, business_models=models)
 
     try:
-        clock(at(-12, 7))
+        clock(at(-90, 7))
         apec = setup.create_branch(session, owner, name="APEC", timezone=danama.timezone, address=None, phone=None,
                                    business_models=["dental"])
         for i in (1, 2):

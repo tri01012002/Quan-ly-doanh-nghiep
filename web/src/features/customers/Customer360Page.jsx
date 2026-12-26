@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 
 import { api, apiBlob, fileSize } from '../../lib/api.js'
 import { addDays, fmtDateTime, fromLocalInput, relative, todayIn, toLocalInput, vnd, zonedIso } from '../../lib/time.js'
-import { BOOKING_STATUS, CHANNELS, CUSTOMER_SOURCES, ROLES, sourceLabel } from '../../lib/labels.js'
+import { BOOKING_STATUS, can, CHANNELS, CUSTOMER_SOURCES, ROLES, sourceLabel } from '../../lib/labels.js'
 import { Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
 import { CustomerTasks } from '../care/CarePage.jsx'
 import { canSeeCare } from '../care/common.jsx'
 import { ChartEditor, ChartView, CustomerCharts } from './Charts.jsx'
+import { HandedOver, ScopeNote } from './scope.jsx'
 
 /** Who has the "Khách hàng" tab. Technicians open a customer they served from the calendar (limited view). */
 export const CRM_ROLES = ['owner', 'manager', 'receptionist', 'telesale', 'marketing', 'doctor']
@@ -56,14 +57,16 @@ function CustomerList({ me, branch, view }) {
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
   const [pipe, , reloadPipe] = useLoad(() => api('/crm/pipeline'), [])
-  const [data, error, reload] = useLoad(() => api('/crm/customers', { params: { ...filters, limit: 100 } }),
-    [JSON.stringify(filters)])
+  const [limit, setLimit] = useState(100)
+  const [data, error, reload] = useLoad(() => api('/crm/customers', { params: { ...filters, limit } }),
+    [JSON.stringify(filters), limit])
   const [people] = useLoad(() => api('/crm/assignees'), [])
   const tz = branch.timezone
   useEffect(() => {
     const t = setTimeout(() => setFilters((f) => (f.q === q ? f : { ...f, q })), 300)
     return () => clearTimeout(t)
   }, [q])
+  useEffect(() => setLimit(100), [filters])
   const set = (patch) => setFilters((f) => ({ ...f, ...patch }))
   const chip = (key, active, label, onClick, count) => (
     <button key={key} type="button" onClick={onClick}
@@ -79,14 +82,15 @@ function CustomerList({ me, branch, view }) {
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-lg font-semibold text-slate-900">Khách hàng</h1>
           <div className="flex rounded-lg bg-white p-0.5 ring-1 ring-slate-200">
-            <a href="#/crm" className={`rounded-md px-3 py-1 text-sm ${view === 'list' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Danh sách</a>
-            <a href="#/crm?view=sources" className={`rounded-md px-3 py-1 text-sm ${view === 'sources' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>Hiệu quả theo nguồn</a>
+            <a href="#/crm" className={`rounded-md px-3 py-1 text-sm ${view === 'list' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>Danh sách</a>
+            <a href="#/crm?view=sources" className={`rounded-md px-3 py-1 text-sm ${view === 'sources' ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>Hiệu quả theo nguồn</a>
           </div>
           {CREATORS.includes(me.role) && <Button variant="primary" onClick={() => setAdding(true)}>+ Thêm khách</Button>}
         </div>
 
         {view === 'sources' ? <SourcesReport branch={branch} /> : (
           <>
+            <ScopeNote scope={pipe?.scope} />
             {pipe && (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <button type="button" className="text-left" onClick={() => set({ follow_up: 'due', stage: 'open', temperature: '' })}>
@@ -116,12 +120,14 @@ function CustomerList({ me, branch, view }) {
                   <option value="">Mọi mức độ</option>
                   {Object.entries(TEMPS).map(([k, t]) => <option key={k} value={k}>{t.icon} {t.label}</option>)}
                 </select>
-                <select className={selectClass} value={filters.assigned} onChange={(e) => set({ assigned: e.target.value })} aria-label="Người phụ trách">
-                  <option value="">Mọi người phụ trách</option>
-                  <option value="me">Của tôi</option>
-                  <option value="none">Chưa giao ai</option>
-                  {(people || []).map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name}</option>)}
-                </select>
+                {pipe && pipe.scope.kind !== 'mine' && (
+                  <select className={selectClass} value={filters.assigned} onChange={(e) => set({ assigned: e.target.value })} aria-label="Người phụ trách">
+                    <option value="">Mọi người phụ trách</option>
+                    <option value="me">Của tôi</option>
+                    <option value="none">Chưa giao ai</option>
+                    {(people || []).map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name}</option>)}
+                  </select>
+                )}
                 <select className={selectClass} value={filters.source} onChange={(e) => set({ source: e.target.value })} aria-label="Nguồn">
                   <option value="">Mọi nguồn</option>
                   {CUSTOMER_SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -161,7 +167,7 @@ function CustomerList({ me, branch, view }) {
                       <Td className={r.follow_up_due ? 'font-medium text-rose-700' : 'text-slate-600'}>
                         {r.follow_up_at ? fmtDateTime(r.follow_up_at, tz) : <span className="text-slate-400">—</span>}
                       </Td>
-                      <Td className="text-slate-600">{relative(r.last_activity_at)} trước</Td>
+                      <Td className="text-slate-600">{relative(r.last_activity_at)}</Td>
                       <Td className="text-right tabular-nums">{r.paid_vnd ? vnd(r.paid_vnd) : <span className="text-slate-400">—</span>}</Td>
                     </tr>
                   ))}
@@ -170,7 +176,8 @@ function CustomerList({ me, branch, view }) {
               {data && data.items.length === 0 && <div className="p-8 text-center text-sm text-slate-500">Không có khách nào khớp bộ lọc.</div>}
               {data && data.total > data.items.length && (
                 <div className="border-t border-slate-100 p-2 text-center text-xs text-slate-500">
-                  Đang hiện {data.items.length}/{data.total} khách: lọc hoặc tìm để thu hẹp.
+                  Đang hiện {data.items.length}/{data.total} khách.{' '}
+                  <button type="button" className="font-medium text-indigo-700 hover:underline" onClick={() => setLimit((n) => n + 100)}>Xem thêm</button>
                 </div>
               )}
             </Card>
@@ -305,8 +312,10 @@ function CustomerProfile({ me, branch, customerId }) {
   const [c, error, reload] = useLoad(() => api(`/crm/customers/${customerId}`), [customerId])
   const [tab, setTab] = useState('timeline')
   const [tick, setTick] = useState(0)
+  const [handedOver, setHandedOver] = useState(null)
   const changed = () => { reload(); setTick((t) => t + 1) }
   const tz = branch.timezone
+  if (handedOver) return <div className="p-4"><HandedOver name={handedOver} href="#/crm" /></div>
   if (error) return <div className="p-4"><ErrorBanner error={error} /><a href="#/crm" className="text-sm text-indigo-700">← Danh sách khách</a></div>
   if (!c) return <Empty>Đang tải…</Empty>
 
@@ -356,7 +365,7 @@ function CustomerProfile({ me, branch, customerId }) {
                 </div>
               )}
             </Card>
-            {c.can_edit_lead && <LeadCard c={c} tz={tz} onSaved={changed} />}
+            {c.can_edit_lead && <LeadCard me={me} c={c} tz={tz} onSaved={changed} onHandedOver={() => setHandedOver(c.full_name)} />}
             <ConsentCard c={c} onSaved={changed} />
           </div>
 
@@ -420,7 +429,7 @@ function Info({ label, children }) {
   return <div className="flex justify-between gap-3"><span className="text-slate-500">{label}</span><span className="text-right text-slate-800">{children}</span></div>
 }
 
-function LeadCard({ c, tz, onSaved }) {
+function LeadCard({ me, c, tz, onSaved, onHandedOver }) {
   const [people] = useLoad(() => api('/crm/assignees'), [])
   const [form, setForm] = useState({ stage: c.stage, assigned_user_id: c.assigned_user_id || '', follow_up_at: toLocalInput(c.follow_up_at, tz), interest: c.interest || '', lost_reason: c.lost_reason || '' })
   const { busy, error, run } = useAction()
@@ -429,14 +438,15 @@ function LeadCard({ c, tz, onSaved }) {
   }, [c, tz])
   const set = (patch) => setForm((f) => ({ ...f, ...patch }))
   const save = () => run(async () => {
-    await api(`/crm/customers/${c.id}/lead`, {
+    const out = await api(`/crm/customers/${c.id}/lead`, {
       method: 'PATCH',
       body: {
         stage: form.stage, assigned_user_id: form.assigned_user_id || null, interest: form.interest,
         follow_up_at: fromLocalInput(form.follow_up_at, tz), lost_reason: form.stage === 'lost' ? form.lost_reason : null,
       },
     })
-    onSaved()
+    if (out.handed_over) onHandedOver()
+    else onSaved()
   })
   const quick = (days) => {
     const day = addDays(todayIn(tz), days)
@@ -460,7 +470,8 @@ function LeadCard({ c, tz, onSaved }) {
       <Field label="Người phụ trách">
         <select className={inputClass} value={form.assigned_user_id} onChange={(e) => set({ assigned_user_id: e.target.value })}>
           <option value="">— Chưa giao —</option>
-          {(people || []).map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name} · {ROLES[p.role]}</option>)}
+          {(people || []).filter((p) => can(me, 'customers.assign') || p.user_id === me.user_id || p.user_id === c.assigned_user_id)
+            .map((p) => <option key={p.user_id} value={p.user_id}>{p.full_name} · {ROLES[p.role]}</option>)}
         </select>
       </Field>
       <Field label="Quan tâm"><input className={inputClass} value={form.interest} onChange={(e) => set({ interest: e.target.value })} placeholder="Dịch vụ khách hỏi" /></Field>
@@ -522,7 +533,7 @@ function NoteForm({ c, tz, canFollowUp, onSaved }) {
       <div className="flex gap-1">
         {NOTE_KINDS.map(([k, l]) => (
           <button key={k} type="button" onClick={() => setKind(k)}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${kind === k ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{l}</button>
+            className={`rounded-full px-3 py-1 text-xs font-medium ${kind === k ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>{l}</button>
         ))}
       </div>
       <textarea className={inputClass} rows={2} value={body} onChange={(e) => setBody(e.target.value)}

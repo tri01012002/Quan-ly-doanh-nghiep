@@ -4,14 +4,14 @@ import { api } from '../../lib/api.js'
 import { can, CHANNELS, DEPARTMENTS, HANDOFF_REASONS, sourceLabel } from '../../lib/labels.js'
 import { addDays, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import BookingReport from './BookingReport.jsx'
 import { RevenueReports } from '../cashier/RevenueReports.jsx'
 
 export const REPORT_ROLES = ['owner', 'manager', 'marketing', 'accountant', 'chief_accountant']
 
 // One hue for every magnitude on this page (validated against the white surface: contrast >= 3:1).
-const BAR = '#4f46e5'
+const BAR = '#155dfc'
 const TRACK = '#f1f5f9'
 
 const RANGES = [
@@ -38,10 +38,10 @@ export default function ReportsPage({ branch, me }) {
   const [start, end] = RANGES.find((r) => r[0] === range)[2](today)
   const params = { branch_id: branch.id, start_day: start, end_day: end }
   const deps = [branch.id, start, end]
-  const [fill, fillError] = useLoad(() => api('/reports/utilization', { params }), deps)
-  const [kpi, kpiError] = useLoad(() => api('/reports/kpi', { params }), deps)
+  const [fill, fillError] = useLoad(() => api('/reports/utilization', { params }), deps, LIVE)
+  const [kpi, kpiError] = useLoad(() => api('/reports/kpi', { params }), deps, LIVE)
   const [ai, aiError] = useLoad(() => api('/reports/ai-assistant', { params }), deps)
-  const [scores, scoresError, reloadScores] = useLoad(() => api('/feedback/summary', { params }), deps)
+  const [scores, scoresError, reloadScores] = useLoad(() => api('/feedback/summary', { params }), deps, LIVE)
   const future = start > today
 
   return (

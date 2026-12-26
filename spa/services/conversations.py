@@ -1,20 +1,31 @@
-"""Shared inbox: staff see every conversation, take over from the assistant, reply, hand back, close."""
+"""Shared inbox: take over from the assistant, reply, hand back, close. The owner and managers see every conversation
+(of their branch); other staff see their own customers' and those nobody has taken yet, so new people get an answer."""
 
 from __future__ import annotations
 
 import json
 from datetime import timedelta
 
-from sqlalchemy import case, select, update
+from sqlalchemy import and_, case, or_, select, update
 from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.config import settings
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import Booking, ChannelAccount, Conversation, Customer, Message, OutboundMessage, Service
+from spa.services import customers as customer_records
 from spa.tenancy import FRONT_DESK, TenantContext
 
 INBOX_ROLES = FRONT_DESK
+
+
+def _own_or_free(session: Session, ctx: TenantContext):
+    nobodys = select(Customer.id).where(Customer.organization_id == ctx.organization_id, Customer.assigned_user_id.is_(None))
+    return or_(
+        Conversation.assigned_user_id == ctx.user_id,
+        Conversation.customer_id.in_(select(Customer.id).where(customer_records.visible_condition(session, ctx))),
+        and_(Conversation.assigned_user_id.is_(None),
+             or_(Conversation.customer_id.is_(None), Conversation.customer_id.in_(nobodys))))
 
 
 def get_conversation(session: Session, ctx: TenantContext, conversation_id: str) -> Conversation:
@@ -23,6 +34,9 @@ def get_conversation(session: Session, ctx: TenantContext, conversation_id: str)
     if conversation is None or conversation.organization_id != ctx.organization_id:
         raise NotFound("Conversation not found")
     ctx.check_branch(conversation.branch_id)
+    if customer_records.own_only(session, ctx) and session.execute(select(Conversation.id).where(
+            Conversation.id == conversation.id, _own_or_free(session, ctx))).first() is None:
+        raise NotFound("Conversation not found")  # a colleague's customer: same answer as a missing one
     return conversation
 
 
@@ -41,6 +55,8 @@ def list_conversations(
     query = select(Conversation).where(Conversation.organization_id == ctx.organization_id)
     if ctx.branch_id:
         query = query.where(Conversation.branch_id == ctx.branch_id)
+    if customer_records.own_only(session, ctx):
+        query = query.where(_own_or_free(session, ctx))
     if status:
         query = query.where(Conversation.status == status)
     if needs_human is not None:
@@ -218,6 +234,9 @@ def link_customer(session: Session, ctx: TenantContext, conversation_id: str, cu
     customer = session.get(Customer, customer_id)
     if customer is None or customer.organization_id != ctx.organization_id or customer.deleted_at is not None:
         raise NotFound("Customer not found")
+    if customer.assigned_user_id is not None and customer_records.own_only(session, ctx) and \
+            not customer_records.can_see(session, ctx, customer):
+        raise NotFound("Customer not found")  # linking a colleague's customer would open their record
     conversation.customer_id = customer.id
     session.commit()
     return conversation

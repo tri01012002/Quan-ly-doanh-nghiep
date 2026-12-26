@@ -57,12 +57,16 @@ def add_recall_demo(session, owner, today: date) -> bool:
         timeutil.set_clock(lambda: when.astimezone(UTC))
 
     clock(at(today - timedelta(days=200), 7))
+    # The front desk looks after them: staff only see and call their own customers.
+    front_user = session.execute(select(User).join(Membership, Membership.user_id == User.id).where(
+        Membership.organization_id == org, Membership.role == "receptionist")).scalars().first()
+    front = resolve_context(session, front_user.id, org) if front_user else owner
     people = []
     for n, (name, phone, ago, code, consent, stop) in enumerate(PEOPLE):
         day = today - timedelta(days=ago)
         clock(at(day, 7))
         customer = customers.create_customer(session, owner, full_name=name, phone=phone, source="walk_in",
-                                             marketing_consent=consent)
+                                             marketing_consent=consent, assigned_user_id=front.user_id)
         if stop:
             customers.update_customer(session, owner, customer.id, do_not_contact=True)
         shifts.create_shifts(session, owner, [{"employee_id": doctor.id, "start_at": at(day, 8), "end_at": at(day, 17)}])
@@ -87,9 +91,6 @@ def add_recall_demo(session, owner, today: date) -> bool:
                             service_ids=[svc["IMPLANT"].id], suggest_service_id=svc.get("CTSCAN", svc["IMPLANT"]).id)
 
     # The receptionist called Trần Quốc Bảo this morning; Phạm Gia Hân booked for later this week.
-    front_user = session.execute(select(User).join(Membership, Membership.user_id == User.id).where(
-        Membership.organization_id == org, Membership.role == "receptionist")).scalars().first()
-    front = resolve_context(session, front_user.id, org) if front_user else owner
     clock(at(today, 9, 40))
     recalls.record_contact(session, front, customer_id=people[0].id, rule_id=checkup["id"], method="call",
                            result="call_back", call_back_day=today + timedelta(days=2), note="Khách đang bận, gọi lại thứ Năm")

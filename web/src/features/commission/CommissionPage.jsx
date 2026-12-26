@@ -4,7 +4,7 @@ import { api } from '../../lib/api.js'
 import { can } from '../../lib/labels.js'
 import { todayIn } from '../../lib/time.js'
 import { ErrorBanner } from '../../components/ui.jsx'
-import { useLoad } from '../settings/common.jsx'
+import { LIVE, useLoad } from '../settings/common.jsx'
 import Allocation from './Allocation.jsx'
 import Collaborators from './Collaborators.jsx'
 import History from './History.jsx'
@@ -26,7 +26,7 @@ export default function CommissionPage({ me, branch, initialMonth, initialTab })
   const [month, setMonth] = useState(() => (/^\d{4}-\d{2}$/.test(initialMonth || '') ? initialMonth : todayIn(branch.timezone).slice(0, 7)))
   const all = seesAllCommission(me)
   const [tab, setTab] = useState(() => (all && TABS.some(([k]) => k === initialTab) ? initialTab : all ? 'summary' : 'lines'))
-  const [data, error, reload] = useLoad(() => api('/commissions', { params: { branch_id: branch.id, month } }), [branch.id, month])
+  const [data, error, reload] = useLoad(() => api('/commissions', { params: { branch_id: branch.id, month } }), [branch.id, month], LIVE)
   // A link to this page while it is open (#/commission?tab=…&month=…) moves to that tab / month.
   useEffect(() => { if (all && TABS.some(([k]) => k === initialTab)) setTab(initialTab) }, [initialTab, all])
   useEffect(() => { if (/^\d{4}-\d{2}$/.test(initialMonth || '')) setMonth(initialMonth) }, [initialMonth])

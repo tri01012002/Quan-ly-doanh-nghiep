@@ -4,7 +4,7 @@ import { api, errorText } from '../../lib/api.js'
 import { DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
-import { Card, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, useLoad } from '../settings/common.jsx'
 import { monthBounds, saveCsv } from './shared.jsx'
 
 const COLORS = {
@@ -19,7 +19,7 @@ const num = (v) => String(v).replace('.', ',')
 /** Bảng công tháng: mỗi nhân viên một dòng, mỗi ngày một ô; kế toán sửa ngày (bắt buộc lý do, có lịch sử). */
 export default function Timesheet({ branch, month, onChanged }) {
   const [first, last] = monthBounds(month)
-  const [data, error, reload] = useLoad(() => api('/timesheet', { params: { branch_id: branch.id, start_day: first, end_day: last } }), [branch.id, month])
+  const [data, error, reload] = useLoad(() => api('/timesheet', { params: { branch_id: branch.id, start_day: first, end_day: last } }), [branch.id, month], LIVE)
   const [cell, setCell] = useState(null) // {row, day, entry}
   const [onlyIssues, setOnlyIssues] = useState(false)
   const days = useMemo(() => {

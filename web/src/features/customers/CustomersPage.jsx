@@ -7,15 +7,19 @@ import { BackToList, Badge, Button, Empty, ErrorBanner } from '../../components/
 const navigate = (hash) => { window.location.hash = hash }
 import CustomerDetail from './CustomerDetail.jsx'
 import NewCustomerDialog from './NewCustomerDialog.jsx'
+import { ScopeNote } from './scope.jsx'
 import { CustomerAdminDialog } from './CustomerLifecycle.jsx'
 
 export const canSeeCustomers = (me) => can(me, 'customers.view')
 
 const selectClass = 'rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm'
 
+const PAGE = 300
+
 /** Khách hàng: every lead and customer, classified, with who looks after them and their care history. */
 export default function CustomersPage({ me, branch, branches, selectedId }) {
-  const [filters, setFilters] = useState({ q: '', lead_status: '', tier: '', source: '', assigned: '', follow_up_due: false })
+  const [filters, setFilters] = useState({ q: '', lead_status: '', tier: '', source: '', assigned: '', branch_id: '', follow_up_due: false })
+  const [limit, setLimit] = useState(PAGE)
   const [rows, setRows] = useState(null)
   const [summary, setSummary] = useState(null)
   const [assignees, setAssignees] = useState([])
@@ -26,7 +30,12 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
   const [tick, setTick] = useState(0)
 
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: value }))
-  const params = { ...filters, follow_up_due: filters.follow_up_due || undefined, limit: 300 }
+  const params = { ...filters, follow_up_due: filters.follow_up_due || undefined, limit }
+  const scope = summary?.scope
+  const listed = filters.follow_up_due ? summary?.follow_up_due : filters.lead_status ? summary?.by_status[filters.lead_status] : summary?.total
+  const branchName = (id) => branches.find((b) => b.id === id)?.name
+
+  useEffect(() => setLimit(PAGE), [filters])
 
   useEffect(() => {
     api('/customers/assignees').then(setAssignees).catch(() => setAssignees([]))
@@ -37,7 +46,7 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
     const timer = setTimeout(() => {
       Promise.all([
         api('/customers', { params }),
-        api('/customers/summary', { params: { q: filters.q, tier: filters.tier, source: filters.source, assigned: filters.assigned } }),
+        api('/customers/summary', { params: { q: filters.q, tier: filters.tier, source: filters.source, assigned: filters.assigned, branch_id: filters.branch_id } }),
       ]).then(([list, counts]) => {
         if (!alive) return
         setRows(list)
@@ -47,7 +56,7 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
     }, filters.q ? 250 : 0)
     return () => { alive = false; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(filters), tick])
+  }, [JSON.stringify(filters), limit, tick])
 
   const reload = () => setTick((t) => t + 1)
 
@@ -100,6 +109,7 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
               {notice} <button type="button" className="ml-1 underline" onClick={() => setNotice(null)}>Đóng</button>
             </p>
           )}
+          <ScopeNote scope={scope} />
           <div className="flex flex-wrap gap-1.5" aria-label="Lọc theo trạng thái">
             {statusTab('', 'Tất cả', summary?.total)}
             {Object.entries(LEAD_STATUS).map(([k, v]) => statusTab(k, v.label, summary?.by_status[k]))}
@@ -121,12 +131,20 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
               <option value="">Mọi nguồn</option>
               {CUSTOMER_SOURCES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
-            <select className={selectClass} value={filters.assigned} onChange={(e) => set('assigned', e.target.value)} aria-label="Người phụ trách">
-              <option value="">Mọi người phụ trách</option>
-              <option value="me">Khách của tôi</option>
-              <option value="none">Chưa có người phụ trách</option>
-              {assignees.filter((a) => a.user_id !== me.user_id).map((a) => <option key={a.user_id} value={a.user_id}>{a.full_name}</option>)}
-            </select>
+            {scope?.kind === 'all' && branches.length > 1 && (
+              <select className={selectClass} value={filters.branch_id} onChange={(e) => set('branch_id', e.target.value)} aria-label="Cơ sở">
+                <option value="">Mọi cơ sở</option>
+                {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            )}
+            {scope && scope.kind !== 'mine' && (
+              <select className={selectClass} value={filters.assigned} onChange={(e) => set('assigned', e.target.value)} aria-label="Người phụ trách">
+                <option value="">Mọi người phụ trách</option>
+                <option value="me">Khách của tôi</option>
+                <option value="none">Chưa có người phụ trách</option>
+                {assignees.filter((a) => a.user_id !== me.user_id).map((a) => <option key={a.user_id} value={a.user_id}>{a.full_name}</option>)}
+              </select>
+            )}
             {can(me, 'customers.export') && <Button variant="ghost" onClick={exportCsv}>Tải CSV</Button>}
           </div>
         </div>
@@ -154,6 +172,7 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
                 </div>
                 <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
                   <span>{c.assigned_name ? `Phụ trách: ${c.assigned_name}` : 'Chưa có người phụ trách'}</span>
+                  {scope?.kind === 'all' && branchName(c.branch_id) && <span>· {branchName(c.branch_id)}</span>}
                   {c.next_follow_up_on && ['new', 'contacted', 'follow_up'].includes(c.lead_status) && (
                     <span className="text-amber-700">· Gọi lại {c.next_follow_up_on.split('-').reverse().join('/')}</span>
                   )}
@@ -162,6 +181,12 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
               </a>
             </li>
           ))}
+          {rows && listed > rows.length && (
+            <li className="p-3 text-center text-xs text-slate-500">
+              Đang hiện {rows.length}/{listed} khách.{' '}
+              <button type="button" className="font-medium text-indigo-700 hover:underline" onClick={() => setLimit((n) => n + PAGE)}>Xem thêm</button>
+            </li>
+          )}
         </ul>
       </section>
       <section className={`${selectedId ? '' : 'hidden lg:block'} min-h-0 min-w-0 flex-1 overflow-y-auto bg-slate-50`}>

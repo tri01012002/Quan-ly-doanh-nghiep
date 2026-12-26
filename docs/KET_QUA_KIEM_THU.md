@@ -67,3 +67,43 @@ Các mục 1 đến 4 là kết quả của bản trước khi gộp. Trên bả
 | Đặt lịch từ đầu đến cuối qua chat trên web, không dùng AI | Đạt |
 
 Chưa mở lại từng tab của mọi vai trò trên Edge và cỡ điện thoại như mục 1; mới xem Marketing và trang đăng ký ở cỡ điện thoại.
+
+## 7. Kiểm lại sau khi sửa theo danh sách góp ý (26/12/2026, không có migration mới)
+
+Sửa: tên nhóm menu, hộp Đặt lịch mới, Phân việc, Lịch nhân viên, màn hình tự cập nhật, dữ liệu demo tự chạy tiếp. Chạy ở máy Windows với dữ liệu mẫu và SQLite.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Kiểm thử tự động máy chủ | 489 đạt, 0 lỗi |
+| Mở mọi màn hình của 11 vai trò, Chrome | 609 màn hình và tab, 0 lỗi |
+| Mở mọi màn hình của 11 vai trò, Edge | 609 màn hình và tab, 0 lỗi |
+| Cỡ điện thoại 390 px, 7 vai trò | 410 màn hình và tab, không tràn ngang |
+| Đặt lịch: ô giờ đã có lịch bị khóa kèm lý do, đặt 9h–10h ngày hôm sau, mở lại thì ô đó khóa | Đạt |
+| Phân việc: đổi ngày xem, mở danh sách người thay | Đạt |
+| Lịch nhân viên: tuần, tháng, cả cơ sở, một người, tháng đã qua và tháng tới | Đạt |
+| Thu ngân mở sẵn, ghi phiếu thu từ nơi khác: phiếu tự hiện trong 1 phút, không tải lại trang | Đạt |
+| Dữ liệu demo tạo vào ngày 26/12, 1/1 và 10/1: cả hai cơ sở có lịch và phiếu thu | Đạt |
+| Dữ liệu demo bù 4 ngày tắt máy; chạy lại cùng lúc không sinh trùng | Đạt |
+| Dựng bản Docker mới từ đầu, khởi động, dữ liệu tự chạy tiếp | Đạt |
+
+Chưa chạy lại trên PostgreSQL và chưa chạy lại kịch bản `demo.sh` trên máy Mac. Bản cài mạng nội bộ đang chạy chưa được nâng cấp trong lần này.
+
+## 8. Kiểm lại sau khi giới hạn khách theo vai trò (26/12/2026, không có migration mới)
+
+Sửa: chủ spa thấy toàn bộ khách, quản lý thấy khách của cơ sở mình, nhân viên chỉ thấy khách của mình; ô nhóm, tab và nút dùng chung màu xanh dương. Chạy ở máy Windows với dữ liệu mẫu và SQLite.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Kiểm thử tự động máy chủ | 496 đạt, 0 lỗi |
+| Mở mọi màn hình của 11 vai trò, Chrome | 609 màn hình và tab, 0 lỗi |
+| Mở mọi màn hình của 11 vai trò, Edge | 609 màn hình và tab, 0 lỗi |
+| Cỡ điện thoại 390 px, 7 vai trò | 410 màn hình và tab, không tràn ngang |
+| Gọi thẳng 163 đường dẫn bằng 11 tài khoản, tìm tên và số của khách không thuộc tài khoản đó | Không lộ ngoài các chỗ chủ ý bên dưới |
+| Lễ tân, telesale gõ đủ số điện thoại khách của người khác khi đặt lịch | Ra tên và số đã che; gõ tên thì không ra |
+| Lễ tân giao khách cho người khác ở Danh sách khách và Khách 360 | Báo đã giao, khách rời danh sách |
+| Thu ngân mở tài khoản tiền của khách qua số điện thoại | Đạt |
+| Nút Xem thêm khi danh sách dài | Đạt |
+
+Những chỗ chủ ý vẫn hiện tên khách của người khác: lịch hẹn trong ngày và Phân việc với lễ tân, thu ngân; thông báo đã gửi cho chính người đó; tài khoản tiền của khách với người thu tiền và kế toán.
+
+Bản cài mạng nội bộ và bản demo Docker đang chạy chưa được nâng cấp trong lần này.

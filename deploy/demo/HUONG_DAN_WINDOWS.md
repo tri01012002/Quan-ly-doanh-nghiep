@@ -64,8 +64,10 @@ Xong, màn hình hiện **link website, link CRM, tài khoản và mật khẩu*
 | Tắt hẳn, ngắt link | `powershell -ExecutionPolicy Bypass -File .\demo.ps1 stop` |
 
 - **3 giờ sáng** dữ liệu được làm mới theo ngày hôm đó, mọi thứ mọi người bấm thử sẽ mất, và mọi người phải đăng nhập lại.
-  Muốn giữ lại: mở tệp `.env`, đổi `DEMO_RESET_NIGHTLY=false`, chạy lại `demo.ps1`. Khi đó sau 2–3 ngày sẽ hết ca làm nên
-  không đặt lịch mới được.
+  Muốn giữ lại: mở tệp `.env`, đổi `DEMO_RESET_NIGHTLY=false`, chạy lại `demo.ps1`. Ca làm và lịch hẹn vẫn
+  được xếp thêm mỗi ngày nên dùng lâu được.
+- **Dữ liệu tự chạy tiếp trong ngày**: khách tới, trả tiền, có hóa đơn, nhân viên chấm công, két được chốt. Muốn dữ liệu
+  đứng yên: đổi `DEMO_LIVE=false` trong `.env`, chạy lại `demo.ps1`.
 - Sau khi Windows cập nhật và khởi động lại, **phải đăng nhập Windows** thì Docker mới chạy. Vào Windows Update → Active hours
   để máy không tự khởi động lại trong giờ xem.
 - Đổi mật khẩu: sửa `DEMO_PASSWORD` trong `.env`, chạy lại `demo.ps1`, rồi `demo.ps1 reset`.

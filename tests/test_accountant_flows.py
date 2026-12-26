@@ -335,8 +335,17 @@ def test_accounting_roles_see_the_customers_contact_details(world):
     w = world
     _excel_defaults(w)
     c = w.session.get(Customer, w.customers[0].id)
-    for role in ("cashier", "accountant", "chief_accountant", "receptionist"):
+    # Since 26/12/2026: of the customers with a visit, a receipt or a plan at the branch; the front desk of its own.
+    assert customers.to_out(w.session, w.ctx_for("cashier"), [c])[0]["phone"] != c.phone
+    bookings.create_booking(w.session, w.owner, branch_id=w.branch_id, customer_id=c.id, service_id=w.facial.id,
+                            start_at=vn(10), idempotency_key=w.key())
+    for role in ("cashier", "accountant", "chief_accountant"):
         assert customers.to_out(w.session, w.ctx_for(role), [c])[0]["phone"] == c.phone, role
+    front = w.ctx_for("receptionist")
+    assert customers.to_out(w.session, front, [c])[0]["phone"] != c.phone
+    c.assigned_user_id = front.user_id
+    w.session.commit()
+    assert customers.to_out(w.session, front, [c])[0]["phone"] == c.phone
     assert customers.to_out(w.session, w.ctx_for("assistant"), [c])[0]["phone"] != c.phone
 
 

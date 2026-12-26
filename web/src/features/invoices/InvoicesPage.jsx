@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { api, apiText, saveText } from '../../lib/api.js'
 import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
-import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
+import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
 import { CORRECTOR_ROLES, ISSUED, rateText, STATUS, STATUS_FILTERS, TAX_ROLES, thisMonth } from './common.js'
 import { AdjustDialog, AuthorityDialog, EditDraftDialog, ReplaceDialog } from './InvoiceDialogs.jsx'
@@ -62,7 +62,7 @@ function List({ me, branch }) {
   const today = todayIn(branch.timezone)
   const [month, setMonth] = useState(thisMonth(today))
   const [status, setStatus] = useState('')
-  const [data, error] = useLoad(() => api('/invoices', { params: { branch_id: branch.id, month, status } }), [branch.id, month, status])
+  const [data, error] = useLoad(() => api('/invoices', { params: { branch_id: branch.id, month, status } }), [branch.id, month, status], LIVE)
   const total = (data?.invoices || []).filter((i) => ISSUED.includes(i.status)).reduce((s, i) => s + i.total_vnd, 0)
   return (
     <>
@@ -246,7 +246,7 @@ function Detail({ me, branch, invoiceId }) {
 
 /** Patients who take no invoice: one summary invoice per day for their work (điểm n khoản 4 Điều 9 NĐ 123). */
 function EndOfDay({ me, branch }) {
-  const [data, error, reload] = useLoad(() => api('/invoices/unbilled', { params: { branch_id: branch.id } }), [branch.id])
+  const [data, error, reload] = useLoad(() => api('/invoices/unbilled', { params: { branch_id: branch.id } }), [branch.id], LIVE)
   const [open, setOpen] = useState(null)
   const { busy, error: actError, run } = useAction()
   const summarize = (day) => run(async () => {

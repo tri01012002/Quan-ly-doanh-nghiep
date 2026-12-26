@@ -60,8 +60,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\demo.ps1
 Script tự làm hết:
 
 - cài thư viện (lần đầu mất vài phút);
-- tạo dữ liệu demo **theo ngày hôm nay** (lịch hẹn hôm nay và 2 ngày tới, tháng trước đã có đủ công, hoa hồng, chi phí để chốt);
-- mở **2 cửa sổ PowerShell**: máy chủ API và máy chủ giao diện. **Giữ nguyên 2 cửa sổ này suốt buổi demo**;
+- tạo dữ liệu demo **theo ngày hôm nay** cho cả Danama và APEC: tháng này có đủ lịch, phiếu thu, hóa đơn, chi phí, chấm công từ đầu tháng tới hôm nay; tháng trước đã có đủ công, hoa hồng, chi phí để chốt. Lần đầu mất khoảng 1 phút;
+- mở **3 cửa sổ PowerShell**: máy chủ API, máy chủ giao diện và phần **tự sinh dữ liệu demo**. **Giữ nguyên 3 cửa sổ này suốt buổi demo**;
 - mở trình duyệt vào http://localhost:5173.
 
 Cuối cùng script in ra **link app khách hàng**, dạng `http://localhost:5173/app.html?spa=...`. Chép link này lại để dùng ở kịch bản D.
@@ -70,7 +70,9 @@ Cuối cùng script in ra **link app khách hàng**, dạng `http://localhost:51
 |---|---|
 | **Sáng ngày demo**: tạo lại dữ liệu mới theo đúng ngày, xóa mọi thứ đã bấm thử | `powershell -ExecutionPolicy Bypass -File .\scripts\demo.ps1 -Reset` |
 | Cho **điện thoại** (cùng Wi-Fi với máy tính) mở app khách | `powershell -ExecutionPolicy Bypass -File .\scripts\demo.ps1 -Phone` |
-| Tắt demo | Đóng 2 cửa sổ PowerShell mà script đã mở |
+| Tắt demo | Đóng 3 cửa sổ PowerShell mà script đã mở |
+
+**Dữ liệu tự chạy tiếp.** Trong giờ mở cửa, khách demo tới đúng giờ hẹn, làm xong, trả tiền, có hóa đơn; nhân viên chấm công, xin nghỉ; két được chốt cuối ngày; kho được nhập thêm khi sắp hết. Các màn tiền, kho, công, lương tự cập nhật mỗi phút. Tắt máy vài ngày rồi mở lại thì những ngày bị lỡ được bù. Ngoài giờ mở cửa thì gần như không có gì mới. Phần này chỉ chạy trên dữ liệu demo, không chạy trên dữ liệu thật.
 
 Dữ liệu demo nằm ở `storage\demo_live.db`. File này không đưa lên GitHub, và mỗi máy tự tạo riêng.
 
@@ -92,7 +94,7 @@ Mật khẩu chung cho mọi tài khoản: **`Demo-spa-2026`**
 | **3** | `telesale@spa.demo` | Telesale | Khách được tự chia, chăm sóc và chốt khách, form website |
 | **3** | `marketing@spa.demo` | Marketing | Soạn nội dung, bản dịch, chi phí quảng cáo; không duyệt, không đăng |
 
-Bác sĩ và kỹ thuật viên chỉ thấy khách mình làm hoặc được giao. Đổi được ở Cấu hình → Phân quyền ("Xem mọi khách").
+**Ai thấy khách nào:** chủ spa thấy toàn bộ khách; quản lý thấy khách của cơ sở mình; nhân viên chỉ thấy khách của mình. Thu ngân và kế toán thấy thêm khách đã có lịch hẹn hoặc phiếu thu ở cơ sở để thu tiền, đối soát. Để trình diễn, mở **Danh sách khách** bằng `owner@spa.demo`, `quanly@spa.demo` rồi `telesale@spa.demo` và so tổng số khách. Đổi được ở Cấu hình → Phân quyền ("Xem mọi khách của cơ sở").
 
 **Mẹo khi trình diễn nhiều tài khoản cùng lúc:** cùng một trình duyệt chỉ đăng nhập được **một** tài khoản nhân viên, vì đăng nhập người sau thì người trước bị thoát. Nên mở:
 
@@ -128,7 +130,7 @@ Thông điệp chính: chủ spa thay đổi được mọi **thiết lập** c�
 1. **Nghỉ phép**: có sẵn **2 đơn chờ duyệt**. Bấm **Duyệt** một đơn: ca của nhân viên trong những ngày đó tự hủy, lễ tân và AI không đặt lịch cho họ được nữa. Bấm **Từ chối** đơn kia và ghi lý do; nhân viên sẽ thấy lý do.
 2. **Cấu hình → Xếp ca**: thêm ca tuần tới cho một kỹ thuật viên. Hệ thống không cho ca chồng nhau, và không cho hủy ca khi còn lịch khách.
 3. **Chấm công**: tuần này ai đi trễ, về sớm, vắng, quên chấm ra.
-4. **Lịch nhân viên**: chọn từng người, xem tuần làm việc và % kín lịch.
+4. **Lịch nhân viên**: xem cả cơ sở theo tuần hoặc tháng, đã qua và sắp tới; bấm tên một người để xem riêng ca, khách và % kín lịch.
 5. **Phân việc**: quản lý thấy **mọi hạng mục**. Các hạng mục chưa có trưởng nhóm (chăm sóc da, thẩm mỹ) thì quản lý và lễ tân nhận việc chốt người.
 6. Cho thấy: quản lý **không có tab Lương**, và trong Cấu hình chỉ xem được (có dòng báo "Bạn đang xem cấu hình").
 
@@ -136,7 +138,7 @@ Thông điệp chính: chủ spa thay đổi được mọi **thiết lập** c�
 
 1. Tab **Phân việc**: dòng trên cùng ghi "Hạng mục bạn phụ trách: Massage, Trị liệu". Ngọc **không** thấy lịch nha khoa hay chăm sóc da.
 2. **Cần chốt người làm**: các lịch khách tự đặt và chọn "Ai cũng được". Xem cách dùng ở kịch bản D.
-3. **Chưa bấm "Đã nhận việc"**: lịch trong 24 giờ tới mà người làm chưa xác nhận, để trưởng nhóm nhắc. Có **Đổi người…** để chuyển lịch cho người khác.
+3. **Chưa bấm "Đã nhận việc"**: lịch trong 24 giờ tới mà người làm chưa xác nhận, để trưởng nhóm nhắc. **Lịch sắp tới và người làm**: chọn ngày để xem mọi lịch và ai làm. Cả hai có **Đổi người…** để chuyển lịch cho người khác.
 4. Ngọc vẫn là kỹ thuật viên: có **Lịch của tôi**, **Phiếu lương**… như nhân viên.
 
 ### B3. Kế toán trưởng: `ketoan@spa.demo`
@@ -253,8 +255,8 @@ thư mục theo bộ phận.
 Tab **Khách hàng**. Dữ liệu demo có 10 khách tiềm năng từ Facebook, TikTok, Zalo, Google, Instagram, website và người
 quen giới thiệu, đủ các giai đoạn.
 
-1. `letan@spa.demo` (Thảo) → **Khách hàng**. Bốn ô trên cùng: **Cần gọi lại hôm nay**, **Khách nóng**, chưa có người
-   phụ trách, khách mới 7 ngày. Bấm ô **Cần gọi lại hôm nay**: danh sách chỉ còn khách đến hạn, giờ gọi lại màu đỏ.
+1. `letan@spa.demo` (Thảo) → **Khách 360**, chỉ có khách của Thảo. Bốn ô trên cùng: **Cần gọi lại hôm nay**, **Khách
+   nóng**, chưa có người phụ trách (chỉ quản lý và chủ spa có số ở ô này), khách mới 7 ngày. Bấm ô **Cần gọi lại hôm nay**: danh sách chỉ còn khách đến hạn, giờ gọi lại màu đỏ.
 2. Di chuột vào nhãn **Ấm / Nóng**: hệ thống ghi rõ vì sao (vừa trao đổi, đang tư vấn, người quen giới thiệu…). Không
    cần AI, quy tắc cố định nên giải thích được với khách hàng doanh nghiệp.
 3. Mở **Ngô Thị Kim Chi** (quan tâm niềng răng): dòng thời gian có tin nhắn fanpage, cuộc gọi tư vấn, lần đổi giai đoạn.
@@ -268,7 +270,7 @@ quen giới thiệu, đủ các giai đoạn.
    doanh thu, doanh thu mỗi khách mới; lý do không thành hay gặp. Dùng để quyết định dồn tiền quảng cáo vào kênh nào.
 7. **Hồ sơ dịch vụ** (thông tin sức khỏe): `owner@spa.demo` mở khách **Võ Ngọc Hân** → tab **Hồ sơ dịch vụ**: 3 lần khám
    răng của BS. Minh (tình trạng, đã làm, dặn dò); hồ sơ cũ ghi "đã khóa".
-8. Cùng khách đó bằng `letan@spa.demo`: **không có** tab Hồ sơ dịch vụ. Lễ tân thấy lịch và tiền, không thấy thông tin
+8. `letan@spa.demo` mở khách **Lê Hoàng Anh** của mình: **không có** tab Hồ sơ dịch vụ. Lễ tân thấy lịch và tiền, không thấy thông tin
    sức khỏe.
 9. `hoa@spa.demo` → Lịch hẹn → bấm một lịch của mình → **Hồ sơ khách**: số điện thoại bị che, không có tiền và chat;
    có hồ sơ chăm sóc da Hoa đã ghi. Với khách **Lê Hoàng Anh** (Hoa làm da): buổi 2 bấm **Sửa** được (24 giờ sau khi ghi);

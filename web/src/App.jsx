@@ -31,7 +31,7 @@ import RecordsPage, { canSeeRecords } from './features/records/RecordsPage.jsx'
 import ReportsPage, { REPORT_ROLES } from './features/reports/ReportsPage.jsx'
 import LeavePage, { canSeeLeave } from './features/leave/LeavePage.jsx'
 import MySchedulePage from './features/schedule/MySchedulePage.jsx'
-import SettingsPage, { canSeeSettings } from './features/settings/SettingsPage.jsx'
+import SettingsPage, { canSeeSettings, SETTINGS_ROLES } from './features/settings/SettingsPage.jsx'
 import PayrollPage, { PAYROLL_ROLES } from './features/payroll/PayrollPage.jsx'
 import MyPayslipsPage from './features/payroll/MyPayslipsPage.jsx'
 import NotificationBell from './features/work/NotificationBell.jsx'
@@ -207,6 +207,7 @@ export default function App() {
       canAccounting && ['accounting', 'Kế toán'], canProfit && ['profit', 'Lãi lỗ'], canReports && ['reports', 'Báo cáo'],
     ]],
     ['Nhân sự', [
+      SETTINGS_ROLES.includes(me.role) && ['settings/staff', 'Nhân viên'],
       canAttendance && ['attendance', 'Chấm công'], canLeave && ['leave', 'Nghỉ phép'],
       canCommission && ['commission', seesAllCommission(me) ? 'Công & hoa hồng' : 'Hoa hồng'],
       canPayroll && ['payroll', 'Lương'], canPayslips && ['payslips', 'Phiếu lương'],
@@ -217,6 +218,8 @@ export default function App() {
   ].map(([title, items]) => [title, items.filter(Boolean)]).filter(([, items]) => items.length)
 
   const titles = Object.fromEntries(groups.flatMap(([, items]) => items))
+  // Hồ sơ nhân viên is one of the settings screens, with its own line in the menu.
+  const current = page === 'settings' && route.id === 'staff' && titles['settings/staff'] ? 'settings/staff' : page
 
   return (
     <div className="flex h-full flex-col">
@@ -233,7 +236,7 @@ export default function App() {
             </svg>
           </button>
           <div className="hidden whitespace-nowrap font-semibold text-slate-900 sm:block" title="Thẩm mỹ viện - Nha khoa Quốc tế Danama">Danama · Quản lý</div>
-          <div className="truncate font-semibold text-slate-900 sm:hidden">{titles[page] || 'Danama'}</div>
+          <div className="truncate font-semibold text-slate-900 sm:hidden">{titles[current] || 'Danama'}</div>
           <div className="ml-auto flex min-w-0 items-center gap-2 text-sm sm:gap-3">
             {branches.length > 1 ? (
               <select
@@ -267,7 +270,7 @@ export default function App() {
               </div>
               <button type="button" onClick={() => setMenu(false)} className="p-1 text-slate-400 hover:text-slate-600" aria-label="Đóng menu">✕</button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-2"><MenuGroups groups={groups} page={page} onPick={() => setMenu(false)} /></div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-2"><MenuGroups groups={groups} page={current} onPick={() => setMenu(false)} /></div>
             <div className="flex justify-between border-t border-slate-200 px-4 py-3 text-sm">
               <a href="#/account" onClick={() => setMenu(false)} className="text-slate-600">Tài khoản</a>
               <button type="button" onClick={logout} className="text-slate-600">Đăng xuất</button>
@@ -279,7 +282,7 @@ export default function App() {
       <div className="flex min-h-0 flex-1">
       {menuOpen && (
         <nav id="main-menu" aria-label="Menu chính" className="hidden w-52 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-2 py-3 lg:block">
-          <MenuGroups groups={groups} page={page} />
+          <MenuGroups groups={groups} page={current} />
         </nav>
       )}
       <main className="min-h-0 min-w-0 flex-1">
@@ -350,11 +353,11 @@ export default function App() {
   )
 }
 
-/** The menu, grouped like the work: whoever has three screens sees three, not empty headings. */
+/** The menu, grouped like the work. A group's name is a band in the tabs' blue, so nobody takes it for a line to click. */
 function MenuGroups({ groups, page, onPick }) {
   return groups.map(([title, items]) => (
-    <div key={title} className="mb-3">
-      <div className="px-3 pb-1 text-xs font-medium text-slate-500">{title}</div>
+    <div key={title} role="group" aria-label={title} className="mb-3">
+      <div className="mb-1 select-none rounded-md bg-indigo-600 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">{title}</div>
       {items.map(([key, label]) => (
         <a key={key} href={`#/${key}`} aria-current={page === key ? 'page' : undefined} onClick={onPick}
            className={`flex items-center rounded-lg px-3 py-2 text-sm lg:py-1.5 ${page === key ? 'bg-indigo-50 font-medium text-indigo-800' : 'text-slate-700 hover:bg-slate-50'}`}>

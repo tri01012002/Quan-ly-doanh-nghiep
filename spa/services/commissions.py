@@ -78,7 +78,7 @@ from spa.models.commission import (
     STAFF_STATUSES,
     STATUS_LABELS,
 )
-from spa.services import permissions
+from spa.services import customers, permissions
 from spa.tenancy import MANAGERS, TenantContext, load_branch
 
 # Seeing everyone's commission: permission "reports.accounting"; changing rates: "commissions.configure";
@@ -900,13 +900,12 @@ def statement(session: Session, ctx: TenantContext, *, branch_id: str, month: st
     booking_ids = {l["booking_id"] for l in lines}
     details = {}
     if booking_ids:
-        for b, service_name, customer_name in session.execute(
-            select(Booking, Service.name, Customer.full_name)
-            .join(Service, Service.id == Booking.service_id).join(Customer, Customer.id == Booking.customer_id)
-            .where(Booking.id.in_(booking_ids))
-        ).all():
+        found = session.execute(select(Booking, Service.name).join(Service, Service.id == Booking.service_id)
+                                .where(Booking.id.in_(booking_ids))).all()
+        customer_names = customers.names(session, ctx, [b.customer_id for b, _ in found])
+        for b, service_name in found:
             details[b.id] = {"start_at": b.start_at, "service_id": b.service_id, "service_name": service_name,
-                             "customer_name": customer_name, "price_vnd": b.price_vnd}
+                             "customer_name": customer_names.get(b.customer_id), "price_vnd": b.price_vnd}
     # Who else took part in each service, with their part and commission: for whoever sees everyone's.
     shown = all_lines if everyone else lines
     people_ids = {l["employee_id"] for l in shown} | {a.employee_id for a in adjustments} | \

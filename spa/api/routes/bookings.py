@@ -21,6 +21,18 @@ def _out(booking: Booking) -> BookingOut:
     return out
 
 
+def _shown(session, ctx, rows: list[Booking]) -> list[BookingOut]:
+    """Bookings to read: of a colleague's customer the hour, not what was written about them."""
+    names = customer_records.names(session, ctx, [b.customer_id for b in rows], at_the_desk=True)
+    out = []
+    for b in rows:
+        row = _out(b)
+        if names.get(b.customer_id) == customer_records.HIDDEN_NAME:
+            row.note = row.cancel_reason = None
+        out.append(row)
+    return out
+
+
 @router.get("/availability", response_model=list[SlotOut])
 def availability(branch_id: str, service_id: str, day: date, session: SessionDep, ctx: ContextDep,
                  employee_id: str | None = None, customer_id: str | None = None,
@@ -34,12 +46,19 @@ def availability(branch_id: str, service_id: str, day: date, session: SessionDep
                                exclude_booking_id=exclude_booking_id)
 
 
+@router.get("/availability/hours")
+def availability_hours(branch_id: str, service_id: str, day: date, session: SessionDep, ctx: ContextDep,
+                       customer_id: str | None = None) -> dict:
+    """The day in one-hour boxes for each person trained for the service: free, or why not (booking dialog)."""
+    return bookings.day_hours(session, ctx, branch_id=branch_id, service_id=service_id, day=day, customer_id=customer_id)
+
+
 @router.get("/bookings", response_model=list[BookingOut])
 def list_bookings(branch_id: str, start_day: date, end_day: date, session: SessionDep, ctx: ContextDep,
                   employee_id: str | None = None, customer_id: str | None = None, status: str | None = None):
-    return [_out(b) for b in bookings.list_bookings(
+    return _shown(session, ctx, bookings.list_bookings(
         session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day,
-        employee_id=employee_id, customer_id=customer_id, status=status)]
+        employee_id=employee_id, customer_id=customer_id, status=status))
 
 
 @router.post("/bookings", response_model=BookingOut, status_code=status.HTTP_201_CREATED)
@@ -53,7 +72,7 @@ def create_booking(body: BookingIn, response: Response, session: SessionDep, ctx
 
 @router.get("/bookings/{booking_id}", response_model=BookingOut)
 def get_booking(booking_id: str, session: SessionDep, ctx: ContextDep):
-    return _out(bookings.get_booking(session, ctx, booking_id))
+    return _shown(session, ctx, [bookings.get_booking(session, ctx, booking_id)])[0]
 
 
 @router.post("/bookings/{booking_id}/confirm", response_model=BookingOut)
@@ -76,7 +95,11 @@ def reschedule(booking_id: str, body: RescheduleIn, session: SessionDep, ctx: Co
 @router.get("/bookings/{booking_id}/history")
 def booking_history(booking_id: str, session: SessionDep, ctx: ContextDep) -> list[dict]:
     """Every change to the booking: created, moved (time, person, branch, with the reason), cancelled…"""
-    return bookings.history(session, ctx, booking_id)
+    rows = bookings.history(session, ctx, booking_id)
+    customer_id = bookings.get_booking(session, ctx, booking_id).customer_id
+    if customer_records.names(session, ctx, [customer_id], at_the_desk=True).get(customer_id) == customer_records.HIDDEN_NAME:
+        rows = [{**r, "reason": None} for r in rows]
+    return rows
 
 
 @router.post("/bookings/{booking_id}/check-in", response_model=BookingOut)

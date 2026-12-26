@@ -52,7 +52,7 @@ def report(session: Session, ctx: TenantContext, month: str) -> dict:
     first, after = _month(month)
     start, _ = timeutil.day_bounds(first, "Asia/Ho_Chi_Minh")
     end, _ = timeutil.day_bounds(after, "Asia/Ho_Chi_Minh")
-    new = session.execute(select(Customer).where(customers.visible_condition(session, ctx), Customer.created_at >= start,
+    new = session.execute(select(Customer).where(customers.counted_condition(session, ctx), Customer.created_at >= start,
                                                  Customer.created_at < end)).scalars().all()
     ids = [c.id for c in new]
     booked, came, paid = set(), set(), defaultdict(int)

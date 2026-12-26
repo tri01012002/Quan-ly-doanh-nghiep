@@ -29,6 +29,9 @@ def test_lead_stages_follow_contacts_and_bookings(world, clock):
     s, owner = world.session, world.owner
     sale = world.ctx_for("telesale", world.employees["Tuấn"])
     lead = world.customers[0]
+    with pytest.raises(NotFound):
+        crm.profile(s, sale, lead.id)  # nobody's yet: a manager gives it to them
+    crm.update_lead(s, world.ctx_for("manager"), lead.id, assigned_user_id=sale.user_id)
     assert crm.profile(s, sale, lead.id)["stage"] == "new"
 
     # A logged call moves a new lead to "contacted" and records when.
@@ -104,6 +107,9 @@ def test_who_sees_customers(world):
         crm.update_lead(s, hoa, customer.id, stage="consulting")
     with pytest.raises(NotFound):
         crm.profile(s, mai, customer.id)
+    with pytest.raises(NotFound):
+        crm.profile(s, receptionist, customer.id)
+    crm.update_lead(s, owner, customer.id, assigned_user_id=receptionist.user_id)
     assert crm.profile(s, receptionist, customer.id)["phone"] == customer.phone
     with pytest.raises(NotFound):
         crm.profile(s, owner, "missing")
@@ -119,8 +125,11 @@ def test_service_records_need_consent_and_clinical_staff(world, clock, engine):
     with pytest.raises(Conflict) as err:
         crm.create_record(s, hoa, customer.id, title="Chăm sóc da lần 1", booking_id=booking.id)
     assert err.value.code == "health_consent_required"
+    telesale = world.ctx_for("telesale")
+    crm.update_lead(s, owner, customer.id, assigned_user_id=telesale.user_id)
     with pytest.raises(Forbidden):
-        crm.update_lead(s, world.ctx_for("telesale"), customer.id, health_consent=True)
+        crm.update_lead(s, telesale, customer.id, health_consent=True)
+    crm.update_lead(s, owner, customer.id, assigned_user_id=receptionist.user_id)
     crm.update_lead(s, receptionist, customer.id, health_consent=True)
 
     record = crm.create_record(s, hoa, customer.id, title="Chăm sóc da lần 1", booking_id=booking.id,

@@ -109,6 +109,11 @@ def _customer(session: Session, ctx: TenantContext, customer_id: str) -> Custome
     return customer
 
 
+def _check_sees(session: Session, ctx: TenantContext, customer_id: str) -> None:
+    if not customer_records.can_serve(session, ctx, customer_id):
+        raise NotFound("Customer not found", code="customer_not_yours")
+
+
 def _employee(session: Session, ctx: TenantContext, employee_id: str | None) -> Employee | None:
     if employee_id is None:
         return None
@@ -667,6 +672,7 @@ def plan_version(session: Session, ctx: TenantContext, plan_id: str, version: in
     """A version as it was sent or accepted: to reprint it, or compare it with the current one."""
     _require_viewer(session, ctx)
     plan = _plan(session, ctx, plan_id)
+    _check_sees(session, ctx, plan.customer_id)
     row = _version_row(session, plan.id, version)
     if row is None:
         raise NotFound("No such version", code="version_not_found")
@@ -703,6 +709,9 @@ def quotes(session: Session, ctx: TenantContext, branch_id: str, state: str | No
     plans = session.execute(select(TreatmentPlan).where(
         TreatmentPlan.branch_id == branch_id,
         (TreatmentPlan.status == "draft") | (TreatmentPlan.created_at >= since))).scalars().all()
+    if not can_see_debts(session, ctx):
+        seen = customer_records.visible_ids(session, ctx, [p.customer_id for p in plans])
+        plans = [p for p in plans if p.customer_id in seen]
     data = _plans_for(session, plans, today)
     customers = {c.id: c for c in session.execute(select(Customer).where(
         Customer.id.in_({p.customer_id for p in plans}))).scalars()} if plans else {}
@@ -908,6 +917,7 @@ def _employee_names(session: Session, ids: set) -> dict[str, str]:
 def get_plan(session: Session, ctx: TenantContext, plan_id: str) -> dict:
     _require_viewer(session, ctx)
     plan = _plan(session, ctx, plan_id)
+    _check_sees(session, ctx, plan.customer_id)
     branch = session.get(Branch, plan.branch_id)
     data = _plans_for(session, [plan], timeutil.local_today(branch.timezone))
     return plan_out(session, plan, data[plan.id])
@@ -1412,6 +1422,7 @@ def customer_account(session: Session, ctx: TenantContext, customer_id: str) -> 
     """Everything owed and paid by one customer: plans, work done, receipts, balance."""
     _require_viewer(session, ctx)
     customer = _customer(session, ctx, customer_id)
+    _check_sees(session, ctx, customer.id)
     branch_tz = "Asia/Ho_Chi_Minh"
     plans = session.execute(select(TreatmentPlan).where(TreatmentPlan.customer_id == customer.id)
                             .order_by(TreatmentPlan.created_at.desc())).scalars().all()

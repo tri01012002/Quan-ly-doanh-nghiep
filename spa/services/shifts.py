@@ -156,7 +156,7 @@ def week_of(session: Session, ctx: TenantContext, *, start_day: date, days: int 
     ).order_by(Shift.start_at)).scalars().all()
     booking_rows = session.execute(select(Booking).where(
         Booking.employee_id == employee.id, Booking.start_at >= start, Booking.start_at < end,
-        Booking.status.in_((*ACTIVE_STATUSES, "completed")),
+        Booking.status.in_((*ACTIVE_STATUSES, "completed", "no_show")),
     ).order_by(Booking.start_at)).scalars().all()
     services = dict(session.execute(select(Service.id, Service.name).where(
         Service.id.in_({b.service_id for b in booking_rows}))).all()) if booking_rows else {}
@@ -177,7 +177,8 @@ def week_of(session: Session, ctx: TenantContext, *, start_day: date, days: int 
                           "note": b.note, "channel": b.channel, "accepted_at": b.accepted_at}
                          for b in day_bookings],
             "shift_minutes": sum(int((s.end_at - s.start_at).total_seconds() // 60) for s in day_shifts),
-            "booked_minutes": sum(int((b.end_at - b.start_at).total_seconds() // 60) for b in day_bookings),
+            "booked_minutes": sum(int((b.end_at - b.start_at).total_seconds() // 60) for b in day_bookings
+                                  if b.status != "no_show"),
         })
     return {
         "employee": {"id": employee.id, "full_name": employee.full_name, "department": employee.department},
@@ -185,3 +186,35 @@ def week_of(session: Session, ctx: TenantContext, *, start_day: date, days: int 
         "shift_minutes": sum(d["shift_minutes"] for d in out_days),
         "booked_minutes": sum(d["booked_minutes"] for d in out_days),
     }
+
+
+def team_schedule(session: Session, ctx: TenantContext, *, branch_id: str, start_day: date, days: int = 7) -> dict:
+    """Everyone's shifts, leave and number of bookings per day, past or to come (owner and managers)."""
+    ctx.require(*MANAGERS)
+    branch = load_branch(session, ctx, branch_id)
+    end_day = start_day + timedelta(days=days - 1)
+    start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
+    tz = timeutil.zone(branch.timezone)
+    people = session.execute(select(Employee).where(
+        Employee.organization_id == ctx.organization_id, Employee.branch_id == branch.id,
+        Employee.department != "collaborator").order_by(Employee.full_name)).scalars().all()
+    planned: dict[tuple[str, date], list[Shift]] = {}
+    for s in session.execute(select(Shift).where(Shift.branch_id == branch.id, Shift.status == "planned",
+                                                 Shift.start_at < end, Shift.end_at > start).order_by(Shift.start_at)).scalars():
+        planned.setdefault((s.employee_id, s.start_at.astimezone(tz).date()), []).append(s)
+    booked: dict[tuple[str, date], int] = {}
+    for employee_id, at in session.execute(select(Booking.employee_id, Booking.start_at).where(
+            Booking.branch_id == branch.id, Booking.start_at >= start, Booking.start_at < end,
+            Booking.status.in_((*ACTIVE_STATUSES, "completed")))):
+        key = (employee_id, at.astimezone(tz).date())
+        booked[key] = booked.get(key, 0) + 1
+    off = leave.approved_days(session, branch.id, start_day, end_day)
+    dates = [start_day + timedelta(days=n) for n in range(days)]
+    rows = []
+    for e in people:
+        cells = [{"day": d, "leave": off.get(e.id, {}).get(d), "bookings": booked.get((e.id, d), 0),
+                  "shifts": [{"start_at": s.start_at, "end_at": s.end_at} for s in planned.get((e.id, d), [])]} for d in dates]
+        # Someone who left still shows in the weeks they worked.
+        if e.is_active or any(c["shifts"] or c["bookings"] for c in cells):
+            rows.append({"id": e.id, "full_name": e.full_name, "department": e.department, "days": cells})
+    return {"start_day": start_day, "end_day": end_day, "days": dates, "employees": rows}

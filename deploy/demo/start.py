@@ -1,8 +1,8 @@
 """Runs the demo in one container: fresh made-up data, the CRM (8000), the clinic's website (8001) and the jobs.
 
-The sample shifts and bookings only cover a few days around the day they were made, so by default the data is made
-again on the first start of each day, and at 03:00 the container ends (Docker starts it again) to do that.
-DEMO_RESET_NIGHTLY=false keeps whatever people did; `demo.ps1 reset` makes new data at any time.
+By default the data is made again on the first start of each day, and at 03:00 the container ends (Docker starts it
+again) to do that. DEMO_RESET_NIGHTLY=false keeps whatever people did; `demo.ps1 reset` makes new data at any time.
+scripts/demo_live.py keeps the data moving meanwhile (visits, payments, invoices, stock, punches); DEMO_LIVE=false: not.
 """
 
 import os
@@ -49,6 +49,8 @@ def main() -> int:
                           "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]),
         subprocess.Popen([sys.executable, "-m", "spa.jobs", "--interval", "20"], stdout=subprocess.DEVNULL),
     ]
+    # Not one of the parts above: the demo stays up without it.
+    live = subprocess.Popen([sys.executable, "scripts/demo_live.py"]) if os.environ.get("DEMO_LIVE", "").lower() == "true" else None
     stopping = []
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stopping.append(True))
@@ -60,6 +62,7 @@ def main() -> int:
         if NIGHTLY and demo_day() != today:
             break
         time.sleep(1)
+    running += [live] if live else []
     for p in running:
         p.terminate()
     for p in running:

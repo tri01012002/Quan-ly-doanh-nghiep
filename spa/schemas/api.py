@@ -483,6 +483,7 @@ class BookingIn(_In):
     channel: str = "other"
     sales_employee_id: str | None = None
     note: str | None = None
+    back_to_back: bool = Field(default=False, description="Accept no cleaning time before / after this visit (front desk)")
     idempotency_key: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
 
 

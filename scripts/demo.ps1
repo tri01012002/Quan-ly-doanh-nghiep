@@ -45,9 +45,12 @@ if ($Reset) { Remove-Item storage\demo_live.db* -ErrorAction SilentlyContinue }
 if ($LASTEXITCODE) { Stop-Demo 'Tạo dữ liệu demo không được: xem lỗi ở trên.' }
 $spa = (.\.venv\Scripts\python -c "from sqlalchemy import select; from spa.db import SessionLocal; from spa.models import Organization; print(SessionLocal().execute(select(Organization.id)).scalar())")
 
-Write-Host '4/4 Mở máy chủ (2 cửa sổ mới, giữ nguyên trong lúc demo)...' -ForegroundColor Cyan
+Write-Host '4/4 Mở máy chủ (3 cửa sổ mới, giữ nguyên trong lúc demo)...' -ForegroundColor Cyan
 $api = "`$env:DATABASE_URL='sqlite:///./storage/demo_live.db'; `$env:PYTHONIOENCODING='utf-8'; `$env:LLM_PROVIDER='$env:LLM_PROVIDER'; .\.venv\Scripts\python -m uvicorn spa.main:app --port 8000"
 Start-Process powershell -WorkingDirectory $root -ArgumentList '-NoExit', '-Command', $api
+# Tác vụ nền (nhắc lịch, tự xuất hóa đơn...) và dữ liệu demo tự phát sinh theo giờ (lịch hẹn, thu tiền, kho, chấm công...).
+$jobs = "`$env:DATABASE_URL='sqlite:///./storage/demo_live.db'; `$env:PYTHONIOENCODING='utf-8'; `$env:LLM_PROVIDER='$env:LLM_PROVIDER'; `$env:DEMO_LIVE='true'; Start-Process -NoNewWindow .\.venv\Scripts\python 'scripts\demo_live.py'; .\.venv\Scripts\python -m spa.jobs --interval 20"
+Start-Process powershell -WorkingDirectory $root -ArgumentList '-NoExit', '-Command', $jobs
 $web = if ($Phone) { 'npm run dev -- --host' } else { 'npm run dev' }
 Start-Process powershell -WorkingDirectory (Join-Path $root 'web') -ArgumentList '-NoExit', '-Command', $web
 Start-Sleep -Seconds 6
@@ -61,4 +64,4 @@ if ($Phone) {
     Write-Host "Trên điện thoại (cùng Wi-Fi): http://${ip}:5173/app.html?spa=$spa" -ForegroundColor Green
     Write-Host 'Nếu điện thoại không mở được: cho phép Node.js qua Windows Firewall (mạng Private).'
 }
-Write-Host 'Tắt demo: đóng 2 cửa sổ PowerShell vừa mở.'
+Write-Host 'Tắt demo: đóng 3 cửa sổ PowerShell vừa mở.'

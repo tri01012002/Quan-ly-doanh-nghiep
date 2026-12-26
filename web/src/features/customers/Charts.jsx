@@ -328,7 +328,7 @@ function ToothTable({ teeth, opts }) {
 }
 
 const BEFORE = '#d97706'
-const AFTER = '#4f46e5'
+const AFTER = '#155dfc'
 
 function PainTrend({ visits, areas, opts }) {
   const [hover, setHover] = useState(null)

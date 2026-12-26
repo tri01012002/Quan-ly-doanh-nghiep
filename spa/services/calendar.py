@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.models import Booking, Customer, Employee, EmployeeSkill, Service, Shift
+from spa.services import customers as customer_records
 from spa.services.bookings import PERFORMER_ROLES, effective_status
 from spa.tenancy import EVERYONE, TenantContext, load_branch
 
@@ -19,7 +20,8 @@ HIDDEN_STATUSES = ("expired",)
 def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date) -> dict:
     """Columns are technicians/doctors of the branch plus anyone else with a booking that day.
 
-    Technicians and doctors see only their own column and no customer phone numbers.
+    Technicians and doctors see only their own column and no customer phone numbers. Whoever only sees their own
+    customers sees the others' visits as taken hours: without the phone, and without the name unless they receive them.
     """
     ctx.require(*EVERYONE)
     branch = load_branch(session, ctx, branch_id)
@@ -56,6 +58,10 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
 
     customers = {c.id: c for c in session.execute(
         select(Customer).where(Customer.id.in_({b.customer_id for b in bookings}))).scalars()} if bookings else {}
+    seen = customer_records.visible_ids(session, ctx, customers) if customers else set()
+    names = customer_records.names(session, ctx, customers, at_the_desk=True)
+    names |= {b.customer_id: customers[b.customer_id].full_name for b in bookings
+              if b.created_by_user_id and b.created_by_user_id == ctx.user_id}
     qualified: dict[str, list[str]] = {}
     if bookings and not performer:
         for skill in session.execute(select(EmployeeSkill).where(
@@ -78,9 +84,10 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
                 "id": b.id,
                 "employee_id": b.employee_id,
                 "customer_id": b.customer_id,
-                "customer_name": customers[b.customer_id].full_name,
+                "customer_name": names[b.customer_id],
                 "customer_timezone": customers[b.customer_id].timezone,
-                "customer_phone": None if performer else customers[b.customer_id].phone,
+                "customer_phone": None if performer or b.customer_id not in seen else customers[b.customer_id].phone,
+                "customer_open": b.customer_id in seen,
                 "service_id": b.service_id,
                 "service_name": services[b.service_id].name,
                 "start_at": b.start_at,
@@ -94,7 +101,7 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
                 "assistant_employee_id": b.assistant_employee_id,
                 "sales_employee_id": b.sales_employee_id,
                 "version": b.version,
-                "note": b.note,
+                "note": None if names[b.customer_id] == customer_records.HIDDEN_NAME else b.note,
                 "conversation_id": b.conversation_id,
                 "needs_assignment": b.needs_assignment,
                 "accepted_at": b.accepted_at,

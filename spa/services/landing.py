@@ -172,8 +172,9 @@ def submissions(session: Session, ctx: TenantContext, page_id: str) -> list[dict
     contact = permissions.has(session, ctx, "customers.contact")
     rows = session.execute(select(LeadSubmission, Customer).join(Customer, Customer.id == LeadSubmission.customer_id).where(
         LeadSubmission.page_id == row.id).order_by(LeadSubmission.created_at.desc()).limit(300)).all()
-    return [{"id": s.id, "at": s.created_at, "customer_id": c.id, "customer_name": c.full_name,
-             "phone": c.phone if contact else customers.mask_phone(c.phone), "is_new_customer": s.is_new_customer, "message": s.message,
+    names, seen = customers.names(session, ctx, [c.id for _, c in rows]), customers.visible_ids(session, ctx, [c.id for _, c in rows])
+    return [{"id": s.id, "at": s.created_at, "customer_id": c.id if c.id in seen else None, "customer_name": names[c.id],
+             "phone": c.phone if contact and c.id in seen else customers.mask_phone(c.phone), "is_new_customer": s.is_new_customer, "message": s.message,
              "utm_source": s.utm_source, "utm_medium": s.utm_medium, "utm_campaign": s.utm_campaign, "lead_status": c.lead_status}
             for s, c in rows]
 
@@ -281,8 +282,10 @@ def submit(session: Session, slug: str, *, full_name: str, phone: str, message: 
     care = session.get(CareSetting, row.organization_id)
     if not (is_new and care and care.auto_assign):
         # The assignment rules give a new lead to someone within a minute; without them, tell the people who call leads.
+        # Nobody's yet: those who see every customer of the branch, to give it to someone.
         targets = {customer.assigned_user_id} if customer.assigned_user_id else notifications.role_users(
-            session, row.organization_id, ("telesale", "receptionist"), row.branch_id)
+            session, row.organization_id, permissions.roles_with(
+                session, row.organization_id, "customers.everyone", among=("manager", "telesale", "receptionist")), row.branch_id)
         notifications.send(session, row.organization_id, targets, "lead_assigned", f"Khách đăng ký từ trang {row.title}",
                            f"{customer.full_name}" + (f" · {wanted}" if wanted else ""), link=f"customers/{customer.id}")
     session.commit()

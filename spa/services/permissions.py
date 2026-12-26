@@ -81,9 +81,11 @@ PERMISSIONS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "automation.manage": ("Xem, tạm dừng, chạy lại các quy trình tự động", "Quản trị", ("manager",)),
     "tickets.manage": ("Theo dõi nghiệm thu: lỗi, yêu cầu thay đổi, bàn giao, sự cố", "Quản trị", ("manager",)),
     "tickets.approve": ("Duyệt yêu cầu thay đổi, xác nhận nghiệm thu", "Quản trị", ()),
-    "customers.everyone": ("Xem mọi khách (không có: chỉ khách mình làm dịch vụ hoặc được giao)", "Khách hàng",
-                           ("manager", "receptionist", "telesale", "marketing", "accountant", "cashier",
-                            "chief_accountant")),
+    # Yêu cầu 26/12/2026: chủ spa thấy mọi khách, quản lý thấy khách của cơ sở mình, nhân viên chỉ thấy khách của mình.
+    "customers.everyone": ("Xem mọi khách của cơ sở (không có: chỉ khách mình được giao, mình làm dịch vụ hoặc mình mang về)",
+                           "Khách hàng", ("manager",)),
+    "customers.money": ("Thấy thêm khách đã có lịch hẹn, phiếu thu hoặc kế hoạch ở cơ sở, để thu tiền và đối soát",
+                        "Khách hàng", ("cashier", "accountant", "chief_accountant")),
     "stock.value": ("Xem giá vốn và tổng giá trị tồn kho", "Kế toán", ("manager", "accountant", "chief_accountant")),
     # Hợp đồng Điều 2.9, 5, 9, 10: chỉ tiêu KPI, chăm sóc khách, nội dung truyền thông, trợ lý nội bộ.
     "kpi.propose": ("Lập chỉ tiêu KPI theo tháng (chủ spa duyệt mới có hiệu lực)", "Báo cáo", ("manager",)),
@@ -164,6 +166,10 @@ def allowed_for(session: Session, organization_id: str, role: str) -> set[str]:
         if overrides.get((role, key), role in defaults):
             result.add(key)
     return result
+
+
+def roles_with(session: Session, organization_id: str, permission: str, *, among: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(r for r in among if permission in allowed_for(session, organization_id, r))
 
 
 def has(session: Session, ctx: TenantContext, permission: str) -> bool:
