@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from spa import timeutil
-from spa.errors import Conflict, InvalidRequest, NotFound, Unauthorized
+from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound, Unauthorized
 from spa.models import (
     Booking,
     Branch,
@@ -28,6 +28,7 @@ from spa.models.org import ROLES
 from spa.security import hash_password
 from spa.services import business_models as business_models_service, permissions
 from spa.services import hours, signin, staff_access
+from spa.services.permission_catalog import WIDE_ROLES
 from spa.tenancy import TenantContext, branches_of
 
 
@@ -326,6 +327,8 @@ def create_staff_account(
         raise InvalidRequest(f"Unknown role: {role}")
     if role == "owner":
         raise InvalidRequest("The spa has one owner account: the one that set the system up", code="single_owner")
+    if all_branches and role not in WIDE_ROLES:
+        raise Forbidden("Give this account its branches by name", code="org_scope_too_wide")
     _check_password(password, email=email, name=full_name)
     if branch_id is not None:
         branch = session.get(Branch, branch_id)
@@ -458,6 +461,8 @@ def update_staff_account(
         membership.branch_id = branch_id
         membership.org_scope, membership.scope_ref = "all" if all_branches else "branches", None
         session.execute(delete(MembershipBranch).where(MembershipBranch.membership_id == membership.id))
+    if (role is not None or all_branches) and membership.org_scope != "branches" and membership.role not in WIDE_ROLES:
+        raise Forbidden("Give this account its branches by name", code="org_scope_too_wide")
     if employee_id is not _UNSET:
         _link_employee(session, ctx, user_id, employee_id)
     user = session.get(User, user_id)

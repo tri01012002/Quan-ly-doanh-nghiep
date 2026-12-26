@@ -41,9 +41,12 @@ def spa(client):
 
     def account(email, name, role, branch_id=None):
         res = client.post(f"{API}/staff-accounts", headers=owner, json={
-            "email": email, "full_name": name, "password": "Spa-test-pass-26", "role": role, "branch_id": branch_id,
-            "all_branches": branch_id is None})
+            "email": email, "full_name": name, "password": "Spa-test-pass-26", "role": role, "branch_id": branch_id or branch1})
         assert res.status_code == 201, res.text
+        if branch_id is None:  # works in both
+            both = client.put(f"{API}/permissions/accounts/{res.json()['id']}", headers=owner, json={
+                "reason": "Làm ở hai cơ sở", "org_scope": "branches", "branch_ids": [branch1, branch2]})
+            assert both.status_code == 200, both.text
         return res.json()["id"], login(client, email)
 
     s = {"owner": owner, "b1": branch1, "b2": branch2}
@@ -108,8 +111,8 @@ def test_duplicate_phone_reports_existing_customer(client, spa):
 
 # ---- TC-002-05 / TC-002-17: classification, hand-over, care history, edit history
 def test_classify_assign_and_history(client, spa):
-    customer = new_customer(client, spa["telesale"], interest="Massage cổ vai gáy", notes="Khách hỏi giá qua fanpage")
-    assert customer["lead_status"] == "new" and customer["branch_id"] is None
+    customer = new_customer(client, spa["telesale"], interest="Massage cổ vai gáy", branch_id=spa["b1"], notes="Khách hỏi giá qua fanpage")
+    assert customer["lead_status"] == "new" and customer["branch_id"] == spa["b1"]
     assert customer["assigned_name"] == "Tuấn"  # who brings a customer in looks after them
     cid = customer["id"]
     # Telesale calls: the status moves to "contacted" and a call-back date is set.

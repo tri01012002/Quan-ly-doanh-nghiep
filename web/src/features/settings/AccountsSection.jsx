@@ -88,11 +88,14 @@ function roleOptions(me) {
   return Object.entries(ROLES).filter(([k]) => k !== 'owner' && (me.role === 'owner' || SUBORDINATE_ROLES.includes(k)))  // one owner: the account that set the system up
 }
 
-function BranchSelect({ me, branches, value, onChange, none = false }) {
+/** Every branch at once: only the accountants. */
+const wideRole = (role) => ['accountant', 'chief_accountant'].includes(role)
+
+function BranchSelect({ me, role, branches, value, onChange, none = false }) {
   return (
     <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value)}>
       {none && <option value="">Chưa giao cơ sở</option>}
-      {me.all_branches && <option value={ALL}>Tất cả chi nhánh</option>}
+      {((me.all_branches && wideRole(role)) || value === ALL) && <option value={ALL}>Tất cả chi nhánh</option>}
       {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
     </select>
   )
@@ -147,7 +150,7 @@ function EditAccountDialog({ me, account, branches, employees, onClose, onSaved 
             {roleOptions(me).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
-        <Field label="Phạm vi"><BranchSelect me={me} branches={branches} value={branchId} onChange={setBranchId} none={!account.all_branches && !account.branch_id} /></Field>
+        <Field label="Cơ sở"><BranchSelect me={me} role={role} branches={branches} value={branchId} onChange={setBranchId} none={!account.all_branches && !account.branch_id} /></Field>
       </div>
       {can(me, 'accounts.edit') && (
         <Field label="Hồ sơ nhân viên" hint="Gắn hồ sơ thì người này mới xem lịch, chấm công và tự gửi đơn nghỉ phép của mình được.">
@@ -173,7 +176,7 @@ function EditAccountDialog({ me, account, branches, employees, onClose, onSaved 
 }
 
 function NewAccountDialog({ me, branches, employees, onClose, onSaved }) {
-  const [form, setForm] = useState({ employee_id: '', full_name: '', email: '', password: '', role: 'receptionist', branch_id: me.all_branches ? ALL : me.branch_id || branches[0]?.id || '' })
+  const [form, setForm] = useState({ employee_id: '', full_name: '', email: '', password: '', role: 'receptionist', branch_id: me.branch_id || branches[0]?.id || '' })
   const { busy, error, run } = useAction()
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const pickEmployee = (e) => {
@@ -208,12 +211,12 @@ function NewAccountDialog({ me, branches, employees, onClose, onSaved }) {
         <Field label="Họ tên"><input className={inputClass} value={form.full_name} onChange={set('full_name')} /></Field>
         <Field label="Email"><input className={inputClass} type="email" value={form.email} onChange={set('email')} autoComplete="off" /></Field>
         <Field label="Vai trò">
-          <select className={inputClass} value={form.role} onChange={set('role')}>
+          <select className={inputClass} value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value, branch_id: f.branch_id === ALL && !wideRole(e.target.value) ? '' : f.branch_id }))}>
             {roleOptions(me).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
         <Field label="Phạm vi">
-          <BranchSelect me={me} branches={branches} value={form.branch_id} onChange={(v) => setForm((f) => ({ ...f, branch_id: v }))} />
+          <BranchSelect me={me} role={form.role} branches={branches} value={form.branch_id} none={!form.branch_id} onChange={(v) => setForm((f) => ({ ...f, branch_id: v }))} />
         </Field>
       </div>
       <Field label="Mật khẩu tạm" hint="Ít nhất 10 ký tự, không phổ biến. Đưa trực tiếp cho nhân viên (không gửi qua nhóm chat) và nhắc họ đổi ở mục Tài khoản.">

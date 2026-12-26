@@ -44,7 +44,8 @@ def test_changes_are_logged_with_before_and_after(world):
 
 def test_secrets_never_reach_the_log(world):
     lan = world.ctx_for("receptionist", world.employees["Lan"])
-    setup.update_staff_account(world.session, world.owner, lan.user_id, password="new-password-1", role="telesale")
+    setup.update_staff_account(world.session, world.owner, lan.user_id, password="new-password-1", role="telesale",
+                               branch_id=world.branch_id)
     page = channels.create_account(world.session, world.owner, branch_id=world.branch_id, channel="messenger",
                                    display_name="Page", external_id="PAGE-1", access_token="secret-token-1")
     channels.update_account(world.session, world.owner, page.id, access_token="secret-token-2", ai_enabled=False)
@@ -52,7 +53,8 @@ def test_secrets_never_reach_the_log(world):
     assert "secret-token" not in everything and "pbkdf2" not in everything and "$" not in everything
     account = [r for r in _rows(world, entity_type="account", entity_id=lan.user_id) if r[1] == "update"]
     assert {k: v for r in account for k, v in r[3].items()} == {
-        "password": [None, "(đã đổi)"], "role": ["receptionist", "telesale"]}
+        "password": [None, "(đã đổi)"], "role": ["receptionist", "telesale"],
+        "org_scope": ["all", "branches"], "branch_id": [None, world.branch_id]}
     channel = _rows(world, entity_type="channel")
     assert channel[0][3] == {"access_token": [None, "(đã đổi)"], "ai_enabled": [True, False]}
     assert channel[1][1] == "create" and channel[1][3]["access_token"] == [None, "(đã đổi)"]

@@ -366,12 +366,12 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
           <Field label="Ngày gọi lại">
             <input type="date" className={inputClass} value={form.next_follow_up_on} onChange={set('next_follow_up_on')} disabled={!canEdit} />
           </Field>
-          <Field label="Người phụ trách">
+          {(canAssign || !customer.assigned_user_id || customer.assigned_user_id === me.user_id) && <Field label="Người phụ trách">
             <select className={inputClass} value={form.assigned_user_id} onChange={set('assigned_user_id')} disabled={!canEdit && !canAssign}>
               <option value="">Chưa giao</option>
               {assigneeOptions.map((a) => <option key={a.user_id} value={a.user_id}>{a.full_name}</option>)}
             </select>
-          </Field>
+          </Field>}
           <Field label="Chi nhánh">
             <select className={inputClass} value={form.branch_id} onChange={set('branch_id')} disabled={!can(me, 'customers.transfer')}>
               <option value="">Chưa có</option>

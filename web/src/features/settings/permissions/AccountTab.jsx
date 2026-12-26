@@ -6,8 +6,10 @@ import { Badge, Button, ErrorBanner, Field, inputClass } from '../../../componen
 import { Card, Td, Th, useAction, useLoad } from '../common.jsx'
 import PermissionTable from './PermissionTable.jsx'
 import ScopePicker from './ScopePicker.jsx'
+import { usesResource } from './scopes.js'
 
-const PLACES = { branches: 'Các cơ sở được giao', brand: 'Theo thương hiệu', company: 'Theo doanh nghiệp', all: 'Toàn hệ thống' }
+// Only the accountants' accounts: everybody else is given branches by name.
+const PLACES = { branches: 'Chọn cơ sở', brand: 'Theo thương hiệu', company: 'Theo doanh nghiệp', all: 'Toàn hệ thống' }
 
 /** One account: its role and branches, what it inherits, what is granted or withdrawn just for it, and the result. */
 export default function AccountTab({ data, accounts, userId, search, granted, onPick, onSaved }) {
@@ -55,6 +57,8 @@ function Account({ data, userId, where, search, granted, onBack, onSaved }) {
   const editable = account.can_edit
   const org = place || { org_scope: account.org_scope, scope_ref: account.scope_ref || '', branch_ids: account.org_scope === 'branches' ? account.branch_ids || [] : [] }
   const profile = role ?? account.profile
+  const wide = Boolean(data.role_info.find((r) => r.key === profile)?.wide) || org.org_scope !== 'branches'
+  const branchIds = place ? (org.org_scope === 'branches' ? org.branch_ids : null) : account.branch_ids
   const count = Object.keys(cells).length + Object.keys(scopes).length + (place ? 1 : 0) + (role && role !== account.profile ? 1 : 0)
   const own = (p) => (p.key in cells ? cells[p.key] : account.permissions[p.key].exception)
   const effective = (p) => (p.key in cells ? (cells[p.key] ?? account.permissions[p.key].inherited) : account.permissions[p.key].effective)
@@ -108,11 +112,11 @@ function Account({ data, userId, where, search, granted, onBack, onSaved }) {
                 {account.roles.map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}
               </select>
             </Field>
-            <Field label="Phạm vi tổ chức">
+            {wide && <Field label="Phạm vi tổ chức">
               <select className={inputClass} value={org.org_scope} onChange={(e) => setPlace({ ...org, org_scope: e.target.value, scope_ref: '' })}>
                 {Object.entries(PLACES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
-            </Field>
+            </Field>}
             {org.org_scope === 'branches' ? (
               <div className="text-sm"><div className="mb-1 font-medium text-slate-700">Cơ sở được giao</div>
                 {data.branches.filter((b) => b.is_active || org.branch_ids.includes(b.id)).map((b) => (
@@ -155,11 +159,12 @@ function Account({ data, userId, where, search, granted, onBack, onSaved }) {
           )
         }}
         scope={(r) => {
-          if (r.own) return <span className="text-xs text-slate-500">Chỉ dữ liệu cá nhân</span>
+          if (r.own) return <span className="text-xs text-slate-500">Chỉ của mình</span>
           const resource = data.resources.find((x) => x.key === r.scope)
-          if (!resource) return <span className="text-xs text-slate-500">Theo cơ sở của tài khoản</span>
+          if (!resource) return <span className="text-xs text-slate-500">Cơ sở được giao</span>
+          if (!usesResource(data, resource.key, effective)) return <span className="text-xs text-slate-400">—</span>
           const key = `${resource.key}:`, s = scopeOf(key)
-          return <ScopePicker data={data} kinds={resource.kinds} inherited={s.inherited} value={s.value} disabled={!editable} changed={key in scopes}
+          return <ScopePicker data={data} role={account.profile} resource={resource.key} branchIds={branchIds} inherited={s.inherited} value={s.value} disabled={!editable} changed={key in scopes}
                               label={`Phạm vi ${resource.label}`} onChange={(v) => setScope(key, v)} />
         }} />
       <p className="text-xs text-slate-500">Dấu tích là quyền hiệu lực cuối cùng. <b className="text-emerald-700">+</b> cấp riêng cho người này, <b className="text-rose-700">−</b> thu hồi riêng; bấm lại để trở về theo vai trò. Đổi vai trò thì quyền theo vai trò được tính lại sau khi lưu.</p>
@@ -168,11 +173,11 @@ function Account({ data, userId, where, search, granted, onBack, onSaved }) {
         <h3 className="border-b border-slate-200 px-4 py-2 text-sm font-semibold text-slate-900">Phạm vi riêng cho từng thao tác</h3>
         <table className="w-full text-sm">
           <tbody className="divide-y divide-slate-100">
-            {account.scopes.filter((s) => s.action).map((s) => {
+            {account.scopes.filter((s) => s.action && usesResource(data, s.resource, effective, s.action)).map((s) => {
               const key = `${s.resource}:${s.action}`
               return (
                 <tr key={key}><Td>{s.label}</Td>
-                  <Td className="w-72"><ScopePicker data={data} kinds={data.resources.find((r) => r.key === s.resource).kinds} inherited={s.inherited} value={scopeOf(key).value}
+                  <Td className="w-72"><ScopePicker data={data} role={account.profile} resource={s.resource} branchIds={branchIds} inherited={s.inherited} value={scopeOf(key).value}
                                                     disabled={!editable} changed={key in scopes} label={s.label} onChange={(v) => setScope(key, v)} /></Td></tr>
               )
             })}

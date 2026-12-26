@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 
 import { api, errorText, getToken } from '../../lib/api.js'
-import { can, CUSTOMER_SOURCES, LEAD_STATUS, sourceLabel, TIERS } from '../../lib/labels.js'
-import { relative } from '../../lib/time.js'
+import { can, canAny, CUSTOMER_SOURCES, LEAD_STATUS, sourceLabel, TIERS } from '../../lib/labels.js'
+import { fmtDateTime, relative } from '../../lib/time.js'
 import { BackToList, Badge, Button, Empty, ErrorBanner } from '../../components/ui.jsx'
 const navigate = (hash) => { window.location.hash = hash }
 import CustomerDetail from './CustomerDetail.jsx'
@@ -15,6 +15,7 @@ export const canSeeCustomers = (me) => can(me, 'customers.view')
 const selectClass = 'rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm'
 
 const PAGE = 300
+const DOING = { completed: 'Bạn đã làm', checked_in: 'Bạn đang làm', no_show: 'Khách không đến' }
 
 /** Khách hàng: every lead and customer, classified, with who looks after them and their care history. */
 export default function CustomersPage({ me, branch, branches, selectedId }) {
@@ -32,6 +33,7 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
   const set = (key, value) => setFilters((f) => ({ ...f, [key]: value }))
   const params = { ...filters, follow_up_due: filters.follow_up_due || undefined, limit }
   const scope = summary?.scope
+  const own = ['mine', 'served'].includes(scope?.kind) // say what they do for the customer, not which colleague looks after them
   const listed = filters.follow_up_due ? summary?.follow_up_due : filters.lead_status ? summary?.by_status[filters.lead_status] : summary?.total
   const branchName = (id) => branches.find((b) => b.id === id)?.name
 
@@ -102,7 +104,7 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
               aria-label="Tìm khách"
             />
             {can(me, 'customers.add') && <Button variant="primary" className="whitespace-nowrap" onClick={() => setCreating(true)}>Thêm khách</Button>}
-            <Button className="whitespace-nowrap" onClick={() => setAdmin(true)} title="Hồ sơ trùng, đề nghị gộp, hồ sơ đã xóa">Gộp / Đã xóa</Button>
+            {canAny(me, 'customers.merge', 'customers.merge_request', 'customers.delete', 'customers.restore') && <Button className="whitespace-nowrap" onClick={() => setAdmin(true)} title="Hồ sơ trùng, đề nghị gộp, hồ sơ đã xóa">Gộp / Đã xóa</Button>}
           </div>
           {notice && (
             <p className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800" role="status">
@@ -137,7 +139,7 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             )}
-            {scope && scope.kind !== 'mine' && (
+            {scope && !['mine', 'served'].includes(scope.kind) && (
               <select className={selectClass} value={filters.assigned} onChange={(e) => set('assigned', e.target.value)} aria-label="Người phụ trách">
                 <option value="">Mọi người phụ trách</option>
                 <option value="me">Khách của tôi</option>
@@ -171,7 +173,8 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
                   {c.interest && <span className="truncate">· {c.interest}</span>}
                 </div>
                 <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
-                  <span>{c.assigned_name ? `Phụ trách: ${c.assigned_name}` : 'Chưa có người phụ trách'}</span>
+                  <span className="truncate">{own ? (c.my_work ? `${DOING[c.my_work.status] || 'Bạn sẽ làm'}: ${c.my_work.service} · ${fmtDateTime(c.my_work.at, 'Asia/Ho_Chi_Minh')}` : c.assigned_user_id === me.user_id ? 'Bạn phụ trách' : 'Khách của bạn')
+                    : c.assigned_name ? `Phụ trách: ${c.assigned_name}` : 'Chưa có người phụ trách'}</span>
                   {scope?.kind === 'all' && branchName(c.branch_id) && <span>· {branchName(c.branch_id)}</span>}
                   {c.next_follow_up_on && ['new', 'contacted', 'follow_up'].includes(c.lead_status) && (
                     <span className="text-amber-700">· Gọi lại {c.next_follow_up_on.split('-').reverse().join('/')}</span>

@@ -8,7 +8,7 @@ from datetime import date
 import pytest
 
 from spa.config import settings
-from spa.models import OutboundMessage
+from spa.models import CareTask, Customer, OutboundMessage, User
 from spa.services import channels, records
 from tests.conftest import vn
 from tests.test_crm_classification import API, client, login, new_customer, spa  # noqa: F401  (fixtures)
@@ -32,11 +32,20 @@ def _account(client, spa, email, name, role, branch_id=None):
 
 @pytest.fixture
 def people(client, spa):
-    # A small clinic where everybody treats everybody. Who sees whose customers: tests/test_customer_scope.py.
-    client.put(f"{API}/permissions", headers=spa["owner"], json=[
-        {"permission": "customers.everyone", "role": role, "allowed": True} for role in ("doctor", "technician")]
-        + [{"permission": "records.dental", "role": "technician", "allowed": True}])
+    # Who sees whose customers: tests/test_customer_scope.py.
+    res = client.put(f"{API}/permissions", headers=spa["owner"], json=[
+        {"permission": "records.dental", "role": "technician", "allowed": True}])
+    assert res.status_code == 200, res.text
     return {"doctor": _account(client, spa, "bs@spa.test", "BS. Minh", "doctor", spa["b1"]), **spa}
+
+
+def _both_treat(session, customer):
+    """The doctor and the technician of the branch are both given this customer."""
+    org = session.get(Customer, customer["id"]).organization_id
+    for user in session.query(User).filter(User.email.in_(("bs@spa.test", "ktv@spa.test"))):
+        session.add(CareTask(organization_id=org, customer_id=customer["id"], assigned_user_id=user.id, kind="call_back",
+                             title="Cùng điều trị", due_at=vn(15), status="open"))
+    session.commit()
 
 
 def _record(client, headers, spa, customer, **body):
@@ -46,9 +55,10 @@ def _record(client, headers, spa, customer, **body):
     return res.json()
 
 
-def test_fields_follow_the_model_and_clinical_decisions_need_a_doctor(client, people):
+def test_fields_follow_the_model_and_clinical_decisions_need_a_doctor(client, people, session):
     p = people
     customer = new_customer(client, p["reception"])
+    _both_treat(session, customer)
     schema = client.get(f"{API}/records/schema", headers=p["reception"]).json()
     assert set(schema) == {"dental", "aesthetic", "therapy"}
     assert {f["key"] for f in schema["dental"]["fields"] if f["clinical"]} >= {"diagnosis", "indication"}
@@ -112,9 +122,10 @@ def test_hand_over_and_branch_scope(client, people, session):
     assert employees.status_code == 200
 
 
-def test_files_are_only_served_to_who_may_see_them(client, people, files_dir):
+def test_files_are_only_served_to_who_may_see_them(client, people, files_dir, session):
     p = people
     customer = new_customer(client, p["reception"])
+    _both_treat(session, customer)
     record = _record(client, p["reception"], p, customer, model="aesthetic", title="Trị nám")
     url = f"{API}/records/{record['id']}/files"
     up = client.post(f"{url}?filename=anh-truoc.png&category=photo_before", headers={**p["tech"], "Content-Type": "image/png"},

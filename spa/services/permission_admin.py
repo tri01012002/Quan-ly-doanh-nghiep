@@ -35,7 +35,7 @@ from spa.services.permission_catalog import NOT_IMPLICIT_FOR_OWNER, PERMISSIONS,
 from spa.tenancy import TenantContext
 
 BASE_ROLE_NAMES = {p.key: p.name for p in PROFILES.values() if p.key == p.base_role} | {"manager": "Quản lý"}
-ORG_SCOPES = {"all": "Toàn hệ thống", "company": "Theo doanh nghiệp", "brand": "Theo thương hiệu", "branches": "Theo cơ sở"}
+ORG_SCOPES = {"all": "Toàn hệ thống", "company": "Theo doanh nghiệp", "brand": "Theo thương hiệu", "branches": "Cơ sở được giao"}
 ON, OFF = "Có quyền", "Không có quyền"
 
 
@@ -109,14 +109,16 @@ def _scope_text(session: Session, scope: str, branch_ids=None) -> str:
 def roles_out(session: Session, ctx: TenantContext) -> list[dict]:
     stored = _custom(session, ctx.organization_id)
     counts: dict[str, int] = {}
+    where: dict[str, set[str]] = {}  # the branches the accounts of the role work in
     for membership, context in _accounts(session, ctx.organization_id):
         if membership.status == "active":
             counts[context.profile] = counts.get(context.profile, 0) + 1
+            where.setdefault(context.profile, set()).update(context.branch_ids or ())
     out = []
     for key in [*PROFILES, *(k for k in stored if k not in PROFILES)]:
         row, built = stored.get(key), PROFILES.get(key)
         role = permissions.role_of(session, ctx.organization_id, key)
-        chosen = permissions.scope_choices(session, ctx.organization_id, "role", key).get(("customers", ""))
+        chosen = permissions.scope_choices(session, ctx.organization_id, "role", key, role.defaults_from).get(("customers", ""))
         model = row.business_model if row else built.business_model
         out.append({
             "key": key, "name": row.name if row else built.name,
@@ -126,7 +128,8 @@ def roles_out(session: Session, ctx: TenantContext) -> list[dict]:
             "default_scope": "Toàn hệ thống" if key == "owner" else SCOPES[
                 chosen.scope if chosen else permissions.default_scope("customers", "", role.defaults_from)],
             "accounts": counts.get(key, 0), "is_active": row.is_active if row else True, "built_in": built is not None,
-            "locked": key == "owner",
+            "locked": key == "owner", "wide": role.defaults_from in catalog.WIDE_ROLES,
+            "branch_ids": sorted(where.get(key, ())),
         })
     return out
 
@@ -214,10 +217,11 @@ def matrix(session: Session, ctx: TenantContext) -> dict:
     """Every permission and which roles have it, their data scopes, and what the page needs to draw itself."""
     permissions.require(session, ctx, "permissions.view")
     info = roles_out(session, ctx)
+    catalog_rows = {r.id: r for r in catalog.ROWS}
     editable = [r["key"] for r in info if r["key"] != "owner"]
     roles = {key: permissions.role_of(session, ctx.organization_id, key) for key in editable}
     overrides = permissions.role_overrides(session, ctx.organization_id)
-    choices = {key: permissions.scope_choices(session, ctx.organization_id, "role", key) for key in editable}
+    choices = {key: permissions.scope_choices(session, ctx.organization_id, "role", key, roles[key].defaults_from) for key in editable}
     scopes = {}
     for key in editable:
         scopes[key] = {}
@@ -233,6 +237,7 @@ def matrix(session: Session, ctx: TenantContext) -> dict:
         "roles": editable, "role_info": info,
         "permissions": [{
             "key": p.key, "label": p.label, "group": p.group, "row": p.row, "action": p.action,
+            "scope_action": permissions.scope_action(catalog_rows[p.row].scope, p.action) if catalog_rows[p.row].scope else "",
             "roles": {k: permissions.role_allows(roles[k], p.key, overrides) for k in editable},
             "defaults": {k: roles[k].defaults_from in p.default and not permissions.never(roles[k].base_role, p.key)
                          for k in editable},
@@ -244,6 +249,8 @@ def matrix(session: Session, ctx: TenantContext) -> dict:
                   "cells": {a: c.key for a, c in r.cells.items()}} for r in catalog.ROWS],
         "scope_kinds": [{"key": k, "label": v, "code": catalog.SCOPE_NAMES[k]} for k, v in SCOPES.items()],
         "resources": [{"key": r.key, "label": r.label, "kinds": list(r.kinds), "actions": r.actions} for r in RESOURCES.values()],
+        # What the owner may choose from, by role.
+        "role_kinds": {k: {r.key: list(catalog.offered(r, roles[k].defaults_from)) for r in RESOURCES.values()} for k in editable},
         "scopes": scopes, **places(session, ctx.organization_id),
     }
 
@@ -265,7 +272,7 @@ def places(session: Session, organization_id: str) -> dict:
 
 
 def _check_scope(session: Session, ctx: TenantContext, resource: str, action: str, scope: str | None,
-                 branch_ids: list[str] | None, within: frozenset[str] | None = None) -> list[str]:
+                 branch_ids: list[str] | None, defaults_from: str, within: frozenset[str] | None = None) -> list[str]:
     spec = RESOURCES.get(resource)
     if spec is None or (action and action not in spec.actions):
         raise InvalidRequest("Unknown data", code="unknown_resource")
@@ -273,6 +280,8 @@ def _check_scope(session: Session, ctx: TenantContext, resource: str, action: st
         return []
     if scope not in spec.kinds:
         raise InvalidRequest("This scope does not apply here", code="scope_not_available")
+    if scope not in catalog.offered(spec, defaults_from):
+        raise Forbidden("Only the owner and the accountants see this widely", code="scope_too_wide")
     if scope != "selected":
         return []
     chosen = sorted(set(branch_ids or ()))
@@ -364,7 +373,7 @@ def _set_permission(session: Session, ctx: TenantContext, key: str, role_key: st
 def _save_scope(session: Session, ctx: TenantContext, change: dict, reason: str | None) -> None:
     role = _editable_role(session, ctx, change["role"])
     resource, action = change["resource"], change.get("action") or ""
-    chosen = _check_scope(session, ctx, resource, action, change["scope"], change.get("branch_ids"))
+    chosen = _check_scope(session, ctx, resource, action, change["scope"], change.get("branch_ids"), role.defaults_from)
     changed = _set_scope(session, ctx, "role", role.key, resource, action, change["scope"], chosen,
                          permissions.default_scope(resource, action, role.defaults_from))
     if changed:
@@ -535,8 +544,9 @@ def save_account(session: Session, ctx: TenantContext, user_id: str, *, reason: 
                  after=(ON if now else OFF) + suffix, **line)
     for change in scopes:
         resource, action = change["resource"], change.get("action") or ""
-        chosen = _check_scope(session, ctx, resource, action, change["scope"], change.get("branch_ids"), context.branch_ids)
-        found = permissions.scope_choices(session, ctx.organization_id, "role", role.key).get((resource, action))
+        chosen = _check_scope(session, ctx, resource, action, change["scope"], change.get("branch_ids"), role.defaults_from,
+                              context.branch_ids)
+        found = permissions.scope_choices(session, ctx.organization_id, "role", role.key, role.defaults_from).get((resource, action))
         default = found.scope if found else permissions.default_scope(resource, action, role.defaults_from)
         changed = _set_scope(session, ctx, "user", user_id, resource, action, change["scope"], chosen, default)
         if changed:
@@ -567,6 +577,10 @@ def _place(session: Session, ctx: TenantContext, membership: Membership, org_sco
     chosen = sorted(set(branch_ids)) if org_scope == "branches" else []
     if set(chosen) - {b["id"] for b in known["branches"]}:
         raise NotFound("Branch not found")
+    if org_scope != "branches":
+        role = permissions.role_of(session, ctx.organization_id, permissions.context_of(session, membership).profile)
+        if role.defaults_from not in catalog.WIDE_ROLES:
+            raise Forbidden("Give this account its branches by name", code="org_scope_too_wide")
     membership.org_scope = org_scope
     membership.scope_ref = scope_ref if org_scope in ("company", "brand") else None
     session.execute(delete(MembershipBranch).where(MembershipBranch.membership_id == membership.id))

@@ -40,7 +40,7 @@ PROFILES: dict[str, Profile] = {p.key: p for p in (
     Profile("owner", "Chủ doanh nghiệp", "owner",
             "Toàn quyền quản trị mọi cơ sở. Không tự ra quyết định chuyên môn y khoa, không sửa dữ liệu đã khóa."),
     Profile("manager", "Quản lý nhiều cơ sở", "manager",
-            "Tài khoản quản lý được giao từ hai cơ sở trở lên hoặc cả hệ thống."),
+            "Tài khoản quản lý được giao từ hai cơ sở trở lên."),
     Profile("manager_spa", "Quản lý Spa", "manager",
             "Điều hành cơ sở Spa: khách, lịch, dịch vụ, nhân viên cấp dưới, nghỉ phép của cơ sở mình.", "spa"),
     Profile("manager_dental", "Quản lý Nha khoa", "manager",
@@ -626,16 +626,22 @@ LEGACY_GRANTS: tuple[tuple[str, str], ...] = (
 # --------------------------------------------------------------------------- data scopes
 
 SCOPES: dict[str, str] = {
-    "all": "Toàn hệ thống", "company": "Theo doanh nghiệp", "brand": "Theo thương hiệu", "branch": "Theo cơ sở",
-    "selected": "Theo nhiều cơ sở được chỉ định", "department": "Theo phòng ban", "team": "Theo nhóm",
-    "assigned": "Được phân công", "performed": "Trực tiếp thực hiện", "financial": "Dữ liệu phục vụ tài chính",
-    "self": "Chỉ dữ liệu cá nhân", "none": "Không truy cập",
+    "all": "Toàn hệ thống", "company": "Theo doanh nghiệp", "brand": "Theo thương hiệu", "branch": "Cơ sở được giao",
+    "selected": "Chọn cơ sở cụ thể", "department": "Phòng ban của mình", "team": "Nhóm mình phụ trách",
+    "assigned": "Của mình (được giao hoặc trực tiếp làm)", "performed": "Chỉ phần mình trực tiếp làm",
+    "financial": "Của mình và khách đến, trả tiền ở cơ sở", "self": "Chỉ của mình", "none": "Không xem",
 }
 SCOPE_NAMES = {"all": "ALL_SYSTEM", "company": "COMPANY", "brand": "BRAND", "branch": "BRANCH", "selected": "SELECTED_BRANCHES",
                "department": "DEPARTMENT", "team": "TEAM", "assigned": "ASSIGNED", "performed": "PERFORMED", "self": "SELF",
                "financial": "FINANCIAL_RELATED", "none": "NONE"}
 _PLACES = ("all", "company", "brand", "branch", "selected")
 BRANCH_KINDS = _PLACES
+# The whole system, a company, a brand, a list of branches: only the owner and the accountants. Managers and the desk
+# work in the branches given to their account; every other role on its own customers and its own records.
+WIDE_ROLES = frozenset({"owner", "accountant", "chief_accountant"})
+DESK_ROLES = frozenset({"manager", "manager_spa", "manager_dental", "receptionist", "cashier"})
+# What belongs to the branch, not to a person: the price list, the stock, the figures, the campaigns.
+SHARED_RESOURCES = frozenset({"services", "payments", "stock", "reports", "marketing"})
 
 
 @dataclass(frozen=True)
@@ -661,7 +667,7 @@ RESOURCES: dict[str, Resource] = {r.key: r for r in (
     Resource("customers", "Khách hàng", (*_PLACES, "department", "team", "assigned", "performed", "financial", "self", "none"),
              _defaults("assigned", branch="MSD R", team="L", financial="C AH")),
     Resource("bookings", "Lịch hẹn", (*_PLACES, "department", "team", "assigned", "performed", "self", "none"),
-             _defaults("branch", performed="K B", team="L")),
+             _defaults("branch", performed="K B P", assigned="G", team="L")),
     Resource("services", "Danh mục dịch vụ", ("all", "branch", "none"), _defaults("branch"),
              {"edit": "Thêm, sửa danh mục"}, {"edit": _defaults("branch")}),
     Resource("customer_services", "Dịch vụ khách hàng, buổi thực hiện",
@@ -675,19 +681,54 @@ RESOURCES: dict[str, Resource] = {r.key: r for r in (
              _defaults("assigned", branch="MSD")),
     Resource("calls", "Cuộc gọi, ghi âm", (*_PLACES, "team", "self", "none"), _defaults("self", branch="MSD")),
     Resource("staff", "Nhân viên, tài khoản, lịch làm việc", (*_PLACES, "department", "team", "self", "none"),
-             _defaults("branch", team="L"),
-             {"edit": "Thêm, sửa nhân viên"}, {"edit": _defaults("branch", team="L")}),
+             _defaults("branch", team="L", self="K B P G"),
+             {"edit": "Thêm, sửa nhân viên"}, {"edit": _defaults("branch", team="L", self="K B P G T")}),
     Resource("attendance", "Chấm công, bảng công", (*_PLACES, "department", "team", "self", "none"),
-             _defaults("branch", team="L")),
+             _defaults("branch", team="L", self="K B P G T")),
     Resource("leave", "Nghỉ phép", (*_PLACES, "department", "team", "self", "none"),
-             _defaults("branch", team="L"),
+             _defaults("branch", team="L", self="K B P G T"),
              {"edit": "Thêm, sửa đơn", "approve": "Duyệt, từ chối đơn"},
-             {"edit": _defaults("branch", team="L"), "approve": _defaults("branch", team="L")}),
-    Resource("payroll", "Lương", (*_PLACES, "self", "none"), _defaults("branch")),
+             {"edit": _defaults("branch", team="L", self="K B P G T"),
+              "approve": _defaults("branch", team="L", self="K B P G T")}),
+    Resource("payroll", "Lương", (*_PLACES, "self", "none"), _defaults("branch", self="L K B P G T")),
     Resource("commissions", "Hoa hồng", (*_PLACES, "department", "team", "self", "none"),
-             _defaults("branch", team="L")),
+             _defaults("branch", team="L", self="K B P G T")),
     Resource("payments", "Thu chi, hóa đơn", (*_PLACES, "none"), _defaults("branch")),
     Resource("stock", "Kho, labo", (*_PLACES, "none"), _defaults("branch")),
     Resource("reports", "Doanh thu, báo cáo", (*_PLACES, "none"), _defaults("branch")),
     Resource("marketing", "Marketing", (*_PLACES, "none"), _defaults("branch")),
 )}
+
+
+def _staff_kinds(resource: Resource, defaults_from: str) -> tuple[str, ...]:
+    if resource.key in SHARED_RESOURCES:
+        return ("branch", "none")
+    kinds = ["team"] if defaults_from == "team_lead" else []
+    if defaults_from == "telesale" and resource.key in ("bookings", "staff"):
+        kinds.append("branch")  # the free hours, to book a visit: a colleague's customer shows without a name
+    return tuple(k for k in resource.kinds if k in (*kinds, "assigned", "performed", "self", "none"))
+
+
+def works(resource: Resource, defaults_from: str) -> tuple[str, ...]:
+    """The kinds a stored choice may have for this role; any other one gives way to the role's default."""
+    if defaults_from in WIDE_ROLES or defaults_from in DESK_ROLES:
+        return resource.kinds  # always inside the account's branches
+    return _staff_kinds(resource, defaults_from)
+
+
+def offered(resource: Resource, defaults_from: str) -> tuple[str, ...]:
+    """The kinds the owner may choose for this role."""
+    if defaults_from in WIDE_ROLES:
+        keep = (*_PLACES, "assigned", "financial", "self", "none")
+    elif defaults_from in DESK_ROLES:
+        keep = ("branch", "assigned", "self", "none", "financial" if defaults_from == "cashier" else "team")
+        if defaults_from == "receptionist":
+            keep = ("branch", "assigned", "self", "none")
+    else:
+        keep = _staff_kinds(resource, defaults_from)
+    kinds = [k for k in resource.kinds if k in keep]
+    if "assigned" in kinds or "performed" in kinds:
+        kinds = [k for k in kinds if k != "self"]  # the same records under two names
+    if defaults_from in ("telesale", "marketing"):
+        kinds = [k for k in kinds if k != "performed"]  # they do no service themselves
+    return tuple(kinds)

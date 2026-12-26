@@ -6,7 +6,8 @@ Who may do what comes from spa.services.permissions (owner-editable). Who sees w
 * data scope of a place (branch, several branches, brand, company): the customers of those branches, whoever came to or
   has a visit there, and new ones no branch has taken yet: managers and the front desk by default;
 * "assigned": only their own customers (``_mine``): given to them, served by them, or brought in by them while
-  nobody else looks after the customer; "performed": only those they served; "team", "department": those of its members;
+  nobody else looks after the customer; "performed": only those they served or look after;
+  "team", "department": those of its members;
 * "financial" (who takes and books the money): their own and whoever has a visit, a receipt or a plan at their branch.
 
 To book a visit or take money for somebody else's customer, the desk types the whole phone number (``desk``) and gets
@@ -30,7 +31,7 @@ from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import (
     Booking, Branch, CareRecord, CareTask, ConfigChange, Conversation, Customer, CustomerActivity, Employee, LandingPage,
-    LeadSubmission, MarketingCampaign, Membership, Payment, TreatmentPlan, TreatmentPlanItem, User,
+    LeadSubmission, MarketingCampaign, Membership, Payment, Service, TreatmentPlan, TreatmentPlanItem, User,
 )
 from spa.models.crm import LEAD_SOURCES, LEAD_STATUSES, TIERS
 from spa.services import permissions
@@ -254,7 +255,7 @@ def covered(session: Session, ctx: TenantContext, found: permissions.People):
     if found.kind == "financial":
         return or_(_mine(session, ctx), _dealt_with(found.branch_ids))
     if found.kind == "performed":
-        return or_(*_served_by(found.employee_ids)) if found.employee_ids else false()
+        return or_(Customer.assigned_user_id == ctx.user_id, *_served_by(found.employee_ids))
     if found.kind in ("team", "department"):
         return or_(_mine(session, ctx), _of_people(session, found.employee_ids))
     return _mine(session, ctx)
@@ -319,7 +320,7 @@ def scope_out(session: Session, ctx: TenantContext) -> dict:
     """What the lists are made of, to say on the screen: all, branch, money or mine."""
     found = permissions.people(session, ctx, "customers")
     if found.kind not in BRANCH_KINDS:
-        return {"kind": {"financial": "money", "team": "team", "department": "team"}.get(found.kind, "mine")}
+        return {"kind": {"financial": "money", "team": "team", "department": "team", "performed": "served"}.get(found.kind, "mine")}
     if found.branch_ids is None:
         return {"kind": "all"}
     names_ = session.execute(select(Branch.name).where(Branch.id.in_(found.branch_ids)).order_by(Branch.name)).scalars().all()
@@ -353,6 +354,22 @@ def _names(session: Session, ids: set[str]) -> dict[str, str]:
     return dict(session.execute(select(User.id, User.full_name).where(User.id.in_(ids))).all())
 
 
+def _my_work(session: Session, ctx: TenantContext, ids: list[str]) -> dict[str, dict]:
+    """For staff kept to their own customers: the latest visit each of these has or had with them, which says why the
+    customer is in their list."""
+    if not ids or not ctx.employee_id or not own_only(session, ctx):
+        return {}
+    out: dict[str, dict] = {}
+    for n in range(0, len(ids), 500):
+        rows = session.execute(select(Booking.customer_id, Service.name, Booking.start_at, Booking.status)
+                               .join(Service, Service.id == Booking.service_id).where(
+            Booking.customer_id.in_(ids[n:n + 500]), Booking.status.notin_(("expired", "cancelled")),
+            or_(Booking.employee_id == ctx.employee_id, Booking.assistant_employee_id == ctx.employee_id),
+        ).order_by(Booking.start_at)).all()
+        out |= {r.customer_id: {"service": r.name, "at": r.start_at, "status": r.status} for r in rows}
+    return out
+
+
 def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[dict]:
     contact = permissions.has(session, ctx, "customers.contact")
     users = _names(session, {c.assigned_user_id for c in items})
@@ -362,6 +379,7 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
         {c.referrer_employee_id for c in items if c.referrer_employee_id}
     ctvs = {e.id: e for e in session.execute(select(Employee).where(Employee.id.in_(ctv_ids))).scalars()} if ctv_ids else {}
     seen = visible_ids(session, ctx, [c.id for c in items]) if contact else set()
+    my_work = _my_work(session, ctx, [c.id for c in items])
     out = []
     for c in items:
         row = {
@@ -370,6 +388,7 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
             "do_not_contact": c.do_not_contact, "consent_updated_at": c.consent_updated_at, "notes": c.notes,
             "created_at": c.created_at, "lead_status": c.lead_status, "tier": c.tier, "interest": c.interest,
             "assigned_user_id": c.assigned_user_id, "assigned_name": users.get(c.assigned_user_id),
+            "my_work": my_work.get(c.id),
             "branch_id": c.branch_id, "branch_name": branches.get(c.branch_id),
             "next_follow_up_on": c.next_follow_up_on, "last_activity_at": c.last_activity_at,
             "country": c.country, "language": c.language, "timezone": c.timezone, "campaign": c.campaign,

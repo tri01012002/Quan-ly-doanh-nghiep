@@ -6,11 +6,13 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from sqlalchemy import update
 
 from spa.errors import Forbidden, NotFound
-from spa.models import CareTask, ChannelAccount, Conversation, Customer, User
+from spa.models import CareTask, ChannelAccount, Conversation, Customer, DataScope, Membership, User
 from spa.services import (
-    bookings, calendar, conversations, crm, customer_lifecycle, customers, finance, permissions, records, setup,
+    bookings, calendar, conversations, crm, customer_lifecycle, customers, finance, permission_admin, permissions,
+    records, setup,
 )
 from spa.tenancy import resolve_context
 from tests.conftest import vn
@@ -27,8 +29,11 @@ def _names(w, ctx, **filters) -> set[str]:
 def _account(w, role, branch_id=None, employee=None):
     w._seq += 1
     user = setup.create_staff_account(w.session, w.owner, email=f"scope{w._seq}@spa.test", full_name=f"{role} {w._seq}",
-                                      password="Spa-test-pass-26", role=role, branch_id=branch_id, all_branches=branch_id is None,
+                                      password="Spa-test-pass-26", role=role, branch_id=branch_id or w.branch_id,
                                       employee_id=employee.id if employee else None)
+    if branch_id is None:
+        w.session.execute(update(Membership).where(Membership.user_id == user.id).values(org_scope="all", branch_id=None))
+        w.session.commit()
     return resolve_context(w.session, user.id, None)
 
 
@@ -242,6 +247,54 @@ def test_the_owner_can_open_the_branch_to_a_role(two):
     assert _names(w, lan) == {"Khách 1", "Khách 2", "Khách 4", "Khách 5"}  # still not branch 2's
     with pytest.raises(Forbidden):
         permissions.set_matrix(w.session, _account(w, "manager"), [])
+
+
+def test_only_the_owner_and_the_accountants_see_widely(two):
+    w = two
+    save = lambda role, scope, **more: permission_admin.save(w.session, w.owner, scopes=[  # noqa: E731
+        {"role": role, "resource": "customers", "scope": scope, **more}])
+    for role in ("technician", "doctor", "assistant", "telesale", "marketing", "team_lead"):
+        for scope in ("all", "company", "brand", "branch", "selected", "department"):
+            with pytest.raises(Forbidden):
+                save(role, scope, branch_ids=[w.branch_id])
+    for role in ("manager_spa", "receptionist", "cashier"):
+        with pytest.raises(Forbidden):
+            save(role, "all")
+    w.session.rollback()
+    save("accountant", "brand")
+    # A wide choice kept from before no longer counts for staff.
+    hoa = _account(w, "technician", w.branch_id, w.employees["Hoa"])
+    w.session.add(DataScope(organization_id=w.org_id, subject_type="role", subject_id="technician", resource="customers",
+                            action="", scope="all"))
+    w.session.commit()
+    permissions.clear_cache(w.session)
+    assert _names(w, hoa) == set()
+    # Neither is the whole spa given to such an account.
+    with pytest.raises(Forbidden):
+        permission_admin.save_account(w.session, w.owner, hoa.user_id, reason="Thử", org_scope="all")
+    w.session.rollback()
+    with pytest.raises(Forbidden):
+        setup.create_staff_account(w.session, w.owner, email="rong@spa.test", full_name="Rộng", password="Spa-test-pass-26",
+                                   role="manager", branch_id=None, employee_id=None, all_branches=True)
+
+
+def test_performed_shows_what_the_technician_does(two):
+    w = two
+    permission_admin.save(w.session, w.owner, scopes=[{"role": "technician", "resource": "customers", "scope": "performed"}])
+    hoa = _account(w, "technician", w.branch_id, w.employees["Hoa"])
+    tele = _account(w, "telesale", w.branch_id)
+    c1, c2 = w.customers[0], w.customers[1]
+    c1.assigned_user_id = tele.user_id  # sold by the telesale, done by Hoa
+    c2.assigned_user_id = tele.user_id
+    w.session.commit()
+    _book(w, c1, employee=w.employees["Hoa"])
+    assert _names(w, hoa) == {"Khách 1"} and _names(w, tele) == {"Khách 1", "Khách 2"}
+    row = customers.to_out(w.session, hoa, [c1])[0]
+    assert row["my_work"]["service"] == w.facial.name
+    assert customers.to_out(w.session, w.owner, [c1])[0]["my_work"] is None
+    assert customers.counts(w.session, hoa)["scope"] == {"kind": "served"}
+    # The telesale sees the hour as taken, its own customers by name.
+    assert [b["customer_name"] for b in calendar.day_view(w.session, tele, branch_id=w.branch_id, day=vn(10).date())["bookings"]] == ["Khách 1"]
 
 
 # Where a name is shown on purpose: whoever receives people sees the day's visits; an invoice, a stock slip or a commission

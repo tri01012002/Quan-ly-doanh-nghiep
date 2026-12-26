@@ -118,7 +118,7 @@ function CustomerList({ me, branch, view }) {
                   <option value="">Mọi mức độ</option>
                   {Object.entries(TEMPS).map(([k, t]) => <option key={k} value={k}>{t.icon} {t.label}</option>)}
                 </select>
-                {pipe && pipe.scope.kind !== 'mine' && (
+                {pipe && !['mine', 'served'].includes(pipe.scope.kind) && (
                   <select className={selectClass} value={filters.assigned} onChange={(e) => set({ assigned: e.target.value })} aria-label="Người phụ trách">
                     <option value="">Mọi người phụ trách</option>
                     <option value="me">Của tôi</option>

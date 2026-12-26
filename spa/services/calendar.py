@@ -44,11 +44,12 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
     )
     if performer:
         booking_query = booking_query.where(own_bookings(session, ctx))
-        shift_query = shift_query.where(reach.where(Shift.employee_id))
-        employee_query = employee_query.where(reach.where(Employee.id))
-
     bookings = [b for b in session.execute(booking_query.order_by(Booking.start_at)).scalars()
                 if effective_status(b, now) not in HIDDEN_STATUSES]
+    if performer:  # their own column (or their team's), and whoever does the visits they may see
+        doing = reach.employee_ids | {b.employee_id for b in bookings if b.employee_id}
+        shift_query = shift_query.where(Shift.employee_id.in_(doing))
+        employee_query = employee_query.where(Employee.id.in_(doing))
     shifts = session.execute(shift_query.order_by(Shift.start_at)).scalars().all()
     booked_ids = {b.employee_id for b in bookings}
     employees = [e for e in session.execute(employee_query.order_by(Employee.full_name)).scalars()

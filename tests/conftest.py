@@ -5,10 +5,11 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy import update
 
 from spa import db, ratelimit, timeutil
 from spa.db import Base, make_engine
-from spa.models import Employee
+from spa.models import Employee, Membership
 from spa.services import catalog, customers, employees, setup, shifts, webchat
 from spa.tenancy import resolve_context
 
@@ -90,8 +91,11 @@ class World:
         self._seq += 1
         user = setup.create_staff_account(
             self.session, self.owner, email=f"user{self._seq}@spa.test", full_name=f"User {self._seq}",
-            password="Spa-test-pass-26", role=role, branch_id=None, employee_id=employee.id if employee else None, all_branches=True,
+            password="Spa-test-pass-26", role=role, branch_id=self.branch_id, employee_id=employee.id if employee else None,
         )
+        # Older accounts of every role may still be open to the whole spa; new ones only accountants.
+        self.session.execute(update(Membership).where(Membership.user_id == user.id).values(org_scope="all", branch_id=None))
+        self.session.commit()
         return resolve_context(self.session, user.id, None)
 
 

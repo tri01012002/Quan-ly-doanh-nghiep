@@ -149,13 +149,15 @@ def allowed_for(session: Session, organization_id: str, role_key: str) -> set[st
     return {key for key in PERMISSIONS if role is not None and role_allows(role, key, overrides)}
 
 
-def scope_choices(session: Session, organization_id: str, subject_type: str, subject_id: str) -> dict[tuple[str, str], ScopeChoice]:
+def scope_choices(session: Session, organization_id: str, subject_type: str, subject_id: str,
+                  defaults_from: str) -> dict[tuple[str, str], ScopeChoice]:
+    """The stored choices that count for a role made from ``defaults_from`` (a wider one than it may have does not)."""
     rows = session.execute(select(DataScope).where(
         DataScope.organization_id == organization_id, DataScope.subject_type == subject_type,
         DataScope.subject_id == subject_id)).scalars()
     return {(r.resource, r.action): ScopeChoice(r.scope, frozenset(b for b in (r.branch_ids or "").split(",") if b)
                                                 if r.scope == "selected" else None)
-            for r in rows if r.resource in RESOURCES and r.scope in RESOURCES[r.resource].kinds}
+            for r in rows if r.resource in RESOURCES and r.scope in catalog.works(RESOURCES[r.resource], defaults_from)}
 
 
 def access_of(session: Session, organization_id: str, user_id: str, profile: str, base_role: str) -> Access:
@@ -170,8 +172,8 @@ def access_of(session: Session, organization_id: str, user_id: str, profile: str
     exceptions = {k: v for k, v in exceptions.items() if k in PERMISSIONS}
     allowed = {k for k in PERMISSIONS if exceptions.get(k, k in inherited) and not never(role.base_role, k)}
     cache[key] = Access(role, inherited, exceptions, allowed,
-                        scope_choices(session, organization_id, "role", role.key),
-                        scope_choices(session, organization_id, "user", user_id))
+                        scope_choices(session, organization_id, "role", role.key, role.defaults_from),
+                        scope_choices(session, organization_id, "user", user_id, role.defaults_from))
     return cache[key]
 
 
@@ -188,7 +190,7 @@ def access(session: Session, ctx: TenantContext) -> Access:
     return access_of(session, ctx.organization_id, ctx.user_id, profile_of(session, ctx), ctx.role)
 
 
-def _scope_action(resource: str, action: str) -> str:
+def scope_action(resource: str, action: str) -> str:
     """The key under which a row's action is scoped: "" for viewing or where one scope covers everything."""
     if action == "view":
         return ""
@@ -208,7 +210,7 @@ def has(session: Session, ctx: TenantContext, permission: str) -> bool:
         return False
     resource = ROWS[found.row].scope
     return resource is None or "none" not in (
-        mine.scope(resource).scope, mine.scope(resource, _scope_action(resource, found.action)).scope)
+        mine.scope(resource).scope, mine.scope(resource, scope_action(resource, found.action)).scope)
 
 
 def has_any(session: Session, ctx: TenantContext, *keys: str) -> bool:
@@ -331,7 +333,7 @@ def people(session: Session, ctx: TenantContext, resource: str, action: str = "v
         return People("all", ctx.branch_ids)
     mine = access(session, ctx)
     seen = _resolve(session, ctx, mine.scope(resource))
-    wanted = _scope_action(resource, action)
+    wanted = scope_action(resource, action)
     if not wanted:
         return seen
     found = _resolve(session, ctx, mine.scope(resource, wanted))

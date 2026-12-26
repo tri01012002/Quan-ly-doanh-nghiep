@@ -9,6 +9,7 @@ import FunctionsTab from './permissions/FunctionsTab.jsx'
 import HistoryTab from './permissions/HistoryTab.jsx'
 import RolesTab, { RoleDialog } from './permissions/RolesTab.jsx'
 import ScopesTab from './permissions/ScopesTab.jsx'
+import { scopeLabel } from './permissions/scopes.js'
 
 const TABS = [['roles', 'Danh sách vai trò'], ['functions', 'Phân quyền chức năng'], ['scopes', 'Phạm vi dữ liệu'],
   ['accounts', 'Phân quyền theo nhân viên'], ['history', 'Nhật ký phân quyền']]
@@ -134,7 +135,7 @@ export default function PermissionsSection() {
       {tab === 'roles' && <RolesTab data={data} roles={shownRoles} onOpen={(key) => { setRole(key); go('functions') }}
                                     onEdit={(r) => setDialog({ type: 'role', role: r })} onCopy={(key) => setDialog({ type: 'role', copy: key })} />}
       {tab === 'functions' && <FunctionsTab data={data} role={current} cells={cells} scopes={scopes} search={search} granted={granted} onCell={setCell} onScope={setScope} />}
-      {tab === 'scopes' && <ScopesTab data={data} role={current} scopes={scopes} search={search} onScope={setScope} />}
+      {tab === 'scopes' && <ScopesTab data={data} role={current} cells={cells} scopes={scopes} search={search} onScope={setScope} />}
       {tab === 'accounts' && <AccountTab key={userId} data={data} accounts={shownAccounts} userId={userId} search={search} granted={granted} onPick={setUserId}
                                          onSaved={(name) => refreshed(`Đã lưu quyền của ${name}. Có hiệu lực ngay ở thao tác tiếp theo.`)} />}
       {tab === 'history' && <HistoryTab key={tick} roles={data.role_info} accounts={accounts} />}
@@ -154,7 +155,6 @@ function SaveDialog({ data, cells, scopes, onClose, onSaved }) {
   const { busy, error, run } = useAction()
   const names = Object.fromEntries(data.role_info.map((r) => [r.key, r.name]))
   const labels = Object.fromEntries(data.permissions.map((p) => [p.key, p]))
-  const kinds = Object.fromEntries(data.scope_kinds.map((k) => [k.key, k.label]))
   const save = () => run(async () => {
     await api('/permissions', { method: 'PUT', body: {
       changes: Object.entries(cells).map(([key, allowed]) => { const [role, permission] = key.split('|'); return { role, permission, allowed } }),
@@ -178,7 +178,7 @@ function SaveDialog({ data, cells, scopes, onClose, onSaved }) {
           const [role, what] = key.split('|')
           const [resource, action] = what.split(':')
           const r = data.resources.find((x) => x.key === resource)
-          return <li key={key}><b>{names[role]}</b>: phạm vi {r.label}{action && ` (${r.actions[action]})`} → {kinds[v.scope]}</li>
+          return <li key={key}><b>{names[role]}</b>: phạm vi {r.label}{action && ` (${r.actions[action]})`} → {scopeLabel(data, v.scope, { role, resource: r.key })}</li>
         })}
       </ul>
       <Field label="Lý do (ghi vào nhật ký)"><input className={inputClass} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></Field>

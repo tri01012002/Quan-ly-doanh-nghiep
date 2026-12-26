@@ -1065,16 +1065,21 @@ def get_booking(session: Session, ctx: TenantContext, booking_id: str) -> Bookin
 
 def sees_booking(session: Session, ctx: TenantContext, booking: Booking) -> bool:
     """Whether the account's data scope for bookings covers this one."""
-    reach = permissions.people(session, ctx, "bookings")
-    return reach.covers(booking.employee_id, booking.branch_id) or (
-        booking.assistant_employee_id is not None and reach.covers(booking.assistant_employee_id, booking.branch_id))
+    return session.execute(select(Booking.id).where(Booking.id == booking.id, own_bookings(session, ctx))).first() is not None
 
 
 def own_bookings(session: Session, ctx: TenantContext):
-    """SQL condition: the visits the account's data scope covers, as performer or assistant."""
+    """SQL condition: the visits the account's data scope covers, as performer or assistant; "assigned": also those
+    of its own customers and those it booked."""
+    from spa.services import customers as customer_records  # noqa: PLC0415
+
     reach = permissions.people(session, ctx, "bookings")
     if reach.everyone:
-        return ctx.only(Booking.branch_id)
+        return reach.where(Booking.employee_id, Booking.branch_id)
+    if reach.kind == "assigned":
+        return and_(ctx.only(Booking.branch_id), or_(
+            reach.where(Booking.employee_id), reach.where(Booking.assistant_employee_id), Booking.created_by_user_id == ctx.user_id,
+            Booking.customer_id.in_(select(Customer.id).where(customer_records.visible_condition(session, ctx)))))
     return or_(reach.where(Booking.employee_id), reach.where(Booking.assistant_employee_id))
 
 

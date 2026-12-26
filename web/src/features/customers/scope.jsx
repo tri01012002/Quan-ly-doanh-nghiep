@@ -4,6 +4,8 @@ export function ScopeNote({ scope }) {
     all: 'Bạn đang xem khách của mọi cơ sở.',
     branch: `Bạn đang xem khách của ${scope?.branch_name || 'cơ sở mình'}.`,
     money: 'Bạn chỉ thấy khách của mình và khách đã đặt lịch hoặc trả tiền ở cơ sở.',
+    served: 'Bạn chỉ thấy khách của mình: khách bạn trực tiếp làm dịch vụ hoặc bạn phụ trách.',
+    team: 'Bạn chỉ thấy khách của mình và của nhóm mình phụ trách.',
     mine: 'Bạn chỉ thấy khách của mình: được giao cho bạn, bạn làm dịch vụ, hoặc bạn đưa về.',
   }[scope?.kind]
   return text ? <p className="text-xs text-slate-500">{text}</p> : null

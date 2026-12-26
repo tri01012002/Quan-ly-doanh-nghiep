@@ -120,6 +120,8 @@ const MESSAGES = {
   role_built_in: 'Không ngừng được vai trò có sẵn',
   role_other_base: 'Vai trò này không cùng nhóm với vai trò nền của tài khoản',
   reason_required: 'Ghi lý do thay đổi (ít nhất 3 ký tự)',
+  scope_too_wide: 'Chỉ chủ và kế toán được xem toàn hệ thống, doanh nghiệp, thương hiệu; vai trò này chỉ xem phần của mình hoặc cơ sở được giao',
+  org_scope_too_wide: 'Chỉ tài khoản kế toán được xem toàn hệ thống, doanh nghiệp, thương hiệu. Hãy chọn đích danh cơ sở cho tài khoản này',
   scope_not_available: 'Phạm vi này không áp dụng cho loại dữ liệu đó',
   scope_branches_required: 'Chọn ít nhất một cơ sở',
   scope_beyond_organization: 'Không vượt được phạm vi tổ chức của tài khoản: cơ sở này chưa được giao',

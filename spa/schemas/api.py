@@ -400,6 +400,7 @@ class CustomerOut(_Out):
     interest: str | None = None
     assigned_user_id: str | None = None
     assigned_name: str | None = None
+    my_work: dict | None = None  # the asker's own latest visit with this customer: service, at, status
     branch_id: str | None = None
     branch_name: str | None = None
     next_follow_up_on: date | None = None

@@ -1,5 +1,6 @@
 import PermissionTable from './PermissionTable.jsx'
 import ScopePicker from './ScopePicker.jsx'
+import { usesResource } from './scopes.js'
 
 export default function FunctionsTab({ data, role, cells, scopes, search, granted, onCell, onScope }) {
   const info = data.role_info.find((r) => r.key === role)
@@ -23,11 +24,12 @@ export default function FunctionsTab({ data, role, cells, scopes, search, grante
           )
         }}
         scope={(r) => {
-          if (r.own) return <span className="text-xs text-slate-500">Chỉ dữ liệu cá nhân</span>
+          if (r.own) return <span className="text-xs text-slate-500">Chỉ của mình</span>
           const resource = data.resources.find((x) => x.key === r.scope)
-          if (!resource) return <span className="text-xs text-slate-500">Theo cơ sở của tài khoản</span>
+          if (!resource) return <span className="text-xs text-slate-500">Cơ sở được giao</span>
+          if (!usesResource(data, resource.key, value)) return <span className="text-xs text-slate-400">—</span>
           const key = `${resource.key}:`
-          return <ScopePicker data={data} kinds={resource.kinds} value={scopes[`${role}|${key}`] || data.scopes[role][key]} disabled={!editable}
+          return <ScopePicker data={data} role={role} resource={resource.key} value={scopes[`${role}|${key}`] || data.scopes[role][key]} disabled={!editable}
                               changed={`${role}|${key}` in scopes} label={`Phạm vi ${resource.label}`} onChange={(v) => onScope(key, v)} />
         }} />
       <p className="text-xs text-slate-500">“-”: chức năng không có thao tác này. ● khác mặc định. Viền vàng: chưa lưu. Ô mờ không bấm được: không cấp cho vai trò này. Các dòng cùng loại dữ liệu dùng chung một phạm vi; phạm vi riêng cho thao tác sửa, duyệt ở tab Phạm vi dữ liệu.</p>
