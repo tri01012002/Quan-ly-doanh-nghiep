@@ -157,7 +157,7 @@ def test_zkteco_push_over_http(world, clock):
         assert client.get("/iclock/cdata", params={"SN": "NOPE0000", "options": "all"}).status_code == 404
 
         res = client.post("/iclock/cdata", params={**sn, "table": "ATTLOG", "Stamp": "9"},
-                          content="1\t2026-12-14 09:00:55\t0\t1\t0\t0\n")
+                          content="1\t2026-12-14 09:02:55\t0\t1\t0\t0\n")
         assert (res.status_code, res.text) == (200, "OK")
         assert client.post("/iclock/cdata", params={**sn, "table": "OPERLOG"}, content="USER PIN=1\tName=Hoa").text == "OK"
         assert client.get("/iclock/getrequest", params=sn).text == "OK"
@@ -175,7 +175,7 @@ def test_zkteco_push_over_http(world, clock):
         res = client.post(f"{API}/attendance/check-in", headers=owner, json={"method": "device"})
         assert res.status_code == 422
         res = client.post(f"{API}/attendance-devices/{device.id}/import", headers=owner,
-                          content=b"1\t2026-12-14 09:00:55\t0\t1\n")
+                          content=b"1\t2026-12-14 09:02:55\t0\t1\n")
         assert res.json()["results"] == {"already_received": 1}
 
         # Only from the spa's own internet address, once set; a turned-off device is unknown.

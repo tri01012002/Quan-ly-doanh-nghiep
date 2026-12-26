@@ -21,12 +21,12 @@ def _planned(w, name, day):
             if s.start_at.astimezone(vn(0).tzinfo).date() == day]
 
 
-def test_one_minute_of_grace(world, clock):
+def test_five_minutes_of_grace(world, clock):
     hoa, mai = (world.ctx_for("technician", world.employees[n]) for n in ("Hoa", "Mai"))
-    clock.set(vn(9, 1))
+    clock.set(vn(9, 5))
     assert attendance.check_in(world.session, hoa).late_minutes == 0
-    clock.set(vn(9, 2))
-    assert attendance.check_in(world.session, mai).late_minutes == 2
+    clock.set(vn(9, 6))
+    assert attendance.check_in(world.session, mai).late_minutes == 6
 
 
 def test_own_attendance_only(world, clock):
