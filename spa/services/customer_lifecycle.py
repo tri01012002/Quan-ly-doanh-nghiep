@@ -10,7 +10,7 @@ a new lead for someone already on file.
   booking, payment, plan, record, conversation, call… of B moves to A, A's empty details are filled from B, B is
   hidden with a link to A. Both records as they were, and the rows moved, are kept on the request; both care
   histories say what happened. Nothing is deleted.
-- **Hide and restore** (TC-002-19): ``customers.delete`` (owner, manager). Never a hard delete: a record without
+- **Hide and restore** (TC-002-19): ``customers.delete`` (the owner alone, one record at a time; managers may restore). Never a hard delete: a record without
   any transaction is hidden with a reason; one with bookings, payments or records too, but only with nothing
   ahead (no upcoming booking, no money owed or held). Hidden records are out of lists, search and booking; their
   phone number brings up "hidden record: restore?". Restoring brings it back as it was.

@@ -2,7 +2,7 @@
 (8002, websites/danama-v2: same data and form, for the board to choose) and the jobs.
 
 By default the data is made again on the first start of each day, and at 03:00 the container ends (Docker starts it
-again) to do that. DEMO_RESET_NIGHTLY=false keeps whatever people did; `demo.ps1 reset` makes new data at any time.
+again) to do that. DEMO_RESET_NIGHTLY=false keeps whatever people did.
 scripts/demo_live.py keeps the data moving meanwhile (visits, payments, invoices, stock, punches); DEMO_LIVE=false: not.
 """
 

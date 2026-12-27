@@ -139,7 +139,7 @@ _r("customers", "Danh sách, hồ sơ khách hàng", "customers",
    view=("customers.view", "Xem khách hàng", "*"),
    add=("customers.add", "Thêm khách hàng", "MSD RT AH"),
    edit=("customers.edit", "Sửa thông tin khách hàng", "MSD RT AH"),
-   hide=("customers.delete", "Xóa (ẩn) hồ sơ khách", "M D"),
+   hide=("customers.delete", "Xóa (ẩn) hồ sơ khách, từng người một (chỉ chủ)", ""),
    restore=("customers.restore", "Phục hồi hồ sơ khách đã ẩn", "M D"),
    assign=("customers.assign", "Giao khách cho người phụ trách", "MSD R"),
    export=("customers.export", "Tải danh sách khách hàng ra file", "M D"))
@@ -575,6 +575,8 @@ NEVER: dict[str, tuple[str, ...]] = {
     "records.reopen": _CLINICAL_NEVER,
     # Nobody but the owner decides who may do what: no way to raise one's own rights.
     "permissions.configure": _EVERY_BASE,
+    # Removing a customer is the owner's alone, one at a time; whoever may restore still can.
+    "customers.delete": _EVERY_BASE,
 }
 
 # --------------------------------------------------------------------------- permissions that used to be one checkbox

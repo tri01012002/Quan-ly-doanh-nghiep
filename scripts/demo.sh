@@ -40,7 +40,13 @@ KEYFILE=storage/demo_run.key
 [ -f "$KEYFILE" ] || (umask 077; "$PY" scripts/backup.py --new-key > "$KEYFILE")
 BACKUP_ENCRYPTION_KEY="$(cat "$KEYFILE")"; export BACKUP_ENCRYPTION_KEY
 export BACKUP_DIR=./storage/demo_backups
-if [ "$RESET" = 1 ]; then rm -f storage/demo_run.db storage/demo_run.db-wal storage/demo_run.db-shm; fi
+# Bản cũ được cất lại, không xóa: ai lỡ nhập gì vào đó vẫn tìm lại được.
+if [ "$RESET" = 1 ] && [ -f storage/demo_run.db ]; then
+  mkdir -p storage/demo_backups
+  for f in storage/demo_run.db storage/demo_run.db-wal storage/demo_run.db-shm; do
+    [ ! -f "$f" ] || mv "$f" "storage/demo_backups/$(date +%Y%m%d-%H%M%S)-$(basename "$f")"
+  done
+fi
 echo "2/3 Chuẩn bị dữ liệu demo..."
 "$PY" -m alembic upgrade head >/dev/null 2>&1 || { "$PY" -m alembic upgrade head; exit 1; }
 "$PY" scripts/seed_demo.py

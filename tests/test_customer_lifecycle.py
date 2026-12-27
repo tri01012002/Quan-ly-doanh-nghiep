@@ -102,7 +102,7 @@ def test_lead_for_existing_customer_is_kept_on_that_record(client, spa):
     assert len(client.get(f"{API}/customers", headers=desk, params={"q": "0944444444"}).json()) == 1
     assert any("Lead mới từ Facebook" in h and "Chị Thu" in h for h in _activities(client, desk, old["id"]))
     # A hidden record comes back with the new lead instead of a refusal on the phone number.
-    client.post(f"{API}/customers/{old['id']}/delete", headers=spa["manager"], json={"reason": "Khách nhập nhầm"})
+    client.post(f"{API}/customers/{old['id']}/delete", headers=spa["owner"], json={"reason": "Khách nhập nhầm"})
     res = client.post(f"{API}/customers", headers=desk, json={"full_name": "Thu", "phone": "0944444444", "source": "zalo"})
     assert res.json()["error"]["details"]["hidden"] is True
     client.post(f"{API}/customers/{old['id']}/lead", headers=desk, json={"source": "zalo"})
@@ -116,21 +116,22 @@ def test_customer_records_are_hidden_and_restored(world, clock):
     manager, desk = w.ctx_for("manager"), w.ctx_for("receptionist")
     blank, regular = w.customers[0], w.customers[1]
     assert _code(lambda: customer_lifecycle.hide(w.session, desk, blank.id, "Nhập nhầm")) == "permission_denied"
-    assert _code(lambda: customer_lifecycle.hide(w.session, manager, blank.id, "")) == "delete_reason_required"
+    assert _code(lambda: customer_lifecycle.hide(w.session, w.ctx_for("manager"), blank.id, "Nhập nhầm")) == "permission_denied"
+    assert _code(lambda: customer_lifecycle.hide(w.session, w.owner, blank.id, "")) == "delete_reason_required"
     booking, _ = bookings.create_booking(w.session, w.owner, branch_id=w.branch_id, customer_id=regular.id,
                                          service_id=w.facial.id, start_at=vn(10), idempotency_key=w.key())
-    assert _code(lambda: customer_lifecycle.hide(w.session, manager, regular.id, "Khách xin xóa")) == "customer_has_bookings"
-    customer_lifecycle.hide(w.session, manager, blank.id, "Nhập nhầm")
+    assert _code(lambda: customer_lifecycle.hide(w.session, w.owner, regular.id, "Khách xin xóa")) == "customer_has_bookings"
+    customer_lifecycle.hide(w.session, w.owner, blank.id, "Nhập nhầm")
     assert blank.id not in [c.id for c in customer_lifecycle.customers.search_customers(w.session, manager)]
     assert _code(lambda: bookings.create_booking(w.session, w.owner, branch_id=w.branch_id, customer_id=blank.id,
                                                  service_id=w.facial.id, start_at=vn(11), idempotency_key=w.key())) == "not_found"
     # With history: the visit, its money and the record all stay; only hidden.
     bookings.check_in(w.session, w.owner, booking.id)
     bookings.complete(w.session, w.owner, booking.id)
-    assert _code(lambda: customer_lifecycle.hide(w.session, manager, regular.id, "Khách xin ngừng")) == "customer_has_balance"
+    assert _code(lambda: customer_lifecycle.hide(w.session, w.owner, regular.id, "Khách xin ngừng")) == "customer_has_balance"
     finance.record_payment(w.session, w.owner, branch_id=w.branch_id, customer_id=regular.id, amount_vnd=500_000,
                            method="cash")
-    customer_lifecycle.hide(w.session, manager, regular.id, "Khách xin ngừng chăm sóc")
+    customer_lifecycle.hide(w.session, w.owner, regular.id, "Khách xin ngừng chăm sóc")
     assert w.session.get(Booking, booking.id).customer_id == regular.id
     listed = {c["id"]: c for c in customer_lifecycle.hidden(w.session, manager)}
     assert listed[regular.id]["history"]["bookings"] == 1 and listed[blank.id]["history"] == {}

@@ -61,7 +61,6 @@ Xong, màn hình hiện **link website bản 1, link website bản 2, link CRM, 
 | Việc | Lệnh |
 |---|---|
 | Xem link, mật khẩu, trạng thái | `powershell -ExecutionPolicy Bypass -File .\demo.ps1 link` |
-| Tạo lại dữ liệu demo ngay | `powershell -ExecutionPolicy Bypass -File .\demo.ps1 reset` |
 | Tắt hẳn, ngắt link | `powershell -ExecutionPolicy Bypass -File .\demo.ps1 stop` |
 
 - **3 giờ sáng** dữ liệu được làm mới theo ngày hôm đó, mọi thứ mọi người bấm thử sẽ mất, và mọi người phải đăng nhập lại.
@@ -71,7 +70,8 @@ Xong, màn hình hiện **link website bản 1, link website bản 2, link CRM, 
   đứng yên: đổi `DEMO_LIVE=false` trong `.env`, chạy lại `demo.ps1`.
 - Sau khi Windows cập nhật và khởi động lại, **phải đăng nhập Windows** thì Docker mới chạy. Vào Windows Update → Active hours
   để máy không tự khởi động lại trong giờ xem.
-- Đổi mật khẩu: sửa `DEMO_PASSWORD` trong `.env`, chạy lại `demo.ps1`, rồi `demo.ps1 reset`.
+- Đổi mật khẩu: sửa `DEMO_PASSWORD` trong `.env`, chạy lại `demo.ps1`; mật khẩu mới có từ lần làm mới 3 giờ sáng.
+- Không có lệnh xóa dữ liệu. Bản này chỉ chứa dữ liệu giả; khách thật nhập ở bản dùng thật (`deploy\noi-bo\HUONG_DAN.md`).
 - Chuyển từ link tạm sang link cố định: chạy `demo.ps1 stop`, điền `TUNNEL_TOKEN`, `DEMO_LINK`, `WEB_LINK` trong `.env`, chạy lại `demo.ps1`.
 - Tệp `.env` chứa khóa và mật khẩu: không gửi cho ai.
 

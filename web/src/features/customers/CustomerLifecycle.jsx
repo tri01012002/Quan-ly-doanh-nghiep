@@ -184,7 +184,7 @@ export function CustomerAdminDialog({ me, initialTab, onClose, onChanged }) {
     ['requests', 'Đề nghị gộp', true],
     ['duplicates', 'Nghi trùng', can(me, 'customers.merge')],
     ['decided', 'Đã xử lý', true],
-    ['hidden', 'Đã xóa', can(me, 'customers.delete')],
+    ['hidden', 'Đã xóa', can(me, 'customers.restore')],
   ].filter((t) => t[2])
   const [tab, setTab] = useState(initialTab || tabs[0][0])
   const [loaded, setLoaded] = useState({ tab: null, rows: null })

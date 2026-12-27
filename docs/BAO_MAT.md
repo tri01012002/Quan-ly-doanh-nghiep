@@ -28,6 +28,7 @@ Phần mềm chỉ cho **một tài khoản chủ spa**. Để không phụ thu�
 - Kỹ thuật viên, phụ tá, marketing thấy số điện thoại khách dạng che.
 - Hạ đơn giá, hoặc giảm quá 10%, chỉ quản lý và chủ spa làm được. Lễ tân nhập ở ô giảm giá (đến 10%) hoặc gửi xin duyệt.
 - Không ai tự nhập lương, thưởng, ngày công, hoa hồng hay tỷ lệ hoa hồng của chính mình, trừ chủ spa. Tài khoản kế toán phải gắn với hồ sơ nhân viên thì phần mềm mới nhận ra "chính mình".
+- **Chỉ chủ spa xóa được hồ sơ khách**, mỗi lần một người và phải ghi lý do; không cấp được quyền này cho ai khác, và không có chức năng xóa hàng loạt. Hồ sơ đã xóa chỉ bị ẩn, chủ và quản lý phục hồi được.
 - Hồ sơ điều trị chỉ mở cho bác sĩ, kỹ thuật viên đã hoặc sắp làm cho khách, quản lý và chủ spa.
 
 ## 3. Cấp, đổi, thu hồi quyền

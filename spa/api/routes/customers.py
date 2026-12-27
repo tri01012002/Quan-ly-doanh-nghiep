@@ -104,7 +104,7 @@ def reject_merge(request_id: str, body: DecisionIn, session: SessionDep, ctx: Co
 
 @router.get("/hidden")
 def hidden(session: SessionDep, ctx: ContextDep) -> list[dict]:
-    """Removed (hidden) and merged records, newest first (customers.delete)."""
+    """Removed (hidden) and merged records, newest first (customers.restore)."""
     return guard.hide(session, ctx, customer_lifecycle.hidden(session, ctx))
 
 

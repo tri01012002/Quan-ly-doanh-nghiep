@@ -1,9 +1,8 @@
 ﻿# Chạy demo website Danama và CRM 24/7 trên laptop Windows (cần Docker Desktop). Mở PowerShell tại thư mục deploy\demo:
 #   powershell -ExecutionPolicy Bypass -File .\demo.ps1            cài hoặc bật
 #   powershell -ExecutionPolicy Bypass -File .\demo.ps1 link       xem link, mật khẩu, trạng thái
-#   powershell -ExecutionPolicy Bypass -File .\demo.ps1 reset      tạo lại dữ liệu demo
 #   powershell -ExecutionPolicy Bypass -File .\demo.ps1 stop       tắt (dữ liệu vẫn giữ)
-param([ValidateSet('start', 'link', 'reset', 'stop')][string]$Action = 'start')
+param([ValidateSet('start', 'link', 'stop')][string]$Action = 'start')
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 Set-Location $PSScriptRoot
@@ -70,14 +69,6 @@ if (-not (Test-Docker)) { Stop-With 'Docker Desktop chưa chạy. Mở Docker De
 
 if ($Action -eq 'link') { Show-Link; exit 0 }
 if ($Action -eq 'stop') { & docker compose --profile domain --profile temp down; exit $LASTEXITCODE }
-if ($Action -eq 'reset') {
-    & docker compose exec crm rm -f /app/storage/demo/made-on
-    if ($LASTEXITCODE -ne 0) { Stop-With 'Hệ thống chưa chạy. Chạy demo.ps1 trước.' }
-    & docker compose restart crm
-    Write-Host 'Đang tạo lại dữ liệu, khoảng 1 phút.'
-    exit $LASTEXITCODE
-}
-
 if (-not (Test-Path $EnvFile)) {
     Write-Host 'Lần đầu cài đặt.'
     Write-Host 'Có tên miền trên Cloudflare thì dán mã tunnel (xem HUONG_DAN_WINDOWS.md). Chưa có thì nhấn Enter để dùng link tạm.'
