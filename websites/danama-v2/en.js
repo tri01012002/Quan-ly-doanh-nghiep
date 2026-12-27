@@ -27,6 +27,14 @@ const ENGLISH = {
    "Danama Dental Clinic, at $1, offers general, restorative and cosmetic dentistry."
   ],
   [
+   "^Ưu đãi đến (.+)$",
+   "Offer ends $1"
+  ],
+  [
+   "^Ảnh (\\d+)$",
+   "Slide $1"
+  ],
+  [
    "^Mở (.+)$",
    "Open $1"
   ],
@@ -491,6 +499,14 @@ const ENGLISH = {
   "Đặt trụ khoảng 30–45 phút. Sau đó trụ cần khoảng 2–4 tháng để tích hợp với xương rồi mới gắn răng sứ, tùy mật độ xương và sức khỏe mỗi người.": "Placing the implant takes about 30–45 minutes. It then needs about 2–4 months to heal into the bone before the porcelain tooth is fitted, depending on your bone density and health.",
   "Ai không nên dán sứ Veneer?": "Who should not have veneers?",
   "Người nghiến răng nặng mà không mang máng bảo vệ, hoặc lệch khớp cắn nghiêm trọng. Bác sĩ sẽ khám và gợi ý cách khác.": "People who grind their teeth heavily without wearing a night guard, or who have a severe bite problem. The dentist will examine you and suggest another option.",
+  "Ưu đãi và dịch vụ nổi bật": "Offers and featured services",
+  "Tài trợ": "Sponsorship",
+  "Đồng hành cùng các cuộc thi sắc đẹp": "Proud supporter of beauty pageants",
+  "Xem bài viết": "Read the story",
+  "Các lần tài trợ khác": "Other sponsorships",
+  "Tìm hiểu dịch vụ": "About this service",
+  "Tự chuyển ảnh": "Play slideshow",
+  "Dừng chuyển ảnh": "Pause slideshow",
   "Gửi form là đã có lịch hẹn chưa?": "Is my appointment confirmed once I send the form?",
   "Chưa. Phòng khám sẽ gọi lại để xác nhận giờ hẹn với bạn.": "Not yet. The clinic will contact you to confirm the time."
  }

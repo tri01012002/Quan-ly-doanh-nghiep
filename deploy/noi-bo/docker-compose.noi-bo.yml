@@ -1,5 +1,5 @@
 # Bản dùng thật trong mạng nội bộ, đặt chồng lên docker-compose.prod.yml (đường dẫn tính từ thư mục gốc dự án).
-# Không gọi trực tiếp: dùng noi-bo.ps1. Khác bản chính thức: không tên miền, không HTTPS, không có website.
+# Không gọi trực tiếp: dùng noi-bo.ps1. Khác bản chính thức: không tên miền, không HTTPS. Website mở ở cổng riêng.
 services:
   caddy:
     build: !override
@@ -14,6 +14,9 @@ services:
     env_file: !override [deploy/noi-bo/.env]
   backup:
     env_file: !override [deploy/noi-bo/.env]
-  website:
+  website:   # website Danama (thiết kế v2): đặt lịch, form và chat vào thẳng CRM này
     env_file: !override [deploy/noi-bo/.env]
-    profiles: [khong-dung]
+    environment:
+      WEBSITE_DESIGN: v2
+    ports:
+      - "${WEB_PORT:-8021}:8001"

@@ -10,15 +10,38 @@
 // Ảnh và lời của khách chỉ đăng khi khách đã đồng ý bằng văn bản.
 const CONTENT = {
 
+  // Băng chuyền lớn ở đầu trang chủ, chạy theo đúng thứ tự bên dưới. Nên để 3 đến 5 ảnh.
+  //   photo: ảnh ngang từ 1600x1000, người hoặc nụ cười nằm bên phải (chữ nằm bên trái).
+  //   title, text: tiêu đề và lời giới thiệu. service: mã dịch vụ, nút Đặt lịch sẽ chọn sẵn dịch vụ đó.
+  //   color: "xanh" hoặc "hong". focus: phần ảnh cần giữ khi bị cắt, "50% 50%" là chính giữa.
+  // Ưu đãi: thêm offer. Có thời hạn thì thêm until (ngày/tháng/năm): hết ngày đó ảnh tự ẩn, ghi sai ngày thì ảnh cũng không hiện.
+  // Không có until thì ưu đãi hiện mãi cho tới khi xóa dòng đó. Ví dụ:
+  //   { photo: "photos/uu-dai-1.jpg", title: "Tên chương trình", text: "Điều kiện áp dụng", offer: "Mức ưu đãi", until: "31/01/2027", service: "tay-trang", color: "hong" },
+  banners: [
+    { photo: "photos/tong-quat.jpg", title: "Thăm khám và cạo vôi răng", title_en: "Dental exam and scaling", offer: "Miễn phí", offer_en: "Free of charge", text: "Bác sĩ kiểm tra răng miệng, làm sạch vôi răng và tư vấn trực tiếp cho bạn.", text_en: "The dentist checks your teeth and gums, removes tartar and advises you in person.", service: "tong-quat", color: "hong", focus: "60% 50%" },
+    { photo: "photos/kq-rang-su.jpg", title: "Chăm sóc tận tâm, kiến tạo nụ cười", text: "Một nụ cười khỏe đẹp bắt đầu từ sự thấu hiểu, chăm sóc đúng cách và lựa chọn phương pháp điều trị phù hợp.", color: "xanh", focus: "40% 30%" },
+    { photo: "photos/kq-nieng-rang.jpg", title: "Bắt đầu hành trình niềng răng", title_en: "Start your orthodontic journey", service: "nieng-rang", color: "hong", focus: "50% 45%" },
+    { photo: "photos/tay-trang.jpg", title: "Làm sáng nụ cười của bạn", title_en: "Brighten your smile", service: "tay-trang", color: "xanh", focus: "50% 40%" },
+  ],
+
+  // Các lần tài trợ cuộc thi sắc đẹp, mới nhất để trên cùng. Lần đầu tiên hiện lớn như bìa tạp chí, các lần sau nằm bên phải; khách bấm vào thì đổi chỗ.
+  //   photo: ảnh từ 1200x1200, ảnh chụp bình thường, KHÔNG cần chèn chữ hay logo: website tự ghép tên cuộc thi, logo và ngày lên ảnh.
+  //   name: tên cuộc thi. cover: chữ lớn trên bìa (bỏ trống thì dùng name). role: vai trò tài trợ. date: thời gian. tags: các nhãn.
+  //   text: vài câu giới thiệu. link: bài báo hoặc album (https). focus: phần ảnh cần giữ khi bị cắt, "50% 20%" là lấy nhiều phía trên.
+  // Chỉ đăng ảnh thí sinh và tên cuộc thi khi ban tổ chức cho phép. Ví dụ:
+  //   { photo: "photos/tai-tro-1.jpg", name: "Tên cuộc thi", cover: "Tỏa sáng", role: "Nhà tài trợ", date: "Tháng 12/2026", tags: ["Tài trợ", "Đà Nẵng"], text: "Danama đã đồng hành thế nào", link: "https://...", focus: "50% 20%" },
+  sponsors: [
+  ],
+
   // Bác sĩ. Ví dụ: { photo: "photos/bs-minh.jpg", name: "BS. Nguyễn Văn Minh", role: "Phục hình, Implant" },
   doctors: [
   ],
 
-  // Khách hàng tiêu biểu (ảnh). Ví dụ: { photo: "photos/khach-1.jpg", name: "Chị Lan", service: "Dán sứ Veneer" },
+  // Khách hàng tiêu biểu (ảnh). Ví dụ: { photo: "photos/khach-lan.jpg", name: "Chị Lan", service: "Dán sứ Veneer" },
   customers: [
   ],
 
-  // Feedback bằng chữ; photo và stars (1 đến 5) có thể bỏ. Ví dụ: { name: "Anh Tuấn", service: "Implant", text: "Lời của khách", stars: 5, photo: "photos/khach-2.jpg" },
+  // Feedback bằng chữ; photo và stars (1 đến 5) có thể bỏ. Ví dụ: { name: "Anh Tuấn", service: "Implant", text: "Lời của khách", stars: 5, photo: "photos/khach-tuan.jpg" },
   feedback: [
   ],
 
@@ -28,15 +51,15 @@ const CONTENT = {
 
   // Ảnh kết quả theo từng dịch vụ. Ví dụ: 'rang-su': ["photos/su-1.jpg", "photos/su-2.jpg"],
   gallery: {
-    'rang-su': [],
-    'implant': [],
-    'nieng-rang': [],
-    'tay-trang': [],
-    'tong-quat': [],
+    'rang-su': ["photos/kq-rang-su.jpg"],
+    'implant': ["photos/kq-implant.jpg"],
+    'nieng-rang': ["photos/kq-nieng-rang.jpg"],
+    'tay-trang': ["photos/kq-tay-trang.jpg"],
+    'tong-quat': ["photos/kq-tong-quat.jpg"],
   },
 
   // Ảnh máy, đúng thứ tự: CT Cone Beam, iTero, Piezotome, X-quang, ghế nha khoa. Ví dụ: ["photos/ct.jpg", "", "", "", ""],
-  machines: ["", "", "", "", ""],
+  machines: ["photos/may-ct.jpg", "photos/may-itero.jpg", "photos/may-piezotome.jpg", "photos/may-x-quang.jpg", "photos/may-ghe.jpg"],
 
   // Ảnh cho 5 cam kết, đúng thứ tự: vô trùng, bảo hành, bác sĩ tư vấn, hội chẩn, công nghệ.
   pledges: ["", "", "", "", ""],

@@ -53,3 +53,6 @@ deploy/noi-bo/tai-khoan.txt
 .env
 .env.*
 !.env.example
+
+# Ảnh khách hàng: chỉ để trên máy chạy website, không đưa lên GitHub (repo công khai)
+websites/danama-v2/photos/khach-*
