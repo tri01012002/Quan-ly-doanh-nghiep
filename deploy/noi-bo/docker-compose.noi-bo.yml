@@ -1,0 +1,19 @@
+# Bản dùng thật trong mạng nội bộ, đặt chồng lên docker-compose.prod.yml (đường dẫn tính từ thư mục gốc dự án).
+# Không gọi trực tiếp: dùng noi-bo.ps1. Khác bản chính thức: không tên miền, không HTTPS, không có website.
+services:
+  caddy:
+    build: !override
+      context: .
+      dockerfile: deploy/noi-bo/web.Dockerfile
+    ports: !override
+      - "${NOI_BO_PORT:-8020}:80"
+    depends_on: !override [api]
+  api:
+    env_file: !override [deploy/noi-bo/.env]
+  jobs:
+    env_file: !override [deploy/noi-bo/.env]
+  backup:
+    env_file: !override [deploy/noi-bo/.env]
+  website:
+    env_file: !override [deploy/noi-bo/.env]
+    profiles: [khong-dung]

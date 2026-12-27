@@ -42,3 +42,14 @@ TAI_KHOAN.md
 
 # Video bản đầy đủ, xuất lại bằng websites/video/render.py (website dùng bản nhẹ trong danama-v2/video)
 websites/video/*.mp4
+
+# Gói gửi bên thiết kế, tạo bằng websites/build_design_kit.py
+websites/Danama-website-2-giao-dien.zip
+
+# Tài khoản bản dùng thật (deploy/noi-bo): tên và mật khẩu, không đưa lên GitHub
+deploy/noi-bo/tai-khoan.txt
+
+# Khóa và mật khẩu của từng máy: không bao giờ đưa lên GitHub
+.env
+.env.*
+!.env.example

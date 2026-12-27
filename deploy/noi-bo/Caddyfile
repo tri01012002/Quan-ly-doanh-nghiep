@@ -1,0 +1,30 @@
+# The real system on the office network: plain http, no domain. With a domain use deploy/Caddyfile (HTTPS) instead.
+{
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	encode zstd gzip
+	@api path /api/* /f/* /l/* /tra-cuu/* /site /site/* /health /iclock/*
+	handle @api {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+		header Cache-Control "no-cache"
+		header /assets/* >Cache-Control "public, max-age=31536000, immutable"
+		header {
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+			-Server
+		}
+	}
+}

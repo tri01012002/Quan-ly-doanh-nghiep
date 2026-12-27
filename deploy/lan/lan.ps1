@@ -52,3 +52,4 @@ Write-Host "  Trên điện thoại    : vào cùng Wi-Fi rồi mở địa ch�
 Write-Host "Website Danama bản 1 : http://${ip}:$webPort"
 Write-Host "Website Danama bản 2 : http://${ip}:$web2Port"
 Write-Host "Mật khẩu             : dòng DEMO_PASSWORD trong $EnvFile"
+Write-Host "Đây là bản DEMO: đừng nhập khách thật. Bản dùng thật: deploy\noi-bo\HUONG_DAN.md"
