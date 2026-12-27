@@ -17,6 +17,7 @@ import KnowledgeSection from './KnowledgeSection.jsx'
 import PackagesSection from './PackagesSection.jsx'
 import ResourcesSection from './ResourcesSection.jsx'
 import SecuritySection from './SecuritySection.jsx'
+import AiSection from './AiSection.jsx'
 import ServicesSection from './ServicesSection.jsx'
 import ShiftsSection from './ShiftsSection.jsx'
 import StaffSection from './StaffSection.jsx'
@@ -51,6 +52,7 @@ const ACCESS = {
   'call-center': [['calls.configure'], ['calls.settings_view']],
   channels: [['channels.configure'], ['channels.view']],
   knowledge: [['knowledge.configure'], [ARRANGES]],
+  ai: [['ai.settings'], []],
   automation: [['automation.manage'], ['automation.view']],
   system: [['system.backup'], ['system.view']],
   security: [['security.configure'], ['security.view']],
@@ -82,6 +84,7 @@ const SECTIONS = [
   { key: 'call-center', label: 'Tổng đài', hint: 'Telesale: cuộc gọi, ghi âm, chấm điểm', Component: CallCenterSection },
   { key: 'channels', label: 'Kênh chat & ZNS', hint: 'Messenger, Zalo, web chat', Component: ChannelsSection },
   { key: 'knowledge', label: 'Tri thức cho AI', hint: 'Chính sách, chăm sóc sau, ưu đãi', Component: KnowledgeSection },
+  { key: 'ai', label: 'Trợ lý AI', hint: 'Khóa AI, bật tắt từng phần, tự gọi điện', Component: AiSection },
   { key: 'automation', label: 'Tự động hóa', hint: 'Tạm dừng, chạy lại, nhật ký', Component: AutomationSection },
   { key: 'system', label: 'Tình trạng hệ thống', hint: 'Sao lưu, kết nối kênh, lỗi', Component: SystemSection },
   { key: 'security', label: 'Truy cập dữ liệu', hint: 'Ai mở dữ liệu khách, cảnh báo', Component: SecuritySection },

@@ -21,6 +21,20 @@ export function ExpenseDialog({ me, branch, suppliers = [], preset = {}, onClose
   const { busy, error, run } = useAction()
   const categories = Object.entries(EXPENSE_CATEGORIES).filter(([k]) => !petty || PETTY_CATEGORIES.includes(k))
   const supplierNeeded = form.category === 'supplier'
+  // A supplier's e-invoice (XML) fills the form; the person still checks it and presses Chi.
+  const [bill, setBill] = useState(null)
+  const canRead = !petty && can(me, 'ai.accounting') && !preset.recurring_id && !preset.category
+  const readBill = (file) => file && run(async () => {
+    const b = await api('/ai/accounting/einvoice', { method: 'POST', body: file })
+    setBill(b)
+    setForm((f) => ({ ...f, category: b.category || f.category, description: b.description, amount_vnd: b.total_vnd, vat_vnd: b.vat_vnd, supplier_id: b.supplier_id || '',
+      reference: b.reference, method: f.method === 'cash' ? 'bank_transfer' : f.method }))
+  })
+  const [hint, setHint] = useState(null)
+  const askCategory = () => {
+    if (form.category !== 'other' || form.description.trim().length < 5) return
+    api('/ai/accounting/category', { method: 'POST', body: { text: form.description } }).then((h) => setHint(h.category ? h : null), () => {})
+  }
 
   const send = (confirmDuplicate) => api('/expenses', {
       method: 'POST',
@@ -57,6 +71,21 @@ export function ExpenseDialog({ me, branch, suppliers = [], preset = {}, onClose
           Lễ tân chi tiền mặt từ két cho việc nhỏ (tối đa {vnd(PETTY_LIMIT_VND)} một lần). Số này được trừ khi chốt két.
         </p>
       )}
+      {canRead && (
+        <div className="rounded-lg border border-dashed border-slate-300 px-3 py-2 text-sm">
+          <label className="cursor-pointer font-medium text-indigo-700 hover:underline">Đọc hóa đơn điện tử (file XML)
+            <input type="file" accept=".xml,text/xml" className="sr-only" disabled={busy} onChange={(e) => { readBill(e.target.files[0]); e.target.value = '' }} />
+          </label>
+          {bill && (
+            <div className="mt-1 space-y-1 text-slate-600">
+              <p>{bill.seller}{bill.seller_tax_code && ` · MST ${bill.seller_tax_code}`} · số {bill.reference}{bill.day && ` · ${bill.day.split('-').reverse().join('/')}`}</p>
+              {bill.problems.map((p) => <p key={p} className="font-medium text-rose-700">{p}</p>)}
+              {bill.adjusts && <p className="font-medium text-amber-800">Đây là hóa đơn điều chỉnh hoặc thay thế: xem hóa đơn gốc trước khi chi.</p>}
+              <p className="text-xs">Chữ ký số chưa được kiểm tra: tra lại ở hoadondientu.gdt.gov.vn.</p>
+            </div>
+          )}
+        </div>
+      )}
       <Field label="Khoản chi">
         <select className={inputClass} value={form.category} onChange={set('category')} disabled={!!preset.recurring_id}>
           {categories.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
@@ -73,9 +102,12 @@ export function ExpenseDialog({ me, branch, suppliers = [], preset = {}, onClose
         </Field>
       )}
       <Field label="Nội dung">
-        <input className={inputClass} value={form.description} onChange={set('description')} maxLength={500}
+        <input className={inputClass} value={form.description} onChange={set('description')} onBlur={askCategory} maxLength={500}
                placeholder="Ví dụ: Tiền điện tháng 12" />
       </Field>
+      {hint && form.category === 'other' && categories.some(([k]) => k === hint.category) && (
+        <p className="text-sm text-slate-600">Có vẻ là {hint.label.toLowerCase()}. <button type="button" className="font-medium text-indigo-700 hover:underline" onClick={() => { setForm((f) => ({ ...f, category: hint.category })); setHint(null) }}>Đổi khoản chi</button></p>
+      )}
       <Field label="Số tiền"><MoneyInput value={form.amount_vnd} onChange={(v) => setForm((f) => ({ ...f, amount_vnd: v }))} id="expense-amount" /></Field>
       {!petty && !supplierNeeded && (
         <Field label="Tiền thuế GTGT trên hóa đơn đầu vào" hint="Đã gồm trong số tiền; ví dụ hóa đơn tiền điện, sửa máy. Không có hóa đơn GTGT thì để 0">
@@ -99,7 +131,7 @@ export function ExpenseDialog({ me, branch, suppliers = [], preset = {}, onClose
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Ngày chuyển" hint="Bỏ trống: hôm nay"><input type="date" className={inputClass} value={form.paid_on} onChange={set('paid_on')} /></Field>
-          <Field label="Mã giao dịch"><input className={inputClass} value={form.reference} onChange={set('reference')} maxLength={100} /></Field>
+          <Field label="Số hóa đơn hoặc mã giao dịch"><input className={inputClass} value={form.reference} onChange={set('reference')} maxLength={100} /></Field>
         </div>
       )}
       <ErrorBanner error={error} />

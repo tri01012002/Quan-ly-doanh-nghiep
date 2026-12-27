@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Response, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import DailyReportSettingsIn
-from spa.services import daily_report
+from spa.services import ai_config, daily_report
 
 router = APIRouter(prefix="/daily-report", tags=["daily report"])
 
@@ -51,6 +51,4 @@ def history(session: SessionDep, ctx: ContextDep, limit: int = Query(30, ge=1, l
 @router.post("/send-test")
 def send_test(session: SessionDep, ctx: ContextDep) -> dict:
     """Send today's figures so far to every linked Zalo now, marked as a test (uses the AI if configured)."""
-    from spa.ai.runner import get_llm
-
-    return daily_report.send_test(session, ctx, get_llm())
+    return daily_report.send_test(session, ctx, ai_config.llm_for(session, ctx.organization_id, "report"))

@@ -18,6 +18,7 @@ from spa.models.accounting import (
     TaxPeriod,
     TaxPeriodEvent,
 )
+from spa.models.ai import AiCall, AiCampaign, AiSettings, OwnerTask
 from spa.models.assignment import CategoryLead, StaffNotification
 from spa.models.audit import ConfigChange
 from spa.models.booking import Booking, BookingEvent, BookingReservation
@@ -117,6 +118,10 @@ from spa.models.records import BusinessModelConfig, CareRecord, RecordFollowUp, 
 from spa.models.staff_app import AttendanceNetwork, EmployeePhoto, WeekRequest, WorkMonth
 
 __all__ = [
+    "AiCall",
+    "AiCampaign",
+    "AiSettings",
+    "OwnerTask",
     "AccessRole",
     "DataScope",
     "MembershipBranch",

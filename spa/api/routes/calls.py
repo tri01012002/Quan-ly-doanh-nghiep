@@ -64,9 +64,9 @@ def update_script(body: CallScriptIn, session: SessionDep, ctx: ContextDep) -> d
 
 
 @router.get("/calls/setup-status")
-def setup_status(ctx: ContextDep) -> dict:
+def setup_status(session: SessionDep, ctx: ContextDep) -> dict:
     """Whether speech-to-text and the AI are configured (without them calls are counted but not scored)."""
-    return calls.setup_status()
+    return calls.setup_status(session, ctx)
 
 
 @router.get("/calls/summary")

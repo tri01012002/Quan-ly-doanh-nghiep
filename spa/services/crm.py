@@ -716,3 +716,15 @@ def source_report(session: Session, ctx: TenantContext, *, start_day: date, end_
     return {"start_day": start_day, "end_day": end_day, "sources": out, "totals": totals,
             "lost_reasons": sorted(({"reason": k, "count": v} for k, v in reasons.items()), key=lambda x: -x["count"])[:10],
             "known_sources": list(LEAD_SOURCES)}
+
+
+def temperatures(session: Session, ctx: TenantContext, people: list[Customer]) -> dict[str, dict]:
+    """customer id -> {level, score, why}: the same hot / warm / cold as the lead board."""
+    signals = _signals(session, ctx.organization_id, [c.id for c in people])
+    rules = _score_rules(session, ctx)
+    out = {}
+    for c in people:
+        level, score, why, _ = _temperature(c, signals[c.id], rules)
+        out[c.id] = {"level": level, "score": score, "why": why, "next_booking": signals[c.id].get("next_booking"),
+                     "visits": signals[c.id].get("visits", 0)}
+    return out

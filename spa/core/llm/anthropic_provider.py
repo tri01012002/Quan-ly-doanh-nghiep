@@ -158,6 +158,8 @@ class AnthropicProvider:
 
         if response.stop_reason == "refusal":
             raise LLMProviderError("Claude declined the request")
+        if response.stop_reason == "schema_enforcement_failed":
+            raise LLMInvalidOutputError("Claude could not match the schema")
         if response.stop_reason == "max_tokens":
             raise LLMInvalidOutputError("Claude reply was cut off at max_tokens")
         text = "".join(block.text for block in response.content if getattr(block, "type", None) == "text")

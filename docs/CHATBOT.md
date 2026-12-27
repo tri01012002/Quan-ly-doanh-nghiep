@@ -85,11 +85,12 @@ Dữ liệu gửi đi của từng mục: [BAO_MAT.md](BAO_MAT.md), phần 5.
 
 ## 8. Trợ lý nội bộ
 
-Nhân viên hỏi ở màn hình **Trợ lý**, hoặc bấm câu gợi ý có sẵn.
+Nhân viên hỏi ở **Trợ lý AI → Hỏi đáp**, hoặc bấm câu gợi ý có sẵn. Các phần khác của trợ lý: [TRO_LY_AI.md](TRO_LY_AI.md).
 
 - Trả lời về doanh thu, khách mới, tỷ lệ chuyển đổi, lịch hẹn, chăm sóc, KPI, việc chờ duyệt, giá dịch vụ, kịch bản, tri thức.
 - Chỉ dùng dữ liệu người hỏi được xem. Người không có quyền xem doanh thu thì hỏi trợ lý cũng không biết.
 - Mỗi câu ghi **nguồn** và có đường dẫn mở đúng màn hình.
 - Từ chối và chỉ người cần hỏi: lương người khác, thông tin riêng của khách, chuyên môn y khoa, mật khẩu và khóa.
 - Mọi câu hỏi được lưu lại 365 ngày để kiểm tra.
+- Hỏi nối tiếp được: "còn tháng trước thì sao?".
 - Mặc định trả lời bằng quy tắc, **không gửi gì ra ngoài**.

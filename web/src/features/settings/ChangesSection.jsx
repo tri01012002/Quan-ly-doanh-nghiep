@@ -48,7 +48,7 @@ const TYPES = {
   care_settings: 'Chăm sóc tự động',
   assignment_rule: 'Quy tắc chia khách',
   call_guide: 'Kịch bản cuộc gọi',
-  security_settings: 'Cảnh báo truy cập',
+  security_settings: 'Cảnh báo truy cập', ai_settings: 'Trợ lý AI', ai_campaign: 'Đợt AI gọi',
   campaign: 'Chiến dịch',
   landing_page: 'Trang đăng ký',
 }

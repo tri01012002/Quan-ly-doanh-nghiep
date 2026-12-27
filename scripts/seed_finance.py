@@ -80,6 +80,8 @@ def add_finance_demo(session, owner, today: date) -> bool:
                              .order_by(Booking.end_at)).scalars().all()
     methods = ["cash", "cash", "bank_transfer", "cash", "card", "ewallet"]
     for n, b in enumerate(visits[:-1]):
+        if b.customer_id == people[4].id and b.end_at > at(-5, 9):
+            continue  # paid 200.000đ too much below: a visit of today (seeded in the evening) would be more than is owed
         method = methods[n % len(methods)]
         events.append((b.end_at + timedelta(minutes=5), lambda b=b, method=method, n=n: finance.record_payment(
             session, till, branch_id=branch.id, customer_id=b.customer_id, booking_id=b.id, method=method,

@@ -460,6 +460,18 @@ _r("drive", "Tài liệu nội bộ",
    add=("drive.folders", "Tạo thư mục dùng chung", "MSD AH"))
 _r("assistant", "Trợ lý AI nội bộ",
    view=("assistant.use", "Hỏi trợ lý AI (chỉ trả lời trong phạm vi được xem)", "*"))
+_r("ai_sales", "AI gợi ý gọi khách", "care",
+   view=("ai.sales", "Xem AI gợi ý gọi ai, nói gì", "MSD RT"))
+_r("ai_calls", "AI tự gọi điện cho khách",
+   view=("ai.calls_view", "Xem các đợt AI gọi và kết quả", "MSD RT"),
+   configure=("ai.calls_manage", "Lập, bật, dừng đợt AI gọi", "MSD"))
+_r("ai_accounting", "AI rà sổ, đọc hóa đơn, đối chiếu sao kê",
+   view=("ai.accounting", "Dùng AI hỗ trợ kế toán (thêm quyền xem của từng phần)", "AH"))
+_r("ai_owner", "Bản tin điều hành",
+   view=("ai.brief", "Xem bản tin điều hành và dự báo", "MSD"),
+   assign=("ai.assign", "Giao việc từ bản tin", "MSD"))
+_r("ai_settings", "Cài đặt trợ lý AI",
+   configure=("ai.settings", "Nhập khóa AI, bật tắt từng phần", ""))
 _r("tickets", "Nghiệm thu, yêu cầu thay đổi",
    view=("tickets.view", "Xem lỗi, yêu cầu thay đổi, bàn giao", "MSD"),
    edit=("tickets.manage", "Ghi, cập nhật lỗi và yêu cầu thay đổi", "MSD"),
@@ -577,6 +589,7 @@ NEVER: dict[str, tuple[str, ...]] = {
     "permissions.configure": _EVERY_BASE,
     # Removing a customer is the owner's alone, one at a time; whoever may restore still can.
     "customers.delete": _EVERY_BASE,
+    "ai.settings": _EVERY_BASE,  # the key costs money and decides what leaves the spa
 }
 
 # --------------------------------------------------------------------------- permissions that used to be one checkbox

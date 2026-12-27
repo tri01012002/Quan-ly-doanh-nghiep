@@ -134,8 +134,14 @@ export function FinishDialog({ me, task, tz, onClose, onSaved }) {
   const [next, setNext] = useState('')
   const [guide, setGuide] = useState(false)
   const [made, setMade] = useState(null)
+  const [heard, setHeard] = useState(null)
   const { busy, error, run } = useAction()
   const today = todayIn(tz)
+  const readNote = () => run(async () => {
+    const r = await api('/ai/sales/read-note', { method: 'POST', body: { text: note.trim() } })
+    setHeard(r)
+    if (r.sure) { setResult(r.result); setNext(r.next_at ? toLocalInput(r.next_at, tz) : '') }
+  })
   const canNext = ['reached', 'other', 'no_answer'].includes(result)
   const save = () => run(async () => {
     const out = await api(`/care/tasks/${task.id}/done`, { method: 'POST', body: { result, note: note.trim() || null, next_at: canNext ? fromLocalInput(next, tz) : null } })
@@ -186,8 +192,15 @@ export function FinishDialog({ me, task, tz, onClose, onSaved }) {
         </Field>
       )}
       <Field label={result === 'refused' ? 'Lý do khách từ chối' : 'Ghi chú'}>
-        <textarea className={inputClass} rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+        <textarea className={inputClass} rows={3} maxLength={1000} value={note} onChange={(e) => { setNote(e.target.value); setHeard(null) }}
+                  placeholder={can(me, 'ai.sales') ? 'VD: chị bận họp, hẹn gọi lại 3h chiều mai' : ''} />
       </Field>
+      {can(me, 'ai.sales') && note.trim().length > 2 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <button type="button" className="font-medium text-indigo-700 hover:underline" disabled={busy} onClick={readNote}>Tự điền kết quả từ ghi chú</button>
+          {heard && <span className="text-slate-600">{heard.sure ? `Đã điền: ${heard.summary} Xem lại trước khi lưu.` : 'Chưa rõ kết quả từ ghi chú này, chọn giúp ở trên.'}</span>}
+        </p>
+      )}
       <ErrorBanner error={error} />
     </Modal>
   )

@@ -5,10 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Query, status
 from pydantic import AwareDatetime, Field
 
-from spa.ai import runner
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import _In
-from spa.services import assistant, care, guard, guides
+from spa.services import ai_config, assistant, care, guard, guides
 
 router = APIRouter(tags=["care"])
 
@@ -202,4 +201,4 @@ def assistant_home(session: SessionDep, ctx: ContextDep) -> dict:
 @router.post("/assistant")
 def ask(body: QuestionIn, session: SessionDep, ctx: ContextDep) -> dict:
     """An answer with its sources, or a refusal saying who to ask."""
-    return assistant.ask(session, ctx, body.question, runner.get_llm())
+    return assistant.ask(session, ctx, body.question, ai_config.llm_for(session, ctx.organization_id, "assistant"))

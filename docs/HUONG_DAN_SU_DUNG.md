@@ -11,7 +11,7 @@ Mỗi người chỉ thấy màn hình của vai trò mình. Chủ spa có thể
 - **Đổi mật khẩu, đăng xuất mọi thiết bị**: cũng ở **Tài khoản**. Mất điện thoại thì đăng xuất mọi thiết bị ngay.
 - **Chuông 🔔**: việc mới được giao, khách đặt lịch, yêu cầu chờ duyệt. Bấm vào dòng để mở đúng chỗ cần làm.
 - **Tin nhắn, Tài liệu**: trao đổi nội bộ và tệp dùng chung.
-- **Trợ lý**: gõ câu hỏi như "Doanh thu tháng này bao nhiêu?". Câu trả lời luôn ghi nguồn và chỉ dùng dữ liệu anh/chị được xem. Trợ lý không trả lời về lương người khác, thông tin riêng của khách và chuyên môn y khoa.
+- **Trợ lý AI**: gợi ý nên gọi ai, rà sổ, đối chiếu sao kê, bản tin cho chủ, việc được giao ([TRO_LY_AI.md](TRO_LY_AI.md)). Ở **Hỏi đáp**, gõ câu hỏi như "Doanh thu tháng này bao nhiêu?". Câu trả lời luôn ghi nguồn và chỉ dùng dữ liệu anh/chị được xem. Trợ lý không trả lời về lương người khác, thông tin riêng của khách và chuyên môn y khoa.
 
 ## Menu bên trái
 

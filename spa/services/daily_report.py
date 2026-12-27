@@ -47,7 +47,7 @@ from spa.models import (
 from spa.services import (attendance, automation, calls, employees, expenses, finance, inventory, invoices, leave, profit, recalls,
                           reports, signin)
 from spa.services.textsearch import fold
-from spa.services import permissions
+from spa.services import ai_config, permissions
 from spa.tenancy import TenantContext
 
 logger = logging.getLogger(__name__)
@@ -504,11 +504,7 @@ def run_due(session: Session, llm=None, now: datetime | None = None) -> int:
         if session.execute(select(DailyReport.id).where(DailyReport.organization_id == org.id,
                                                         DailyReport.day == local.date())).first():
             continue
-        if llm is None:
-            from spa.ai.runner import get_llm
-
-            llm = get_llm()
-        make_report(session, org.id, local.date(), llm)
+        make_report(session, org.id, local.date(), llm if llm is not None else ai_config.llm_for(session, org.id, "report"))
         made += 1
     return made
 

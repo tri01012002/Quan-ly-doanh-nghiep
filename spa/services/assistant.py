@@ -21,10 +21,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
-from spa.config import settings
 from spa.errors import DomainError, Forbidden, InvalidRequest, TooManyRequests
-from spa.models import AssistantQuery, Booking, CallGuide, DiscountRequest, KpiTarget, RefundRequest, Service
-from spa.services import assistant_documents, care, dashboard, kpi, knowledge, permissions
+from spa.models import AssistantQuery, Booking, CallGuide, DiscountRequest, Expense, KpiTarget, RefundRequest, Service
+from spa.services import ai_config, assistant_documents, care, dashboard, kpi, knowledge, permissions
 from spa.services.textsearch import fold, rank, tokens
 from spa.tenancy import TenantContext
 
@@ -238,6 +237,56 @@ def _definition(session: Session, ctx: TenantContext, question: str, today: date
                                                                found[0][1][3])], rows[1:]
 
 
+def _forecast(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    from spa.services import ai_owner  # noqa: PLC0415
+
+    ctx = permissions.require(session, ctx, "ai.brief")
+    ctx = permissions.require(session, ctx, "dashboard.view")
+    source = [_source("Bản tin điều hành", "assistant?view=brief", f"Doanh thu đã có cộng trung bình {ai_owner.WEEKS} tuần gần nhất của từng thứ trong tuần")]
+    f = ai_owner.month_forecast(session, ctx)
+    if f is None:
+        return "Chưa đủ hai tuần có doanh thu để dự báo.", source, []
+    return (f"Tháng này dự kiến đạt khoảng {_money(f['expected_vnd'])}, trong khoảng {_money(f['low_vnd'])} tới {_money(f['high_vnd'])}. "
+            f"Đã có {_money(f['so_far_vnd'])}, còn {f['days_left']} ngày."), source, []
+
+
+def _spending(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    from spa.services.ai_accounting import CATEGORY_LABELS  # noqa: PLC0415
+
+    ctx = permissions.require(session, ctx, "expenses.view")
+    ctx = permissions.require(session, ctx, "expenses.large")  # the desk sees its own small costs, not the totals
+    first, last, label = period(question, today)
+    start, end = timeutil.range_bounds(first, last, "Asia/Ho_Chi_Minh")
+    found = session.execute(select(Expense.category, func.sum(Expense.amount_vnd), func.count()).where(
+        Expense.organization_id == ctx.organization_id, ctx.only(Expense.branch_id), Expense.voided_at.is_(None), Expense.paid_at >= start,
+        Expense.paid_at < end).group_by(Expense.category).order_by(func.sum(Expense.amount_vnd).desc())).all()
+    rows = [{"label": CATEGORY_LABELS[c], "value": f"{_money(total)} · {n} phiếu"} for c, total, n in found]
+    source = [_source("Chi phí · Phiếu chi", "stock?view=expenses", "Phiếu chi trong kỳ, không tính phiếu đã hủy")]
+    if not rows:
+        return f"{label[0].upper()}{label[1:]} chưa có phiếu chi nào.", source, []
+    return f"{label[0].upper()}{label[1:]} đã chi {_money(sum(t for _, t, _ in found))}, nhiều nhất là {CATEGORY_LABELS[found[0][0]].lower()}.", source, rows
+
+
+def _books(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    from spa.services import ai_accounting  # noqa: PLC0415
+
+    start, _end, _label = period(question, today)
+    found = ai_accounting.checks(session, ctx, f"{start:%Y-%m}")
+    rows = [{"label": f["title"], "value": f"{f['count']} dòng" + (f" · {_money(f['amount_vnd'])}" if f["amount_vnd"] else "")} for f in found[:10]]
+    high = sum(f["severity"] == "high" for f in found)
+    return (f"Sổ tháng {start:%m/%Y} có {len(found)} việc cần xem, {high} việc gấp." if found else f"Sổ tháng {start:%m/%Y} chưa thấy điểm bất thường."), \
+        [_source("Kế toán · Rà sổ", f"assistant?view=books&month={start:%Y-%m}")], rows
+
+
+def _call_first(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    from spa.services import ai_sales  # noqa: PLC0415
+
+    data = ai_sales.queue(session, ctx, limit=8)
+    rows = [{"label": r["full_name"], "value": r["why"][0]} for r in data["rows"]]
+    text = f"Có {data['total']} khách nên gọi hôm nay." + (f" Giờ dễ gặp nhất: {data['best_time']}." if data["best_time"] else "")
+    return (text if rows else "Hôm nay chưa có khách nào cần gọi trước."), [_source("Gợi ý gọi khách", "assistant?view=sales")], rows
+
+
 # key -> (what it is, words that point to it (folded; a phrase weighs its number of words), who answers)
 TOPICS: dict[str, tuple[str, tuple[str, ...], Callable]] = {
     "definition": ("Cách tính một chỉ số", ("cach tinh", "cong thuc", "tinh the nao", "tinh nhu the nao", "nghia la gi", "dinh nghia"),
@@ -245,6 +294,10 @@ TOPICS: dict[str, tuple[str, tuple[str, ...], Callable]] = {
     "waiting": ("Việc đang chờ duyệt", ("cho duyet", "can duyet", "cho phe duyet"), _waiting),
     "telesales": ("Hiệu quả telesales", ("telesale", "telesales", "cuoc goi", "goi dien", "hieu qua goi"), _telesales),
     "kpi": ("Chỉ tiêu KPI", ("kpi", "chi tieu", "dat muc tieu"), _kpi),
+    "call_first": ("Nên gọi khách nào trước", ("nen goi ai", "goi ai truoc", "goi khach nao", "can goi ai", "uu tien goi"), _call_first),
+    "forecast": ("Dự báo doanh thu cuối tháng", ("du bao", "du kien", "cuoi thang dat", "co dat chi tieu"), _forecast),
+    "spending": ("Chi phí theo loại", ("chi phi", "da chi", "tien chi", "chi bao nhieu", "chi tieu nhieu", "khoan chi"), _spending),
+    "books": ("Sổ sách cần xử lý", ("so sach", "ra so", "bat thuong", "sai sot", "can doi soat", "hoa don loi"), _books),
     "tasks": ("Nhiệm vụ chăm sóc", ("nhiem vu", "can goi lai", "goi lai", "qua han", "can lien he", "viec can lam", "cham soc hom nay"), _tasks),
     "my_bookings": ("Lịch của tôi hôm nay", ("lich cua toi", "lich hom nay cua toi", "hom nay toi co lich", "ca cua toi"), _my_bookings),
     "debt": ("Công nợ khách hàng", ("cong no", "khach no", "con no", "phai thu"), _figures("debt")),
@@ -271,6 +324,8 @@ EXAMPLES = {
     "revenue": "Doanh thu tháng này bao nhiêu?", "customers": "Tuần trước có bao nhiêu khách mới?", "by_source": "Tháng này nguồn nào nhiều khách nhất?",
     "kpi": "KPI tháng này đạt tới đâu?", "telesales": "Hiệu quả telesales tháng trước?", "tasks": "Tôi còn việc chăm sóc nào quá hạn?",
     "my_bookings": "Hôm nay lịch của tôi thế nào?", "waiting": "Có gì đang chờ duyệt?", "definition": "Tỷ lệ chuyển đổi tính thế nào?",
+    "call_first": "Hôm nay nên gọi ai trước?", "forecast": "Cuối tháng dự kiến đạt bao nhiêu?", "spending": "Tháng này đã chi bao nhiêu?",
+    "books": "Sổ sách tháng này có gì bất thường?",
     "documents": "Sau khi nhổ răng cần dặn khách điều gì?",
 }
 
@@ -334,7 +389,7 @@ class _Comment(BaseModel):
 
 def _scrub(question: str) -> str:
     """The question without contact details, before it goes to an outside model."""
-    return re.sub(r"\+?\d[\d .\-]{7,}\d", "[số]", re.sub(r"\S+@\S+", "[email]", question))
+    return ai_config.scrub(question)
 
 
 def _ai_choose(llm, question: str) -> str | None:
@@ -349,7 +404,7 @@ def _ai_choose(llm, question: str) -> str | None:
 
 
 def _ai_comment(llm, topic: str, text: str, rows: list[dict]) -> str | None:
-    if topic in ("tasks", "my_bookings", "definition", "by_employee", "telesales"):
+    if topic in ("tasks", "my_bookings", "definition", "by_employee", "telesales", "call_first"):
         return None  # names of people stay here
     facts = {"tra_loi": text, "chi_tiet": rows}
     try:
@@ -375,7 +430,7 @@ def ask(session: Session, ctx: TenantContext, question: str, llm=None) -> dict:
     if recent >= MAX_PER_HOUR:
         raise TooManyRequests("Too many questions, please wait a while", code="assistant_limit")
     today = timeutil.local_today("Asia/Ho_Chi_Minh")
-    if not settings.ASSISTANT_USE_AI:
+    if not ai_config.is_on(session, ctx.organization_id, "assistant"):
         llm = None
     folded = fold(question)
     for pattern, topic, reason in REFUSALS:
@@ -383,6 +438,8 @@ def ask(session: Session, ctx: TenantContext, question: str, llm=None) -> dict:
             return _save(session, ctx, question, topic, "refused", reason, [], [], False)
 
     topic, used_ai = _choose(question), False
+    if topic is None and re.search(r"\b(con|the|vay|the con)\b.*\b(thi sao|sao)\b|^(con|the) ", folded) and period(question, today)[2] != period("", today)[2]:
+        topic = _last_topic(session, ctx)  # "còn tháng trước thì sao?": the same question about another time
     documents = None
     if topic is None:
         documents = _documents(session, ctx, question)
@@ -406,6 +463,13 @@ def ask(session: Session, ctx: TenantContext, question: str, llm=None) -> dict:
     return _save(session, ctx, question, None, "no_data",
                  "Trợ lý chưa có dữ liệu cho câu hỏi này và không đoán câu trả lời. Anh/chị thử nêu rõ chỉ số và thời gian "
                  "(ví dụ «doanh thu tháng này»), hoặc hỏi quản lý trực tiếp.", [], [], False)
+
+
+def _last_topic(session: Session, ctx: TenantContext) -> str | None:
+    row = session.execute(select(AssistantQuery.topic).where(
+        AssistantQuery.user_id == ctx.user_id, AssistantQuery.organization_id == ctx.organization_id, AssistantQuery.status == "answered",
+        AssistantQuery.created_at > timeutil.now() - timedelta(minutes=30)).order_by(AssistantQuery.created_at.desc()).limit(1)).scalar_one_or_none()
+    return row if row in TOPICS else None
 
 
 def _save(session: Session, ctx: TenantContext, question: str, topic: str | None, status: str, answer: str, sources: list[dict],
@@ -437,7 +501,11 @@ def home(session: Session, ctx: TenantContext) -> dict:
         can.add("tasks")
     if ctx.employee_id:
         can.add("my_bookings")
+    for key, needed in (("call_first", ("ai.sales", "care.view")), ("forecast", ("ai.brief", "dashboard.view")), ("spending", ("expenses.view", "expenses.large")),
+                        ("books", ("ai.accounting",))):
+        if all(permissions.has(session, ctx, p) for p in needed):
+            can.add(key)
     if permissions.has_any(session, ctx, *WAITING):
         can.add("waiting")
     return {"examples": [v for k, v in EXAMPLES.items() if k in can], "history": [_out(r) for r in rows],
-            "ai_enabled": settings.ASSISTANT_USE_AI}
+            "ai_enabled": ai_config.ready(session, ctx.organization_id, "assistant")}

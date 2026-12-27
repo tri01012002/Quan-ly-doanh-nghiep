@@ -21,6 +21,8 @@ from sqlalchemy.orm import Session
 
 from spa.db import new_id
 from spa.models import (
+    AiCampaign,
+    AiSettings,
     AccountingConnection,
     AssignmentRule,
     AttendanceDevice,
@@ -79,13 +81,15 @@ DEVICE_STATUS = {"last_seen_at", "last_seen_ip", "rejected_count", "last_rejecte
 LOGIN_STATUS = {"mfa_last_step", "token_version", "password_changed_at"}
 # Bookkeeping of the accounting sync run, not a configuration change.
 SYNC_STATUS = {"sync_lock_until", "last_run_at"}
+# How often the AI was used today.
+AI_COUNT = {"used_on", "used_count"}
 # Whose turn it is in an assignment rule moves with every new customer.
 TURN = {"position"}
 SKIP = ({"id", "organization_id", "created_at", "updated_at", "scope_key", "last_activity_at"} | DEVICE_STATUS | LOGIN_STATUS
-        | SYNC_STATUS | TURN)
+        | SYNC_STATUS | AI_COUNT | TURN)
 SECRET = {"password_hash": "password", "access_token": "access_token", "signing_secret": "signing_secret",
           "api_key_secret": "api_key_secret", "webhook_key": "webhook_key", "certificate_p12": "certificate",
-          "certificate_password": "certificate_password", "mfa_secret": "mfa_secret"}
+          "certificate_password": "certificate_password", "api_key": "api_key", "mfa_secret": "mfa_secret"}
 CHANGED = "(đã đổi)"
 
 # entity type shown in the log -> model
@@ -122,6 +126,8 @@ TRACKED: dict[type, str] = {
     TreatmentPlan: "quote",
     Payment: "payment",
     RecallRule: "recall_rule",
+    AiSettings: "ai_settings",
+    AiCampaign: "ai_campaign",
     CategoryLead: "category_lead",
     EmployeePay: "employee_pay",
     PayrollSetting: "payroll_settings",
@@ -273,6 +279,8 @@ def _label(session: Session, obj) -> str:
         return "Chăm sóc khách tự động"
     if isinstance(obj, SecuritySetting):
         return "Cảnh báo truy cập dữ liệu"
+    if isinstance(obj, AiSettings):
+        return "Trợ lý AI"
     if isinstance(obj, CallGuide | LandingPage):
         return obj.title
     return getattr(obj, "name", None) or obj.id
@@ -292,7 +300,7 @@ def _columns(obj) -> list[str]:
 
 
 def _entity_id(obj) -> str:
-    if isinstance(obj, CareSetting | SecuritySetting):
+    if isinstance(obj, CareSetting | SecuritySetting | AiSettings):
         return obj.organization_id  # one row per spa, without an id of its own
     return obj.user_id if isinstance(obj, Membership) else obj.id
 

@@ -62,6 +62,10 @@ Tệp dữ liệu giả không mã hóa và có cả những khách mọi ngư�
 - Dùng Wi-Fi riêng của nhân viên, có mật khẩu, không phải Wi-Fi cho khách: bản này chưa có HTTPS nên dữ liệu đi trong mạng không được mã hóa.
 - Đặt mật khẩu Windows và bật BitLocker cho laptop.
 
+## Trợ lý AI
+
+Chạy ngay, không cần khóa. Muốn AI viết lời và nhận xét: chủ nhập khóa Claude ở **Cấu hình → Trợ lý AI**. AI tự gọi điện cần tên miền HTTPS và tổng đài, bản nội bộ chưa gọi được. Chi tiết: [docs/TRO_LY_AI.md](../../docs/TRO_LY_AI.md).
+
 ## Lệnh khác
 
 `saoluu`: sao lưu ngay. `info`: xem địa chỉ. `stop`: tắt, dữ liệu vẫn giữ. Không có lệnh xóa dữ liệu.

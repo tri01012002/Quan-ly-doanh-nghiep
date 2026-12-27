@@ -10,6 +10,7 @@ Mỗi dòng là một yêu cầu trong hợp đồng và nơi tìm nội dung đ
 | 2.1 | Tài liệu API | [tham-chieu/API.md](tham-chieu/API.md) |
 | 2.9 | Định nghĩa chỉ số | [tham-chieu/CHI_SO.md](tham-chieu/CHI_SO.md) |
 | 4.4 | Trợ lý chat: luồng hội thoại, kịch bản, cấu hình, vận hành, kiểm thử, nền tảng AI | [CHATBOT.md](CHATBOT.md) |
+| – | Trợ lý AI cho nhân viên: gợi ý gọi, AI tự gọi, rà sổ, sao kê, bản tin điều hành | [TRO_LY_AI.md](TRO_LY_AI.md) |
 | 6.3, 9, 10 | Quy trình truyền thông, fanpage, trang đăng ký | [QUY_TRINH_TRUYEN_THONG.md](QUY_TRINH_TRUYEN_THONG.md) |
 | 8.1–8.5 | Bảo mật: tài khoản, cấp và thu hồi quyền, sự cố, rủi ro, nhà cung cấp | [BAO_MAT.md](BAO_MAT.md) |
 | 8.2 | Quyền mặc định theo vai trò | [tham-chieu/PHAN_QUYEN.md](tham-chieu/PHAN_QUYEN.md) |

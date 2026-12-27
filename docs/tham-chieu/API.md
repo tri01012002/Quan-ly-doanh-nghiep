@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-505 thao tác trên 425 đường dẫn.
+572 thao tác trên 480 đường dẫn.
 
 - Địa chỉ gốc: `https://<tên miền>/api/v1`. Dữ liệu vào và ra là JSON (UTF-8), thời gian ISO 8601 có múi giờ, tiền là số nguyên đồng.
 - Đăng nhập: `POST /api/v1/auth/login` trả `access_token`; các lệnh sau gửi `Authorization: Bearer <token>`. Tài khoản bật hai lớp phải gọi thêm `POST /api/v1/auth/login/code`.
@@ -29,6 +29,34 @@
 | GET | `/api/v1/accounting/reconciliation` | 🔒 | Reconciliation | tham số: `start`*, `end`* |
 | GET | `/api/v1/accounting/reconciliation/export` | 🔒 | Reconciliation Export | tham số: `start`*, `end`* |
 | POST | `/api/v1/accounting/sync` | 🔒 | Sync Now |  |
+
+## ai
+
+| Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
+|---|---|---|---|---|
+| POST | `/api/v1/ai/accounting/category` | 🔒 | Category | gửi: `text`* |
+| POST | `/api/v1/ai/accounting/einvoice` | 🔒 | A supplier's e-invoice (XML as the request body) into the fields of an expense. Not kept, nothing recorded. |  |
+| GET | `/api/v1/ai/accounting/review` | 🔒 | What in the month's books needs a look, worst first. | tham số: `month` |
+| POST | `/api/v1/ai/accounting/statement` | 🔒 | A bank statement (CSV or XLSX as the request body) matched with the transfers waiting. Not kept, nothing confirmed. |  |
+| POST | `/api/v1/ai/accounting/statement/confirm` | 🔒 | Confirm Statement | gửi: `payment_ids`* |
+| GET | `/api/v1/ai/brief` | 🔒 | Brief |  |
+| GET | `/api/v1/ai/calls` | 🔒 | Ai Calls Overview |  |
+| POST | `/api/v1/ai/calls` | 🔒 | A draft: it calls nobody until a manager starts it. | gửi: `branch_id`*, `name`*, `purpose`*, `message`*, `daily`, `start_hour`, `end_hour`, `max_attempts` |
+| POST | `/api/v1/ai/calls/rehearse` | 🔒 | The dialogue as text, for the browser to read aloud. Calls nobody. | gửi: `branch_id`*, `purpose`*, `message`* |
+| GET | `/api/v1/ai/calls/{campaign_id}` | 🔒 | Campaign |  |
+| PUT | `/api/v1/ai/calls/{campaign_id}` | 🔒 | Save Campaign | gửi: `branch_id`*, `name`*, `purpose`*, `message`*, `daily`, `start_hour`, `end_hour`, `max_attempts` |
+| GET | `/api/v1/ai/calls/{campaign_id}/preview` | 🔒 | How many people it would call now, who is left out and why, and the text of the first call. |  |
+| POST | `/api/v1/ai/calls/{campaign_id}/status` | 🔒 | ``running``, ``paused`` or ``done``. | gửi: `status`* |
+| GET | `/api/v1/ai/sales/customers/{customer_id}` | 🔒 | The card to read before dialling: the customer, what to say, prices and free times. | tham số: `kind` |
+| GET | `/api/v1/ai/sales/queue` | 🔒 | Whom to call first today, and why (own customers only, for whoever sees only those). |  |
+| POST | `/api/v1/ai/sales/read-note` | 🔒 | What a typed note seems to say (result, when to call again). Saves nothing. | gửi: `text`* |
+| GET | `/api/v1/ai/settings` | 🔒 | What is on and what each use sends out. The key itself is never returned. |  |
+| PATCH | `/api/v1/ai/settings` | 🔒 | Update Settings | gửi: `api_key`, `model`, `uses`, `daily_limit`, `call_account_id`, `caller_number`, `staff_number`, `voice` |
+| POST | `/api/v1/ai/settings/test` | 🔒 | One tiny request to see that the key works. Sends nothing of the spa. |  |
+| GET | `/api/v1/ai/tasks` | 🔒 | Work given to me from the brief, and what I gave to others. |  |
+| POST | `/api/v1/ai/tasks` | 🔒 | Assign | gửi: `title`*, `detail`, `link`, `assigned_user_id`*, `due_on`* |
+| GET | `/api/v1/ai/tasks/people` | 🔒 | Task People |  |
+| POST | `/api/v1/ai/tasks/{task_id}/done` | 🔒 | Finish | gửi: `note` |
 
 ## app
 
@@ -64,6 +92,11 @@
 | POST | `/api/v1/attendance/check-in` | 🔒 | Check In | gửi: `employee_id`, `method`, `at`, `note` |
 | POST | `/api/v1/attendance/check-out` | 🔒 | Check Out | gửi: `employee_id`, `method`, `at`, `note` |
 | GET | `/api/v1/attendance/devices-status` | 🔒 | Devices Status |  |
+| GET | `/api/v1/attendance/mine` | 🔒 | My Attendance | tham số: `start_day`*, `end_day`* |
+| GET | `/api/v1/attendance/my-month` | 🔒 | My Month | tham số: `month`* |
+| GET | `/api/v1/attendance/network` | 🔒 | Is the caller on the network of their branch? Judged by the address this server sees. |  |
+| GET | `/api/v1/attendance/networks` | 🔒 | Get Networks | tham số: `branch_id`* |
+| PUT | `/api/v1/attendance/networks` | 🔒 | Set Networks | gửi: `branch_id`*, `addresses`* |
 | GET | `/api/v1/attendance/punches` | 🔒 | List Punches | tham số: `branch_id`*, `day`*, `device_id` |
 | GET | `/api/v1/attendance/summary` | 🔒 | Late arrivals, early leaves, absences and missing check-outs per employee. | tham số: `branch_id`*, `start_day`*, `end_day`* |
 
@@ -97,7 +130,9 @@
 | POST | `/api/v1/auth/mfa/enable` | 🔒 | Turn two-step login on with one code from the app. Returns 8 backup codes, shown only this once. | gửi: `code`* |
 | POST | `/api/v1/auth/mfa/setup` | 🔒 | A new secret and QR code to scan with an authenticator app; confirm with /auth/mfa/enable. |  |
 | POST | `/api/v1/auth/password` | 🔒 | Change your own password (min 10 characters, not a common one). Other devices are signed out; the returned token keeps this one signed in. | gửi: `current_password`*, `new_password`* |
+| GET | `/api/v1/auth/phone-code` | 🔒 | A QR code of this system's own address, to open it on a phone. It holds the address only, nothing to sign in with. | tham số: `address`* |
 | GET | `/api/v1/auth/security` | 🔒 | Own account: two-step login on or required, backup codes left, last password change. |  |
+| POST | `/api/v1/auth/unlock` | 🔒 | The screen locked itself: the same person's password opens it again. Wrong ones count towards the sign-in lock. | gửi: `password`* |
 
 ## automation-log
 
@@ -360,6 +395,19 @@
 | GET | `/api/v1/customer-app/settings` | 🔒 | Get Settings |  |
 | PATCH | `/api/v1/customer-app/settings` | 🔒 | Update Settings | gửi: `enabled`, `cancel_cutoff_hours`, `max_upcoming_bookings` |
 
+## customer-services
+
+| Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
+|---|---|---|---|---|
+| GET | `/api/v1/customer-services` | 🔒 | Listing | tham số: `branch_id`*, `state`, `customer_id`, `q`, `days` |
+| POST | `/api/v1/customer-services` | 🔒 | Add | gửi: `customer_id`*, `service_id`*, `branch_id`, `quantity`, `employee_id`, `description`, `work_note` |
+| GET | `/api/v1/customer-services/customers` | 🔒 | Customers | tham số: `q` |
+| PATCH | `/api/v1/customer-services/visits/{booking_id}` | 🔒 | Visit Notes | gửi: `work_note`, `result_note` |
+| PATCH | `/api/v1/customer-services/{item_id}` | 🔒 | Update | gửi: `service_id`, `quantity`, `employee_id`, `description`, `work_note`, `result_note`, `started` |
+| POST | `/api/v1/customer-services/{item_id}/cancel` | 🔒 | Cancel |  |
+| POST | `/api/v1/customer-services/{item_id}/complete` | 🔒 | Complete | gửi: `work_note`, `result_note` |
+| GET | `/api/v1/customer-services/{row_id}/history` | 🔒 | History |  |
+
 ## customers
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
@@ -369,7 +417,7 @@
 | GET | `/api/v1/customers/assignees` | 🔒 | Staff accounts that can look after customers. |  |
 | GET | `/api/v1/customers/duplicates` | 🔒 | Pairs of records that look like one person (customers.merge). |  |
 | GET | `/api/v1/customers/export` | 🔒 | CSV of the customer list (needs the export permission; same scope and masking as the screen). | tham số: `q`, `lead_status`, `tier`, `source`, `assigned`, `branch_id`, `follow_up_due` |
-| GET | `/api/v1/customers/hidden` | 🔒 | Removed (hidden) and merged records, newest first (customers.delete). |  |
+| GET | `/api/v1/customers/hidden` | 🔒 | Removed (hidden) and merged records, newest first (customers.restore). |  |
 | GET | `/api/v1/customers/merge-requests` | 🔒 | Merge Requests | tham số: `status` |
 | POST | `/api/v1/customers/merge-requests` | 🔒 | Request Merge | gửi: `keep_id`*, `merge_id`*, `reason` |
 | POST | `/api/v1/customers/merge-requests/{request_id}/approve` | 🔒 | Approve Merge | gửi: `note` |
@@ -379,12 +427,14 @@
 | PATCH | `/api/v1/customers/{customer_id}` | 🔒 | Update Customer | gửi: `full_name`, `phone`, `email`, `gender`, `date_of_birth`, `source`, `marketing_consent`, `do_not_contact`, `notes`, `lead_status`, `tier`, `interest`, `assigned_user_id`, `branch_id`, `next_follow_up_on`, `country`, `language`, `timezone` |
 | GET | `/api/v1/customers/{customer_id}/activities` | 🔒 | Care history, newest first: notes, calls, status / owner / tier changes. |  |
 | POST | `/api/v1/customers/{customer_id}/activities` | 🔒 | Add Activity | gửi: `kind`, `body`*, `lead_status`, `next_follow_up_on` |
+| PATCH | `/api/v1/customers/{customer_id}/activities/{activity_id}` | 🔒 | Correct a note one wrote; the earlier text stays in the change log. | gửi: `body`* |
 | GET | `/api/v1/customers/{customer_id}/changes` | 🔒 | Edits of this record field by field: who, when, before, after. |  |
 | PUT | `/api/v1/customers/{customer_id}/collaborator` | 🔒 | Put the CTV who brought the customer, by their code (CTV001), or remove it (code empty). | gửi: `code` |
 | POST | `/api/v1/customers/{customer_id}/delete` | 🔒 | Hide Customer | gửi: `reason` |
 | GET | `/api/v1/customers/{customer_id}/duplicates` | 🔒 | Duplicates Of |  |
 | POST | `/api/v1/customers/{customer_id}/lead` | 🔒 | A new lead with this customer's phone: noted in their history instead of a second record. | gửi: `full_name`, `source`, `interest`, `note` |
 | GET | `/api/v1/customers/{customer_id}/materials` | 🔒 | Customer Materials |  |
+| POST | `/api/v1/customers/{customer_id}/phone` | 🔒 | The number behind the stars of a list, one customer at a time; every request is in the access log. | tham số: `use` |
 | PUT | `/api/v1/customers/{customer_id}/referrer` | 🔒 | Put the staff member who brought the customer (nhân viên giới thiệu), or remove them (employee_id empty). | gửi: `employee_id` |
 | POST | `/api/v1/customers/{customer_id}/restore` | 🔒 | Restore Customer |  |
 
@@ -588,11 +638,20 @@
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
 | GET | `/api/v1/leave/balances` | 🔒 | Balances | tham số: `branch_id`*, `year`* |
+| GET | `/api/v1/leave/files/{file_id}` | 🔒 | Read File |  |
+| GET | `/api/v1/leave/policy` | 🔒 | Policy |  |
+| PUT | `/api/v1/leave/policy` | 🔒 | Set Policy | gửi: `independent_approval`* |
 | GET | `/api/v1/leave/requests` | 🔒 | List Requests | tham số: `branch_id`*, `year`*, `status` |
-| POST | `/api/v1/leave/requests` | 🔒 | Create Request | gửi: `employee_id`, `leave_type`*, `start_day`*, `end_day`*, `reason` |
+| POST | `/api/v1/leave/requests` | 🔒 | Create Request | gửi: `employee_id`, `leave_type`*, `start_day`*, `end_day`*, `reason`, `day_part`, `draft` |
+| GET | `/api/v1/leave/requests/{request_id}` | 🔒 | With its history: who entered, corrected, sent, decided it, and what changed. |  |
+| PATCH | `/api/v1/leave/requests/{request_id}` | 🔒 | While it is a draft, waiting, or sent back. | gửi: `leave_type`, `start_day`, `end_day`, `day_part`, `reason` |
+| POST | `/api/v1/leave/requests/{request_id}/adjust` | 🔒 | An approved leave with other days: cancelled and asked again. | gửi: `leave_type`, `start_day`, `end_day`, `day_part`, `reason`, `note`* |
 | POST | `/api/v1/leave/requests/{request_id}/approve` | 🔒 | Approve | gửi: `note` |
-| POST | `/api/v1/leave/requests/{request_id}/cancel` | 🔒 | Cancel |  |
+| POST | `/api/v1/leave/requests/{request_id}/cancel` | 🔒 | Cancel | gửi: danh sách |
+| POST | `/api/v1/leave/requests/{request_id}/files` | 🔒 | The file is the request body; its name is in the query. | tham số: `filename`* |
 | POST | `/api/v1/leave/requests/{request_id}/reject` | 🔒 | Reject | gửi: `note` |
+| POST | `/api/v1/leave/requests/{request_id}/return` | 🔒 | Back to the employee to correct and send again. | gửi: `note` |
+| POST | `/api/v1/leave/requests/{request_id}/send` | 🔒 | Send |  |
 
 ## marketing
 
@@ -633,6 +692,13 @@
 |---|---|---|---|---|
 | POST | `/api/v1/materials` | 🔒 | Create Material | gửi: `code`*, `name`*, `unit`*, `category`, `track_lots`, `min_stock` |
 | PATCH | `/api/v1/materials/{material_id}` | 🔒 | Update Material | gửi: `name`, `unit`, `category`, `track_lots`, `min_stock`, `is_active` |
+
+## me
+
+| Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
+|---|---|---|---|---|
+| GET | `/api/v1/me/photo` | 🔒 | My Photo |  |
+| PUT | `/api/v1/me/photo` | 🔒 | Set Photo | gửi: `photo`* |
 
 ## my-week
 
@@ -682,9 +748,13 @@
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
-| GET | `/api/v1/permissions` | 🔒 | Which role has which permission (owner and managers may look). |  |
-| PUT | `/api/v1/permissions` | 🔒 | Grant or withdraw permissions per role (owner only). The owner always has everything. | gửi: danh sách |
-| POST | `/api/v1/permissions/reset` | 🔒 | Back to the default permissions (owner only). |  |
+| GET | `/api/v1/permissions` | 🔒 | Which role has which permission and data scope ("permissions.view"). |  |
+| PUT | `/api/v1/permissions` | 🔒 | Grant or withdraw permissions and set scopes per role (owner only). The owner always has everything. | gửi: danh sách |
+| GET | `/api/v1/permissions/accounts` | 🔒 | Accounts |  |
+| GET | `/api/v1/permissions/accounts/{user_id}` | 🔒 | What the role gives, the exceptions, and what the account may do in the end. |  |
+| PUT | `/api/v1/permissions/accounts/{user_id}` | 🔒 | Save Account | gửi: `reason`*, `access_role`, `org_scope`, `scope_ref`, `branch_ids`, `exceptions`, `scopes` |
+| GET | `/api/v1/permissions/history` | 🔒 | Newest first. There is no way to change or delete a line. | tham số: `role`, `user_id`, `kind`, `before`, `limit` |
+| POST | `/api/v1/permissions/reset` | 🔒 | One role or all of them back to the defaults (owner only). | gửi: danh sách |
 
 ## profit
 
@@ -703,7 +773,7 @@
 | POST | `/api/v1/public/leads/{organization_id}` |  | The website form. The answer is the same for a new customer, a known one and spam: nothing leaks. | gửi: `submission_key`*, `full_name`, `phone`, `email`, `country`, `language`, `interest`, `branch_id`, `message`, `website`, `elapsed_seconds`, `consent`, `marketing_consent`, `utm_source`, `utm_campaign`, `page` |
 | GET | `/api/v1/public/webchat/conversations/{conversation_id}/messages` |  | Messages after ``after`` (a message id); poll every few seconds. | tham số: `after` |
 | POST | `/api/v1/public/webchat/conversations/{conversation_id}/messages` |  | Send | gửi: `text`*, `client_message_id`* |
-| GET | `/api/v1/public/webchat/{widget_key}/config` |  | Title, greeting and colour for the widget; the header always says when an AI replies. |  |
+| GET | `/api/v1/public/webchat/{widget_key}/config` |  | Title, greeting and colour for the widget; the header always says when an AI replies. | tham số: `lang` |
 | POST | `/api/v1/public/webchat/{widget_key}/conversations` |  | Start | gửi: `display_name` |
 
 ## push
@@ -771,6 +841,13 @@
 | POST | `/api/v1/resources/{resource_id}/activate` | 🔒 | Activate Resource |  |
 | POST | `/api/v1/resources/{resource_id}/deactivate` | 🔒 | Deactivate Resource |  |
 
+## roles
+
+| Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
+|---|---|---|---|---|
+| POST | `/api/v1/roles` | 🔒 | Create Role | gửi: `name`*, `description`, `base_role`, `copy_from` |
+| PATCH | `/api/v1/roles/{key}` | 🔒 | Update Role | gửi: `name`, `description`, `is_active` |
+
 ## security
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
@@ -778,9 +855,10 @@
 | GET | `/api/v1/security` | 🔒 | Overview |  |
 | GET | `/api/v1/security/access` | 🔒 | Access | tham số: `user_id`, `customer_id`, `action`, `days` |
 | POST | `/api/v1/security/alerts/{alert_id}/resolve` | 🔒 | Resolve | gửi: `note`* |
+| POST | `/api/v1/security/exports` | 🔒 | A file the web app makes by itself from what is on the screen (payroll, timesheet): asked for and written down like the ones the server makes. | gửi: `label`*, `rows` |
 | GET | `/api/v1/security/logins` | 🔒 | Sign-ins to the spa's accounts (who, when, from where, result) and accounts locked right now. | tham số: `days`, `failures_only` |
 | POST | `/api/v1/security/logins/{user_id}/unlock` | 🔒 | Owner: lift a sign-in lockout early, after checking with the person. |  |
-| PATCH | `/api/v1/security/settings` | 🔒 | Update Settings | gửi: `alerts_enabled`, `max_customers_per_hour`, `max_export_rows`, `max_failed_logins`, `work_start_hour`, `work_end_hour` |
+| PATCH | `/api/v1/security/settings` | 🔒 | Update Settings | gửi: `alerts_enabled`, `max_customers_per_hour`, `max_export_rows`, `max_failed_logins`, `work_start_hour`, `work_end_hour`, `hide_phones`, `watermark`, `block_copy`, `lock_minutes` |
 
 ## service-materials
 
@@ -829,8 +907,8 @@
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
 | GET | `/api/v1/staff-accounts` | 🔒 | List Staff Accounts |  |
-| POST | `/api/v1/staff-accounts` | 🔒 | Create a login for a staff member (role, optional branch limit, linked employee). | gửi: `email`*, `full_name`*, `password`*, `role`*, `branch_id`, `employee_id` |
-| PATCH | `/api/v1/staff-accounts/{user_id}` | 🔒 | Change role or branch limit (null = all branches), lock/unlock (active), or set a new password. | gửi: `role`, `branch_id`, `active`, `password`, `reset_mfa` |
+| POST | `/api/v1/staff-accounts` | 🔒 | Create a login for a staff member (role, optional branch limit, linked employee). | gửi: `email`*, `full_name`*, `password`*, `role`*, `branch_id`, `employee_id`, `all_branches` |
+| PATCH | `/api/v1/staff-accounts/{user_id}` | 🔒 | Change role or branch limit (null = all branches), lock/unlock (active), or set a new password. | gửi: `role`, `branch_id`, `all_branches`, `employee_id`, `active`, `password`, `reset_mfa` |
 
 ## stock
 
@@ -880,6 +958,14 @@
 |---|---|---|---|---|
 | GET | `/api/v1/team-schedule` | 🔒 | Everyone's shifts, leave and bookings per day, in the past or to come (owner and managers). | tham số: `branch_id`*, `start_day`*, `days` |
 
+## teams
+
+| Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
+|---|---|---|---|---|
+| GET | `/api/v1/teams` | 🔒 | List Teams | tham số: `branch_id` |
+| POST | `/api/v1/teams` | 🔒 | Create Team | gửi: `branch_id`*, `name`* |
+| PATCH | `/api/v1/teams/{team_id}` | 🔒 | Update Team | gửi: `name`, `is_active`, `lead_employee_id`, `member_ids` |
+
 ## tickets
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
@@ -905,6 +991,16 @@
 | GET | `/api/v1/web-leads` | 🔒 | List Web Leads | tham số: `days`, `status` |
 | POST | `/api/v1/web-leads/{lead_id}/not-spam` | 🔒 | Not Spam |  |
 
+## week-requests
+
+| Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
+|---|---|---|---|---|
+| GET | `/api/v1/week-requests` | 🔒 | List Week Requests | tham số: `branch_id`*, `status` |
+| GET | `/api/v1/week-requests/mine` | 🔒 | My Week Request | tham số: `week`* |
+| PUT | `/api/v1/week-requests/mine` | 🔒 | Save Week Request | gửi: `week`*, `off`*, `half`, `note` |
+| POST | `/api/v1/week-requests/{request_id}/approve` | 🔒 | Approve Week | gửi: `note` |
+| POST | `/api/v1/week-requests/{request_id}/reject` | 🔒 | Reject Week | gửi: `note` |
+
 ## work
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
@@ -915,3 +1011,9 @@
 | PUT | `/api/v1/work/leads/{category}` | 🔒 | Set Leads | gửi: `user_ids` |
 | GET | `/api/v1/work/me` | 🔒 | Which categories this user assigns (null: all of them; []: none, so no queue screen). |  |
 | GET | `/api/v1/work/queue` | 🔒 | Work Queue | tham số: `branch_id`*, `day` |
+
+## work-month
+
+| Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
+|---|---|---|---|---|
+| PUT | `/api/v1/work-month` | 🔒 | How many workdays make a full month, for one branch and month. | gửi: `branch_id`*, `month`*, `workdays`* |

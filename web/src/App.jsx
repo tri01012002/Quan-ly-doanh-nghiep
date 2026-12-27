@@ -237,7 +237,7 @@ export default function App() {
       canPayroll && ['payroll', 'Lương'], canPayslips && ['payslips', 'Phiếu lương'],
     ]],
     ['Nội bộ', [
-      can(me, 'chat.use') && ['chat', 'Tin nhắn'], can(me, 'drive.use') && ['drive', 'Tài liệu'], canUseAssistant(me) && ['assistant', 'Trợ lý nội bộ'], canTickets && ['tickets', 'Nghiệm thu'], canSettings && ['settings', 'Cấu hình'],
+      can(me, 'chat.use') && ['chat', 'Tin nhắn'], can(me, 'drive.use') && ['drive', 'Tài liệu'], canUseAssistant(me) && ['assistant', 'Trợ lý AI'], canTickets && ['tickets', 'Nghiệm thu'], canSettings && ['settings', 'Cấu hình'],
     ]],
   ].map(([title, items]) => [title, items.filter(Boolean)]).filter(([, items]) => items.length)
 
@@ -371,7 +371,7 @@ export default function App() {
         ) : page === 'marketing' ? (
           <MarketingPage me={me} branch={branch} branches={branches} id={route.id || null} params={route.params} />
         ) : page === 'assistant' ? (
-          <AssistantPage branch={branch} />
+          <AssistantPage me={me} branch={branch} params={route.params} />
         ) : page === 'inbox' ? (
           <InboxPage me={me} branch={branch} selectedId={route.id} />
         ) : !can(me, 'bookings.view') ? (
@@ -388,7 +388,7 @@ export default function App() {
 }
 
 // Screens full of customers' details: nothing on them can be selected and copied, except inside a field being typed in.
-const CUSTOMER_PAGES = ['calendar', 'customers', 'crm', 'customer-services', 'care', 'recalls', 'calls', 'records', 'cashier']
+const CUSTOMER_PAGES = ['assistant', 'calendar', 'customers', 'crm', 'customer-services', 'care', 'recalls', 'calls', 'records', 'cashier']
 const keepHere = (e) => { if (!e.target.closest?.('input, textarea')) e.preventDefault() }
 
 // The four screens each role opens most, one thumb away on a phone. Screens this account may not see are skipped, and

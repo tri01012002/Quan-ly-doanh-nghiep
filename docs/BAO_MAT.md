@@ -79,7 +79,11 @@ Phần mềm không thay được: cam kết bảo mật có chữ ký của t�
 | Trợ lý chat với khách (`LLM_PROVIDER`) | Tắt | Hội thoại với khách (có thể có tên, số điện thoại khách tự nhắn) và bảng giá, tri thức của spa |
 | Chấm cuộc gọi (`LLM_PROVIDER`) | Tắt | Bản chữ của cuộc gọi, tiêu chí chấm, bảng giá |
 | Nhận xét trong báo cáo hằng ngày (`LLM_PROVIDER`) | Tắt | Số liệu tổng hợp trong ngày |
-| Trợ lý nội bộ (`ASSISTANT_USE_AI`) | Tắt | Câu hỏi đã bỏ số điện thoại, email; số liệu tổng hợp. Không gửi tên khách, hồ sơ điều trị |
+| Hỏi đáp nội bộ | Tắt | Câu hỏi đã bỏ số điện thoại, email; số liệu tổng hợp. Không gửi tên khách, hồ sơ điều trị |
+| Lời thoại cho telesale | Tắt | Nhu cầu của khách, nguồn khách, tên dịch vụ. Không gửi tên, số điện thoại |
+| Nhận xét sổ sách, phân loại chi phí | Tắt | Loại việc cần kiểm tra và tổng tiền; nội dung phiếu chi đã bỏ dãy số dài |
+| Nhận xét bản tin điều hành | Tắt | Số liệu tổng hợp. Không gửi tên khách, tên nhân viên |
+| AI tự gọi điện (tổng đài, không phải Claude) | Tắt | Số điện thoại, tên khách, giờ hẹn. Không nêu dịch vụ |
 | Chuyển ghi âm thành chữ (`STT_PROVIDER`) | Tắt | Tệp ghi âm cuộc gọi |
 
 Phần mềm không gửi hồ sơ điều trị, phim, ảnh sang AI. Tuy vậy khách có thể tự nhắn hoặc nói tình trạng sức khỏe. Tin nhắn có từ khóa về triệu chứng, bệnh, thuốc được chuyển thẳng cho nhân viên và không hỏi AI, nhưng cách nói khác có thể lọt qua, và ghi âm cuộc gọi không được lọc. Vì vậy, trước khi bật từng mục, Bên A duyệt bằng văn bản và ký thỏa thuận xử lý dữ liệu với nhà cung cấp.

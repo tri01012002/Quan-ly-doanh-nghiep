@@ -46,7 +46,7 @@ from spa.config import settings
 from spa.errors import Forbidden, InvalidRequest, NotFound
 from spa.models import Booking, Call, CallAccount, CallAgent, CallScript, Customer, Employee, Service, User
 from spa.models.calls import CALL_PROVIDERS
-from spa.services import call_notes, permissions
+from spa.services import ai_config, call_notes, permissions
 from spa.services.customers import normalize_phone
 from spa.services.textsearch import fold
 from spa.tenancy import TenantContext, load_branch
@@ -480,7 +480,10 @@ def handle_stringee(session: Session, account: CallAccount, body: dict) -> str:
     record = parse_stringee(body)
     if record is None:
         return "ignored"
-    record_call(session, account, record)
+    call = record_call(session, account, record)
+    from spa.services import ai_calls  # noqa: PLC0415  (it dials through this module)
+
+    ai_calls.call_ended(session, call)
     return "call"
 
 
@@ -750,10 +753,11 @@ def process_due(session: Session, *, llm=None, transcriber=None, fetch=None, now
         select(Call).where(Call.score_status == "pending", Call.transcript_status == "done")
         .order_by(Call.created_at).limit(limit)
     ).scalars().all():
-        if llm is None:
+        scorer = llm if llm is not None else ai_config.llm_for(session, call.organization_id, "calls")
+        if scorer is None:
             call.processing_note = "no_ai_configured"  # stays pending until the AI is configured
         else:
-            score_call(session, call, llm)
+            score_call(session, call, scorer)
             counts["scored"] += call.score_status == "done"
         session.commit()
 
@@ -1010,9 +1014,8 @@ def day_facts(session: Session, branch_id: str, start: datetime, end: datetime) 
     }
 
 
-def setup_status() -> dict:
-    from spa.ai import runner
+def setup_status(session: Session, ctx: TenantContext) -> dict:
     from spa.core import stt
 
     transcriber = stt.get_transcriber()
-    return {"stt_provider": transcriber.name if transcriber else None, "ai_configured": runner.get_llm() is not None}
+    return {"stt_provider": transcriber.name if transcriber else None, "ai_configured": ai_config.ready(session, ctx.organization_id, "calls")}

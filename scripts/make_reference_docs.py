@@ -16,12 +16,11 @@ sys.path.insert(0, str(ROOT))
 from spa.db import Base  # noqa: E402
 from spa.main import app  # noqa: E402
 from spa.services import dashboard, permissions  # noqa: E402
+from spa.services.permission_catalog import PROFILES  # noqa: E402
 
 OUT = ROOT / "docs" / "tham-chieu"
 NOTE = "> Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.\n"
-ROLE_NAMES = {"manager": "Quản lý", "receptionist": "Lễ tân", "telesale": "Telesale", "technician": "KTV", "doctor": "Bác sĩ",
-              "marketing": "Marketing", "accountant": "Kế toán", "chief_accountant": "Kế toán trưởng", "cashier": "Thu ngân",
-              "assistant": "Phụ tá"}
+ROLE_NAMES = {p.key: p.name for p in PROFILES.values() if p.key != "owner"}
 UNITS = {"count": "Số lượng", "pct": "Phần trăm", "vnd": "Tiền (đ)"}
 
 
@@ -99,19 +98,18 @@ def rights() -> str:
     roles = list(ROLE_NAMES)
     lines = ["# Quyền mặc định theo vai trò", "", NOTE,
              "- `✓` có sẵn; `–` không có nhưng chủ spa cấp được; `✕` không cấp được cho vai trò này.",
-             "- Chủ spa có mọi quyền, trừ hai quyền chuyên môn y khoa: `records.clinical`, `marketing.review`.",
+             "- Chủ spa có mọi quyền, trừ các quyền chuyên môn y khoa: `marketing.review`, `records.clinical`, `records.close`, `records.reopen`.",
              "- Quyền đang áp dụng thật xem ở **Cấu hình → Phân quyền** (chủ spa có thể đã đổi). Máy chủ kiểm quyền ở từng lệnh API, "
              "không chỉ ẩn nút.", ""]
     groups: dict[str, list[str]] = defaultdict(list)
-    for key, (_label, group, _roles) in permissions.PERMISSIONS.items():
-        groups[group].append(key)
+    for key, found in permissions.PERMISSIONS.items():
+        groups[found.group].append(key)
     for group, keys in groups.items():
         lines += [f"## {group}", "", "| Quyền | " + " | ".join(ROLE_NAMES.values()) + " |", "|---|" + ":-:|" * len(roles)]
         for key in keys:
-            label, _group, given = permissions.PERMISSIONS[key]
-            never = permissions.NEVER.get(key, ())
-            marks = ["✓" if r in given else "✕" if r in never else "–" for r in roles]
-            lines.append(f"| {_cell(label)} (`{key}`) | " + " | ".join(marks) + " |")
+            found = permissions.PERMISSIONS[key]
+            marks = ["✕" if permissions.never(PROFILES[r].base_role, key) else "✓" if r in found.default else "–" for r in roles]
+            lines.append(f"| {_cell(found.label)} (`{key}`) | " + " | ".join(marks) + " |")
         lines.append("")
     return "\n".join(lines)
 

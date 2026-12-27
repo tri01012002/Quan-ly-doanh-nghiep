@@ -43,6 +43,10 @@ def reset_llm() -> None:
     _llm_override, _llm_override_set = None, False
 
 
+def overridden() -> bool:
+    return _llm_override_set
+
+
 _anthropic_cache: dict[tuple, LLMProvider] = {}
 
 
@@ -80,10 +84,12 @@ def get_llm() -> LLMProvider | None:
     return None
 
 
-def get_chat_llm() -> LLMProvider | rules.RuleAssistant | None:
-    """Who answers customers: the configured model, or the rule-based assistant (LLM_PROVIDER=rules). The other uses of
-    a model (call scoring, reports) go through ``get_llm`` and stay off with rules."""
-    llm = get_llm()
+def chat_llm(session: Session, organization_id: str) -> LLMProvider | rules.RuleAssistant | None:
+    """Who answers customers: the spa's or the server's model, or the rule-based assistant (LLM_PROVIDER=rules). The
+    other uses of a model (call scoring, reports) stay off with rules."""
+    from spa.services import ai_config  # noqa: PLC0415
+
+    llm = ai_config.llm_for(session, organization_id, "chat")
     if llm is None and not _llm_override_set and settings.LLM_PROVIDER == "rules":
         return rules.RuleAssistant()
     return llm
@@ -195,7 +201,7 @@ def process_conversation(session: Session, conversation_id: str, llm: LLMProvide
     if token is None:
         return False
     if llm is None and use_configured_llm:
-        llm = get_chat_llm()
+        llm = chat_llm(session, session.get(Conversation, conversation_id).organization_id)
     try:
         for _ in range(MAX_ROUNDS):
             pending = _pending(session, conversation_id)

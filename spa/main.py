@@ -13,6 +13,7 @@ from spa import crypto, middleware, models  # noqa: F401  (models registers tabl
 from spa.api.routes import (
     access,
     accounting,
+    ai,
     audit,
     auth,
     bookings,
@@ -104,7 +105,7 @@ def create_app() -> FastAPI:
                    webchat, audit, commissions, daily_report, calls, devices, leave, feedback, finance,
                    stock, profit, invoices, recalls, customer_app, work, payroll, workspace, crm, records,
                    business_models, accounting, dashboard, care, marketing, security, operations,
-                   staff_app, access, customer_services):
+                   staff_app, access, customer_services, ai):
         app.include_router(module.router, prefix=settings.API_PREFIX)
     # Time clocks call /iclock/* at the server root (their firmware fixes the path).
     app.include_router(devices.iclock_router)

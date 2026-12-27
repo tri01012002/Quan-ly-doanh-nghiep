@@ -2,9 +2,51 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-138 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
+156 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
 
 Quy ước: khóa chính `id` là UUID; `organization_id` tách dữ liệu từng doanh nghiệp; `branch_id` là cơ sở; tiền là số nguyên đồng (`*_vnd`); thời điểm lưu giờ UTC. `*` = bắt buộc, `→` = khóa ngoại.
+
+## access
+
+### access_roles
+
+A role the owner made on top of a base role, or the owner's name and description for a built-in one (same key).
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `key`* varchar(32), `name`* varchar(100), `description` varchar(300), `base_role`* varchar(32), `defaults_from`* varchar(32), `business_model` varchar(16), `is_active`* boolean, `created_by_user_id` varchar(36) → users, `created_at`* datetime, `updated_at`* datetime
+
+### data_scopes
+
+Whose records a role or one account reaches, where it differs from the default. ``action`` "" is viewing.
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `subject_type`* varchar(8), `subject_id`* varchar(36), `resource`* varchar(32), `action`* varchar(16), `scope`* varchar(16), `branch_ids` text
+
+### membership_branches
+
+The branches of an account that works in several (``memberships.org_scope`` "branches").
+
+`membership_id`* varchar(36) → memberships, `branch_id`* varchar(36) → branches
+
+### permission_changes
+
+One line of the permission log. Only ever added to; no foreign keys, so it outlives what it describes.
+
+`id`* varchar(36), `organization_id`* varchar(36), `at`* datetime, `actor_user_id` varchar(36), `actor_name` varchar(200), `kind`* varchar(16), `role` varchar(32), `role_name` varchar(100), `user_id` varchar(36), `user_name` varchar(200), `target`* varchar(64), `label`* varchar(300), `before` varchar(300), `after` varchar(300), `reason` varchar(500), `status`* varchar(16)
+
+### staff_team_members
+
+`team_id`* varchar(36) → staff_teams, `employee_id`* varchar(36) → employees
+
+### staff_teams
+
+A group of staff in a branch with its leader (nhóm Massage, ca tối…).
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `name`* varchar(100), `lead_employee_id` varchar(36) → employees, `is_active`* boolean, `created_at`* datetime
+
+### user_permissions
+
+An exception for one account: a permission given or taken away, whatever its role says.
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `user_id`* varchar(36) → users, `permission`* varchar(64), `allowed`* boolean, `reason`* varchar(500), `created_by_user_id` varchar(36) → users, `created_at`* datetime
 
 ## accounting
 
@@ -37,6 +79,32 @@ Who did what to the figures, when and why, refusals included (an edit tried on a
 ### tax_periods
 
 `id`* varchar(36), `organization_id`* varchar(36) → organizations, `period`* varchar(7), `status`* varchar(16), `figures_json` text, `prepared_by_user_id` varchar(36) → users, `prepared_at` datetime, `checked_by_user_id` varchar(36) → users, `checked_at` datetime, `approved_by_user_id` varchar(36) → users, `approved_at` datetime, `updated_at`* datetime
+
+## ai
+
+### ai_calls
+
+One person of a round. ``token`` is the secret part of the address the call centre reports the pressed key to.
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `campaign_id`* varchar(36) → ai_campaigns, `customer_id`* varchar(36) → customers, `booking_id` varchar(36) → bookings, `dedupe_key`* varchar(80), `token`* varchar(64), `status`* varchar(16), `reason` varchar(300), `attempts`* integer, `next_try_at` datetime, `dialed_at` datetime, `provider_call_id` varchar(128), `key_pressed` varchar(8), `result` varchar(16), `finished_at` datetime, `created_at`* datetime
+
+### ai_campaigns
+
+A round of calls the system makes: whom, what is said, when. Runs only after a manager has started it.
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `name`* varchar(200), `purpose`* varchar(24), `message`* text, `daily`* boolean, `start_hour`* integer, `end_hour`* integer, `max_attempts`* integer, `status`* varchar(16), `created_by_user_id` varchar(36) → users, `created_at`* datetime, `started_by_user_id` varchar(36) → users, `started_at` datetime
+
+### ai_settings
+
+The spa's own AI key and what it may be used for. No row: the server's .env decides.
+
+`organization_id`* varchar(36) → organizations, `api_key` text, `model`* varchar(64), `uses`* varchar(200), `daily_limit`* integer, `used_on` date, `used_count`* integer, `call_account_id` varchar(36) → call_accounts, `caller_number` varchar(32), `staff_number` varchar(32), `voice`* varchar(48), `updated_at`* datetime
+
+### owner_tasks
+
+Work the owner (or a manager) hands to someone from the brief, and whether it was done.
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `title`* varchar(300), `detail` varchar(1000), `link` varchar(200), `assigned_user_id`* varchar(36) → users, `due_on`* date, `created_by_user_id`* varchar(36) → users, `created_at`* datetime, `done_at` datetime, `done_note` varchar(1000)
 
 ## assignment
 
@@ -76,7 +144,7 @@ A time interval a booking occupies on one employee, customer or resource.
 
 ### bookings
 
-`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `customer_id`* varchar(36) → customers, `service_id`* varchar(36) → services, `employee_id`* varchar(36) → employees, `start_at`* datetime, `end_at`* datetime, `block_end_at`* datetime, `status`* varchar(16), `hold_expires_at` datetime, `channel`* varchar(16), `sales_employee_id` varchar(36) → employees, `assistant_employee_id` varchar(36) → employees, `price_vnd`* bigint, `charged_vnd` bigint, `idempotency_key`* varchar(128), `request_fingerprint`* varchar(64), `version`* integer, `note` text, `cancel_reason` varchar(500), `needs_assignment`* boolean, `accepted_at` datetime, `created_by_user_id` varchar(36) → users, `conversation_id` varchar(36) → conversations, `created_at`* datetime, `updated_at`* datetime
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `customer_id`* varchar(36) → customers, `service_id`* varchar(36) → services, `employee_id`* varchar(36) → employees, `start_at`* datetime, `end_at`* datetime, `block_end_at`* datetime, `status`* varchar(16), `hold_expires_at` datetime, `channel`* varchar(16), `sales_employee_id` varchar(36) → employees, `assistant_employee_id` varchar(36) → employees, `price_vnd`* bigint, `charged_vnd` bigint, `idempotency_key`* varchar(128), `request_fingerprint`* varchar(64), `version`* integer, `note` text, `work_note` text, `result_note` text, `cancel_reason` varchar(500), `needs_assignment`* boolean, `accepted_at` datetime, `created_by_user_id` varchar(36) → users, `conversation_id` varchar(36) → conversations, `created_at`* datetime, `updated_at`* datetime
 
 ## calls
 
@@ -222,7 +290,7 @@ Durable outbox: everything sent to a channel goes through here and is retried on
 
 Care history: notes, calls, and automatic entries for status / owner / tier changes.
 
-`id`* varchar(36), `organization_id`* varchar(36) → organizations, `customer_id`* varchar(36) → customers, `user_id` varchar(36) → users, `actor_name` varchar(200), `kind`* varchar(16), `body`* text, `created_at`* datetime
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `customer_id`* varchar(36) → customers, `user_id` varchar(36) → users, `actor_name` varchar(200), `kind`* varchar(16), `body`* text, `created_at`* datetime, `edited_at` datetime
 
 ### customer_merge_requests
 
@@ -360,7 +428,7 @@ Giving money back needs two people: someone asks (front desk, accountant, manage
 
 One line of a plan: a service, which teeth, how many, at what price. Marked ``done`` when the work is performed: from then on it is owed. ``booking_id`` links the appointment it was done in, so that booking is not charged a second time (and its commission follows the plan price).
 
-`id`* varchar(36), `plan_id`* varchar(36) → treatment_plans, `service_id`* varchar(36) → services, `description` varchar(200), `tooth` varchar(64), `quantity`* integer, `unit_price_vnd`* bigint, `discount_vnd`* bigint, `status`* varchar(16), `sort_order`* integer, `added_by_user_id` varchar(36) → users, `done_at` datetime, `done_by_user_id` varchar(36) → users, `employee_id` varchar(36) → employees, `booking_id` varchar(36) → bookings, `booking_charge_before_vnd` bigint
+`id`* varchar(36), `plan_id`* varchar(36) → treatment_plans, `service_id`* varchar(36) → services, `description` varchar(200), `tooth` varchar(64), `quantity`* integer, `unit_price_vnd`* bigint, `discount_vnd`* bigint, `status`* varchar(16), `sort_order`* integer, `added_by_user_id` varchar(36) → users, `done_at` datetime, `done_by_user_id` varchar(36) → users, `employee_id` varchar(36) → employees, `booking_id` varchar(36) → bookings, `booking_charge_before_vnd` bigint, `work_note` text, `result_note` text, `started_at` datetime
 
 ### treatment_plan_versions
 
@@ -422,7 +490,7 @@ Something unusual that the owner has to look at; closed with a note saying what 
 
 What counts as unusual access to customer data (one row per spa; without a row the defaults apply).
 
-`organization_id`* varchar(36) → organizations, `alerts_enabled`* boolean, `max_customers_per_hour`* integer, `max_export_rows`* integer, `max_failed_logins`* integer, `work_start_hour`* integer, `work_end_hour`* integer
+`organization_id`* varchar(36) → organizations, `alerts_enabled`* boolean, `max_customers_per_hour`* integer, `max_export_rows`* integer, `max_failed_logins`* integer, `work_start_hour`* integer, `work_end_hour`* integer, `hide_phones`* boolean, `watermark`* boolean, `block_copy`* boolean, `lock_minutes`* integer
 
 ## hr
 
@@ -448,11 +516,29 @@ Which services an employee is qualified to perform (skill matrix).
 
 `id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `user_id` varchar(36) → users, `code`* varchar(32), `full_name`* varchar(200), `phone` varchar(32), `department`* varchar(32), `job_title` varchar(100), `hired_on` date, `probation_until` date, `annual_leave_days`* integer, `business_models` varchar(64), `is_active`* boolean, `created_at`* datetime
 
+### leave_events
+
+History of a leave request: who did what, with the request before and after. Never edited or deleted.
+
+`id`* varchar(36), `request_id`* varchar(36) → leave_requests, `seq`* integer, `action`* varchar(16), `user_id` varchar(36) → users, `actor_name` varchar(200), `changes_json` text, `note` text, `created_at`* datetime
+
+### leave_files
+
+A paper attached to a leave request (hospital note). On disk under a random name, read only through the API.
+
+`id`* varchar(36), `request_id`* varchar(36) → leave_requests, `filename`* varchar(200), `content_type`* varchar(100), `size_bytes`* integer, `storage_key`* varchar(200), `uploaded_by_user_id` varchar(36) → users, `uploaded_at`* datetime
+
+### leave_policies
+
+The spa's rules on leave. ``independent_approval``: whoever entered or corrected a request does not approve it.
+
+`organization_id`* varchar(36) → organizations, `independent_approval`* boolean, `updated_by_user_id` varchar(36) → users, `updated_at`* datetime
+
 ### leave_requests
 
-Whole days off, in the branch's calendar.
+Days off, or half of one day (``day_part``: the half taken off), in the branch's calendar.
 
-`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `employee_id`* varchar(36) → employees, `leave_type`* varchar(16), `start_day`* date, `end_day`* date, `days`* integer, `reason` text, `status`* varchar(16), `requested_by_user_id` varchar(36) → users, `created_at`* datetime, `decided_by_user_id` varchar(36) → users, `decided_at` datetime, `decision_note` text
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `employee_id`* varchar(36) → employees, `leave_type`* varchar(16), `start_day`* date, `end_day`* date, `days`* float, `day_part` varchar(2), `reason` text, `status`* varchar(16), `requested_by_user_id` varchar(36) → users, `created_at`* datetime, `decided_by_user_id` varchar(36) → users, `decided_at` datetime, `decision_note` text, `edited_by_user_id` varchar(36), `updated_at` datetime
 
 ### shifts
 
@@ -666,7 +752,7 @@ A form sent from the website, kept as sent. ``submission_key`` makes pressing Se
 
 A user's role inside one organization, optionally limited to one branch.
 
-`id`* varchar(36), `organization_id`* varchar(36) → organizations, `user_id`* varchar(36) → users, `role`* varchar(32), `branch_id` varchar(36) → branches, `status`* varchar(16), `created_at`* datetime
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `user_id`* varchar(36) → users, `role`* varchar(32), `branch_id` varchar(36) → branches, `status`* varchar(16), `created_at`* datetime, `org_scope`* varchar(16), `scope_ref` varchar(200), `access_role` varchar(32)
 
 ### organizations
 
@@ -793,6 +879,30 @@ Every sign-in try: counts failures for the lockout and shows the owner who tried
 A one-time code for signing in without the authenticator app (lost phone). Only its hash is kept.
 
 `id`* varchar(36), `user_id`* varchar(36) → users, `code_hash`* varchar(64), `used_at` datetime, `created_at`* datetime
+
+## staff_app
+
+### attendance_networks
+
+The public Internet addresses of a branch. Once entered, staff check in and out only from there.
+
+`branch_id`* varchar(36) → branches, `organization_id`* varchar(36) → organizations, `addresses`* varchar(1000), `updated_by_user_id` varchar(36) → users, `updated_at`* datetime
+
+### employee_photos
+
+`employee_id`* varchar(36) → employees, `organization_id`* varchar(36) → organizations, `data_url`* text, `updated_at`* datetime
+
+### week_requests
+
+The days off and half days an employee asks for in one week; every other day of it is a full working day.
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `employee_id`* varchar(36) → employees, `week`* date, `off_days`* varchar(100), `half_days`* varchar(120), `note` varchar(200), `status`* varchar(16), `decided_by_user_id` varchar(36) → users, `decided_at` datetime, `decision_note` varchar(500), `updated_at`* datetime
+
+### work_months
+
+How many workdays (công) make a full month in a branch, entered by its manager for that month.
+
+`branch_id`* varchar(36) → branches, `month`* varchar(7), `organization_id`* varchar(36) → organizations, `workdays`* integer, `updated_by_user_id` varchar(36) → users, `updated_at`* datetime
 
 ## workspace
 
