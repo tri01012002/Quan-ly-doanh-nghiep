@@ -250,7 +250,7 @@
     if (open) {
       state.unread = 0
       tell('unread', { count: 0 })
-      setTimeout(function () { input.focus() }, 50)
+      setTimeout(function () { grow(); input.focus() }, 50)  // measured now: while hidden the page has no width
       log.scrollTop = log.scrollHeight
     }
     schedule(open ? 300 : delay())

@@ -69,7 +69,10 @@
 
   function layout() {
     if (mobile.matches) {
-      css(panel, { top: '0', bottom: '0', left: '0', right: '0', width: '100%', height: '100%', 'border-radius': '0' })
+      // On a phone the keyboard covers part of the page: fill only what is left, so the title and the field both stay visible.
+      var view = window.visualViewport
+      css(panel, { top: (view ? view.offsetTop : 0) + 'px', bottom: 'auto', left: '0', right: '0', width: '100%',
+        height: view ? view.height + 'px' : '100%', 'border-radius': '0' })
       launcher.style.display = HIDDEN ? 'none' : isOpen || !ready ? 'none' : 'flex'
     } else {
       css(panel, {
@@ -127,6 +130,9 @@
 
   launcher.addEventListener('click', function () { isOpen ? close() : open() })
   if (mobile.addEventListener) mobile.addEventListener('change', layout)
+  if (window.visualViewport) ['resize', 'scroll'].forEach(function (type) {
+    window.visualViewport.addEventListener(type, function () { if (isOpen && mobile.matches) layout() })
+  })
   layout()
 
   window.SpaWebchat = { open: open, close: close }
