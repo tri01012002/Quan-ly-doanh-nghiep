@@ -327,6 +327,20 @@ def scope_out(session: Session, ctx: TenantContext) -> dict:
     return {"kind": "branch", "branch_name": ", ".join(names_) or None}
 
 
+def hidden_from(session: Session, ctx: TenantContext, ids) -> set[str]:
+    """Of these customers, the ones a technician or an assistant does not serve: they only work on their own, by any
+    screen or address. The desk, doctors and the accounts follow ``can_serve`` and the screens' own rules."""
+    if ctx.role not in ("technician", "assistant"):
+        return set()
+    ids = {i for i in ids if i}
+    return ids - visible_ids(session, ctx, ids)
+
+
+def check_served(session: Session, ctx: TenantContext, customer_id: str) -> None:
+    if hidden_from(session, ctx, [customer_id]):
+        raise NotFound("Customer not found", code="customer_not_found")
+
+
 def get_customer(session: Session, ctx: TenantContext, customer_id: str, *, include_hidden: bool = False) -> Customer:
     """For internal use by other services (bookings, chat): organization check only. Hidden (deleted or
     merged) records are not found, so nothing new is booked or charged on them."""
@@ -696,7 +710,12 @@ def _filtered(session: Session, ctx: TenantContext, *, q: str | None = None, lea
         except InvalidRequest:
             exact_phone = None
     scope = _scope(session, ctx)
-    if desk and exact_phone and permissions.has_any(session, ctx, "customers.add", "bookings.add", "payments.collect"):
+    # Who sees masked numbers cannot search by number: trying digits one by one would reveal the hidden ones.
+    by_phone = permissions.has(session, ctx, "customers.contact")
+    at_the_desk = desk and permissions.has_any(session, ctx, "customers.add", "bookings.add", "payments.collect")
+    if not by_phone and not at_the_desk:
+        exact_phone = None
+    if at_the_desk and exact_phone:
         scope = or_(scope, Customer.phone == exact_phone)  # shown masked: see to_out
     query = select(Customer).where(Customer.organization_id == ctx.organization_id, Customer.deleted_at.is_(None), scope)
     if q:
@@ -707,7 +726,7 @@ def _filtered(session: Session, ctx: TenantContext, *, q: str | None = None, lea
             conditions.append(Customer.phone == exact_phone)
         else:
             digits = re.sub(r"\D", "", term)
-            if digits and len(digits) >= 3:
+            if by_phone and len(digits) >= 3:
                 conditions.append(Customer.phone.like(f"%{digits}%"))
         # Accent-insensitive name match is done in Python below (SQLite has no unaccent).
         query = query.where(or_(*conditions, Customer.id.in_(_folded_matches(session, ctx, folded))))

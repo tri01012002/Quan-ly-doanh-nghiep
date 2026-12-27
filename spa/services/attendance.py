@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from spa import timeutil
 from spa.config import settings
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
-from spa.models import Attendance, Employee, Shift
+from spa.models import Attendance, Branch, Employee, Shift
 from spa.services import leave, permissions
 from spa.tenancy import TenantContext, load_branch
 
@@ -99,6 +99,29 @@ def close_record(session: Session, record: Attendance, at: datetime) -> None:
         record.early_leave_minutes = early_leave_minutes(shift.end_at, at, settings.ATTENDANCE_GRACE_MINUTES)
 
 
+def ensure_payroll_open(session: Session, employee: Employee, at: datetime) -> None:
+    """A closed payslip and the timesheet count the same days: nothing is added to a closed month by hand."""
+    from spa.models import PayrollPeriod  # noqa: PLC0415
+
+    branch = session.get(Branch, employee.branch_id)
+    month = at.astimezone(timeutil.zone(branch.timezone)).strftime("%Y-%m")
+    if session.execute(select(PayrollPeriod.id).where(PayrollPeriod.branch_id == branch.id,
+                                                      PayrollPeriod.month == month)).first():
+        raise Conflict("This month's payroll is closed: the owner reopens it first", code="payroll_month_closed",
+                       details={"month": month})
+
+
+def _check_overlap(session: Session, employee_id: str, start: datetime, end: datetime | None = None, *,
+                   skip: str | None = None) -> None:
+    """The same hours are not recorded (and paid) twice. Without ``end``: the moment ``start``."""
+    query = select(Attendance.id).where(Attendance.employee_id == employee_id, Attendance.check_out_at > start,
+                                        Attendance.check_in_at < end if end else Attendance.check_in_at <= start)
+    if skip:
+        query = query.where(Attendance.id != skip)
+    if session.execute(query.limit(1)).first():
+        raise Conflict("Giờ này trùng với một lần chấm công đã có", code="attendance_overlap")
+
+
 def check_in(
     session: Session,
     ctx: TenantContext,
@@ -116,6 +139,9 @@ def check_in(
     at = timeutil.require_aware(at, "at") if at else now
     if at > now + timedelta(minutes=1):
         raise InvalidRequest("Check-in time is in the future")
+    if at < now - timedelta(minutes=1):
+        ensure_payroll_open(session, employee, at)
+        _check_overlap(session, employee.id, at)
     current = open_record(session, employee.id, at)
     if current is not None:
         raise Conflict("Already checked in; check out first", code="already_checked_in",
@@ -159,6 +185,11 @@ def check_out(
         raise Conflict("Not checked in", code="not_checked_in")
     if at <= record.check_in_at:
         raise InvalidRequest("Check-out must be after check-in")
+    if at > now + timedelta(minutes=1):
+        raise InvalidRequest("Check-out time is in the future")
+    if at < now - timedelta(minutes=1):
+        ensure_payroll_open(session, employee, record.check_in_at)
+    _check_overlap(session, employee.id, record.check_in_at, at, skip=record.id)
     close_record(session, record, at)
     session.commit()
     return record

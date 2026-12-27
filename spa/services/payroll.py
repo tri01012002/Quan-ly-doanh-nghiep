@@ -35,6 +35,7 @@ from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import (
     Attendance,
     Branch,
+    CommissionPayout,
     Employee,
     EmployeePay,
     Expense,
@@ -112,6 +113,8 @@ def get_settings(session: Session, ctx: TenantContext) -> dict:
 
 def update_settings(session: Session, ctx: TenantContext, **fields) -> dict:
     ctx = permissions.require(session, ctx, "payroll.configure")
+    if ctx.branch_ids is not None:  # they apply to every branch's payroll
+        raise Forbidden("Payroll settings are for the whole company", code="branch_forbidden")
     row = _settings_row(session, ctx.organization_id)
     if row is None:
         row = PayrollSetting(organization_id=ctx.organization_id, holidays_json="[]", **DEFAULTS)
@@ -249,6 +252,10 @@ def delete_adjustment(session: Session, ctx: TenantContext, adjustment_id: str) 
         raise NotFound("Not found", code="adjustment_not_found")
     ctx.check_branch(row.branch_id)
     _ensure_open(session, row.branch_id, row.month)
+    if session.execute(select(CommissionPayout.id).where(CommissionPayout.payroll_adjustment_id == row.id,
+                                                         CommissionPayout.voided_at.is_(None))).first():
+        raise Conflict("Khoản tạm ứng này là hoa hồng đã chi: hủy lần chi ở màn hình Hoa hồng, nếu không sẽ trả hai lần",
+                       code="advance_from_commission_payout")
     session.delete(row)
     session.commit()
 
@@ -373,6 +380,7 @@ def _compute(session: Session, ctx: TenantContext, branch: Branch, month: str) -
 
     commission = commissions.statement(session, ctx, branch_id=branch.id, month=month)
     commission_by = {r["employee_id"]: r["total_vnd"] for r in commission["employees"]}
+    manual_by = {r["employee_id"]: r["manual_vnd"] for r in commission["employees"]}
     records = session.execute(
         select(Attendance).join(Employee, Employee.id == Attendance.employee_id)
         .where(Employee.branch_id == branch.id, Attendance.check_in_at >= start, Attendance.check_in_at < end)
@@ -421,6 +429,7 @@ def _compute(session: Session, ctx: TenantContext, branch: Branch, month: str) -
             commission_vnd=commission_by.get(employee.id, 0),
             adjustments=adjustments.get(employee.id, []),
         ))
+        slips[-1]["commission_manual_vnd"] = manual_by.get(employee.id, 0)
     return slips, {"commission_status": commission["status"], "commission_approval": commission.get("approval"),
                    "settings": settings}
 
@@ -482,8 +491,9 @@ def _manual_salary(session: Session, branch_id: str, month: str, period: Payroll
 
 
 def _expense_amount(slips: list[dict]) -> int:
-    # Commission is already a cost of each service in the profit report; the expense carries the rest.
-    return sum(s["cost_vnd"] - s["commission_vnd"] for s in slips)
+    # Commission on services is already a cost of each service in the profit report; the expense carries the rest,
+    # corrections by hand included (they belong to no service).
+    return sum(s["cost_vnd"] - (s["commission_vnd"] - s.get("commission_manual_vnd", 0)) for s in slips)
 
 
 def close_month(session: Session, ctx: TenantContext, *, branch_id: str, month: str) -> dict:

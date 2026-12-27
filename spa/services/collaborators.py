@@ -261,6 +261,14 @@ def detail(session: Session, ctx: TenantContext, employee_id: str) -> dict:
         row = months[period.month]
         row["accrued_vnd"] += int(amount or 0)
         row["state"] = period.status
+    for period, amount in session.execute(
+            select(CommissionPeriod, func.sum(CommissionAdjustment.amount_vnd))
+            .join(CommissionAdjustment, (CommissionAdjustment.branch_id == CommissionPeriod.branch_id)
+                  & (CommissionAdjustment.month == CommissionPeriod.month))
+            .where(CommissionAdjustment.employee_id == e.id).group_by(CommissionPeriod.id)).all():
+        row = months[period.month]  # corrections by hand count in the totals above: in their month too
+        row["accrued_vnd"] += int(amount or 0)
+        row["state"] = period.status
     for p in session.execute(select(CommissionPayout).where(CommissionPayout.employee_id == e.id,
                                                             CommissionPayout.voided_at.is_(None))).scalars():
         months[p.month]["paid_vnd"] += p.amount_vnd

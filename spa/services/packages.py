@@ -21,6 +21,7 @@ from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Customer, Service, ServicePackage, ServicePackageItem, TreatmentPlan, TreatmentPlanItem
 from spa.models.package import MAX_SESSIONS
 from spa.services import audit, permissions
+from spa.services import customers as customer_records
 from spa.tenancy import TenantContext, load_branch
 
 SELLERS = ("owner", "manager", "receptionist")
@@ -159,7 +160,7 @@ def sell(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: s
     ctx = permissions.require(session, ctx, "packages.sell")
     branch = load_branch(session, ctx, branch_id)
     customer = session.get(Customer, customer_id)
-    if customer is None or customer.organization_id != ctx.organization_id:
+    if customer is None or customer.organization_id != ctx.organization_id or customer.deleted_at is not None:
         raise NotFound("Customer not found")
     package = _package(session, ctx, package_id)
     if not package.is_active:
@@ -206,6 +207,7 @@ def sessions_left(session: Session, ctx: TenantContext, customer_id: str, *, ser
     customer = session.get(Customer, customer_id)
     if customer is None or customer.organization_id != ctx.organization_id:
         raise NotFound("Customer not found")
+    customer_records.check_served(session, ctx, customer.id)
     plans = {p.id: p for p in session.execute(select(TreatmentPlan).where(
         TreatmentPlan.customer_id == customer_id, TreatmentPlan.status == "accepted")).scalars()}
     if not plans:

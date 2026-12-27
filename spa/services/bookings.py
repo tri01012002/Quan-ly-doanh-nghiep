@@ -797,6 +797,11 @@ def set_charged(session: Session, ctx: TenantContext, booking_id: str, charged_v
     booking = _get_booking(session, ctx, booking_id)
     if booking.status != "completed":
         raise Conflict("Only a completed booking has an amount charged", code="not_completed")
+    from spa.models import TreatmentPlanItem  # noqa: PLC0415
+
+    if session.execute(select(TreatmentPlanItem.id).where(TreatmentPlanItem.booking_id == booking.id)).first():
+        raise Conflict("Buổi này tính tiền theo kế hoạch điều trị / gói: sửa ở dòng kế hoạch, không sửa ở lịch hẹn",
+                       code="charged_by_plan_line")
     commissions.ensure_month_open(session, booking)
     before = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
     if before != charged_vnd:

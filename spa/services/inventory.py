@@ -15,7 +15,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
-from spa.errors import Conflict, InvalidRequest, NotFound
+from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import (
     Branch,
     Customer,
@@ -28,6 +28,7 @@ from spa.models import (
     StockLot,
     StockMovement,
     Supplier,
+    TreatmentPlan,
     TreatmentPlanItem,
     User,
 )
@@ -157,9 +158,12 @@ def norms(session: Session, ctx: TenantContext) -> dict[str, dict]:
         by_service[norm.service_id].append({"material_id": m.id, "code": m.code, "name": m.name, "unit": m.unit,
                                             "quantity": units(norm.quantity_milli),
                                             "cost_vnd": _cost(norm.quantity_milli, m.last_cost_vnd)})
-    return {s.id: {"service_id": s.id, "service_name": s.name, "price_vnd": s.price_vnd,
-                   "materials": by_service[s.id], "cost_vnd": sum(r["cost_vnd"] for r in by_service[s.id])}
-            for s in services}
+    out = {s.id: {"service_id": s.id, "service_name": s.name, "price_vnd": s.price_vnd,
+                  "materials": by_service[s.id], "cost_vnd": sum(r["cost_vnd"] for r in by_service[s.id])}
+           for s in services}
+    for row in out.values():
+        _hide_costs(session, ctx, [row, *row["materials"]])
+    return out
 
 
 # ------------------------------------------------------------------ receiving goods
@@ -204,6 +208,9 @@ def receive_goods(session: Session, ctx: TenantContext, *, branch_id: str, suppl
     session.add(receipt)
     session.flush()
     for material, milli, cost, lot_no, expiry in prepared:
+        short = -int(session.execute(select(func.coalesce(func.sum(StockMovement.quantity_milli), 0)).where(
+            StockMovement.branch_id == branch_id, StockMovement.material_id == material.id,
+            StockMovement.lot_id.is_(None))).scalar_one())
         lot = StockLot(organization_id=ctx.organization_id, branch_id=branch_id, material_id=material.id,
                        goods_receipt_id=receipt.id, lot_no=lot_no, expiry_day=expiry, unit_cost_vnd=cost,
                        quantity_milli=milli, left_milli=milli, received_at=now)
@@ -212,6 +219,17 @@ def receive_goods(session: Session, ctx: TenantContext, *, branch_id: str, suppl
         session.add(StockMovement(organization_id=ctx.organization_id, branch_id=branch_id, material_id=material.id,
                                   lot_id=lot.id, kind="receive", quantity_milli=milli, cost_vnd=_cost(milli, cost),
                                   at=now, user_id=ctx.user_id))
+        if short > 0:
+            # Used before it was received (negative stock): it comes out of this lot now, so what is left in the lots
+            # is what is on the shelf. The total does not change.
+            part = min(short, milli)
+            lot.left_milli -= part
+            for lot_id, sign in ((lot.id, -1), (None, 1)):
+                session.add(StockMovement(organization_id=ctx.organization_id, branch_id=branch_id,
+                                          material_id=material.id, lot_id=lot_id, kind="adjust", reason="settle",
+                                          quantity_milli=sign * part, cost_vnd=_cost(part, cost), at=now,
+                                          user_id=ctx.user_id, note="Bù phần đã dùng khi kho âm"))
+            session.flush()
         material.last_cost_vnd = cost
     session.commit()
     return receipt
@@ -243,6 +261,14 @@ def void_goods_receipt(session: Session, ctx: TenantContext, receipt_id: str, re
     receipt.voided_at = now
     receipt.voided_by_user_id = ctx.user_id
     receipt.void_reason = reason
+    session.flush()
+    for lot in lots:  # its price was a mistake too: back to the last one really paid
+        material = session.get(Material, lot.material_id)
+        if material.last_cost_vnd == lot.unit_cost_vnd:
+            material.last_cost_vnd = session.execute(select(StockLot.unit_cost_vnd).join(
+                GoodsReceipt, GoodsReceipt.id == StockLot.goods_receipt_id).where(
+                StockLot.material_id == material.id, GoodsReceipt.voided_at.is_(None))
+                .order_by(StockLot.received_at.desc()).limit(1)).scalar() or 0
     session.commit()
     return receipt
 
@@ -394,10 +420,13 @@ def use_manually(session: Session, ctx: TenantContext, *, branch_id: str, materi
     branch = load_branch(session, ctx, branch_id)
     material = _material(session, ctx, material_id)
     lot = _lot(session, ctx, lot_id, material) if lot_id else None
+    if lot is not None and lot.branch_id != branch.id:
+        raise NotFound("Lot not found", code="lot_not_found")
     if customer_id is not None:
         customer = session.get(Customer, customer_id)
         if customer is None or customer.organization_id != ctx.organization_id:
             raise NotFound("Customer not found")
+        customer_records.check_served(session, ctx, customer.id)
     cost = _take(session, organization_id=ctx.organization_id, branch_id=branch.id, material=material,
                  milli=to_milli(quantity), kind="use", user_id=ctx.user_id, lot=lot,
                  today=timeutil.local_today(branch.timezone), customer_id=customer_id, note=_clean(note, 500))
@@ -578,7 +607,8 @@ def trace_lot(session: Session, ctx: TenantContext, lot_id: str) -> dict:
     rows = session.execute(select(StockMovement).where(StockMovement.lot_id == lot.id)
                            .order_by(StockMovement.at)).scalars().all()
     return {"lot_no": lot.lot_no, "material": material.name, "expiry_day": lot.expiry_day,
-            "quantity": units(lot.quantity_milli), "left": units(lot.left_milli), "movements": _movements_out(session, ctx, rows)}
+            "quantity": units(lot.quantity_milli), "left": units(lot.left_milli),
+            "movements": _hide_costs(session, ctx, _movements_out(session, ctx, rows))}
 
 
 def customer_materials(session: Session, ctx: TenantContext, customer_id: str) -> list[dict]:
@@ -592,7 +622,7 @@ def customer_materials(session: Session, ctx: TenantContext, customer_id: str) -
         StockMovement.customer_id == customer.id, Material.track_lots.is_(True),
         StockMovement.kind.in_(("use", "return"))).order_by(StockMovement.at)).scalars().all()
     net: dict[tuple, dict] = {}
-    for row in _movements_out(session, ctx, rows):
+    for row in _hide_costs(session, ctx, _movements_out(session, ctx, rows)):
         key = (row["material_id"], row["lot_no"], row["plan_item_id"] or row["booking_id"])
         entry = net.setdefault(key, {**row, "quantity": 0.0})
         entry["quantity"] = round(entry["quantity"] - row["quantity"], 3)
@@ -607,6 +637,7 @@ def _lab(session: Session, ctx: TenantContext, order_id: str) -> LabOrder:
     if order is None or order.organization_id != ctx.organization_id:
         raise NotFound("Lab order not found", code="lab_order_not_found")
     ctx.check_branch(order.branch_id)
+    customer_records.check_served(session, ctx, order.customer_id)
     return order
 
 
@@ -624,9 +655,11 @@ def create_lab_order(session: Session, ctx: TenantContext, *, branch_id: str, su
     customer = session.get(Customer, customer_id)
     if customer is None or customer.organization_id != ctx.organization_id or customer.deleted_at is not None:
         raise NotFound("Customer not found")
+    customer_records.check_served(session, ctx, customer.id)
     if plan_item_id is not None:
         item = session.get(TreatmentPlanItem, plan_item_id)
-        if item is None:
+        owner = session.get(TreatmentPlan, item.plan_id) if item is not None else None
+        if owner is None or owner.customer_id != customer.id:
             raise NotFound("Plan item not found", code="plan_item_not_found")
     if doctor_employee_id is None and ctx.role in ("doctor", "technician"):
         doctor_employee_id = ctx.employee_id
@@ -659,6 +692,9 @@ def receive_lab_order(session: Session, ctx: TenantContext, order_id: str, cost_
     if cost_vnd is not None:
         if not 0 <= cost_vnd <= commissions.MAX_AMOUNT:
             raise InvalidRequest("Amount out of range", code="invalid_amount")
+        if cost_vnd != order.cost_vnd and ctx.role == "technician":
+            # What is owed to the lab: the front desk or accounting enters the bill.
+            raise Forbidden("The front desk or accounting changes the lab's price", code="role_forbidden")
         order.cost_vnd = cost_vnd
     order.status = "received"
     order.received_at = timeutil.now()
@@ -719,6 +755,8 @@ def lab_orders(session: Session, ctx: TenantContext, branch_id: str, *, open_onl
         query = query.where(LabOrder.customer_id == customer_id)
     rows = session.execute(query.order_by(LabOrder.due_day.desc() if not open_only else LabOrder.due_day)
                            .limit(300)).scalars().all()
+    hidden = customer_records.hidden_from(session, ctx, [r.customer_id for r in rows])
+    rows = [r for r in rows if r.customer_id not in hidden]
     if not rows:
         return []
     suppliers = dict(session.execute(select(Supplier.id, Supplier.name).where(Supplier.id.in_({r.supplier_id for r in rows}))).all())
@@ -753,8 +791,9 @@ def report_facts(session: Session, branch: Branch, day: date) -> dict:
     labs_tomorrow = session.execute(select(func.count()).select_from(LabOrder).where(
         LabOrder.branch_id == branch.id, LabOrder.status == "sent", LabOrder.due_day == day + timedelta(days=1))).scalar_one()
     start, end = timeutil.range_bounds(day, day, branch.timezone)
-    material_cost = session.execute(select(func.coalesce(func.sum(StockMovement.cost_vnd), 0)).where(
-        StockMovement.branch_id == branch.id, StockMovement.kind == "use", StockMovement.at >= start,
-        StockMovement.at < end)).scalar_one()
+    taken = dict(session.execute(select(StockMovement.kind, func.coalesce(func.sum(StockMovement.cost_vnd), 0)).where(
+        StockMovement.branch_id == branch.id, StockMovement.kind.in_(("use", "return")), StockMovement.at >= start,
+        StockMovement.at < end).group_by(StockMovement.kind)).all())
+    material_cost = taken.get("use", 0) - taken.get("return", 0)  # what was put back was not used
     return {"low_stock": low, "negative_stock": negative, "expiring_lots": expiring, "labs_late": labs_late,
             "labs_due_tomorrow": labs_tomorrow, "material_cost_vnd": int(material_cost)}

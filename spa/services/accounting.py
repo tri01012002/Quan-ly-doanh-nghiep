@@ -343,7 +343,9 @@ def _raw_records(session: Session, conn: AccountingConnection, entity: str, *, s
                         "discount_vnd": int(discount), "vat_vnd": inv.vat_vnd, "total_vnd": inv.total_vnd,
                         "currency": "VND", "authority_code": inv.authority_code,
                         "state": "replaced" if inv.status == "replaced" else "valid",
-                        "lines": _invoice_lines(inv.subtotal_vnd, inv.vat_vnd, inv.total_vnd)})
+                        # The replacement carries the whole amount: the replaced one no longer counts.
+                        "lines": [] if inv.status == "replaced"
+                        else _invoice_lines(inv.subtotal_vnd, inv.vat_vnd, inv.total_vnd)})
     return out
 
 

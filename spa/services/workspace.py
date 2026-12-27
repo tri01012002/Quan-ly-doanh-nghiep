@@ -751,7 +751,10 @@ def trash(session: Session, ctx: TenantContext) -> list[dict]:
 def restore_file(session: Session, ctx: TenantContext, file_id: str) -> dict:
     f = _file(session, ctx, file_id, deleted=True)
     if f.deleted_at is None:
-        return _file_out(f, {}, "edit")
+        level = _file_level(session, ctx, f)
+        if level is None:  # same answer as a file that does not exist: not even its name
+            raise NotFound("File not found", code="file_not_found")
+        return _file_out(f, {}, level)
     if f.scope == "chat" or not (f.deleted_by_user_id == ctx.user_id or f.owner_user_id == ctx.user_id):
         raise NotFound("File not found", code="file_not_found")
     if not _path(f.organization_id, f.id).is_file():

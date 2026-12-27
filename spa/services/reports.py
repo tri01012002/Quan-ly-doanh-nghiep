@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from spa import timeutil
 from spa.models import Booking, Customer, Employee, EmployeeSkill, Shift
 from spa.services import feedback, permissions
+from spa.services.commissions import _charged
 from spa.tenancy import TenantContext, load_branch
 
 # Bookings that actually take (or took) the employee's time.
@@ -154,7 +155,7 @@ def kpi(session: Session, ctx: TenantContext, *, branch_id: str, start_day: date
         row = perf[b.employee_id]
         if b.status == "completed":
             row["completed"] += 1
-            row["revenue_vnd"] += b.price_vnd
+            row["revenue_vnd"] += _charged(b)
             row["customers"].add(b.customer_id)
         elif b.status == "no_show":
             row["no_show"] += 1
@@ -208,7 +209,7 @@ def kpi(session: Session, ctx: TenantContext, *, branch_id: str, start_day: date
         if b.status in SHOWED_UP:
             row["showed_up"] += 1
         if b.status == "completed":
-            row["revenue_vnd"] += b.price_vnd
+            row["revenue_vnd"] += _charged(b)
         elif b.status == "no_show":
             row["no_show"] += 1
         elif b.status in ("cancelled", "expired"):
@@ -236,7 +237,7 @@ def kpi(session: Session, ctx: TenantContext, *, branch_id: str, start_day: date
         row["bookings"] += 1
         if b.status == "completed":
             row["completed"] += 1
-            row["revenue_vnd"] += b.price_vnd
+            row["revenue_vnd"] += _charged(b)
     new_customers = dict(
         session.execute(
             select(Customer.source, func.count())
@@ -316,6 +317,6 @@ def ai_assistant(session: Session, ctx: TenantContext, *, branch_id: str, start_
         "bookings_confirmed": len(confirmed),
         "bookings_completed": len(completed),
         "no_show": sum(1 for b in ai_bookings if b.status == "no_show"),
-        "revenue_vnd": sum(b.price_vnd for b in completed),
+        "revenue_vnd": sum(_charged(b) for b in completed),
         "conversation_to_booking_pct": _pct(len({b.conversation_id for b in confirmed}), len(conversations)),
     }

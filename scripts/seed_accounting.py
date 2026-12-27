@@ -68,7 +68,8 @@ def add_accounting_demo(session, owner, today: date) -> bool:
         if chief is not None:
             if _ctx(session, "ketoanvien@spa.demo") is None:
                 setup.create_staff_account(session, owner, email="ketoanvien@spa.demo", full_name="Linh (kế toán viên)",
-                                           password=PASSWORD, role="accountant", branch_id=None, employee_id=None)
+                                           password=PASSWORD, role="accountant", branch_id=None, employee_id=None,
+                                           all_branches=True)
             period = f"{today.year}-{today.month:02d}"
             tax_periods.prepare(session, _ctx(session, "ketoanvien@spa.demo"), period)
             tax_periods.check(session, chief, period)

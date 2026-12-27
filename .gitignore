@@ -36,3 +36,6 @@ storage/demo_recordings/
 storage/demo_jobs.log
 storage/demo_live.log
 .DS_Store
+
+# Danh sách tài khoản và mật khẩu: không đưa lên GitHub (repo công khai)
+TAI_KHOAN.md

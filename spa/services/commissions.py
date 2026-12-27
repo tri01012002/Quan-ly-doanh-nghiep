@@ -21,6 +21,8 @@ as such so the gap is visible.
 Several people in one role share it (``BookingStaff.share_bp``): with one rate for all of them the role's
 commission is worked out once and split by the shares, the rounding đồng going to the largest remainders,
 so the parts always add up to the role's total. One person in two roles earns each role separately.
+Money given back for a service comes off the people who earned it, at the rate they were paid (the tier reached
+then), and leaves the tier of this month's own work alone.
 Money given back for a service makes negative lines in the month it is given back (on payment: it lowers what is
 paid; when done: a refund tied to the booking lowers its base in the same month, later it makes adjustment lines),
 so a closed month is never changed.
@@ -46,6 +48,7 @@ from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import (
     Booking,
+    BookingEvent,
     BookingStaff,
     Branch,
     CommissionAdjustment,
@@ -446,6 +449,22 @@ def ensure_month_open(session: Session, booking: Booking) -> None:
                        code="commission_month_closed", details={"month": month})
 
 
+def ensure_payment_not_counted(session: Session, payment: Payment) -> None:
+    """A receipt that a closed month's commission counted is not cancelled: the closed month would keep it and no
+    later month would take it back. Money given back (a refund) does come off."""
+    branch = session.get(Branch, payment.branch_id)
+    month = payment.received_at.astimezone(timeutil.zone(branch.timezone)).strftime("%Y-%m")
+    counted = session.execute(select(CommissionPeriod.month).join(
+        CommissionLine, CommissionLine.period_id == CommissionPeriod.id).join(
+        Booking, Booking.id == CommissionLine.booking_id).where(
+        CommissionPeriod.organization_id == payment.organization_id, CommissionPeriod.month >= month,
+        Booking.customer_id == payment.customer_id, CommissionLine.paid_vnd.is_not(None),
+        CommissionLine.paid_vnd != 0).order_by(CommissionPeriod.month).limit(1)).scalar()
+    if counted:
+        raise Conflict("Commission for this month is closed and counted this receipt: make a refund instead",
+                       code="commission_month_closed", details={"month": counted})
+
+
 def _month_bookings(session: Session, branch: Branch, month: str) -> tuple[list[Booking], int]:
     first, last = parse_month(month)
     start, end = timeutil.range_bounds(first, last, branch.timezone)
@@ -554,19 +573,51 @@ def _scaled(lines: list[dict], numerator: int, denominator: int) -> list[dict]:
              "commission_vnd": _ratio(l["commission_vnd"], numerator, denominator)} for l in lines]
 
 
+def _frozen(session: Session, organization_id: str, booking_ids, month: str) -> dict[str, dict]:
+    """What closed months before ``month`` say about some bookings, for money given back now: who earned each role
+    (the CTV or the staff may have been changed since), what a tiered rate gave them, and whether the service was
+    already earned in full when done ("charged", before the spa moved to commission on payment)."""
+    ids = set(booking_ids)
+    if not ids:
+        return {}
+    out: dict[str, dict] = {}
+    for period_month, l in session.execute(select(CommissionPeriod.month, CommissionLine).join(
+            CommissionPeriod, CommissionPeriod.id == CommissionLine.period_id).where(
+            CommissionPeriod.organization_id == organization_id, CommissionPeriod.month < month,
+            CommissionLine.booking_id.in_(ids)).order_by(CommissionPeriod.month)).all():
+        row = out.setdefault(l.booking_id, {"people": {}, "months": {}, "tiers": {}, "charged": False})
+        if l.base_vnd > 0:  # the last month that paid the role says who holds it
+            if row["months"].get(l.role) != period_month:
+                row["months"][l.role], row["people"][l.role] = period_month, []
+            row["people"][l.role].append((l.employee_id, l.share_bp))
+            row["charged"] = row["charged"] or l.paid_vnd is None
+        if l.kind == "tiered":
+            earned, base = row["tiers"].get((l.employee_id, l.role), (0, 0))
+            row["tiers"][(l.employee_id, l.role)] = (earned + l.commission_vnd, base + l.base_vnd)
+    return out
+
+
 def _finish(lines: list[dict], branch_id: str | None = None) -> list[dict]:
     """Tiered rates get the percent of the tier each person's total base reaches (their lines in the whole spa
     for the month), on each of their lines; then only the branch's lines are kept, without the working keys."""
-    totals: dict[tuple[str, str], int] = defaultdict(int)
+    totals: dict[tuple, int] = defaultdict(int)
     for l in lines:
-        if l["kind"] == "tiered":
-            totals[(l["employee_id"], l["role"])] += l["base_vnd"]
+        if l["kind"] == "tiered" and l["base_vnd"] > 0:  # money given back does not lower the tier of this month's work
+            totals[(l["employee_id"], l["role"], l.get("_month"))] += l["base_vnd"]
     out = []
     for l in lines:
         tiers, line_branch = l.pop("_tiers", ()), l.pop("_branch_id", None)
+        (earned, base), month = l.pop("_earned", None) or (0, 0), l.pop("_month", None)
         if l["kind"] == "tiered":
-            l["rate_bp"] = Rate(None, tiers=tiers).tier_bp(totals[(l["employee_id"], l["role"])])
-            l["commission_vnd"] = _ratio(l["base_vnd"], l["rate_bp"], 10000)
+            if l["base_vnd"] < 0 and base > 0:  # taken back at the rate it was paid
+                l["rate_bp"] = _ratio(10000, earned, base)
+                l["commission_vnd"] = _ratio(l["base_vnd"], earned, base)
+            else:
+                total = totals[(l["employee_id"], l["role"], month)]
+                if l["base_vnd"] < 0 and total == 0 and tiers:
+                    total = tiers[0][0]  # that month was never closed: the first tier
+                l["rate_bp"] = Rate(None, tiers=tiers).tier_bp(total)
+                l["commission_vnd"] = _ratio(l["base_vnd"], l["rate_bp"], 10000)
         if branch_id is None or line_branch == branch_id:
             out.append(l)
     return out
@@ -575,7 +626,8 @@ def _finish(lines: list[dict], branch_id: str | None = None) -> list[dict]:
 class _Facts:
     """What the lines of some bookings need: rates, who took part, costs, commission groups, probation, time zones."""
 
-    def __init__(self, session: Session, organization_id: str, bookings: list[Booking]) -> None:
+    def __init__(self, session: Session, organization_id: str, bookings: list[Booking],
+                 frozen: dict[str, dict] | None = None) -> None:
         self.book = RateBook(session.execute(
             select(CommissionRule).where(CommissionRule.organization_id == organization_id)).scalars().all())
         self.people = earners(session, bookings)
@@ -584,6 +636,7 @@ class _Facts:
         self.groups = dict(session.execute(select(Service.id, Service.commission_group).where(
             Service.id.in_(services))).all()) if services else {}
         employees = {e for roles in self.people.values() for people in roles.values() for e, _ in people}
+        employees |= {e for f in (frozen or {}).values() for people in f["people"].values() for e, _ in people}
         staff = session.execute(select(Employee.id, Employee.probation_until, Employee.department).where(
             Employee.id.in_(employees))).all() if employees else []
         self.probation = {e_id: until for e_id, until, _ in staff}
@@ -594,9 +647,15 @@ class _Facts:
     def day(self, b: Booking) -> date:
         return b.start_at.astimezone(self.zones.get(b.branch_id) or timeutil.zone("Asia/Ho_Chi_Minh")).date()
 
-    def lines(self, b: Booking, revenue: int) -> list[dict]:
-        return _booking_lines(self.book, b, self.people.get(b.id, {}), revenue, self.costs.get(b.id, 0), self.day(b),
-                              self.groups.get(b.service_id), self.probation, self.titles)
+    def lines(self, b: Booking, revenue: int, frozen: dict | None = None) -> list[dict]:
+        """``frozen``: for money given back, what the closed month says (see ``_frozen``)."""
+        people = frozen["people"] if frozen and frozen["people"] else self.people.get(b.id, {})
+        lines = _booking_lines(self.book, b, people, revenue, self.costs.get(b.id, 0), self.day(b),
+                               self.groups.get(b.service_id), self.probation, self.titles)
+        if frozen:
+            for l in lines:
+                l["_earned"] = frozen["tiers"].get((l["employee_id"], l["role"]))
+        return lines
 
 
 def _refunds(session: Session, booking_ids: list[str], before=None, start=None) -> list[Payment]:
@@ -631,8 +690,22 @@ def _accrued(session: Session, facts: _Facts, bookings: list[Booking], before=No
 
 def _live_lines(session: Session, organization_id: str, bookings: list[Booking]) -> list[dict]:
     """The commission each booking earns once paid in full, at the current rates (the profit report's cost of the
-    work); refunds tied to a booking lower it."""
-    return _finish(_accrued(session, _Facts(session, organization_id, bookings), bookings))
+    work); refunds tied to a booking lower it. A tier is reached with the person's work of the calendar month in the
+    whole spa, whatever days or branch are looked at."""
+    facts = _Facts(session, organization_id, bookings)
+    lines = _accrued(session, facts, bookings)
+    if any(l["kind"] == "tiered" for l in lines):
+        wanted = {b.id for b in bookings}
+        months = {facts.day(b).strftime("%Y-%m") for b in bookings}
+        first, last = parse_month(min(months))[0], parse_month(max(months))[1]
+        start, end = timeutil.range_bounds(first - timedelta(days=1), last + timedelta(days=1), "Asia/Ho_Chi_Minh")
+        everything = {b.id: b for b in (*_org_month(session, organization_id, start, end), *bookings)}
+        facts = _Facts(session, organization_id, list(everything.values()))
+        month_of_booking = {b.id: facts.day(b).strftime("%Y-%m") for b in everything.values()}
+        lines = [{**l, "_month": month_of_booking[l["booking_id"]]}
+                 for l in _accrued(session, facts, list(everything.values()))]
+        return [l for l in _finish(lines) if l["booking_id"] in wanted]
+    return _finish(lines)
 
 
 def _org_month(session: Session, organization_id: str, start, end) -> list[Booking]:
@@ -641,16 +714,16 @@ def _org_month(session: Session, organization_id: str, start, end) -> list[Booki
         Booking.start_at < end).order_by(Booking.start_at)).scalars().all()
 
 
-def _charged_lines(session: Session, organization_id: str, branch: Branch, start, end) -> list[dict]:
+def _charged_lines(session: Session, organization_id: str, branch: Branch, start, end, month: str) -> list[dict]:
     """Commission when the service is done: services of the month on the amount charged, less refunds tied to
     them; money given back this month for a service of an earlier month makes negative lines."""
     bookings = _org_month(session, organization_id, start, end)
     lines = _accrued(session, _Facts(session, organization_id, bookings), bookings, before=end)
-    lines.extend(_adjustments(session, organization_id, start, end))
+    lines.extend(_adjustments(session, organization_id, start, end, month))
     return _finish(lines, branch.id)
 
 
-def _adjustments(session: Session, organization_id: str, start, end) -> list[dict]:
+def _adjustments(session: Session, organization_id: str, start, end, month: str) -> list[dict]:
     """Money given back this month for a service of an earlier month: negative lines for its earners."""
     refunds = session.execute(select(Payment, Booking).join(Booking, Booking.id == Payment.booking_id).where(
         Payment.organization_id == organization_id, Payment.kind == "refund", Payment.voided_at.is_(None),
@@ -658,20 +731,27 @@ def _adjustments(session: Session, organization_id: str, start, end) -> list[dic
         Booking.status == "completed")).all()
     if not refunds:
         return []
-    facts = _Facts(session, organization_id, [b for _, b in refunds])
+    frozen = _frozen(session, organization_id, {b.id for _, b in refunds}, month)
+    facts = _Facts(session, organization_id, [b for _, b in refunds], frozen)
     lines = []
     for payment, b in refunds:
         revenue = _charged(b)
         if revenue <= 0:
             continue
         given = min(payment.amount_vnd, revenue)
-        for line in _scaled(facts.lines(b, revenue), given, revenue):
+        for line in _scaled(facts.lines(b, revenue, frozen.get(b.id)), given, revenue):
             lines.append({**line, "base_vnd": -line["base_vnd"], "commission_vnd": -line["commission_vnd"],
                           "refund_payment_id": payment.id})
     return lines
 
 
 DEAD = ("cancelled", "no_show", "expired")
+DEAD_EVENTS = ("cancelled", "no_show", "hold_expired")
+
+
+def _ended(when: dict[str, datetime | None], key: str, at) -> bool:
+    """Ended before ``at`` (always, when nobody wrote down the moment)."""
+    return key in when and (when[key] is None or when[key] < at)
 
 
 class _Ledger:
@@ -686,19 +766,21 @@ class _Ledger:
     def __init__(self, session: Session, organization_id: str, customer_ids: set[str], until) -> None:
         self.debts: list[tuple] = []     # (done at, key, amount, booking id, plan id, customer id), oldest first
         self.payments: list[tuple] = []  # (received at, +1 / -1, amount, booking id, plan id, customer id)
-        self.dead: set[str] = set()      # bookings that did not happen: their money is the customer's credit
-        self.finished: set[str] = set()  # plans completed or cancelled: money left on them is credit
+        # Bookings that did not happen and plans completed or cancelled, with when: from then on (not before, or a
+        # closed month would look as if it had already counted it) their money is the customer's credit.
+        self.dead: dict[str, datetime | None] = {}
+        self.finished: dict[str, datetime | None] = {}
         self.revenue: dict[str, int] = {}
         if not customer_ids:
             return
         ids = list(customer_ids)
-        items = session.execute(select(TreatmentPlanItem, TreatmentPlan.status, TreatmentPlan.customer_id).join(
+        items = session.execute(select(TreatmentPlanItem, TreatmentPlan.status, TreatmentPlan.customer_id, TreatmentPlan.closed_at).join(
             TreatmentPlan, TreatmentPlan.id == TreatmentPlanItem.plan_id).where(
             TreatmentPlan.organization_id == organization_id, TreatmentPlan.customer_id.in_(ids))).all()
-        linked = {item.booking_id for item, _, _ in items if item.booking_id}
-        for item, plan_status, customer_id in items:
+        linked = {item.booking_id for item, _, _, _ in items if item.booking_id}
+        for item, plan_status, customer_id, closed_at in items:
             if plan_status in ("completed", "cancelled"):
-                self.finished.add(item.plan_id)
+                self.finished[item.plan_id] = closed_at
             if item.status == "done" and item.done_at is not None and item.done_at < until:
                 self.debts.append((item.done_at, f"i:{item.id}", item.amount_vnd, item.booking_id, item.plan_id,
                                    customer_id))
@@ -716,8 +798,12 @@ class _Ledger:
                                   p.plan_id, p.customer_id))
         tied = {p[3] for p in self.payments if p[3]}
         if tied:
-            self.dead = set(session.execute(select(Booking.id).where(
+            self.dead = dict.fromkeys(session.execute(select(Booking.id).where(
                 Booking.id.in_(tied), Booking.status.in_(DEAD))).scalars())
+            for booking_id, at in session.execute(select(BookingEvent.booking_id, BookingEvent.created_at).where(
+                    BookingEvent.booking_id.in_(list(self.dead)), BookingEvent.event_type.in_(DEAD_EVENTS))
+                    .order_by(BookingEvent.created_at)).all():
+                self.dead[booking_id] = at
 
     def paid(self, at) -> dict[str, int]:
         """booking id -> what has been paid toward that service by ``at`` (work done and money received before)."""
@@ -769,7 +855,7 @@ class _Ledger:
                 given_back.append(([key] if key else [], -net))
             elif key is not None:
                 credit += net - give(key, net)
-            elif booking_id in self.dead:
+            elif _ended(self.dead, booking_id, at):
                 credit += net
             # otherwise the booking is not done yet: its money waits for it
         for plan_id, net in net_plan.items():
@@ -779,7 +865,7 @@ class _Ledger:
                 continue
             for key in keys:
                 net -= give(key, net)
-            if plan_id in self.finished:
+            if _ended(self.finished, plan_id, at):
                 credit += net
         if credit < 0:
             given_back.append(([], -credit))
@@ -804,33 +890,45 @@ class _Ledger:
         return {d[3]: paid[d[1]] for d in debts if d[3]}
 
 
-def _paid_lines(session: Session, organization_id: str, branch: Branch, start, end) -> list[dict]:
+def _paid_lines(session: Session, organization_id: str, branch: Branch, start, end, month: str) -> list[dict]:
     """Commission on payment: for each service, its commission times the part of its revenue paid in the month
     (paid by the month's end less paid by its start). A service done this month and not paid yet is shown with
     nothing earned; money given back makes negative lines."""
     customers = set(session.execute(select(Payment.customer_id).where(
         Payment.organization_id == organization_id, Payment.voided_at.is_(None), Payment.received_at >= start,
         Payment.received_at < end)).scalars())
-    month = _org_month(session, organization_id, start, end)
-    customers |= {b.customer_id for b in month}
+    done = _org_month(session, organization_id, start, end)
+    customers |= {b.customer_id for b in done}
     customers |= set(session.execute(select(TreatmentPlan.customer_id).join(
         TreatmentPlanItem, TreatmentPlanItem.plan_id == TreatmentPlan.id).where(
         TreatmentPlan.organization_id == organization_id, TreatmentPlanItem.status == "done",
         TreatmentPlanItem.done_at >= start, TreatmentPlanItem.done_at < end)).scalars())
+    # Money that became free this month (a booking called off, a plan ended) may pay older work.
+    customers |= set(session.execute(select(Payment.customer_id).join(BookingEvent, BookingEvent.booking_id == Payment.booking_id)
+                                     .where(Payment.organization_id == organization_id, Payment.voided_at.is_(None),
+                                            BookingEvent.event_type.in_(DEAD_EVENTS), BookingEvent.created_at >= start,
+                                            BookingEvent.created_at < end)).scalars())
+    customers |= set(session.execute(select(TreatmentPlan.customer_id).where(
+        TreatmentPlan.organization_id == organization_id, TreatmentPlan.closed_at >= start,
+        TreatmentPlan.closed_at < end)).scalars())
     ledger = _Ledger(session, organization_id, customers, end)
     before, after = ledger.paid(start), ledger.paid(end)
     moved = {bid for bid, amount in after.items() if amount != before.get(bid, 0)}
-    jobs = {b.id: b for b in month}
+    jobs = {b.id: b for b in done}
     missing = moved - set(jobs)
     if missing:
         jobs.update({b.id: b for b in session.execute(select(Booking).where(Booking.id.in_(missing))).scalars()})
     bookings = sorted(jobs.values(), key=lambda b: (b.start_at, b.id))
-    facts = _Facts(session, organization_id, bookings)
+    frozen = _frozen(session, organization_id, moved, month)
+    facts = _Facts(session, organization_id, bookings, frozen)
     lines = []
     for b in bookings:
         revenue = ledger.revenue.get(b.id, _charged(b))
         first, last = before.get(b.id, 0), after.get(b.id, 0)
-        for line in facts.lines(b, revenue):
+        earlier = frozen.get(b.id)
+        if earlier and earlier["charged"] and last >= first:
+            continue  # a month closed on "charged" already paid this service in full
+        for line in facts.lines(b, revenue, earlier if last < first else None):
             line["base_vnd"] = _ratio(line["base_vnd"], last, revenue) - _ratio(line["base_vnd"], first, revenue)
             line["commission_vnd"] = (_ratio(line["commission_vnd"], last, revenue)
                                       - _ratio(line["commission_vnd"], first, revenue))
@@ -843,8 +941,8 @@ def _month_lines(session: Session, organization_id: str, branch: Branch, month: 
     first, last = parse_month(month)
     start, end = timeutil.range_bounds(first, last, branch.timezone)
     if session.get(Organization, organization_id).commission_basis == "charged":
-        return _charged_lines(session, organization_id, branch, start, end)
-    return _paid_lines(session, organization_id, branch, start, end)
+        return _charged_lines(session, organization_id, branch, start, end, month)
+    return _paid_lines(session, organization_id, branch, start, end, month)
 
 
 def _period(session: Session, branch_id: str, month: str) -> CommissionPeriod | None:
@@ -1178,8 +1276,10 @@ def record_payout(session: Session, ctx: TenantContext, *, branch_id: str, month
 
     - ``salary``: paid with the month's payslip (its commission is in the payslip): once that payroll is closed.
     - ``cash`` / ``bank_transfer``: paid apart; while the month's payroll is open it is put on the payroll as an
-      advance, so that the payslip, which carries the whole commission, does not pay it twice."""
-    from spa.models import PayrollAdjustment, PayrollPeriod  # noqa: PLC0415
+      advance, so that the payslip, which carries the whole commission, does not pay it twice.
+    - Someone whose payslip is made at another branch does not find this branch's commission on it: they are paid
+      apart, and nothing is taken off a payslip."""
+    from spa.models import PayrollAdjustment, PayrollPeriod, PayrollSlip  # noqa: PLC0415
 
     ctx = permissions.require(session, ctx, "commissions.pay")
     period = _closed(session, ctx, branch_id, month)
@@ -1201,8 +1301,16 @@ def record_payout(session: Session, ctx: TenantContext, *, branch_id: str, month
     paid_on = paid_on or today
     if paid_on > today:
         raise InvalidRequest("A payment is recorded once it is made", code="paid_on_in_future")
-    payroll_closed = session.execute(select(PayrollPeriod.id).where(
-        PayrollPeriod.branch_id == branch_id, PayrollPeriod.month == month)).first() is not None
+    payroll_id = session.execute(select(PayrollPeriod.id).where(
+        PayrollPeriod.branch_id == branch_id, PayrollPeriod.month == month)).scalar_one_or_none()
+    payroll_closed = payroll_id is not None
+    on_payslip = employee.branch_id == branch_id if payroll_id is None else session.execute(select(PayrollSlip.id).where(
+        PayrollSlip.period_id == payroll_id, PayrollSlip.employee_id == employee.id)).first() is not None
+    if not on_payslip:
+        if method == "salary":
+            raise Conflict("Phiếu lương của người này không có khoản hoa hồng này (làm ở chi nhánh khác): "
+                           "chi tiền mặt hoặc chuyển khoản", code="commission_not_on_payslip")
+        payroll_closed = False
     if method == "salary" and not payroll_closed:
         raise Conflict("Paid with the payslip once the month's payroll is closed", code="payroll_not_closed")
     if method != "salary" and payroll_closed:
@@ -1213,7 +1321,7 @@ def record_payout(session: Session, ctx: TenantContext, *, branch_id: str, month
                               paid_on=paid_on, reference=(reference or "").strip()[:100] or None,
                               note=(note or "").strip()[:500] or None, paid_by_user_id=ctx.user_id,
                               created_at=timeutil.now())
-    if method != "salary":
+    if method != "salary" and on_payslip:
         advance = PayrollAdjustment(organization_id=ctx.organization_id, branch_id=branch_id,
                                     employee_id=employee.id, month=month, kind="advance", amount_vnd=amount_vnd,
                                     note=f"Đã chi hoa hồng tháng {month} ({PAYOUT_METHOD_LABELS[method].lower()})",

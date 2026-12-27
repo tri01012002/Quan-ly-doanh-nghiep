@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
-from spa.errors import Conflict, InvalidRequest
+from spa.errors import Conflict, Forbidden, InvalidRequest
 from spa.models import Branch, Organization, PeriodLockEvent, User
 from spa.tenancy import TenantContext
 
@@ -58,6 +58,8 @@ def set_lock(session: Session, ctx: TenantContext, locked_through_day: date | No
     from spa.services import permissions  # noqa: PLC0415
 
     permissions.require(session, ctx, "books.lock", "books.unlock")
+    if ctx.branch_ids is not None:  # one set of books for every branch
+        raise Forbidden("The books are the whole company's", code="branch_forbidden")
     org = session.get(Organization, ctx.organization_id)
     before = org.books_locked_through
     reason = (reason or "").strip()[:500] or None
@@ -88,7 +90,7 @@ def status(session: Session, ctx: TenantContext) -> dict:
         User.id.in_({r.user_id for r in rows if r.user_id}))).all()) if rows else {}
     return {
         "locked_through": locked_through(session, ctx.organization_id),
-        "can_edit": permissions.has(session, ctx, "books.lock"),
+        "can_edit": ctx.branch_ids is None and permissions.has(session, ctx, "books.lock"),
         "events": [{"id": r.id, "action": r.action, "before": r.locked_through_before, "after": r.locked_through_after,
                     "reason": r.reason, "user": names.get(r.user_id), "at": r.created_at} for r in rows],
     }

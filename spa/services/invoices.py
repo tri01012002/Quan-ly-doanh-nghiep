@@ -286,7 +286,9 @@ def _billed(session: Session, organization_id: str) -> tuple[set[str], set[str]]
         Invoice, Invoice.id == InvoiceLine.invoice_id).where(
         Invoice.organization_id == organization_id, Invoice.status != "replaced",
         Invoice.kind.in_(("normal", "summary", "replacement")))).all()
-    return {b for b, _ in rows if b}, {i for _, i in rows if i}
+    # A line done in a visit is known by the visit: the visit may have been billed before it was tied to the line,
+    # and a line undone and done again in another visit is new work.
+    return {b for b, _ in rows if b}, {i for b, i in rows if i and not b}
 
 
 def _work(session: Session, branch: Branch, setting: InvoiceSetting, *, start=None, end=None,
@@ -321,7 +323,7 @@ def _work(session: Session, branch: Branch, setting: InvoiceSetting, *, start=No
     if customer_id:
         q = q.where(TreatmentPlan.customer_id == customer_id)
     for item, plan in session.execute(q).all():
-        if item.id in billed_items or item.amount_vnd <= 0:
+        if item.id in billed_items or item.booking_id in billed_bookings or item.amount_vnd <= 0:
             continue
         rows.append({"key": f"i:{item.id}", "booking_id": item.booking_id, "plan_item_id": item.id,
                      "service_id": item.service_id, "customer_id": plan.customer_id, "at": item.done_at,
@@ -841,6 +843,27 @@ def resend(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
     return transmit(session, invoice.id)
 
 
+def _check_still_true(session: Session, lines: list[InvoiceLine]) -> None:
+    """The work may have been corrected or undone since the draft was made: what gets billed is the work done."""
+    for line in lines:
+        amount = None
+        item = session.get(TreatmentPlanItem, line.plan_item_id) if line.plan_item_id else None
+        if item is None and line.booking_id:
+            item = session.execute(select(TreatmentPlanItem).where(
+                TreatmentPlanItem.booking_id == line.booking_id)).scalars().first()
+        if item is not None:
+            amount = item.amount_vnd if item.status == "done" else None
+        elif line.booking_id:
+            booking = session.get(Booking, line.booking_id)
+            if booking is not None and booking.status == "completed":
+                amount = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
+        else:
+            continue  # not tied to work
+        if amount != line.amount_vnd:
+            raise Conflict(f"«{line.name}» đã đổi số tiền hoặc bị hủy sau khi lập nháp: xóa nháp này rồi lập lại",
+                           code="invoice_draft_outdated", details={"line": line.name})
+
+
 def issue(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
     """Number (a draft), sign with the company certificate and send."""
     ctx = permissions.require(session, ctx, "invoices.issue")
@@ -858,6 +881,8 @@ def issue(session: Session, ctx: TenantContext, invoice_id: str) -> Invoice:
         raise InvalidRequest("An invoice needs at least one line", code="invoice_no_work")
     if invoice.kind in ("normal", "replacement") and invoice.total_vnd <= 0:
         raise InvalidRequest("Total must be above zero", code="invalid_amount")
+    if invoice.kind in ("normal", "summary") and invoice.number is None:
+        _check_still_true(session, lines)
     if invoice.related_invoice_id:
         original = session.get(Invoice, invoice.related_invoice_id)
         if original.status not in ISSUED:

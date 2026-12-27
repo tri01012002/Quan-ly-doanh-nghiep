@@ -344,6 +344,7 @@ def create_staff_account(
         employee = session.get(Employee, employee_id)
         if employee is None or employee.organization_id != ctx.organization_id:
             raise NotFound("Employee not found")
+        ctx.check_branch(employee.branch_id)
         if employee.user_id is not None:
             raise Conflict("Employee already has an account", code="employee_has_account")
         staff_access.check_person(session, ctx, employee)

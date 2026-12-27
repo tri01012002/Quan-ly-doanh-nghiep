@@ -384,9 +384,10 @@ def list_records(session: Session, ctx: TenantContext, *, branch_id: str | None 
         query = query.where(CareRecord.model == model)
     if q:
         needle = f"%{q.strip()}%"
-        query = query.join(Customer, Customer.id == CareRecord.customer_id).where(or_(
-            CareRecord.code.ilike(needle), CareRecord.title.ilike(needle), Customer.full_name.ilike(needle),
-            Customer.phone.like(needle)))
+        matches = [CareRecord.code.ilike(needle), CareRecord.title.ilike(needle), Customer.full_name.ilike(needle)]
+        if permissions.has(session, ctx, "customers.contact"):  # masked numbers must not be found digit by digit
+            matches.append(Customer.phone.like(needle))
+        query = query.join(Customer, Customer.id == CareRecord.customer_id).where(or_(*matches))
     rows = session.execute(query.order_by(CareRecord.updated_at.desc()).limit(min(limit, 500))).scalars().all()
     return record_summary(session, ctx, rows)
 
@@ -590,10 +591,10 @@ def due_follow_ups(session: Session, ctx: TenantContext, branch_id: str, days: i
     ctx = permissions.require(session, ctx, "follow_ups.view")
     branch = load_branch(session, ctx, branch_id)
     today = timeutil.local_today(branch.timezone)
-    rows = session.execute(select(RecordFollowUp).where(
+    query = select(RecordFollowUp).where(
         RecordFollowUp.branch_id == branch_id, RecordFollowUp.status.in_(("scheduled", "paused", "reminded")),
         RecordFollowUp.due_on <= today + timedelta(days=max(0, min(days, 60))))
-        .order_by(RecordFollowUp.due_on)).scalars().all()
+    rows = session.execute(query.order_by(RecordFollowUp.due_on)).scalars().all()
     records = {r.id: r for r in session.execute(select(CareRecord).where(
         CareRecord.id.in_({f.record_id for f in rows}), _in_reach(session, ctx))).scalars()} if rows else {}
     rows = [f for f in rows if f.record_id in records]

@@ -26,7 +26,7 @@ from spa.schemas.api import (
     VoidIn,
     WriteOffIn,
 )
-from spa.services import expenses, inventory
+from spa.services import expenses, inventory, permissions
 
 router = APIRouter(tags=["stock"])
 
@@ -158,7 +158,8 @@ def void_goods_receipt(receipt_id: str, body: VoidIn, session: SessionDep, ctx: 
 
 @router.post("/stock/use")
 def use_manually(body: UseIn, session: SessionDep, ctx: ContextDep) -> dict:
-    return {"cost_vnd": inventory.use_manually(session, ctx, **body.model_dump())}
+    cost = inventory.use_manually(session, ctx, **body.model_dump())
+    return {"cost_vnd": cost if permissions.has(session, ctx, "stock.value") else None}
 
 
 @router.post("/stock/count")

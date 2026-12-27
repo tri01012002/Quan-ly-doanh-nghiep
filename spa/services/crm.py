@@ -44,6 +44,7 @@ STAGE_LABELS = {"new": "Mới", "contacted": "Đã liên hệ", "consulting": "�
                 "customer": "Đã thành khách", "lost": "Không thành"}
 ACTIVITY_LABELS = {"note": "Ghi chú", "call": "Cuộc gọi", "message": "Nhắn tin", "visit": "Khách đến", "status": "Trạng thái",
                    "assign": "Người phụ trách", "tier": "Phân loại", "branch": "Chi nhánh", "merge": "Gộp hồ sơ", "quote": "Báo giá"}
+HIDDEN_NOTE = "(ẩn: vai trò của bạn không xem được nội dung ghi chú)"
 NOTE_LABELS = {"note": "Ghi chú", "call": "Gọi điện", "message": "Nhắn tin", "meeting": "Gặp trực tiếp"}
 
 
@@ -60,7 +61,7 @@ def _served(session: Session, ctx: TenantContext, customer_id: str) -> bool:
         return False
     return session.execute(select(Booking.id).where(
         Booking.customer_id == customer_id, Booking.employee_id == ctx.employee_id,
-        Booking.status.notin_(("expired",))).limit(1)).first() is not None
+        Booking.status.notin_(("expired", "cancelled"))).limit(1)).first() is not None
 
 
 def _open(session: Session, ctx: TenantContext, customer_id: str) -> tuple[Customer, bool]:
@@ -76,6 +77,13 @@ def _open(session: Session, ctx: TenantContext, customer_id: str) -> tuple[Custo
     if permissions.has(session, ctx, "crm.charts") and _served(session, ctx, customer_id):
         return customer, False
     raise NotFound("Customer not found", code="customer_not_found")
+
+
+def _contact(session: Session, ctx: TenantContext) -> bool:
+    """Phone, email, birthday and notes: the same permission as the customer list (marketing has it off by default)."""
+    from spa.services import permissions  # noqa: PLC0415
+
+    return permissions.has(session, ctx, "customers.contact")
 
 
 def _mask(phone: str) -> str:
@@ -197,11 +205,12 @@ def _score_rules(session: Session, ctx: TenantContext) -> dict:
     return scoring(session, ctx.organization_id)
 
 
-def _row(c: Customer, sig: dict, names: dict, full: bool, rules: dict | None = None) -> dict:
+def _row(c: Customer, sig: dict, names: dict, contact: bool, rules: dict | None = None) -> dict:
     level, score, why, activity = _temperature(c, sig, rules)
     follow = _aware(c.follow_up_at)
     return {
-        "id": c.id, "full_name": c.full_name, "phone": c.phone if full else _mask(c.phone), "email": c.email if full else None,
+        "id": c.id, "full_name": c.full_name, "phone": c.phone if contact else _mask(c.phone),
+        "email": c.email if contact else None,
         "source": c.source, "stage": c.lead_stage, "assigned_user_id": c.assigned_user_id,
         "assigned_name": names.get(c.assigned_user_id), "follow_up_at": c.follow_up_at,
         "follow_up_due": bool(follow and follow < _end_of_today() and c.lead_stage in OPEN_STAGES),
@@ -225,8 +234,10 @@ def list_customers(session: Session, ctx: TenantContext, *, q: str | None = None
     if q and q.strip():
         term = q.strip()
         digits = "".join(ch for ch in term if ch.isdigit())
-        conds = [Customer.full_name.ilike(f"%{term}%"), Customer.email.ilike(f"%{term}%")]
-        if len(digits) >= 3:
+        conds = [Customer.full_name.ilike(f"%{term}%")]
+        if _contact(session, ctx):  # what is masked must not be found letter by letter
+            conds.append(Customer.email.ilike(f"%{term}%"))
+        if len(digits) >= 3 and _contact(session, ctx):
             conds.append(Customer.phone.like(f"%{digits[-9:]}%"))
         query = query.where(or_(*conds))
     if stage == "open":
@@ -253,7 +264,8 @@ def list_customers(session: Session, ctx: TenantContext, *, q: str | None = None
     signals = _signals(session, ctx.organization_id, [c.id for c in customers])
     names = _names(session, [c.assigned_user_id for c in customers])
     rules = _score_rules(session, ctx)
-    rows = [_row(c, signals[c.id], names, True, rules) for c in customers]
+    contact = _contact(session, ctx)
+    rows = [_row(c, signals[c.id], names, contact, rules) for c in customers]
     if temperature:
         rows = [r for r in rows if r["temperature"] == temperature]
         rows.sort(key=lambda r: -r["score"])
@@ -306,11 +318,13 @@ def assignees(session: Session, ctx: TenantContext) -> list[dict]:
 def profile(session: Session, ctx: TenantContext, customer_id: str) -> dict:
     customer, full = _open(session, ctx, customer_id)
     sig = _signals(session, ctx.organization_id, [customer.id])[customer.id]
-    out = _row(customer, sig, _names(session, [customer.assigned_user_id]), full, _score_rules(session, ctx))
+    contact = full and _contact(session, ctx)
+    out = _row(customer, sig, _names(session, [customer.assigned_user_id]), contact, _score_rules(session, ctx))
     consent = _health_consent(session, customer)
     can_records = _can_read_records(session, ctx, customer.id)
     out.update({
-        "gender": customer.gender, "date_of_birth": customer.date_of_birth, "notes": customer.notes if full else None,
+        "gender": customer.gender, "date_of_birth": customer.date_of_birth if contact else None,
+        "notes": customer.notes if contact else None,
         "consent_updated_at": customer.consent_updated_at, "health_consent_at": consent,
         "has_app": session.execute(select(CustomerAppAccount.id).where(
             CustomerAppAccount.customer_id == customer.id)).first() is not None,
@@ -468,18 +482,20 @@ def timeline(session: Session, ctx: TenantContext, customer_id: str, *, limit: i
                       "detail": rating.comment, "status": staff.get(rating.employee_id)})
     notes = list(session.execute(select(CustomerNote).where(CustomerNote.customer_id == customer.id)).scalars())
     names = _names(session, [n.author_user_id for n in notes])
+    contact = full and _contact(session, ctx)
     for n in notes:
         if not full and n.kind == "stage":
             continue
         items.append({"at": n.created_at, "kind": "note", "note_kind": n.kind, "id": n.id,
-                      "title": NOTE_LABELS.get(n.kind, "Cập nhật"), "detail": n.body, "by": names.get(n.author_user_id)})
+                      "title": NOTE_LABELS.get(n.kind, "Cập nhật"),
+                      # Others' notes may hold contact details (as in customers.activities); one's own stay readable.
+                      "detail": n.body if contact or n.kind == "stage" or n.author_user_id == ctx.user_id else HIDDEN_NOTE, "by": names.get(n.author_user_id)})
     if full:  # care history: results of care tasks, forms from a sign-up page, who the customer was given to
-        contact = permissions.has(session, ctx, "customers.contact")  # notes may hold contact details, as in customers.activities
         for a in session.execute(select(CustomerActivity).where(CustomerActivity.customer_id == customer.id)).scalars():
             items.append({"at": a.created_at, "kind": "note", "note_kind": a.kind, "id": a.id,
                           "title": ACTIVITY_LABELS.get(a.kind, "Cập nhật"), "by": a.actor_name,
                           "detail": a.body if contact or a.kind not in ("note", "call", "message", "visit")
-                          else "(ẩn: vai trò của bạn không xem được nội dung ghi chú)"})
+                          else HIDDEN_NOTE})
     if _can_read_records(session, ctx, customer.id):
         for rec in session.execute(select(ServiceRecord).where(
                 ServiceRecord.customer_id == customer.id,

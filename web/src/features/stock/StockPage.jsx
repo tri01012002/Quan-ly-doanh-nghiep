@@ -295,8 +295,8 @@ function Norms({ me, branch }) {
                       : n.materials.map((m) => `${m.name} ${qty(m.quantity)} ${m.unit}`).join(', ')}
                   </Td>
                   <Td className="text-right tabular-nums">{vnd(n.price_vnd)}</Td>
-                  <Td className="text-right tabular-nums">{n.materials.length ? vnd(n.cost_vnd) : '—'}</Td>
-                  <Td className="text-right tabular-nums">{n.materials.length && n.price_vnd ? `${Math.round((n.cost_vnd / n.price_vnd) * 100)}%` : ''}</Td>
+                  <Td className="text-right tabular-nums">{n.materials.length && n.cost_vnd != null ? vnd(n.cost_vnd) : '—'}</Td>
+                  <Td className="text-right tabular-nums">{n.materials.length && n.price_vnd && n.cost_vnd != null ? `${Math.round((n.cost_vnd / n.price_vnd) * 100)}%` : ''}</Td>
                   <Td className="text-right">{owner && <Button className={small} onClick={() => setEditing(n)}>Sửa</Button>}</Td>
                 </tr>
               ))}

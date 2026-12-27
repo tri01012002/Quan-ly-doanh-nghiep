@@ -182,7 +182,7 @@ def record_expense(session: Session, ctx: TenantContext, *, branch_id: str, cate
         raise InvalidRequest("Choose the supplier being paid", code="supplier_required")
     if recurring_id is not None:
         recurring = session.get(RecurringExpense, recurring_id)
-        if recurring is None or recurring.organization_id != ctx.organization_id:
+        if recurring is None or recurring.organization_id != ctx.organization_id or recurring.branch_id != branch_id:
             raise NotFound("Fixed cost not found", code="recurring_not_found")
     now = timeutil.now()
     today = timeutil.local_today(branch.timezone)
@@ -313,6 +313,7 @@ def update_recurring(session: Session, ctx: TenantContext, recurring_id: str, **
     row = session.get(RecurringExpense, recurring_id)
     if row is None or row.organization_id != ctx.organization_id:
         raise NotFound("Fixed cost not found", code="recurring_not_found")
+    ctx.check_branch(row.branch_id)
     if fields.get("amount_vnd") is not None:
         row.amount_vnd = _money(fields["amount_vnd"])
     if fields.get("day_of_month") is not None:

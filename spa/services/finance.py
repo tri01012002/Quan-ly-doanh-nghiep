@@ -100,6 +100,7 @@ def _plan(session: Session, ctx: TenantContext, plan_id: str) -> TreatmentPlan:
     if plan is None or plan.organization_id != ctx.organization_id:
         raise NotFound("Treatment plan not found", code="plan_not_found")
     ctx.check_branch(plan.branch_id)
+    customer_records.check_served(session, ctx, plan.customer_id)
     return plan
 
 
@@ -319,7 +320,26 @@ def check_performer(session: Session, ctx: TenantContext, employee_id: str | Non
 CHARGE_FIELDS = ("quantity", "unit_price_vnd", "discount_vnd")
 
 
+def _check_list_price(session: Session, ctx: TenantContext, item: TreatmentPlanItem, before: tuple) -> None:
+    """A lower unit price is a discount under another name: without "revenue.record" (doctors, technicians) the line
+    may not go further below the price list than the free discount, however it is written."""
+    if permissions.has(session, ctx, "revenue.record"):
+        return
+    quantity, unit, discount = before
+    if unit is not None and quantity and item.quantity <= quantity and (item.unit_price_vnd * item.quantity - item.discount_vnd) * quantity \
+            >= (unit * quantity - (discount or 0)) * item.quantity:
+        return  # not cheaper per unit than the price someone allowed already
+    service = session.get(Service, item.service_id) if item.service_id else None
+    listed = (service.price_vnd or 0) * item.quantity if service is not None else 0
+    if item.unit_price_vnd * item.quantity >= listed:
+        return  # the discount itself is checked against the free limit
+    if (item.unit_price_vnd * item.quantity - item.discount_vnd) * 100 < listed * (100 - FREE_DISCOUNT_PCT):
+        raise Forbidden("A larger discount needs the owner or a manager", code="discount_needs_manager",
+                        details={"max_pct": FREE_DISCOUNT_PCT})
+
+
 def _set_item_fields(session: Session, ctx: TenantContext, item: TreatmentPlanItem, raw: dict) -> None:
+    before = (item.quantity, item.unit_price_vnd, item.discount_vnd)
     if any(raw.get(k) is not None and raw[k] != (getattr(item, k) or 0) for k in ("unit_price_vnd", "discount_vnd")):
         permissions.require(session, ctx, "customer_services.price")  # otherwise the price list applies
     if "quantity" in raw:
@@ -343,6 +363,8 @@ def _set_item_fields(session: Session, ctx: TenantContext, item: TreatmentPlanIt
     if priced and item.discount_vnd * 100 > gross * FREE_DISCOUNT_PCT and not permissions.has(session, ctx, "discounts.approve"):
         raise Forbidden("A larger discount needs the owner or a manager", code="discount_needs_manager",
                         details={"max_pct": FREE_DISCOUNT_PCT})
+    if (item.quantity, item.unit_price_vnd, item.discount_vnd) != before:
+        _check_list_price(session, ctx, item, before)
 
 
 # ------------------------------------------------------------------ discounts above the free limit
@@ -468,7 +490,9 @@ def discount_requests(session: Session, ctx: TenantContext, branch_id: str, stat
         query = query.where(DiscountRequest.status == status)
     rows = list(session.execute(query.order_by(DiscountRequest.requested_at.desc()).limit(300)).scalars())
     rows.sort(key=lambda r: r.status != "pending")
-    return _discount_rows(session, rows)
+    out = _discount_rows(session, rows)
+    hidden = customer_records.hidden_from(session, ctx, [r["customer_id"] for r in out])
+    return [r for r in out if r["customer_id"] not in hidden]
 
 
 def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, title: str,
@@ -843,9 +867,10 @@ def mark_done(session: Session, ctx: TenantContext, item: TreatmentPlanItem, pla
             raise Conflict("Complete the booking first", code="not_completed")
         if session.execute(select(TreatmentPlanItem.id).where(TreatmentPlanItem.booking_id == booking.id)).first():
             raise Conflict("That booking is already linked to a plan line", code="booking_already_linked")
+        # The visit's revenue moves to the plan line, so its month must be open even when the amount is the same.
+        commissions.ensure_month_open(session, booking)
         before = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
         if before != item.amount_vnd:
-            commissions.ensure_month_open(session, booking)
             booking.charged_vnd = item.amount_vnd
             booking.version += 1
             booking.updated_at = now
@@ -858,7 +883,8 @@ def mark_done(session: Session, ctx: TenantContext, item: TreatmentPlanItem, pla
         employee_id = employee_id or ctx.employee_id
     _employee(session, ctx, employee_id)
     item.status = "done"
-    item.done_at = now
+    # Work done in a visit is work of that visit's day: its revenue stays with its commission.
+    item.done_at = min(now, booking.start_at) if booking_id is not None else now
     item.done_by_user_id = ctx.user_id
     item.employee_id = employee_id
     if item.service_id is not None:
@@ -868,7 +894,8 @@ def mark_done(session: Session, ctx: TenantContext, item: TreatmentPlanItem, pla
 
         if item.booking_id is not None:
             inventory.reverse_usage(session, user_id=ctx.user_id, booking_id=item.booking_id)
-        inventory.consume_for_service(session, organization_id=plan.organization_id, branch_id=plan.branch_id,
+        inventory.consume_for_service(session, organization_id=plan.organization_id,
+                                      branch_id=booking.branch_id if booking_id is not None else plan.branch_id,
                                       service_id=item.service_id, factor=item.quantity, user_id=ctx.user_id,
                                       booking_id=item.booking_id, plan_item_id=item.id, customer_id=plan.customer_id,
                                       lots=lots, ctx=ctx)
@@ -884,9 +911,9 @@ def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPl
     periods.ensure_open_at(session, plan.branch_id, item.done_at, "plan_item")
     if item.booking_id is not None:
         booking = session.get(Booking, item.booking_id)
+        commissions.ensure_month_open(session, booking)
         current = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
         if item.booking_charge_before_vnd is not None and current != item.booking_charge_before_vnd:
-            commissions.ensure_month_open(session, booking)
             booking.charged_vnd = item.booking_charge_before_vnd
             booking.version += 1
             booking.updated_at = timeutil.now()
@@ -906,6 +933,12 @@ def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPl
     if plan.status == "completed" and plan.cancel_reason is None:
         plan.status = "accepted"
         plan.closed_at = None
+    elif plan.cancel_reason is not None:  # the treatment was stopped: the line is dropped like the others not done
+        item.status = "cancelled"
+        session.flush()
+        if not session.execute(select(TreatmentPlanItem.id).where(TreatmentPlanItem.plan_id == plan.id,
+                                                                  TreatmentPlanItem.status == "done")).first():
+            plan.status = "cancelled"
     session.commit()
     return item
 
@@ -1068,6 +1101,30 @@ def _booking_due(session: Session, booking: Booking) -> int:
     return max(0, charged - int(paid) + int(refunded))
 
 
+def _still_to_pay(session: Session, ctx: TenantContext, customer_id: str, plan_id: str | None) -> int:
+    """What the customer really owes for a plan or a visit: their balance, plus this plan's lines not done yet, plus
+    money kept for something else (another plan, a booking not done yet), which does not pay this one."""
+    due = balances(session, ctx.organization_id, [customer_id]).get(customer_id, {"balance": 0})["balance"]
+    plans = session.execute(select(TreatmentPlan).where(
+        TreatmentPlan.organization_id == ctx.organization_id, TreatmentPlan.customer_id == customer_id)).scalars().all()
+    lines: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for item in session.execute(select(TreatmentPlanItem).where(
+            TreatmentPlanItem.plan_id.in_([p.id for p in plans]))).scalars() if plans else []:
+        lines[item.plan_id][item.status] += item.amount_vnd
+    paid = _plan_paid(session, [p.id for p in plans])
+    for plan in plans:
+        if plan.id == plan_id:
+            due += lines[plan.id]["planned"]
+        elif plan.status not in ("completed", "cancelled"):
+            due += max(0, paid[plan.id] - lines[plan.id]["done"])
+    for kind, amount in session.execute(select(Payment.kind, func.sum(Payment.amount_vnd)).join(
+            Booking, Booking.id == Payment.booking_id).where(
+            Payment.customer_id == customer_id, Payment.voided_at.is_(None),
+            Booking.status.in_(("held", "confirmed", "checked_in"))).group_by(Payment.kind)):
+        due += int(amount or 0) * (1 if kind == "payment" else -1)
+    return due
+
+
 def _check_purpose(session: Session, ctx: TenantContext, customer_id: str, amount: int, purpose: str,
                    plan_id: str | None, booking_id: str | None) -> None:
     booking = session.get(Booking, booking_id) if booking_id else None
@@ -1091,11 +1148,12 @@ def _check_purpose(session: Session, ctx: TenantContext, customer_id: str, amoun
     # Paying for services: no more than is owed.
     if plan_id:
         plan = session.get(TreatmentPlan, plan_id)
-        due = _plans_for(session, [plan], timeutil.now().date())[plan.id]["figures"]["remaining_vnd"]
+        due = min(_plans_for(session, [plan], timeutil.now().date())[plan.id]["figures"]["remaining_vnd"],
+                  _still_to_pay(session, ctx, customer_id, plan_id))
     elif booking is not None:
         if booking.status != "completed":
             raise Conflict("The service is not done yet: take a deposit", code="service_not_done")
-        due = _booking_due(session, booking)
+        due = min(_booking_due(session, booking), _still_to_pay(session, ctx, customer_id, None))
     else:
         due = balances(session, ctx.organization_id, [customer_id]).get(customer_id, {"balance": 0})["balance"]
     if amount > max(0, due):
@@ -1143,6 +1201,7 @@ def void_payment(session: Session, ctx: TenantContext, payment_id: str, reason: 
     periods.ensure_open_at(session, payment.branch_id, payment.received_at, "payment")
     if payment.cash_closing_id is not None:
         raise Conflict("The drawer with this receipt is closed: make a refund instead", code="payment_in_closed_drawer")
+    commissions.ensure_payment_not_counted(session, payment)
     payment.voided_at = timeutil.now()
     payment.voided_by_user_id = ctx.user_id
     payment.void_reason = reason
@@ -1264,13 +1323,15 @@ def _sees_refunds(session: Session, ctx: TenantContext) -> bool:
 def _refundable(session: Session, ctx: TenantContext, customer_id: str, plan_id: str | None,
                 skip_request: str | None = None) -> int:
     """What can still be given back: paid (or paid for the plan), minus refunds already waiting for approval."""
-    paid = balances(session, ctx.organization_id, [customer_id]).get(customer_id, {"paid": 0})["paid"]
-    if plan_id is not None:
-        paid = min(paid, _plan_paid(session, [plan_id])[plan_id])
-    pending = session.execute(select(func.coalesce(func.sum(RefundRequest.amount_vnd), 0)).where(
+    waiting = select(func.coalesce(func.sum(RefundRequest.amount_vnd), 0)).where(
         RefundRequest.customer_id == customer_id, RefundRequest.status == "pending",
-        RefundRequest.id != (skip_request or ""))).scalar_one()
-    return max(0, paid - int(pending))
+        RefundRequest.id != (skip_request or ""))
+    left = balances(session, ctx.organization_id, [customer_id]).get(customer_id, {"paid": 0})["paid"] \
+        - int(session.execute(waiting).scalar_one())
+    if plan_id is not None:  # only requests on this plan come off what was paid for it
+        left = min(left, _plan_paid(session, [plan_id])[plan_id]
+                   - int(session.execute(waiting.where(RefundRequest.plan_id == plan_id)).scalar_one()))
+    return max(0, left)
 
 
 def _booking_refundable(session: Session, booking: Booking, skip_request: str | None = None) -> int:
