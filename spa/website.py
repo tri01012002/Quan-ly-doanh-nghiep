@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 
@@ -47,6 +48,10 @@ class RequestIn(LeadFormIn):
     wish: str | None = Field(default=None, max_length=80)
 
 
+def _tag(value: str) -> str:
+    return html.escape(value, quote=True)
+
+
 def _titles() -> dict[str, tuple[str | None, str | None]]:
     """Address -> title and description, from the site's own content files."""
     found: dict[str, tuple[str | None, str | None]] = {path: (title, None) for path, title in PAGES.items()}
@@ -59,14 +64,24 @@ def _titles() -> dict[str, tuple[str | None, str | None]]:
     return found
 
 
+def _article(path: str) -> dict | None:
+    """The post at an address, to put its text in the page for whoever reads it without running scripts."""
+    posts = (ROOT / "shared" / "posts.js").read_text("utf-8")
+    return next((p for p in json.loads(posts[posts.index("["):posts.rindex("]") + 1]) if f"kien-thuc/{p['id']}" == path), None)
+
+
 def create_website(name: str, design: str = "") -> FastAPI:
     name_shown = clinic_site.config(name)["name"]
     folder, titles = ROOT / (f"{name}-{design}" if design else name), _titles()
     if not (folder / "index.html").is_file():
         raise RuntimeError(f"No website design in {folder}")
+    files = {"style.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "logo.png": "image/png", "og.jpg": "image/jpeg"}
+    if (folder / "noi-dung.js").is_file():  # what the clinic fills in itself: doctors, customers, feedback
+        files["noi-dung.js"] = files["app.js"]
     production = settings.ENVIRONMENT == "production"
     middleware.install_log_redaction()
     app = FastAPI(title=name_shown, docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(middleware.InTurn, free=("/health", "/shared/", "/photos/", "/video/", *(f"/{f}" for f in files)))
     app.add_middleware(middleware.SecurityHeaders)
     api = f"{settings.API_PREFIX}/site"
 
@@ -93,14 +108,27 @@ def create_website(name: str, design: str = "") -> FastAPI:
 
     app.include_router(webchat.router, prefix=settings.API_PREFIX)
 
+    def base(request: Request) -> str:
+        return (settings.WEBSITE_URL or str(request.base_url)).rstrip("/") + "/"
+
+    def stamp(match: re.Match) -> str:
+        """Scripts and styles carry their version, so a browser keeps them until they change (Caddy: one year)."""
+        file = ROOT / "shared" / match[2][len("../shared/"):] if match[2].startswith("../shared/") else folder / match[2]
+        return f'{match[1]}{match[2]}?v={int(file.stat().st_mtime):x}"'
+
+    @app.get("/favicon.ico")
+    def favicon() -> Response:
+        return Response((ROOT / "shared" / "brand" / "icon-48.png").read_bytes(), media_type="image/png",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
     @app.get("/robots.txt")
     def robots(request: Request) -> PlainTextResponse:
-        return PlainTextResponse(f"User-agent: *\nAllow: /\nSitemap: {request.base_url}sitemap.xml\n" if production
+        return PlainTextResponse(f"User-agent: *\nAllow: /\nSitemap: {base(request)}sitemap.xml\n" if production
                                  else "User-agent: *\nDisallow: /\n")
 
     @app.get("/sitemap.xml")
     def sitemap(request: Request) -> Response:
-        urls = "".join(f"<url><loc>{html.escape(str(request.base_url) + path)}</loc></url>" for path in titles)
+        urls = "".join(f"<url><loc>{html.escape(base(request) + path)}</loc></url>" for path in titles)
         return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
                         media_type="application/xml")
 
@@ -108,25 +136,47 @@ def create_website(name: str, design: str = "") -> FastAPI:
     app.mount("/photos", StaticFiles(directory=folder / "photos"), name="photos")
     if (folder / "video").is_dir():
         app.mount("/video", StaticFiles(directory=folder / "video"), name="video")
-    files = {"style.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "logo.png": "image/png"}
-    if (folder / "noi-dung.js").is_file():  # what the clinic fills in itself: doctors, customers, feedback
-        files["noi-dung.js"] = files["app.js"]
+    def asset(file: str) -> Callable[[], Response]:
+        return lambda: Response((folder / file).read_bytes(), media_type=files[file], headers={"Cache-Control": "public, max-age=300"})
+
+    for file in files:
+        app.add_api_route(f"/{file}", asset(file), methods=["GET", "HEAD"], response_model=None)
 
     @app.get("/{path:path}")
-    def page(path: str) -> Response:
-        if path in files:
-            return Response((folder / path).read_bytes(), media_type=files[path], headers={"Cache-Control": "public, max-age=300"})
+    def page(path: str, request: Request, session: SessionDep) -> Response:
         path = path.strip("/")
-        title, text = titles.get(path, (None, None))
-        text = (folder / "index.html").read_text("utf-8") if text is None else re.sub(
-            r'(<meta name="description" content=")[^"]*', lambda m: m[1] + html.escape(text),
-            (folder / "index.html").read_text("utf-8"))
-        if title:
-            text = text.replace(f"<title>{name_shown}</title>", f"<title>{html.escape(title)} | {name_shown}</title>")
-        # The same files also open as a plain preview: these marks tell the page a server is behind it.
-        text = text.replace('<html lang="vi">', '<html lang="vi" data-live>').replace("<head>", '<head><base href="/">')
+        known, (title, summary) = path in titles, titles.get(path, (None, None))
+        text, home = (folder / "index.html").read_text("utf-8"), base(request)
+        summary = summary or re.search(r'<meta name="description" content="([^"]*)', text)[1]
+        full = f"{title} | {name_shown}" if title else name_shown
+        post, address, image = _article(path), home + path if known else home, home + "og.jpg"
+        data = [clinic_site.listing(session, name, home, image)]
+        if post:
+            data.append({"@context": "https://schema.org", "@type": "Article", "headline": post["title"], "description": post["summary"],
+                         "mainEntityOfPage": address, "image": image, "inLanguage": "vi", "publisher": {"@id": home + "#phong-kham"}})
+        head = "".join((
+            '<base href="/">', f'<link rel="canonical" href="{_tag(address)}">' if known else "",
+            '<link rel="icon" type="image/png" sizes="48x48" href="/shared/brand/icon-48.png">',
+            '<link rel="apple-touch-icon" href="/shared/brand/icon-180.png">',
+            '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
+            *(f'<meta property="og:{k}" content="{_tag(v)}">' for k, v in (
+                ("type", "article" if post else "website"), ("site_name", name_shown), ("locale", "vi_VN"), ("title", full),
+                ("description", summary), ("url", address), ("image", image), ("image:width", "1200"), ("image:height", "630"))),
+            '<meta name="twitter:card" content="summary_large_image">',
+            # "<" is written as an escape so that no text can close the element.
+            '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("<", "\\u003c") + "</script>"))
+        body = f"<h1>{_tag(title or 'Chăm sóc tận tâm, kiến tạo nụ cười')}</h1><p>{_tag(summary)}</p>" + "".join(
+            f"<h2>{_tag(h)}</h2>" + "".join(f"<p>{_tag(p)}</p>" for p in ps) for h, ps in (post or {}).get("body", []))
+        text = re.sub(r'(<meta name="description" content=")[^"]*', lambda m: m[1] + _tag(summary), text)
+        text = re.sub(r'<meta name="claude:search"[^>]*>\n?', "", text)  # describes the design preview, not the clinic
+        text = text.replace(f"<title>{name_shown}</title>", f"<title>{_tag(full)}</title>")
+        text = re.sub(r'((?:src|href)=")((?:\.\./shared/)?[\w-]+\.(?:js|css))"', stamp, text)
+        # The same files also open as a plain preview: these marks tell the page a server is behind it. The script puts
+        # the real page in place of the plain text in <main>.
+        text = text.replace('<html lang="vi">', '<html lang="vi" data-live>').replace("<head>", "<head>" + head)
+        text = text.replace('<main id="view"></main>', f'<main id="view"><div class="w first">{body}</div></main>')
         headers = dict(PAGE_HEADERS) if production else {**PAGE_HEADERS, "X-Robots-Tag": "noindex"}
-        return HTMLResponse(text, status_code=200 if path in titles else 404, headers=headers)
+        return HTMLResponse(text, status_code=200 if known else 404, headers=headers)
 
     return app
 

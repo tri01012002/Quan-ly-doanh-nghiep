@@ -65,6 +65,24 @@ flowchart LR
 
 API từ chối khởi động nếu thiếu khóa, dùng SQLite, tắt hai lớp hoặc địa chỉ không phải https. Đọc log để biết thiếu gì.
 
+### Website phòng khám (cùng máy chủ, tên miền riêng)
+
+1. Ở nơi mua tên miền, tạo hai bản ghi `A` trỏ về địa chỉ IP máy chủ: `nhakhoadanama.vn` và `www.nhakhoadanama.vn`. Cổng 80 và 443 phải mở. Đợi tên miền nhận IP rồi mới làm bước sau.
+2. Điền vào `.env`:
+
+   ```
+   WEBSITE_DOMAIN=nhakhoadanama.vn
+   WEBSITE_DESIGN=v2          # để trống: dùng thiết kế 1
+   ```
+3. Chạy lại `docker compose -f docker-compose.prod.yml --env-file .env up -d --build`. HTTPS được cấp và gia hạn tự động.
+4. Trong CRM cần có đúng một chi nhánh đang mở tên **Danama**, có giờ mở cửa, ca làm và bảng giá. Dịch vụ nào có trong bảng giá thì khách tự chọn giờ được, còn lại khách gửi yêu cầu. Chi nhánh tên khác thì điền `WEBSITE_BRANCH_ID`.
+5. Kiểm tra: mở website, đặt thử một lịch, thấy lịch trong CRM rồi hủy. Gửi link qua Zalo phải hiện ảnh xem trước.
+6. Đăng ký tên miền ở Google Search Console, gửi `https://<tên miền>/sitemap.xml`.
+
+Để trống `WEBSITE_DOMAIN` thì website không mở ra ngoài. Từ tên miền website không vào được CRM hay API của CRM.
+
+Thêm ảnh, bác sĩ, feedback: sửa `websites/danama-v2/noi-dung.js`, chép ảnh vào `websites/danama-v2/photos`, rồi chạy lại lệnh ở bước 3.
+
 ## 4. Cập nhật phiên bản
 
 1. Chạy một bản sao lưu và chờ dòng `Backup ok`.

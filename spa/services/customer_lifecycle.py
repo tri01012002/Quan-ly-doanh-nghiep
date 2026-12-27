@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from spa import timeutil
@@ -50,14 +51,19 @@ SOURCE_LABELS = {"facebook": "Facebook", "zalo": "Zalo", "tiktok": "TikTok", "go
 
 
 def next_code(session: Session, organization_id: str) -> str:
-    counter = session.execute(select(DocumentCounter).where(
-        DocumentCounter.organization_id == organization_id, DocumentCounter.doc_type == "KH",
-        DocumentCounter.year == 0).with_for_update()).scalar_one_or_none()
-    if counter is None:
-        counter = DocumentCounter(organization_id=organization_id, doc_type="KH", year=0, last_number=0)
-        session.add(counter)
-    counter.last_number += 1
-    return f"KH{counter.last_number:06d}"
+    """One step that adds and reads, so two new customers at the same moment never get the same number."""
+    step = update(DocumentCounter).where(
+        DocumentCounter.organization_id == organization_id, DocumentCounter.doc_type == "KH", DocumentCounter.year == 0,
+    ).values(last_number=DocumentCounter.last_number + 1).returning(DocumentCounter.last_number)
+    number = session.execute(step, execution_options={"synchronize_session": False}).scalar_one_or_none()
+    if number is None:  # the very first customer
+        try:
+            with session.begin_nested():
+                session.add(DocumentCounter(organization_id=organization_id, doc_type="KH", year=0, last_number=1))
+            number = 1
+        except IntegrityError:  # somebody else's was first, a moment ago
+            number = session.execute(step, execution_options={"synchronize_session": False}).scalar_one()
+    return f"KH{number:06d}"
 
 
 # ------------------------------------------------------------------ helpers

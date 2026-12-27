@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import DateTime, Engine, create_engine, event
+from sqlalchemy import DateTime, Engine, create_engine, event, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
@@ -51,6 +51,14 @@ class Base(DeclarativeBase):
     pass
 
 
+# FastAPI runs a request in steps on 40 threads, and a finished step keeps its connection while it waits for the next
+# thread. With fewer connections than requests in progress they end up waiting for each other and the whole server
+# stops. So at most MAX_REQUESTS run at once (middleware.InTurn; the rest wait their turn) and each finds a connection.
+# Two servers (CRM, website) and the jobs stay under PostgreSQL's own limit of 100.
+MAX_REQUESTS = 30
+POOL = {"pool_size": 10, "max_overflow": MAX_REQUESTS}
+
+
 def _resolve_url(url: str) -> str:
     if url.startswith("sqlite:///./"):
         relative = url.removeprefix("sqlite:///./")
@@ -67,6 +75,7 @@ def make_engine(url: str | None = None) -> Engine:
             resolved,
             echo=settings.SQLALCHEMY_ECHO,
             connect_args={"check_same_thread": False, "timeout": 30},
+            **(POOL if make_url(resolved).database not in (None, "", ":memory:") else {}),
         )
 
         @event.listens_for(engine, "connect")
@@ -76,7 +85,7 @@ def make_engine(url: str | None = None) -> Engine:
             cursor.close()
 
         return engine
-    return create_engine(resolved, echo=settings.SQLALCHEMY_ECHO, pool_pre_ping=True)
+    return create_engine(resolved, echo=settings.SQLALCHEMY_ECHO, pool_pre_ping=True, **POOL)
 
 
 engine = make_engine()

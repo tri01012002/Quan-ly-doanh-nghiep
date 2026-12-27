@@ -109,3 +109,4 @@ dialog{border:0;padding:0;border-radius:28px;width:min(620px,100% - 24px);max-he
 .fl{left:0;right:0;bottom:0;gap:1px;background:var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}.fl>*{flex:1;justify-content:center;border-radius:0;box-shadow:none;min-height:58px;padding:0 8px}}
 @media(max-width:520px){.bento,.vals,.vals.two,.stp,.foot .w,.form form,.fact{grid-template-columns:minmax(0,1fr)}.box.x2{grid-column:auto}.box.side{min-height:300px}.stp li{min-height:0}.box{min-height:0}.box.ph{min-height:270px}.bento{grid-auto-rows:auto}.hd .btn,.bk .btn{display:flex}.hd .btn>span{flex:1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.first{padding-block:48px;min-height:100vh}

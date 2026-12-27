@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import json
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -137,3 +143,57 @@ def test_the_second_design_is_the_same_site_with_another_look(site):
         assert first["start_at"] not in [s["start_at"] for s in _slots(w)]
     with pytest.raises(RuntimeError):
         create_website("danama", "khong-co")
+
+
+def _data(text: str) -> list[dict]:
+    return json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', text)[1])
+
+
+def test_search_engines_and_shared_links_get_the_real_address(site, monkeypatch):
+    http = site.http
+    monkeypatch.setattr(settings, "WEBSITE_URL", "https://danama.example/")
+    post = http.get(re.search(r"danama\.example(/kien-thuc/[\w-]+)<", http.get("/sitemap.xml").text)[1]).text
+    clinic, article = _data(post)
+    assert clinic["@type"] == "Dentist" and clinic["telephone"].replace(" ", "") == "0236111222"
+    assert len(clinic["openingHoursSpecification"]) == 7 and article["@type"] == "Article"
+    assert f'<link rel="canonical" href="{article["mainEntityOfPage"]}">' in post
+    assert '<meta property="og:image" content="https://danama.example/og.jpg">' in post
+    assert f"<h1>{article['headline']}</h1>" in post and post.count("<h2>") > 1  # readable without scripts
+    assert "claude:search" not in http.get("/").text
+    missing = http.get("/khong-co")
+    assert missing.status_code == 404 and "canonical" not in missing.text
+    for path in ("/favicon.ico", "/og.jpg", "/shared/brand/icon-180.png"):
+        assert http.get(path).headers["content-type"].startswith("image/")
+    for path in re.findall(r'(?:src|href)="((?:\.\./shared/)?[\w-]+\.(?:js|css)\?v=\w+)"', http.get("/").text):
+        assert http.get("/" + path.replace("../", "")).status_code == 200, path
+
+
+def test_the_page_opens_before_the_crm_is_set_up(site, monkeypatch):
+    monkeypatch.setattr(settings, "WEBSITE_BRANCH_ID", "khong-co")
+    page = site.http.get("/")
+    assert page.status_code == 200 and _data(page.text)[0]["telephone"] == "0935 668 313"
+
+
+def test_only_the_live_site_is_open_to_search_engines(site, monkeypatch):
+    assert "Disallow: /" in site.http.get("/robots.txt").text
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    with TestClient(create_website("danama")) as live:
+        assert "Allow: /" in live.get("/robots.txt").text and "x-robots-tag" not in live.get("/").headers
+
+
+def test_the_production_setup_carries_the_website():
+    """The image has the files of both designs, Caddy knows the domain, and an empty WEBSITE_DOMAIN stays valid."""
+    root = Path(__file__).resolve().parent.parent
+    image, compose, caddy = ((root / f).read_text("utf-8") for f in ("Dockerfile", "docker-compose.prod.yml", "deploy/Caddyfile"))
+    for folder in ("shared", "danama", "danama-v2"):
+        assert f"COPY websites/{folder} " in image and (root / "websites" / folder).is_dir()
+    assert "spa.website:app" in compose and "{$WEBSITE_ADDRESS}" in caddy and "reverse_proxy website:8001" in caddy
+    assert "${WEBSITE_DOMAIN:-http://" in compose
+
+
+def test_a_crowd_waits_its_turn_instead_of_stopping_the_site(site):
+    """More visitors at once than database connections: they used to hold connections and threads against each other."""
+    start = time.monotonic()
+    with ThreadPoolExecutor(120) as crowd:
+        answers = list(crowd.map(lambda _: site.http.get(f"{SITE}/info").status_code, range(360)))
+    assert set(answers) == {200} and time.monotonic() - start < 25

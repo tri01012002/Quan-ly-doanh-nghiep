@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from spa.config import settings
+from spa.db import MAX_REQUESTS
 
 # JSON from the API is never a page: nothing may load or frame it.
 API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
@@ -59,6 +61,21 @@ class SecurityHeaders:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+class InTurn:
+    """At most MAX_REQUESTS requests run at once, the others wait (see spa.db.MAX_REQUESTS). Paths in ``free`` never use
+    the database: a large file to a slow phone must not take a turn."""
+
+    def __init__(self, app: ASGIApp, free: tuple[str, ...] = ()) -> None:
+        self.app, self.free, self.turns = app, free, asyncio.Semaphore(MAX_REQUESTS)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or (self.free and scope.get("path", "").startswith(self.free)):
+            await self.app(scope, receive, send)
+            return
+        async with self.turns:
+            await self.app(scope, receive, send)
 
 
 # --------------------------------------------------------------------------- log redaction

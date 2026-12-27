@@ -96,6 +96,7 @@ class Settings(BaseSettings):
     WEBSITE: str = "danama"
     WEBSITE_DESIGN: str = ""  # another look of the same site: websites/<WEBSITE>-<WEBSITE_DESIGN>, e.g. "v2"
     WEBSITE_BRANCH_ID: str = ""
+    WEBSITE_URL: str = ""  # its public address, e.g. https://nhakhoadanama.vn: canonical links, sitemap, share previews
 
     # The header the reverse proxy puts the visitor's address in, when it sets it itself and a visitor cannot
     # (Cloudflare: CF-Connecting-IP). Empty: the address of the connection.

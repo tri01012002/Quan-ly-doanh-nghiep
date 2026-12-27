@@ -79,6 +79,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title=settings.APP_NAME, version=settings.APP_VERSION,
                   docs_url=None if production else "/docs", redoc_url=None if production else "/redoc",
                   openapi_url=None if production else "/openapi.json")
+    app.add_middleware(middleware.InTurn, free=("/health",))
     app.add_middleware(middleware.SecurityHeaders)
     app.add_middleware(
         CORSMiddleware,

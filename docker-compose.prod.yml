@@ -2,13 +2,13 @@
 # Only Caddy publishes ports (80, 443). PostgreSQL is on a network with no route to the Internet at all; the API
 # and jobs publish no port (they still reach Zalo, Meta, the LLM and the call centre outbound).
 # Fill .env first (see .env.example: SECRET_KEY, DATA_ENCRYPTION_KEYS, POSTGRES_PASSWORD, BACKUP_ENCRYPTION_KEY,
-# SPA_DOMAIN, ALLOWED_ORIGINS, PUBLIC_BASE_URL).
+# SPA_DOMAIN, ALLOWED_ORIGINS, PUBLIC_BASE_URL; WEBSITE_DOMAIN and WEBSITE_DESIGN for the public website).
 
 x-app: &app
   build: .
   restart: unless-stopped
   env_file: .env
-  environment:
+  environment: &env
     ENVIRONMENT: production
     DATABASE_URL: postgresql+psycopg://spa:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/spa
     # Inside the containers backups always go to the volume below: the rest of the file system is read-only.
@@ -41,14 +41,36 @@ services:
       SPA_DOMAIN: ${SPA_DOMAIN:?set SPA_DOMAIN in .env}
       # Caddy refuses to start with an empty address.
       ACME_EMAIL: ${ACME_EMAIL:-webmaster@${SPA_DOMAIN}}
+      # No WEBSITE_DOMAIN yet: names nobody can reach, over plain HTTP, so Caddy asks for no certificate.
+      WEBSITE_ADDRESS: ${WEBSITE_DOMAIN:-http://website.invalid}
+      WEBSITE_WWW: ${WEBSITE_DOMAIN:+www.}${WEBSITE_DOMAIN:-http://www.website.invalid}
     volumes:
       - caddy_data:/data
       - caddy_config:/config
     networks: [app]
-    depends_on: [api]
+    depends_on: [api, website]
 
   api:
     <<: *app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 90s
+
+  # The clinic's public website. It answers only the site, its form and its chat: the CRM's API is not reachable here.
+  website:
+    <<: *app
+    environment:
+      <<: *env
+      WEBSITE: ${WEBSITE:-danama}
+      WEBSITE_DESIGN: ${WEBSITE_DESIGN:-}
+      WEBSITE_URL: ${WEBSITE_DOMAIN:+https://${WEBSITE_DOMAIN}}
+    command: ["uvicorn", "spa.website:app", "--host", "0.0.0.0", "--port", "8001", "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]
+    depends_on:
+      api:
+        condition: service_healthy   # the API checks the settings and creates the tables first
 
   jobs:
     <<: *app

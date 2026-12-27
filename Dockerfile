@@ -13,6 +13,10 @@ COPY alembic.ini pyproject.toml ./
 COPY alembic ./alembic
 COPY spa ./spa
 COPY scripts ./scripts
+# The clinic's public website (service "website"): served by the same image.
+COPY websites/shared ./websites/shared
+COPY websites/danama ./websites/danama
+COPY websites/danama-v2 ./websites/danama-v2
 
 # Never run as root: a bug in the app must not own the container.
 RUN useradd --create-home --uid 10001 spa && mkdir -p /app/storage /backups && chown -R spa /app/storage /backups

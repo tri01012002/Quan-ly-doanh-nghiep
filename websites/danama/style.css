@@ -88,3 +88,4 @@ dialog{border:0;border-radius:18px;padding:0;width:min(460px,calc(100vw - 32px))
 .hp{position:absolute;left:-9999px}.check{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.5}.check input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--clay)}.check a{text-decoration:underline}
 .read{max-width:76ch}.read .pic{border-radius:14px;aspect-ratio:16/9;margin-bottom:28px}.read h2{margin:28px 0 10px}.read p{margin-bottom:14px}.read .fine a{text-decoration:underline}.ok:focus{outline:0}
 .fl{grid-auto-rows:min-content}@media(max-width:700px){.fl{grid-template-columns:repeat(3,1fr)}}
+.first{padding-block:48px;min-height:100vh}

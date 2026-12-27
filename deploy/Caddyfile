@@ -45,3 +45,29 @@ http://{$SPA_DOMAIN} {
 		redir https://{host}{uri} permanent
 	}
 }
+
+# The clinic's public website (WEBSITE_DOMAIN, e.g. nhakhoadanama.vn). Its own server, not the CRM's API.
+{$WEBSITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 1MB
+	}
+
+	# style.css?v=...: the address changes with the file, so browsers may keep it.
+	@versioned {
+		path *.css *.js
+		query v=*
+	}
+	header @versioned >Cache-Control "public, max-age=31536000, immutable"
+	@media path /photos/* /video/* /shared/brand/* /logo.png /og.jpg
+	header @media >Cache-Control "public, max-age=86400"
+	# This name only: the domain may have other subdomains (mail, old pages) without HTTPS.
+	header >Strict-Transport-Security "max-age=31536000"
+	header -Server
+
+	reverse_proxy website:8001
+}
+
+{$WEBSITE_WWW} {
+	redir https://{$WEBSITE_ADDRESS}{uri} permanent
+}
