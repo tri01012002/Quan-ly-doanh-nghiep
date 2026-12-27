@@ -318,7 +318,7 @@ def test_assistant_prefers_what_is_in_force_and_cites_it(world):
 def test_assistant_limits_articles_and_figures_by_role(world):
     w = world
     knowledge.create_article(w.session, w.owner, title="Chiết khấu nhà cung cấp", body="Chiết khấu 15%", audience="internal", roles="accountant")
-    assert assistant.ask(w.session, w.ctx_for("chief_accountant"), "chiết khấu nhà cung cấp")["status"] == "answered"
+    assert "15%" in assistant.ask(w.session, w.ctx_for("chief_accountant"), "chiết khấu nhà cung cấp")["answer"]
     tech = w.ctx_for("technician")
     assert assistant.ask(w.session, tech, "chiết khấu nhà cung cấp")["status"] == "no_data"
     assert "thực thu" in assistant.ask(w.session, w.owner, "báo cáo doanh thu hôm nay")["answer"]

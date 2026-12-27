@@ -82,7 +82,7 @@
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
-| GET | `/api/v1/assistant` | 🔒 | Assistant Home |  |
+| GET | `/api/v1/assistant` | 🔒 | Past questions and what can be asked; ``page``: the screen the person is on, for questions about it. | tham số: `page` |
 | POST | `/api/v1/assistant` | 🔒 | An answer with its sources, or a refusal saying who to ask. | gửi: `question`* |
 
 ## attendance

@@ -194,8 +194,9 @@ class QuestionIn(_In):
 
 
 @router.get("/assistant")
-def assistant_home(session: SessionDep, ctx: ContextDep) -> dict:
-    return assistant.home(session, ctx)
+def assistant_home(session: SessionDep, ctx: ContextDep, page: str | None = Query(default=None, max_length=40)) -> dict:
+    """Past questions and what can be asked; ``page``: the screen the person is on, for questions about it."""
+    return assistant.home(session, ctx, page)
 
 
 @router.post("/assistant")

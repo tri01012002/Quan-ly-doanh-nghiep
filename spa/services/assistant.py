@@ -22,8 +22,9 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import DomainError, Forbidden, InvalidRequest, TooManyRequests
-from spa.models import AssistantQuery, Booking, CallGuide, DiscountRequest, Expense, KpiTarget, RefundRequest, Service
-from spa.services import ai_config, assistant_documents, care, dashboard, kpi, knowledge, permissions
+from spa.models import AssistantQuery, Booking, Branch, CallGuide, DiscountRequest, Employee, Expense, KpiTarget, RefundRequest, Service, Shift
+from spa.services import (ai_config, assistant_documents, assistant_howto, bookings, care, dashboard, hours, inventory, kpi, knowledge, leave,
+                          permissions)
 from spa.services.textsearch import fold, rank, tokens
 from spa.tenancy import TenantContext
 
@@ -287,6 +288,84 @@ def _call_first(session: Session, ctx: TenantContext, question: str, today: date
     return (text if rows else "Hôm nay chưa có khách nào cần gọi trước."), [_source("Gợi ý gọi khách", "assistant?view=sales")], rows
 
 
+def _visits(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    """Appointments of one day (today unless another is named): how many, and how far the day has come. No names."""
+    ctx = permissions.require(session, ctx, "bookings.view")
+    q = fold(question)
+    day = today + timedelta(days=1) if "ngay mai" in q or "hom sau" in q else today - timedelta(days=1) if "hom qua" in q else today
+    start, end = timeutil.range_bounds(day, day, "Asia/Ho_Chi_Minh")
+    counts = dict(session.execute(select(Booking.status, func.count()).where(
+        Booking.organization_id == ctx.organization_id, ctx.only(Booking.branch_id), bookings.own_bookings(session, ctx), Booking.start_at >= start, Booking.start_at < end,
+        Booking.status.in_(tuple(VISIT_LABELS))).group_by(Booking.status)).all())
+    total = sum(n for s, n in counts.items() if s != "cancelled")
+    when = {0: "Hôm nay", 1: "Ngày mai", -1: "Hôm qua"}[(day - today).days]
+    own = "" if permissions.people(session, ctx, "bookings").everyone else " trong phần anh/chị được xem"
+    return f"{when} ({day:%d/%m}) có {total} lịch hẹn{own}, không tính lịch hủy.", [_source("Lịch hẹn", f"calendar?day={day}")], \
+        [{"label": label, "value": str(counts[s])} for s, label in VISIT_LABELS.items() if counts.get(s)]
+
+
+VISIT_LABELS = {"confirmed": "Chưa tới", "checked_in": "Đang làm", "completed": "Đã xong", "no_show": "Không đến", "cancelled": "Đã hủy"}
+
+
+def _stock_low(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    ctx = permissions.require(session, ctx, "stock.view")
+    rows = []
+    for branch in _branches(session, ctx):
+        facts = inventory.report_facts(session, branch, today)
+        rows += [{"label": name, "value": f"{branch.name} · sắp hết"} for name in facts["low_stock"]]
+        rows += [{"label": name, "value": f"{branch.name} · âm kho, cần kiểm kê"} for name in facts["negative_stock"]]
+    text = f"Có {len(rows)} vật tư cần để ý." if rows else "Chưa có vật tư nào dưới mức tối thiểu."
+    return text, [_source("Kho · Tồn kho", "stock", "So số tồn với mức tối thiểu của từng vật tư")], rows[:20]
+
+
+def _branches(session: Session, ctx: TenantContext) -> list[Branch]:
+    return list(session.execute(select(Branch).where(Branch.organization_id == ctx.organization_id, Branch.is_active.is_(True),
+                                                     Branch.deleted_at.is_(None), ctx.only(Branch.id)).order_by(Branch.name)).scalars())
+
+
+def _branch_info(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    """Addresses and hours are on the website: anybody who works here may know them."""
+    found = session.execute(select(Branch).where(Branch.organization_id == ctx.organization_id, Branch.is_active.is_(True),
+                                                 Branch.deleted_at.is_(None)).order_by(Branch.name)).scalars().all()
+    named = [b for b in found if fold(b.name) in fold(question)] or found
+    rows = [{"label": b.name, "value": " · ".join(x for x in (b.address, b.phone, hours.describe(b) or "chưa khai giờ mở cửa") if x)} for b in named]
+    return (f"{named[0].name}: {rows[0]['value']}." if len(named) == 1 else f"Có {len(named)} cơ sở đang hoạt động."), [_source("Spa & chi nhánh")], \
+        rows if len(named) > 1 else []
+
+
+def _on_leave(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    ctx = permissions.require(session, ctx, "leave.view")
+    start, end, label = period(question, today) if re.search(r"hom|tuan|thang|/", fold(question)) else (today, today, "hôm nay")
+    if "ngay mai" in fold(question):
+        start = end = today + timedelta(days=1)
+        label = "ngày mai"
+    found = [r for b in _branches(session, ctx) for r in leave.list_requests(session, ctx, branch_id=b.id, year=start.year, status="approved")
+             if r["start_day"] <= end and r["end_day"] >= start]  # the people this account sees on the leave screen
+    rows = [{"label": r["employee_name"], "value": f"{r['start_day']:%d/%m}" + (f" – {r['end_day']:%d/%m}" if r["end_day"] != r["start_day"] else "")}
+            for r in sorted(found, key=lambda r: r["start_day"])]
+    return (f"{label[0].upper()}{label[1:]} có {len(rows)} người nghỉ đã được duyệt." if rows else f"{label[0].upper()}{label[1:]} không ai nghỉ phép."), \
+        [_source("Nghỉ phép", "leave", "Đơn đã duyệt; lý do nghỉ không hiện ở đây")], rows[:20]
+
+
+def _my_leave(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    ctx = permissions.require(session, ctx, "leave.own_view")
+    if not ctx.employee_id:
+        raise Forbidden("This account is not linked to an employee", code="not_linked_employee")
+    b = leave.balance(session, session.get(Employee, ctx.employee_id), today.year)
+    return f"Năm {today.year} anh/chị còn {b['remaining']} trên {b['allowance']} ngày phép" + (f", đang chờ duyệt {b['pending']}" if b["pending"] else "") + ".", [_source("Nghỉ phép của tôi", "leave")], []
+
+
+def _my_shifts(session: Session, ctx: TenantContext, question: str, today: date) -> Answer:
+    if not ctx.employee_id:
+        raise Forbidden("This account is not linked to an employee", code="not_linked_employee")
+    start, end = timeutil.range_bounds(today, today + timedelta(days=6), "Asia/Ho_Chi_Minh")
+    zone = timeutil.zone("Asia/Ho_Chi_Minh")
+    rows = [{"label": f"{s.start_at.astimezone(zone):%d/%m}", "value": f"{s.start_at.astimezone(zone):%H:%M} – {s.end_at.astimezone(zone):%H:%M}"}
+            for s in session.execute(select(Shift).where(Shift.employee_id == ctx.employee_id, Shift.start_at >= start, Shift.start_at < end,
+                                                         Shift.status != "cancelled").order_by(Shift.start_at)).scalars()]
+    return (f"7 ngày tới anh/chị có {len(rows)} ca." if rows else "7 ngày tới anh/chị chưa được xếp ca nào."), [_source("Lịch của tôi", "my-week")], rows
+
+
 # key -> (what it is, words that point to it (folded; a phrase weighs its number of words), who answers)
 TOPICS: dict[str, tuple[str, tuple[str, ...], Callable]] = {
     "definition": ("Cách tính một chỉ số", ("cach tinh", "cong thuc", "tinh the nao", "tinh nhu the nao", "nghia la gi", "dinh nghia"),
@@ -298,6 +377,15 @@ TOPICS: dict[str, tuple[str, tuple[str, ...], Callable]] = {
     "forecast": ("Dự báo doanh thu cuối tháng", ("du bao", "du kien", "cuoi thang dat", "co dat chi tieu"), _forecast),
     "spending": ("Chi phí theo loại", ("chi phi", "da chi", "tien chi", "chi bao nhieu", "chi tieu nhieu", "khoan chi"), _spending),
     "books": ("Sổ sách cần xử lý", ("so sach", "ra so", "bat thuong", "sai sot", "can doi soat", "hoa don loi"), _books),
+    "visits": ("Lịch hẹn trong một ngày", ("lich hen hom nay", "bao nhieu lich hen hom nay", "bao nhieu lich hom nay", "hom nay co bao nhieu lich", "hom nay co may lich",
+                                           "may khach hom nay", "bao nhieu khach hom nay", "hom nay co bao nhieu khach", "hom nay co may khach", "lich hen ngay mai",
+                                           "ngay mai co bao nhieu lich", "ngay mai co may khach", "ngay mai co bao nhieu khach", "lich hen hom qua"), _visits),
+    "stock_low": ("Vật tư sắp hết", ("sap het", "het hang", "ton kho", "am kho", "can dat hang", "vat tu nao"), _stock_low),
+    "branch_info": ("Địa chỉ, giờ mở cửa các cơ sở", ("gio mo cua", "may gio mo", "may gio dong", "dia chi co so", "dia chi chi nhanh", "dia chi spa", "hotline",
+                                                   "co may co so", "may chi nhanh"), _branch_info),
+    "on_leave": ("Ai nghỉ phép", ("ai nghi", "nguoi nao nghi", "ai dang nghi", "nghi hom nay", "nghi ngay mai"), _on_leave),
+    "my_leave": ("Phép còn lại của tôi", ("con bao nhieu phep", "con may ngay phep", "bao nhieu ngay phep", "phep con lai", "ngay phep cua toi"), _my_leave),
+    "my_shifts": ("Ca làm sắp tới của tôi", ("ca lam tuan nay", "tuan nay toi lam", "ca sap toi", "toi lam ca nao", "lich lam tuan"), _my_shifts),
     "tasks": ("Nhiệm vụ chăm sóc", ("nhiem vu", "can goi lai", "goi lai", "qua han", "can lien he", "viec can lam", "cham soc hom nay"), _tasks),
     "my_bookings": ("Lịch của tôi hôm nay", ("lich cua toi", "lich hom nay cua toi", "hom nay toi co lich", "ca cua toi"), _my_bookings),
     "debt": ("Công nợ khách hàng", ("cong no", "khach no", "con no", "phai thu"), _figures("debt")),
@@ -326,6 +414,9 @@ EXAMPLES = {
     "my_bookings": "Hôm nay lịch của tôi thế nào?", "waiting": "Có gì đang chờ duyệt?", "definition": "Tỷ lệ chuyển đổi tính thế nào?",
     "call_first": "Hôm nay nên gọi ai trước?", "forecast": "Cuối tháng dự kiến đạt bao nhiêu?", "spending": "Tháng này đã chi bao nhiêu?",
     "books": "Sổ sách tháng này có gì bất thường?",
+    "stock_low": "Vật tư nào sắp hết?", "visits": "Hôm nay có bao nhiêu lịch hẹn?", "branch_info": "Các cơ sở mở cửa mấy giờ?", "on_leave": "Hôm nay ai nghỉ phép?",
+    "my_leave": "Tôi còn bao nhiêu ngày phép?", "my_shifts": "Tuần này tôi làm ca nào?", "by_service": "Tháng này dịch vụ nào bán chạy?", "by_branch": "Cơ sở nào doanh thu cao nhất?",
+    "bookings": "Tuần này có bao nhiêu lịch hẹn?", "debt": "Khách còn nợ bao nhiêu?", "uncared": "Bao nhiêu khách chưa ai gọi?",
     "documents": "Sau khi nhổ răng cần dặn khách điều gì?",
 }
 
@@ -364,6 +455,75 @@ def _documents(session: Session, ctx: TenantContext, question: str) -> Answer | 
     return text[:3000], sources, rows
 
 
+# --------------------------------------------------------------------------- talk, and how to use the system
+
+TALK: tuple[tuple[str, str], ...] = (
+    (r"^(xin )?(chao|hello|hi|alo|hey)\b(?!.*\b(bao nhieu|the nao|lam sao|o dau)\b)", "hello"),
+    (r"\b(ban|bot|tro ly) (la ai|la gi|ten gi|lam duoc gi|giup duoc gi|biet gi)|hoi duoc gi|giup gi duoc", "about"),
+    (r"^(cam on|cam on ban|thanks|thank you|ok|oke|okay|tot qua|hay qua|duoc roi)\b.{0,20}$", "thanks"),
+)
+TALK_ANSWERS = {
+    "hello": "Chào anh/chị. Anh/chị cần xem số liệu hay cần biết cách làm việc gì trong phần mềm?",
+    "about": "Tôi là trợ lý ảo của hệ thống. Tôi trả lời số liệu mà anh/chị được xem, chỉ cách dùng từng màn hình, và tìm trong tài liệu nội bộ. "
+             "Tôi không tự sửa dữ liệu và không đọc thông tin riêng của khách.",
+    "thanks": "Vâng ạ. Cần gì anh/chị cứ hỏi tiếp.",
+}
+# What people tend to ask next, and what is worth asking on a screen. Topics by their key, how-tos as "how:key".
+NEXT = {
+    "revenue": ("by_service", "by_branch", "forecast"), "customers": ("by_source", "uncared"), "by_source": ("customers", "telesales"), "forecast": ("kpi", "revenue"),
+    "spending": ("books", "how:expense"), "books": ("how:statement", "spending"), "debt": ("how:collect", "revenue"), "tasks": ("call_first", "how:call_result"),
+    "call_first": ("how:guides", "how:call_result"), "uncared": ("call_first", "how:assign_customer"), "telesales": ("call_first", "tasks"), "waiting": ("how:refund", "how:discount"),
+    "stock_low": ("how:stock_in", "how:stock_out"), "on_leave": ("how:leave",), "my_leave": ("how:leave", "my_shifts"), "my_shifts": ("my_leave", "how:my_week"),
+    "visits": ("how:book", "how:check_in"), "bookings": ("how:book", "how:move_booking"), "by_service": ("revenue", "how:price"), "how:book": ("how:move_booking", "how:check_in"), "how:collect": ("how:drawer", "how:invoice"),
+    "how:add_customer": ("how:book", "how:assign_customer"), "how:new_account": ("how:rights",), "how:leave": ("my_leave",), "how:check_in": ("how:collect",),
+}
+GENERAL = ("revenue", "visits", "tasks", "my_shifts", "how:book", "how:leave")
+SCREENS = {
+    "calendar": ("visits", "how:book", "how:move_booking", "how:check_in"), "customers": ("how:add_customer", "how:find_customer", "how:merge"), "crm": ("how:add_customer", "how:assign_customer"),
+    "care": ("call_first", "tasks", "how:call_result"), "cashier": ("how:collect", "how:drawer", "how:refund"), "stock": ("stock_low", "how:stock_in", "how:expense"),
+    "invoices": ("how:invoice", "books"), "accounting": ("books", "how:statement", "how:books"), "leave": ("how:leave", "my_leave", "on_leave"), "my-week": ("my_shifts", "how:shift", "how:leave"),
+    "dashboard": ("revenue", "forecast", "kpi"), "settings": ("how:new_account", "how:rights", "how:price"), "work": ("how:assign_work", "how:check_in"), "attendance": ("how:attendance", "on_leave"),
+    "commission": ("how:commission",), "payslips": ("how:payslip",), "profit": ("spending", "revenue"), "reports": ("revenue", "by_service"), "inbox": ("how:book", "how:add_customer"),
+    "account": ("how:password", "how:mfa", "how:phone"), "calls": ("telesales", "how:guides"), "recalls": ("call_first",),
+}
+
+
+def _available(session: Session, ctx: TenantContext) -> set[str]:
+    """What this account gets an answer to: only that is offered."""
+    can = {"documents", "branch_info"}
+    board = permissions.has(session, ctx, "dashboard.view")
+    if board:
+        can |= {"revenue", "customers", "by_source", "by_service", "by_branch", "bookings", "debt", "uncared"}
+    for key, ok in (("kpi", permissions.has(session, ctx, "kpi.view")), ("definition", permissions.has(session, ctx, "metrics.view")),
+                    ("telesales", board or permissions.has(session, ctx, "care.view")), ("tasks", permissions.has(session, ctx, "care.view")),
+                    ("stock_low", permissions.has(session, ctx, "stock.view")), ("visits", permissions.has(session, ctx, "bookings.view")), ("on_leave", permissions.has(session, ctx, "leave.view")),
+                    ("my_bookings", bool(ctx.employee_id)), ("my_shifts", bool(ctx.employee_id)),
+                    ("my_leave", bool(ctx.employee_id) and permissions.has(session, ctx, "leave.own_view")),
+                    ("waiting", permissions.has_any(session, ctx, *WAITING))):
+        if ok:
+            can.add(key)
+    for key, needed in (("call_first", ("ai.sales", "care.view")), ("forecast", ("ai.brief", "dashboard.view")), ("spending", ("expenses.view", "expenses.large")),
+                        ("books", ("ai.accounting",))):
+        if all(permissions.has(session, ctx, p) for p in needed):
+            can.add(key)
+    can |= {f"how:{k}" for k, h in assistant_howto.HOWTOS.items() if not h.needs or permissions.has_any(session, ctx, *h.needs)}
+    return can
+
+
+def _as_questions(keys, can: set[str], limit: int = 3) -> list[str]:
+    out = [assistant_howto.HOWTOS[k[4:]].title if k.startswith("how:") else EXAMPLES[k] for k in keys if k in can and (k.startswith("how:") or k in EXAMPLES)]
+    return list(dict.fromkeys(out))[:limit]
+
+
+def _how(session: Session, ctx: TenantContext, key: str) -> tuple[str, list[dict]]:
+    h = assistant_howto.HOWTOS[key]
+    allowed = not h.needs or permissions.has_any(session, ctx, *h.needs)
+    steps = "\n".join(f"{n}. {s}" for n, s in enumerate(h.steps, 1)) if len(h.steps) > 1 else h.steps[0]
+    if not allowed:
+        return f"Việc này do {h.who} làm, vai trò của anh/chị chưa có quyền. Cách làm để anh/chị biết:\n{steps}", []
+    return steps, [_source("Mở màn hình này", h.link)]
+
+
 # --------------------------------------------------------------------------- choosing and answering
 
 
@@ -393,18 +553,19 @@ def _scrub(question: str) -> str:
 
 
 def _ai_choose(llm, question: str) -> str | None:
-    listing = "\n".join(f"{k}: {v[0]}" for k, v in TOPICS.items())
+    """A topic, or "how:key" for a way of doing something."""
+    listing = "\n".join([f"{k}: {v[0]}" for k, v in TOPICS.items()] + [f"how:{k}: {h.title}" for k, h in assistant_howto.HOWTOS.items()])
     try:
         pick = llm.generate_structured("Chọn chủ đề phù hợp nhất với câu hỏi của nhân viên spa. Không rõ thì trả 'none'.\n" + listing,
                                        _scrub(question), _Pick).topic
     except Exception as exc:  # noqa: BLE001 - the documents still answer
         logger.warning("assistant topic failed: %s", type(exc).__name__)
         return None
-    return pick if pick in TOPICS else None
+    return pick if pick in TOPICS or (pick.startswith("how:") and pick[4:] in assistant_howto.HOWTOS) else None
 
 
 def _ai_comment(llm, topic: str, text: str, rows: list[dict]) -> str | None:
-    if topic in ("tasks", "my_bookings", "definition", "by_employee", "telesales", "call_first"):
+    if topic in ("tasks", "my_bookings", "definition", "by_employee", "telesales", "call_first", "on_leave", "my_leave", "my_shifts", "branch_info"):
         return None  # names of people stay here
     facts = {"tra_loi": text, "chi_tiet": rows}
     try:
@@ -433,19 +594,35 @@ def ask(session: Session, ctx: TenantContext, question: str, llm=None) -> dict:
     if not ai_config.is_on(session, ctx.organization_id, "assistant"):
         llm = None
     folded = fold(question)
-    for pattern, topic, reason in REFUSALS:
+    for pattern, topic in TALK:
         if re.search(pattern, folded):
-            return _save(session, ctx, question, topic, "refused", reason, [], [], False)
+            return _save(session, ctx, question, topic, "answered", TALK_ANSWERS[topic], [], [], False)
+    topic = _choose(question)
+    how = assistant_howto.find(question)
+    # "Hủy lịch thế nào?" asks how; "hủy lịch giúp tôi" asks the bot to do it, which it never does.
+    if how and topic != "definition" and (assistant_howto.asks_how(question) or how[0] in assistant_howto.ALWAYS) and not re.search(PRIVATE, folded) and (topic is None or how[1] >= _points(topic, folded)):
+        return _answer_how(session, ctx, question, how[0], False)
+    for pattern, refusal, reason in REFUSALS:
+        if re.search(pattern, folded):
+            if refusal == "action" and how:
+                steps, sources = _how(session, ctx, how[0])
+                return _save(session, ctx, question, refusal, "refused", f"Tôi không tự làm thay được. Anh/chị làm như sau:\n{steps}", sources, [], False)
+            return _save(session, ctx, question, refusal, "refused", reason, [], [], False)
 
-    topic, used_ai = _choose(question), False
+    used_ai = False
     if topic is None and re.search(r"\b(con|the|vay|the con)\b.*\b(thi sao|sao)\b|^(con|the) ", folded) and period(question, today)[2] != period("", today)[2]:
         topic = _last_topic(session, ctx)  # "còn tháng trước thì sao?": the same question about another time
     documents = None
+    # "Xin nghỉ phép" is a task said short; "chiết khấu nhà cung cấp" only shares a word with one: the documents answer that.
+    if topic is None and how and how[1] * 2 >= len(folded.split()):
+        return _answer_how(session, ctx, question, how[0], False)
     if topic is None:
         documents = _documents(session, ctx, question)
         if documents is None and llm is not None:
             topic = _ai_choose(llm, question)
             used_ai = topic is not None
+            if topic and topic.startswith("how:"):
+                return _answer_how(session, ctx, question, topic[4:], True)
     if topic is not None:
         try:
             text, sources, rows = TOPICS[topic][2](session, ctx, question, today)
@@ -465,6 +642,18 @@ def ask(session: Session, ctx: TenantContext, question: str, llm=None) -> dict:
                  "(ví dụ «doanh thu tháng này»), hoặc hỏi quản lý trực tiếp.", [], [], False)
 
 
+PRIVATE = "|".join(p for p, t, _ in REFUSALS if t in ("pay", "personal", "medical"))
+
+
+def _points(topic: str, folded: str) -> int:
+    return max((len(p.split()) for p in TOPICS[topic][1] if re.search(rf"\b{re.escape(p)}\b", folded)), default=0)
+
+
+def _answer_how(session: Session, ctx: TenantContext, question: str, key: str, used_ai: bool) -> dict:
+    text, sources = _how(session, ctx, key)
+    return _save(session, ctx, question, f"how:{key}", "answered", text, sources, [], used_ai)
+
+
 def _last_topic(session: Session, ctx: TenantContext) -> str | None:
     row = session.execute(select(AssistantQuery.topic).where(
         AssistantQuery.user_id == ctx.user_id, AssistantQuery.organization_id == ctx.organization_id, AssistantQuery.status == "answered",
@@ -478,7 +667,10 @@ def _save(session: Session, ctx: TenantContext, question: str, topic: str | None
                          answer=answer, sources_json=json.dumps(sources, ensure_ascii=False, default=str), used_ai=used_ai)
     session.add(row)
     session.commit()
-    return {**_out(row), "rows": rows}
+    can = _available(session, ctx)
+    ahead = NEXT.get(topic or "", ())
+    ahead = _as_questions(ahead, can) or _as_questions(GENERAL, can)
+    return {**_out(row), "rows": rows, "suggestions": [q for q in ahead if fold(q) != fold(question)]}
 
 
 def _out(row: AssistantQuery) -> dict:
@@ -486,26 +678,13 @@ def _out(row: AssistantQuery) -> dict:
             "sources": json.loads(row.sources_json), "used_ai": row.used_ai, "created_at": row.created_at}
 
 
-def home(session: Session, ctx: TenantContext) -> dict:
-    """The asker's last questions, and examples of what their role can ask."""
+def home(session: Session, ctx: TenantContext, page: str | None = None) -> dict:
+    """The asker's last questions, and examples of what their role can ask; first the ones about the screen they are on."""
     permissions.require(session, ctx, "assistant.use")
     rows = session.execute(select(AssistantQuery).where(AssistantQuery.organization_id == ctx.organization_id,
                                                         AssistantQuery.user_id == ctx.user_id)
                            .order_by(AssistantQuery.created_at.desc()).limit(20)).scalars()
-    can = {"documents"}
-    if permissions.has(session, ctx, "dashboard.view"):
-        can |= {"revenue", "customers", "by_source", "kpi", "definition"}
-    if permissions.has_any(session, ctx, "dashboard.view", "care.view"):
-        can.add("telesales")
-    if permissions.has(session, ctx, "care.view"):
-        can.add("tasks")
-    if ctx.employee_id:
-        can.add("my_bookings")
-    for key, needed in (("call_first", ("ai.sales", "care.view")), ("forecast", ("ai.brief", "dashboard.view")), ("spending", ("expenses.view", "expenses.large")),
-                        ("books", ("ai.accounting",))):
-        if all(permissions.has(session, ctx, p) for p in needed):
-            can.add(key)
-    if permissions.has_any(session, ctx, *WAITING):
-        can.add("waiting")
-    return {"examples": [v for k, v in EXAMPLES.items() if k in can], "history": [_out(r) for r in rows],
+    can = _available(session, ctx)
+    here = _as_questions(SCREENS.get(page or "", ()), can)
+    return {"examples": [v for k, v in EXAMPLES.items() if k in can], "here": here, "history": [_out(r) for r in rows],
             "ai_enabled": ai_config.ready(session, ctx.organization_id, "assistant")}

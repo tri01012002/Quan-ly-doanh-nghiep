@@ -7,6 +7,8 @@ import AccountPage from './features/account/AccountPage.jsx'
 import MfaSetup from './features/account/MfaSetup.jsx'
 import AttendancePage from './features/attendance/AttendancePage.jsx'
 import AssistantPage, { canUseAssistant } from './features/assistant/AssistantPage.jsx'
+import ChatBot, { BotIcon } from './features/assistant/ChatBot.jsx'
+import { useAssistantChat } from './features/assistant/ChatThread.jsx'
 import CalendarPage from './features/calendar/CalendarPage.jsx'
 import CarePage from './features/care/CarePage.jsx'
 import { canSeeCare } from './features/care/common.jsx'
@@ -72,6 +74,8 @@ export default function App() {
   const [menu, setMenu] = useState(false)  // the drawer on phones and tablets
   const route = useRoute()
   const [locked, unlock] = useIdleLock(session?.me.guard?.lock_minutes || 0)
+  const [bot, setBot] = useState(false)
+  const chat = useAssistantChat(session?.me.user_id || '', bot || route.page === 'assistant')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -128,7 +132,7 @@ export default function App() {
 
   const { me, branches, work } = session
   // On a shared computer the next person must not get this account's chat notifications.
-  const logout = async () => { await disablePush().catch(() => {}); clearToken(); setSession(null) }
+  const logout = async () => { await disablePush().catch(() => {}); clearToken(); setBot(false); setSession(null) }
 
   if (me.mfa_setup_required) {
     return (
@@ -278,6 +282,10 @@ export default function App() {
             ) : (
               <span className="truncate text-slate-600">{branch?.name}</span>
             )}
+            {can(me, 'assistant.use') && (
+              <button type="button" onClick={() => setBot((v) => !v)} aria-expanded={bot} aria-label="Hỏi trợ lý" title="Hỏi trợ lý"
+                      className={`rounded-lg p-1.5 hover:bg-slate-100 ${bot ? 'text-indigo-700' : 'text-slate-600'}`}><BotIcon className="h-6 w-6" /></button>
+            )}
             <NotificationBell />
             <span className="hidden whitespace-nowrap rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600 md:inline">{roleName(me)}</span>
             <a href="#/account" className={`hidden whitespace-nowrap lg:inline ${page === 'account' ? 'text-indigo-700' : 'text-slate-500'} hover:text-slate-800`}
@@ -371,7 +379,7 @@ export default function App() {
         ) : page === 'marketing' ? (
           <MarketingPage me={me} branch={branch} branches={branches} id={route.id || null} params={route.params} />
         ) : page === 'assistant' ? (
-          <AssistantPage me={me} branch={branch} params={route.params} />
+          <AssistantPage me={me} branch={branch} params={route.params} chat={chat} />
         ) : page === 'inbox' ? (
           <InboxPage me={me} branch={branch} selectedId={route.id} />
         ) : !can(me, 'bookings.view') ? (
@@ -381,6 +389,7 @@ export default function App() {
         )}
       </main>
       </div>
+      {can(me, 'assistant.use') && <ChatBot chat={chat} open={bot} setOpen={setBot} noCopy={me.guard?.block_copy ? keepHere : undefined} page={page === 'assistant' && route.params.view === 'ask' ? 'ask' : page} />}
       <PhoneBar role={me.role} titles={titles} page={current} menuOpen={menu} onMenu={() => setMenu(true)} />
     </div>
     </>

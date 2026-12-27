@@ -14,6 +14,20 @@ Mở **Nội bộ → Trợ lý AI**. Mỗi người chỉ thấy phần mình c
 
 Kế toán còn có **Đọc hóa đơn điện tử (file XML)** trong **Kho & chi → + Phiếu chi**.
 
+## Bong bóng hỏi đáp
+
+Bấm **bong bóng** ở góc màn hình hoặc **nút hình robot** trên thanh công cụ, cạnh chuông. Ở mọi màn hình đều hỏi được, cuộc trò chuyện vẫn giữ khi chuyển trang.
+
+- **Số liệu**: "Doanh thu tuần này?", "còn tuần trước thì sao?", "Hôm nay có bao nhiêu lịch hẹn?", "Vật tư nào sắp hết?"
+- **Cách dùng phần mềm**: "Đặt lịch thế nào?", "Tôi quên mật khẩu", "Chốt két ở đâu?". Trả lời đúng tên nút trên màn hình, có đường dẫn mở luôn
+- **Quy định, giá, tài liệu**: lấy từ **Tri thức cho AI**, bảng giá và **Tài liệu**
+
+Mỗi người chỉ nhận câu trả lời trong quyền của mình. Trợ lý không tự đặt, sửa, xóa; không đọc số điện thoại, hồ sơ khách, lương người khác, mật khẩu; không tư vấn y khoa. Câu hỏi được lưu 365 ngày.
+
+Kéo bong bóng để dời chỗ, hoặc bấm **Ẩn bong bóng** ở cuối khung chat để chỉ dùng nút trên thanh công cụ. Màn **Tin nhắn** và **Hộp thư** không hiện bong bóng để khỏi che nút gửi.
+
+Câu nào trợ lý chưa biết: thêm bài ở **Cấu hình → Tri thức cho AI**.
+
 ## 1. Có cần khóa AI không
 
 Không. Mọi danh sách, kiểm tra và dự báo ở trên chạy bằng số liệu trong phần mềm, **không gửi gì ra ngoài**. Khóa Claude chỉ thêm phần viết lời thoại và nhận xét.
