@@ -19,6 +19,9 @@ DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
 SERVER_PATHS = (settings.API_PREFIX, "/iclock", "/health")
 WEB_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
            "media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+# Built files have their version in the name. The pages naming them are asked for again each time: a phone keeping an old
+# page would show the old screens after an update, or nothing once the old files are gone.
+ASSET_CACHE = "public, max-age=31536000, immutable"
 HSTS = "max-age=31536000; includeSubDomains"
 
 
@@ -53,6 +56,8 @@ class SecurityHeaders:
                         add("x-frame-options", "DENY")
                     web = settings.ENVIRONMENT != "production" and not path.startswith(SERVER_PATHS)
                     add("content-security-policy", WEB_CSP if web else API_CSP)
+                if not path.startswith(SERVER_PATHS):  # the web app when this server also serves it (Caddy does the same)
+                    add("cache-control", ASSET_CACHE if path.startswith("/assets/") else "no-cache")
                 if path.startswith(settings.API_PREFIX):
                     add("cache-control", "no-store")  # customer data must not sit in shared caches
                 if settings.ENVIRONMENT == "production":

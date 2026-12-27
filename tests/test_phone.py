@@ -49,3 +49,13 @@ def test_the_code_to_scan_holds_the_address_and_nothing_else(http):
         assert http.get("/api/v1/auth/phone-code", params={"address": bad}).status_code == 422, bad
     http.headers.pop("Authorization")
     assert http.get("/api/v1/auth/phone-code", params={"address": "http://192.168.1.10:8010"}).status_code == 401
+
+
+def test_an_update_reaches_phones_at_once():
+    """The page is asked for again each time; only files with their version in the name are kept."""
+    with TestClient(app) as client:
+        page = client.get("/")
+        assert page.headers["cache-control"] == "no-cache"
+        script = re.search(r'src="(/assets/[^"]+\.js)"', page.text)[1]
+        assert "immutable" in client.get(script).headers["cache-control"]
+        assert client.get("/api/v1/auth/me").headers["cache-control"] == "no-store"

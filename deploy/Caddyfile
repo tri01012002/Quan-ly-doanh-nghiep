@@ -22,6 +22,9 @@
 		root * /srv/web
 		try_files {path} /index.html
 		file_server
+		# Built files have their version in the name; the pages naming them are asked for again after every update.
+		header Cache-Control "no-cache"
+		header /assets/* >Cache-Control "public, max-age=31536000, immutable"
 		header {
 			Strict-Transport-Security "max-age=31536000; includeSubDomains"
 			X-Content-Type-Options "nosniff"
