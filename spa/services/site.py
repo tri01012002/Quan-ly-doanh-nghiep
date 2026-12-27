@@ -21,6 +21,11 @@ Thông tin được dùng để liên hệ tư vấn và đặt lịch cho bạn
 Chỉ nhân viên được phân quyền của {name} xem được thông tin này.
 Để xem, sửa hoặc yêu cầu ngừng sử dụng thông tin của mình, vui lòng liên hệ cơ sở gần nhất.
 Bản này do hệ thống tạo sẵn, chưa thay thế chính sách chính thức do {name} ban hành."""
+DEFAULT_POLICY_EN = """When you send a form on this page, {name} stores your full name, phone number, email, country, the service you are interested in and what you write.
+The information is used to contact you, advise you and book your visit. Offers are sent only if you chose to receive them, and you can stop them at any time.
+Only authorised staff of {name} can see this information.
+To see or correct your information, or to ask us to stop using it, please contact the clinic.
+This text was prepared by the system and does not replace the official policy issued by {name}."""
 LANGUAGE_NAMES = {"vi": "Tiếng Việt", "en": "English", "ko": "한국어", "ja": "日本語", "zh": "中文"}
 COUNTRIES = [("VN", "Việt Nam (+84)"), ("US", "United States (+1)"), ("KR", "대한민국 (+82)"), ("JP", "日本 (+81)"),
              ("CN", "中国 (+86)"), ("TW", "台灣 (+886)"), ("HK", "香港 (+852)"), ("AU", "Australia (+61)"), ("GB", "United Kingdom (+44)"),
@@ -91,7 +96,10 @@ def policy(session: Session, org: Organization, lang: str, name: str) -> tuple[s
     item = next((c for wanted in (lang, "vi") for c in session.execute(select(SiteArticle).where(
         SiteArticle.organization_id == org.id, SiteArticle.language == wanted, SiteArticle.published_version.is_not(None),
         SiteArticle.channel == POLICY_CHANNEL).order_by(SiteArticle.published_at.desc())).scalars()), None)
-    return (item.published_title, item.published_body) if item else (FOOTER["vi"][0], DEFAULT_POLICY.format(name=name))
+    if item:
+        return item.published_title, item.published_body
+    wanted = lang if lang == "en" else "vi"
+    return FOOTER[wanted][0], {"vi": DEFAULT_POLICY, "en": DEFAULT_POLICY_EN}[wanted].format(name=name)
 
 
 def render_policy(session: Session, organization_id: str, language: str) -> str:

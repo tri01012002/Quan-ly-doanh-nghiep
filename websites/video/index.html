@@ -28,7 +28,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:#5c7aa8}body{fon
 <div id="win"><div class="sc" id="s1"></div><div class="sc" id="s2"></div><div class="sc" id="s3"></div><div class="sc" id="s4"></div><div class="sc" id="s5"></div></div>
 <div id="end"></div>
 <svg id="cur" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1.2L8.4 21z" fill="#fff" stroke="#18214f" stroke-width="1.4" stroke-linejoin="round"/></svg>
-<script src="../shared/data.js"></script>
+<script src="../shared/data.js"></script><script src="../danama-v2/en.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s), P = id => `../danama-v2/photos/${id}.jpg`
@@ -51,6 +51,16 @@ $('#s5').innerHTML = `<div><span class="chip">Đặt lịch</span><h2 style="mar
 $('#end').innerHTML = `<div class="half" style="left:1060px;width:440px"><img src="${P('tong-quat')}" style="object-position:72% 50%"></div><div class="half" style="left:1520px;width:340px;bottom:560px"><img src="${P('implant')}"></div><div class="half" style="left:1520px;width:340px;top:540px"><img src="${P('nieng-rang')}" style="object-position:80% 50%"></div>
   <div class="txt"><img src="../danama-v2/logo.png" width="330"><h2>${ln(['Chăm sóc tận tâm,', 'kiến tạo nụ cười'])}</h2>${btn('Đặt lịch hẹn')}<div class="row2"><div><small>Điện thoại</small><b>0935 668 313</b></div><div><small>Địa chỉ</small><b>274 đường 2/9, Đà Nẵng</b></div></div></div>`
 
+// ?lang=en: đổi chữ sang tiếng Anh trước khi dựng chuyển động. Câu đã có trên website lấy từ danama-v2/en.js.
+if (new URLSearchParams(location.search).get('lang') === 'en') {
+  const W = { ...ENGLISH.words, 'Nha khoa Danama, Đà Nẵng': 'Danama Dental Clinic, Da Nang', 'Chăm sóc tận tâm,': 'Devoted care', 'kiến tạo nụ cười': 'for a smile you love', 'Thăm khám kỹ lưỡng, tư vấn rõ ràng, chọn phương án phù hợp với từng người.': 'Careful examination, clear advice and a treatment that suits you.',
+    'Nơi nụ cười của bạn': 'Where your smile', 'được trân trọng': 'is valued', 'Khám, điều trị và thẩm mỹ': 'Check-ups, treatment and', 'răng miệng tại một nơi': 'cosmetic care in one place', 'Vững trong chuyên môn,': 'Firm in expertise,', 'mềm trong chăm sóc': 'gentle in care',
+    'Hình ảnh 3D xương hàm': '3D images of the jawbone', 'CT Cone Beam OSSTEM': 'OSSTEM Cone Beam CT', 'Lấy dấu răng 3D': '3D scan of your teeth', 'Máy scan iTero': 'iTero scanner', 'Mỗi bộ dụng cụ': 'Every set of instruments', '4 bước vô trùng': '4 sterilisation steps',
+    'Chọn giờ trống,': 'Choose a free time,', 'giữ chỗ ngay': 'reserve it now', 'Đặt lịch trên website, phòng khám gọi lại để xác nhận với bạn.': 'Book on the website and the clinic will contact you to confirm.', 'Giờ còn trống': 'Free times', '0935 668 313': '+84 935 668 313', 'Tẩy trắng răng, 14:00': 'Teeth whitening, 14:00', 'Nguyễn Minh Anh': 'Emma Wilson' }
+  const all = document.createTreeWalker(document.body, 4); while (all.nextNode()) { const n = all.currentNode, k = n.data.trim(); if (Object.hasOwn(W, k)) n.data = n.data.replace(k, W[k]); else if (k && /[ăâđêôơưạảấầậếềệốồộớờợứừựịọụẵẳẹẻỏủ]/i.test(k) && !n.parentElement.closest('script,style')) console.warn('Chưa dịch:', k) }
+  document.querySelectorAll('#s5 .lb')[1].textContent = 'Service'
+  for (const x of document.querySelectorAll('[data-type]')) x.dataset.type = W[x.dataset.type] || x.dataset.type
+}
 // Dòng thời gian (giây). A(phần tử, bắt đầu, kéo dài, khung đầu, khung cuối)
 const E = 'cubic-bezier(.16,.9,.24,1)', IO = 'cubic-bezier(.7,0,.2,1)', all = []
 const A = (el, t, d, from, to, easing = E) => { for (const x of typeof el === 'string' ? document.querySelectorAll(el) : [el]) { const a = x.animate([from, to], { delay: t * 1000, duration: d * 1000, fill: 'both', easing, composite: 'replace' }); a.pause(); all.push(a) } }

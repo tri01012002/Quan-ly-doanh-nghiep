@@ -19,7 +19,7 @@ from spa.config import settings
 from spa.errors import Conflict, DomainError, InvalidRequest, NotFound
 from spa.models import Booking, Branch, ChannelAccount, Company, Organization, Service
 from spa.ratelimit import MissCounter
-from spa.services import bookings, business_models, hours, site, web_leads
+from spa.services import bookings, business_models, customers, hours, site, web_leads
 from spa.services.customer_app import system_context
 
 MAX_UPCOMING = 2  # visits one phone number may hold through the website; more go to the front desk as a request
@@ -27,7 +27,7 @@ DAYS_AHEAD = 14
 WEEK = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 SITES = {
     "danama": {
-        "name": "Nha khoa Danama", "branch": "Danama", "phone": "0935 668 313", "address": "274 đường 2/9, Đà Nẵng",
+        "name": "Nha khoa Danama", "name_en": "Danama Dental Clinic", "branch": "Danama", "phone": "0935 668 313", "address": "274 đường 2/9, Đà Nẵng",
         # Service on the website -> its code, or else its name, in the CRM's price list. Not found: request only.
         "services": {
             "rang-su": ("CROWN", "Bọc răng sứ Zirconia"), "nieng-rang": ("BRACES", "Niềng răng mắc cài kim loại"),
@@ -72,7 +72,7 @@ def service_of(session: Session, name: str, branch: Branch, key: str | None) -> 
         (s for s in rows if s.name.casefold() == title.casefold()), None)
 
 
-def info(session: Session, name: str) -> dict:
+def info(session: Session, name: str, lang: str = "vi") -> dict:
     branch = branch_of(session, name)
     company = session.get(Company, branch.company_id) if branch.company_id else None
     if company is not None and not re.search(r"[1-9]", company.tax_code or ""):
@@ -81,9 +81,9 @@ def info(session: Session, name: str) -> dict:
         ChannelAccount.branch_id == branch.id, ChannelAccount.channel == "webchat", ChannelAccount.is_active.is_(True))
         .order_by(ChannelAccount.created_at)).scalars().first()
     org = session.get(Organization, branch.organization_id)
-    title, text = site.policy(session, org, "vi", config(name)["name"])
+    title, text = site.policy(session, org, lang, config(name)["name_en" if lang == "en" else "name"])
     return {
-        "address": branch.address, "phone": branch.phone, "email": branch.email, "hours": hours.describe(branch),
+        "address": branch.address, "phone": branch.phone, "email": branch.email, "hours": hours.describe(branch, lang),
         "company": company.name if company else None, "tax_code": company.tax_code if company else None,
         "bookable": [k for k in config(name)["services"] if service_of(session, name, branch, k)],
         "days_ahead": DAYS_AHEAD, "chat": chat, "policy": {"title": title, "text": text},
@@ -100,7 +100,7 @@ def listing(session: Session, name: str, url: str, image: str) -> dict:
     if branch is not None:
         for day, spans in (hours.parse(branch) or {}).items():
             out_hours += [{"@type": "OpeningHoursSpecification", "dayOfWeek": WEEK[int(day)], "opens": a, "closes": b} for a, b in spans]
-    return {"@context": "https://schema.org", "@type": "Dentist", "@id": url + "#phong-kham", "name": site_["name"], "url": url,
+    return {"@context": "https://schema.org", "@type": "Dentist", "@id": url + "#phong-kham", "name": site_["name"], "alternateName": site_["name_en"], "url": url,
             "image": image, "telephone": (branch and branch.phone) or site_["phone"],
             "address": {"@type": "PostalAddress", "streetAddress": (branch and branch.address) or site_["address"],
                         "addressLocality": "Đà Nẵng", "addressCountry": "VN"},
@@ -134,6 +134,9 @@ def request(session: Session, name: str, *, ip: str | None, service: str | None,
     wanted = start_at.astimezone(timeutil.zone(branch.timezone)).strftime("%H:%M %d/%m/%Y") if start_at else wish
     form.pop("branch_id", None)  # always this website's own branch
     message = "\n".join(p for p in (f"Muốn đến: {wanted}" if wanted else None, (form.pop("message", None) or "").strip()) if p)
+    if form.get("language") == "en":  # whoever calls back knows which language to start in
+        message = "\n".join(p for p in ("Khách dùng website tiếng Anh, nên liên hệ bằng tiếng Anh", message) if p)
+    form["country"] = form.get("country") or customers.country_of(form.get("phone"))
     lead = web_leads.submit(session, branch.organization_id, ip=ip, branch_id=branch.id, message=message or None, **form)
     received = {"received": True, "booked": False}
     if start_at is None or lead.status == "spam" or lead.customer_id is None:
@@ -152,7 +155,7 @@ def request(session: Session, name: str, *, ip: str | None, service: str | None,
         booking, _ = bookings.create_booking(
             session, system_context(branch.organization_id), branch_id=branch.id, customer_id=lead.customer_id,
             service_id=offer.id, start_at=start_at, channel="website", idempotency_key=key,
-            note="Khách tự đặt trên website, chưa gọi xác nhận")
+            note="Khách tự đặt trên website, chưa gọi xác nhận" + (" (website tiếng Anh)" if lead.language == "en" else ""))
     except DomainError as exc:
         session.rollback()
         raise Conflict("This time is no longer free", code="slot_taken") from exc

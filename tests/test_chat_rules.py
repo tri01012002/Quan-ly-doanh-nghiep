@@ -93,3 +93,12 @@ def test_not_understood_twice_goes_to_staff(tmp_path):
 def test_other_languages_are_answered_politely_and_given_to_staff(tmp_path):
     run = talk(tmp_path, "How much is teeth whitening?")
     assert run.handoff == "out_of_scope" and "virtual assistant" in run.replies[0]
+
+
+def test_english_messages_are_recognised_and_vietnamese_without_accents_is_not():
+    from spa.ai.rules import FOREIGN
+
+    for text in ("Price list", "I would like to book", "Talk to a person", "whitening cost", "Is it open on Sunday?", "My tooth hurts"):
+        assert FOREIGN.search(text), text
+    for text in ("cho em book lich tay trang", "bang gia dich vu", "toi muon dat lich", "gap nhan vien", "ok shop", "implant bao nhieu"):
+        assert not FOREIGN.search(text), text

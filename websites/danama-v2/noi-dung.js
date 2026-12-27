@@ -5,6 +5,8 @@
 //   2. Thêm một dòng vào đúng danh sách bên dưới, bắt chước dòng "Ví dụ". Nhớ dấu phẩy ở cuối dòng.
 //   3. Lưu file, chạy lại lan.ps1 (hoặc demo.ps1).
 // Danh sách còn rỗng [] thì website hiện các ô trống. Có dòng đầu tiên thì ô trống của phần đó tự biến mất.
+// Bản tiếng Anh: thêm _en vào tên mục, ví dụ role: "Chỉnh nha", role_en: "Orthodontics" (dùng được cho role, service, text, title).
+// Không có _en thì trang tiếng Anh hiện nguyên chữ tiếng Việt.
 // Ảnh và lời của khách chỉ đăng khi khách đã đồng ý bằng văn bản.
 const CONTENT = {
 

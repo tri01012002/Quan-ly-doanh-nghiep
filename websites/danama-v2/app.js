@@ -16,17 +16,32 @@ const PAGES = [['trang-chu', 'Trang chủ'], ['gioi-thieu', 'Giới thiệu'], [
 const slot = () => '<div class="slot" aria-hidden="true"></div>'
 // LIVE: máy chủ (spa/website.py) đứng sau. Mở như tệp xem trước thì form chỉ mô phỏng và địa chỉ dùng #.
 const LIVE = document.documentElement.hasAttribute('data-live'), API = '/api/v1/site'
+// Bản tiếng Anh (/en): trang vẽ bằng tiếng Việt như thường, rồi từng câu được đổi theo en.js trước khi hiện ra. Câu chưa có
+// trong en.js thì giữ tiếng Việt. Form gửi về CRM vẫn bằng tiếng Việt cho nhân viên đọc.
+const EN = typeof ENGLISH === 'object' && (LIVE ? document.documentElement.lang === 'en' : location.hash.startsWith('#en/')) ? ENGLISH : null
+const BRAND = EN ? 'Danama Dental Clinic' : 'Nha khoa Danama'
+const PATTERNS = EN ? EN.patterns.map(([a, b]) => [new RegExp(a), b]) : []
+const w = s => { if (!EN || !s) return s; const k = s.trim(); if (!k) return s
+  const p = Object.hasOwn(EN.words, k) ? null : PATTERNS.find(([r]) => r.test(k))
+  return s.replace(k, () => p ? k.replace(p[0], (...m) => p[1].replace(/\$(\d)/g, (_, n) => w(m[n]))) : EN.words[k] ?? k) }
+const ATTR = ['aria-label', 'placeholder', 'alt']
+const put = n => { if (n.nodeType === 3) { const t = w(n.data); if (t !== n.data) n.data = t } else if (n.nodeType === 1) for (const a of ATTR) { const v = n.getAttribute(a), t = w(v); if (t !== v) n.setAttribute(a, t) } }
+const english = root => { put(root); const all = document.createTreeWalker(root, 5); while (all.nextNode()) put(all.currentNode) }
 const C = { phone: '0935 668 313', address: '274 đường 2/9, Đà Nẵng', hours: '', email: '', company: '', tax_code: '', bookable: [], days_ahead: 14, chat: null, policy: null }
 const val = k => C[k] ? esc(C[k]) : '<span class="empty"></span>'
 const tel = () => C.phone.replace(/[^\d+]/g, '')
-const path = h => h === 'trang-chu' ? '/' : '/' + h.replace(/^dv-/, 'dich-vu/').replace(/^bv-/, 'kien-thuc/')
-const here = () => LIVE ? (location.pathname.replace(/^\/|\/$/g, '').replace(/^dich-vu\//, 'dv-').replace(/^kien-thuc\//, 'bv-') || 'trang-chu') : (location.hash.slice(1) || 'trang-chu')
+// Địa chỉ của một trang ở mỗi ngôn ngữ: /dich-vu/implant và /en/services/implants (en-links.js).
+const pathOf = (h, en) => { const p = h === 'trang-chu' ? '' : h.replace(/^dv-/, 'dich-vu/').replace(/^bv-/, 'kien-thuc/'); return en ? '/en' + (p && '/' + (LINKS[p] || p)) : '/' + p }
+const path = h => pathOf(h, EN)
+const here = () => { if (!LIVE) return location.hash.slice(1).replace(/^en\//, '') || 'trang-chu'
+  let p = location.pathname.replace(/^\/|\/$/g, ''); if (EN) { p = p.replace(/^en\/?/, ''); p = Object.keys(LINKS).find(k => LINKS[k] === p) || p }
+  return p.replace(/^dich-vu\//, 'dv-').replace(/^kien-thuc\//, 'bv-') || 'trang-chu' }
 const F = { name: '', phone: '', service: '', day: '', time: '', note: '', ok: '' }
 let opened = Date.now()
 const newKey = () => self.crypto?.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(16).slice(2)
 let key = newKey()
-const days = () => [...Array(C.days_ahead)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i + 1); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, `${['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`] })
-const WISH = ['Buổi sáng', 'Buổi chiều', 'Buổi tối'].map(t => `<option>${t}</option>`).join('')
+const days = () => [...Array(C.days_ahead)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i + 1); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, `${['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`, EN ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : ''] })
+const WISH = ['Buổi sáng', 'Buổi chiều', 'Buổi tối'].map(t => `<option value="${t}">${t}</option>`).join('')
 const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const UP = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg>', DOWN = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'
 const TWO = '<i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6M12 6l6 6-6 6"/></svg></i>'
@@ -37,8 +52,8 @@ const opt = (v, t, k) => `<option value="${v}"${F[k] === v ? ' selected' : ''}>$
 const form = (title, text, p = 'f') => `<div class="form" data-form><h2>${title}</h2><p>${text}</p><form novalidate>
   <div class="fld"><label for="${p}-name">Họ và tên</label><input id="${p}-name" data-k="name" autocomplete="name" maxlength="120" value="${esc(F.name)}"><p class="err" data-e="name" role="alert"></p></div>
   <div class="fld"><label for="${p}-phone">Số điện thoại</label><input id="${p}-phone" data-k="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(F.phone)}"><p class="err" data-e="phone" role="alert"></p></div>
-  <div class="fld full"><label for="${p}-service">Dịch vụ</label><select id="${p}-service" data-k="service"><option value="">Khám và tư vấn, chưa rõ dịch vụ</option>${SERVICES.map(s => opt(s.id, s.name, 'service')).join('')}${opt('khac', 'Tư vấn dịch vụ khác', 'service')}</select></div>
-  <div class="fld"><label for="${p}-day">Ngày đến khám</label><select id="${p}-day" data-k="day"><option value="">Chọn ngày</option>${days().map(([v, t]) => opt(v, t, 'day')).join('')}</select></div>
+  <div class="fld full"><label for="${p}-service">${EN ? 'Service' : 'Dịch vụ'}</label><select id="${p}-service" data-k="service"><option value="">Khám và tư vấn, chưa rõ dịch vụ</option>${SERVICES.map(s => opt(s.id, s.name, 'service')).join('')}${opt('khac', 'Tư vấn dịch vụ khác', 'service')}</select></div>
+  <div class="fld"><label for="${p}-day">Ngày đến khám</label><select id="${p}-day" data-k="day"><option value="">Chọn ngày</option>${days().map(([v, t, en]) => opt(v, en || t, 'day')).join('')}</select></div>
   <div class="fld"><label for="${p}-time">Giờ đến khám</label><select id="${p}-time" data-k="time"><option value="">Chọn giờ</option>${WISH}</select><p class="err" data-e="time" role="alert"></p></div>
   <div class="fld full"><label for="${p}-note">Ghi chú (không bắt buộc)</label><textarea id="${p}-note" data-k="note" rows="2" maxlength="500">${esc(F.note)}</textarea></div>
   <div class="hp" aria-hidden="true"><label for="${p}-web">Website</label><input id="${p}-web" name="website" tabindex="-1" autocomplete="off"></div>
@@ -92,8 +107,8 @@ const customers = () => `<section class="sec flat"><div class="w">${headRow('hea
 const pledge = i => `<div><h3>${PLEDGE[i][1]}</h3><p>${PLEDGE[i][2]}</p>${book('Đăng ký tư vấn')}</div>${photo(X.pledges?.[i], PLEDGE[i][1])}`
 const pledges = () => `<section class="sec flat"><div class="w">${headRow('shield', 'Cam kết', 'Cam kết của Nha khoa Danama')}<div class="pl"><div class="ptabs" id="ptabs">${PLEDGE.map(([ico, t], i) => `<button type="button" data-p="${i}" aria-pressed="${!i}">${ic(ico)}<span>${t}</span></button>`).join('')}</div><div class="pbox" id="pbox" aria-live="polite">${pledge(0)}</div></div></div></section>`
 // Video giới thiệu: tự chạy không tiếng khi lướt tới; bản xem trước (không có máy chủ) chỉ hiện ảnh.
-const POSTER = "video/poster.jpg"
-const film = () => `<section class="sec film"><div class="w"><div class="fm">${LIVE ? `<video id="film" muted loop playsinline preload="none" poster="${POSTER}" aria-label="Video giới thiệu Nha khoa Danama"><source src="video/gioi-thieu.mp4" type="video/mp4"></video><button type="button" id="fbtn" aria-label="Phát video">${ic('play')}</button>` : `<img src="${POSTER}" alt="Video giới thiệu Nha khoa Danama">`}</div></div></section>`
+const POSTER = EN ? "video/poster-en.jpg" : "video/poster.jpg"
+const film = () => `<section class="sec film"><div class="w"><div class="fm">${LIVE ? `<video id="film" muted loop playsinline preload="none" poster="${POSTER}" aria-label="Video giới thiệu Nha khoa Danama"><source src="video/${EN ? 'danama-en' : 'gioi-thieu'}.mp4" type="video/mp4"></video><button type="button" id="fbtn" aria-label="Phát video">${ic('play')}</button>` : `<img src="${POSTER}" alt="Video giới thiệu Nha khoa Danama">`}</div></div></section>`
 const more = i => { const a = POSTS[i]; return `<a class="mo" href="#bv-${a.id}">${ppic(a)}<span><b>${a.title}</b><small>${a.group}, ${a.min} phút đọc</small></span></a>` }
 const sterile = () => `<ol class="stp">${order(STERILE)}</ol>`
 const group = (t, d, ids) => sub(t, t, d, book()) + `<section class="sec flat"><div class="w grid">${ids.map(id => card(byId(id))).join('')}</div></section>${booking()}`
@@ -115,12 +130,12 @@ const VIEW = {
     <section class="sec flat"><div class="w"><div class="sh">${chip('award', 'Giá trị')}<h2>Nền tảng phục vụ tại Danama</h2></div><div class="vals">${VALUES.map(([t, d]) => `<div class="box"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
     <section class="sec flat"><div class="w"><div class="sh">${chip('shield', 'Cam kết')}<h2>Điều bạn nhận được ở mỗi lần đến khám</h2></div><div class="grid">${PLEDGE.map(([, t, d]) => `<div class="box"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
     <section class="sec flat"><div class="w"><div class="sh">${chip('users', 'Đội ngũ')}<div><h2>Bác sĩ Răng Hàm Mặt tận tâm</h2><p class="lead" style="margin:14px 0 18px">Bác sĩ đánh giá tình trạng răng miệng, giải thích rõ các lựa chọn điều trị và hướng dẫn khách hàng chăm sóc lâu dài.</p>${teamText}</div></div>${team()}</div></section>${booking()}`,
-  'dich-vu': () => sub('Dịch vụ', 'Giải pháp nha khoa toàn diện', 'Mỗi phương án điều trị được tư vấn dựa trên tình trạng răng miệng và nhu cầu thực tế.', book()) + `<section class="sec flat"><div class="w grid">${SERVICES.filter(s => s.steps).map(card).join('')}</div></section><section class="sec flat"><div class="w"><div class="row"><h2>Dịch vụ điều trị và chăm sóc chuyên sâu khác</h2><div class="tabs" id="tabs">${['Tất cả', ...new Set(SERVICES.filter(s => !s.steps).map(s => s.group))].map((g, i) => `<button type="button" aria-pressed="${!i}">${g}</button>`).join('')}</div></div><div class="grid g4" id="others">${SERVICES.filter(s => !s.steps).map(card).join('')}</div></div></section>${booking()}`,
+  'dich-vu': () => sub('Dịch vụ', 'Giải pháp nha khoa toàn diện', 'Mỗi phương án điều trị được tư vấn dựa trên tình trạng răng miệng và nhu cầu thực tế.', book()) + `<section class="sec flat"><div class="w grid">${SERVICES.filter(s => s.steps).map(card).join('')}</div></section><section class="sec flat"><div class="w"><div class="row"><h2>Dịch vụ điều trị và chăm sóc chuyên sâu khác</h2><div class="tabs" id="tabs">${['Tất cả', ...new Set(SERVICES.filter(s => !s.steps).map(s => s.group))].map((g, i) => `<button type="button" data-g="${i ? g : ''}" aria-pressed="${!i}">${g}</button>`).join('')}</div></div><div class="grid g4" id="others">${SERVICES.filter(s => !s.steps).map(card).join('')}</div></div></section>${booking()}`,
   'cong-nghe': () => sub('Công nghệ', 'Công nghệ nha khoa tại Danama', 'Hệ thống chẩn đoán và điều trị giúp bác sĩ thấy rõ hơn và giúp bạn thoải mái hơn.', book()) +
     `<section class="sec flat"><div class="w">${TECH.map(([t, o, d], i) => `<div class="mach">${photo(X.machines?.[i], t)}<article><h2>${t}</h2><p class="mut">Xuất xứ ${o}. ${d}</p>${checks(POINTS[i])}</article></div>`).join('')}</div></section><section class="sec flat"><div class="w"><div class="sh">${chip('shield', 'Vô trùng')}<h2>Quy trình kiểm soát vô trùng khép kín</h2></div>${sterile()}</div></section>${booking()}`,
   'cam-nhan': () => sub('Cảm nhận khách hàng', 'Cảm nhận khách hàng', '') + `<section class="sec flat"><div class="w"><div class="cus all">${people(8)}</div></div></section><section class="sec flat"><div class="w">${headRow('chat', 'Feedback', 'Khách hàng nói về Danama')}<div class="grid">${quotes(6)}</div></div></section><section class="sec flat"><div class="w">${headRow('play', 'Video', 'Video khách hàng')}<div class="cus vid all">${clips(6)}</div></div></section>${booking()}`,
   'kien-thuc': () => sub('Kiến thức nha khoa', 'Hiểu đúng về răng miệng, chăm sóc tốt hơn mỗi ngày', 'Các vấn đề nha khoa thường gặp và giải pháp điều trị.') +
-    `<section class="sec flat"><div class="w"><div class="tools"><div class="tabs" id="atabs">${['Tất cả', ...new Set(POSTS.map(a => a.group))].map((g, i) => `<button type="button" aria-pressed="${!i}">${g}</button>`).join('')}</div><label class="sr" for="find">Tìm bài viết</label><input id="find" type="search" placeholder="Tìm bài viết"></div><div class="arts" id="alist"></div></div></section>`,
+    `<section class="sec flat"><div class="w"><div class="tools"><div class="tabs" id="atabs">${['Tất cả', ...new Set(POSTS.map(a => a.group))].map((g, i) => `<button type="button" data-g="${i ? g : ''}" aria-pressed="${!i}">${g}</button>`).join('')}</div><label class="sr" for="find">Tìm bài viết</label><input id="find" type="search" placeholder="Tìm bài viết"></div><div class="arts" id="alist"></div></div></section>`,
   'chinh-sach': () => sub(C.policy?.title || 'Chính sách dữ liệu cá nhân', C.policy?.title || 'Chính sách dữ liệu cá nhân', '') + `<section class="sec flat"><div class="w read">${C.policy ? C.policy.text.split('\n').filter(t => t.trim()).map(t => `<p>${esc(t)}</p>`).join('') : '<span class="empty"></span>'}</div></section>`,
   'lien-he': () => sub('Liên hệ', 'Chủ động chăm sóc nụ cười của bạn', 'Để lại thông tin hoặc liên hệ trực tiếp để được đội ngũ Danama hỗ trợ.') + booking() +
     `<section class="sec flat"><div class="w vals two"><div class="box ring"><h3>Đường đến Danama</h3><p>${esc(C.address)}</p><a class="link" target="_blank" rel="noopener" href="${mapUrl()}">Mở chỉ đường trên Google Maps ${ic('go')}</a></div><div class="box"><h3>Đơn vị vận hành</h3><p>Tên công ty: ${val('company')}</p><p>Mã số doanh nghiệp: ${val('tax_code')}</p><p>Email: ${val('email')}</p></div></div></section>`,
@@ -136,6 +151,7 @@ const item = id => `<a href="#dv-${id}">${byId(id).name}</a>`
 const MENU = [['Giới thiệu', 'gioi-thieu', '<a href="#gioi-thieu">Về chúng tôi</a><a href="#cong-nghe">Công nghệ</a><a href="#cam-nhan">Cảm nhận khách hàng</a>'], ['Tổng quát', 'tong-quat', GEN.map(item).join('')], ['Thẩm mỹ', 'tham-my', AES.map(item).join('')], ['Kiến thức', 'kien-thuc', ''], ['Liên hệ', 'lien-he', '']]
 const frame = () => {
 $('hours').innerHTML = `<span class="lbl">Giờ mở cửa: </span>${val('hours')}`
+$('lang').innerHTML = EN ? '<a data-lang lang="vi" hreflang="vi" href="/">Tiếng Việt</a> <i>|</i> <b>English</b>' : '<b>Tiếng Việt</b> <i>|</i> <a data-lang lang="en" hreflang="en" href="/en">English</a>'
 $('addr').innerHTML = `${esc(C.address)} <i>|</i> <a href="tel:${tel()}">${esc(C.phone)}</a>`
 $('nav').innerHTML = MENU.map(([t, h, d]) => `<div><a href="#${h}">${t}</a>${d ? `<div class="dd">${d}</div>` : ''}</div>`).join('')
 $('mnav').innerHTML = MENU.map(([t, h, d]) => `<a href="#${h}"><b>${t}</b></a>${d}`).join('')
@@ -158,23 +174,25 @@ const setFilm = () => { watch.disconnect(); const v = $('film'), b = $('fbtn'); 
   v.muted = true; v.onplay = v.onpause = mark; watch.observe(v) }
 let timer
 const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(timer); timer = setTimeout(() => { $('toast').hidden = true }, 3500) }
-const list = () => { const g = document.querySelector('#atabs [aria-pressed=true]').textContent, q = $('find').value.trim().toLowerCase()
-  $('alist').innerHTML = POSTS.map(a => (g === 'Tất cả' || a.group === g) && (a.title + a.summary).toLowerCase().includes(q) ? article(a) : '').join('') || '<p>Không tìm thấy bài viết phù hợp.</p>'; links($('alist')) }
+const list = () => { const t = document.querySelector('#atabs [aria-pressed=true]'), g = t.dataset.g, q = $('find').value.trim().toLowerCase()
+  $('alist').innerHTML = POSTS.map(a => (!g || a.group === g) && w(a.title).concat(' ', w(a.summary)).toLowerCase().includes(q) ? article(a) : '').join('') || '<p>Không tìm thấy bài viết phù hợp.</p>'; links($('alist')) }
 // Mỗi liên kết giữ tên trang trong data-h; có máy chủ thì hiện địa chỉ thật (/dich-vu/implant).
 const links = root => { for (const a of root.querySelectorAll('a[href^="#"]')) { a.dataset.h = a.getAttribute('href').slice(1); if (LIVE) a.setAttribute('href', path(a.dataset.h)) } }
-const title0 = document.title
+// Nút đổi ngôn ngữ luôn dẫn tới đúng trang đang xem.
+const other = () => { const a = document.querySelector('[data-lang]'); if (a) a.setAttribute('href', LIVE ? pathOf(here(), !EN) : '#' + (EN ? '' : 'en/') + here()) }
 const route = first => { if (first !== true) F.service = ''
   const h = here(), s = h.startsWith('dv-') && byId(h.slice(3)), b = h.startsWith('bv-') && POSTS.find(x => x.id === h.slice(3)), k = VIEW[h] ? h : b ? 'kien-thuc' : 'trang-chu'
   $('view').innerHTML = s ? detail(s) : b ? reading(b) : VIEW[k]()
-  links($('view'))
+  links($('view')); if (EN) english($('view'))
+  other()
   for (const a of document.querySelectorAll('#nav>div>a')) a.toggleAttribute('aria-current', a.dataset.h === (s ? (GEN.includes(s.id) ? 'tong-quat' : 'tham-my') : k))
   document.querySelector('.menu').open = false
   if ($('dlg').open) $('dlg').close()
   if (k === 'kien-thuc' && !s && !b) list()
-  if (first !== true) { document.title = k === 'trang-chu' && !s ? 'Nha khoa Danama' : `${$('view').querySelector('h1').textContent} | Nha khoa Danama`; scrollTo(0, 0) }
+  if (first !== true) { document.title = k === 'trang-chu' && !s ? BRAND : `${$('view').querySelector('h1').textContent} | ${BRAND}`; scrollTo(0, 0) }
   times(); setFilm() }
 addEventListener(LIVE ? 'popstate' : 'hashchange', () => route())
-const go = h => { if (LIVE) { history.pushState(null, '', path(h)); route() } else location.hash = h }
+const go = h => { if (LIVE) { history.pushState(null, '', path(h)); route() } else location.hash = (EN ? 'en/' : '') + h }
 
 // Giờ trống thật của dịch vụ và ngày đã chọn, từ lịch của phòng khám. Dịch vụ chưa đặt được thì hỏi buổi mong muốn.
 let asked = 0
@@ -192,7 +210,7 @@ const times = async (keep = '') => {
   } catch { if (n === asked) fill('<option value="">Chọn buổi mong muốn</option>' + WISH) } }
 
 document.addEventListener('click', e => {
-  const w = e.target.closest('[data-wait]'); if (w) toast(w.dataset.wait)
+  if (!LIVE && e.target.closest('[data-lang]')) { e.preventDefault(); location.hash = e.target.closest('[data-lang]').getAttribute('href'); location.reload() }
   if (e.target.closest('[data-dialog]')) { F.service = here().startsWith('dv-') ? here().slice(3) : ''; $('dform').innerHTML = form('Đặt lịch hẹn', 'Chọn dịch vụ và ngày để xem giờ còn trống.', 'd'); links($('dform')); times(); $('dlg').showModal() }
   if (e.target.closest('[data-close]') || e.target === $('dlg')) $('dlg').close()
   const g = e.target.closest('[data-go]'); if (g) { const [id, n] = g.dataset.go.split(','), b = $(id), end = b.scrollLeft + b.clientWidth > b.scrollWidth - 8, start = b.scrollLeft < 8; b.scrollTo({ left: n > 0 ? (end ? 0 : b.scrollLeft + b.clientWidth) : (start ? b.scrollWidth : b.scrollLeft - b.clientWidth), behavior: STILL ? 'auto' : 'smooth' }) }
@@ -203,25 +221,25 @@ document.addEventListener('click', e => {
   const a = e.target.closest('a[data-h]'); if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); if (a.dataset.h === here()) { $('dlg').close(); scrollTo(0, 0) } else go(a.dataset.h) }
   const t = e.target.closest('.tabs button'); if (!t) return
   for (const b of t.parentNode.children) b.setAttribute('aria-pressed', b === t)
-  if (t.parentNode.id === 'atabs') list(); else if (t.parentNode.id === 'tabs') $('others').innerHTML = SERVICES.filter(s => !s.steps && (t.textContent === 'Tất cả' || s.group === t.textContent)).map(card).join(''), links($('others')) })
+  if (t.parentNode.id === 'atabs') list(); else if (t.parentNode.id === 'tabs') $('others').innerHTML = SERVICES.filter(s => !s.steps && (!t.dataset.g || s.group === t.dataset.g)).map(card).join(''), links($('others')) })
 document.addEventListener('input', e => { if (e.target.dataset.k) { F[e.target.dataset.k] = e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value; if (['service', 'day'].includes(e.target.dataset.k)) times(); self.claude?.hot?.snapshot(() => F) } if (e.target.id === 'find') list() })
 const thanks = (box, booked) => {
   const s = byId(F.service), at = booked ? new Date(booked) : null
-  const when = at ? at.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', weekday: 'long', day: 'numeric', month: 'numeric' }) : [days().find(d => d[0] === F.day)?.[1], F.time.includes('T') ? '' : F.time].filter(Boolean).join(', ')
-  box.innerHTML = `<div class="ok" role="status" tabindex="-1"><h3>${booked ? 'Đã giữ giờ hẹn cho bạn' : 'Đã nhận yêu cầu tư vấn'}</h3><p>${esc(F.name.trim())} · ${s ? s.name : 'Tư vấn chung'}${when ? ' · ' + when : ''}</p><p>Danama sẽ gọi lại để xác nhận.</p>${LIVE ? '' : '<p class="fine">Đây là bản xem trước: thông tin chưa được gửi hay lưu lại.</p>'}</div>`
+  const when = at ? at.toLocaleString(EN ? 'en-GB' : 'vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', weekday: 'long', day: 'numeric', month: EN ? 'long' : 'numeric' }) : [(d => d && (d[2] || d[1]))(days().find(d => d[0] === F.day)), F.time.includes('T') ? '' : w(F.time)].filter(Boolean).join(', ')
+  box.innerHTML = `<div class="ok" role="status" tabindex="-1"><h3>${booked ? 'Đã giữ giờ hẹn cho bạn' : 'Đã nhận yêu cầu tư vấn'}</h3><p>${esc(F.name.trim())} · ${w(s ? s.name : 'Tư vấn chung')}${when ? ' · ' + when : ''}</p><p>Danama sẽ gọi lại để xác nhận.</p>${LIVE ? '' : '<p class="fine">Đây là bản xem trước: thông tin chưa được gửi hay lưu lại.</p>'}</div>`
   box.firstChild.focus(); for (const k in F) F[k] = ''; key = newKey(); opened = Date.now() }
 document.addEventListener('submit', async e => { e.preventDefault()
   const box = e.target.closest('[data-form]'), btn = box.querySelector('[type=submit]')
   if (btn.disabled) return
   const say = bad => { for (const k of ['name', 'phone', 'time', 'ok']) { box.querySelector(`[data-e=${k}]`).textContent = bad[k] || ''; box.querySelector(`[data-k=${k}]`).setAttribute('aria-invalid', !!bad[k]) }
     const x = Object.keys(bad).find(k => bad[k]); if (x) box.querySelector(`[data-k=${x}]`).focus(); return !!x }
-  if (say({ name: F.name.trim().length > 1 ? '' : 'Nhập họ và tên', phone: /^(0|\+84)\d{9}$/.test(F.phone.replace(/[\s.-]/g, '')) ? '' : 'Nhập số điện thoại 10 chữ số', ok: F.ok ? '' : 'Cần bạn đồng ý để Danama liên hệ lại' })) return
+  if (say({ name: F.name.trim().length > 1 ? '' : 'Nhập họ và tên', phone: /^((0|\+84)\d{9}|\+(?!84)[1-9]\d{7,14})$/.test(F.phone.replace(/[\s.()-]/g, '').replace(/^00/, '+')) ? '' : 'Nhập số điện thoại 10 chữ số', ok: F.ok ? '' : 'Cần bạn đồng ý để Danama liên hệ lại' })) return
   if (!LIVE) return thanks(box)
   const slot = F.time.includes('T') ? F.time : null, q = new URLSearchParams(location.search), label = btn.innerHTML
   btn.disabled = true; btn.textContent = 'Đang gửi…'
   try {
     const r = await fetch(`${API}/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      submission_key: key, full_name: F.name, phone: F.phone, consent: true, service: F.service || null, interest: byId(F.service)?.name || null, start_at: slot,
+      submission_key: key, language: EN ? 'en' : 'vi', full_name: F.name, phone: F.phone, consent: true, service: F.service || null, interest: byId(F.service)?.name || null, start_at: slot,
       wish: slot ? null : [days().find(d => d[0] === F.day)?.[1], F.time].filter(Boolean).join(', ') || null, message: F.note || null, website: box.querySelector('[name=website]').value || null,
       elapsed_seconds: Math.round((Date.now() - opened) / 1000), page: location.pathname, utm_source: q.get('utm_source'), utm_campaign: q.get('utm_campaign') }) })
     const j = await r.json()
@@ -231,12 +249,20 @@ document.addEventListener('submit', async e => { e.preventDefault()
     if (f) return say({ name: f.full_name ? 'Kiểm tra lại họ và tên' : '', phone: f.phone ? 'Số điện thoại chưa đúng' : '', ok: f.consent ? 'Cần bạn đồng ý để Danama liên hệ lại' : '' })
     toast(r.status === 429 ? 'Bạn đã gửi nhiều lần, vui lòng chờ ít phút.' : 'Chưa gửi được, vui lòng thử lại hoặc gọi điện.')
   } catch { toast('Mất kết nối, thông tin vẫn còn trên trang. Vui lòng thử lại.') } finally { btn.disabled = false; if (btn.isConnected) btn.innerHTML = label } })
+if (EN) {
+  // Chữ tiếng Anh ghi kèm trong noi-dung.js: { role: "Chỉnh nha", role_en: "Orthodontics" }
+  for (const o of ['doctors', 'customers', 'feedback', 'videos'].flatMap(k => X[k] || [])) for (const k in o) if (typeof o[k + '_en'] === 'string') EN.words[String(o[k]).trim()] = o[k + '_en']
+  english(document.body)
+  new MutationObserver(all => { for (const m of all) if (m.type === 'childList') m.addedNodes.forEach(english); else put(m.target) })
+    .observe(document.body, { subtree: true, childList: true, characterData: true, attributeFilter: ATTR })
+}
 const start = async d => { for (const k in F) if (typeof d?.[k] === 'string') F[k] = d[k]
   if (LIVE) try {
-    const j = await (await fetch(API + '/info', { signal: AbortSignal.timeout(4000) })).json()
+    const j = await (await fetch(API + '/info' + (EN ? '?lang=en' : ''), { signal: AbortSignal.timeout(4000) })).json()
     for (const k in C) if (j[k]) C[k] = j[k]
-    if (C.chat) { const w = document.createElement('script'); w.src = '/api/v1/public/webchat/widget.js'; w.dataset.widget = C.chat; w.dataset.launcher = 'none'; document.body.append(w) }
+    if (C.chat) { const c = document.createElement('script'); c.src = '/api/v1/public/webchat/widget.js'; c.dataset.widget = C.chat; c.dataset.launcher = 'none'; if (EN) c.dataset.lang = 'en'; document.body.append(c) }
   } catch { /* trang vẫn dùng được với thông tin có sẵn */ }
+  if (EN) C.phone = C.phone.replace(/^0/, '+84 ')
   frame(); links(document.body); route(true) }
 if (self.claude?.hot?.ready) self.claude.hot.ready(start); else start(self.claude?.hot?.data)
 }

@@ -9,7 +9,7 @@ from __future__ import annotations
 import secrets
 from datetime import timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Header, Request, status
 from fastapi.responses import HTMLResponse, Response
@@ -50,9 +50,9 @@ def _widget(session, widget_key: str) -> ChannelAccount:
 
 
 @router.get("/{widget_key}/config")
-def widget_config(widget_key: str, session: SessionDep):
+def widget_config(widget_key: str, session: SessionDep, lang: Literal["vi", "en"] = "vi"):
     """Title, greeting and colour for the widget; the header always says when an AI replies."""
-    return webchat.public_config(session, _widget(session, widget_key))
+    return webchat.public_config(session, _widget(session, widget_key), lang)
 
 
 def _asset(name: str, media_type: str) -> Response:

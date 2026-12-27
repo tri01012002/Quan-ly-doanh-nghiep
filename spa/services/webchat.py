@@ -74,13 +74,18 @@ def widget_settings(account: ChannelAccount) -> dict:
     return normalize_widget_config(account_config(account).get("widget"))
 
 
-def public_config(session, account: ChannelAccount) -> dict:
+def public_config(session, account: ChannelAccount, lang: str = "vi") -> dict:
     """What the widget shows. The header always says when the replies come from an AI."""
     widget = widget_settings(account)
     branch = session.get(Branch, account.branch_id)
     organization = session.get(Organization, account.organization_id)
     business = organization.name if organization else ""
-    if account.ai_enabled:
+    if lang == "en" and account.ai_enabled:
+        greeting = (f"Hello! I am the AI assistant of {business}. Write your question here and our staff will reply when a "
+                    "person is needed.")
+    elif lang == "en":
+        greeting = f"Hello! Leave a message and the staff of {business} will reply as soon as possible."
+    elif account.ai_enabled:
         greeting = (f"Xin chào! Em là trợ lý ảo (AI) của {business}. Em có thể tư vấn dịch vụ, báo giá và đặt lịch "
                     "giúp anh/chị. Cần gặp nhân viên, anh/chị cứ nhắn nhé.")
     else:
@@ -88,7 +93,7 @@ def public_config(session, account: ChannelAccount) -> dict:
     return {
         "title": widget.get("title") or business,
         "branch_name": branch.name if branch else "",
-        "greeting": widget.get("greeting") or greeting,
+        "greeting": (widget.get("greeting") if lang == "vi" else None) or greeting,
         "color": widget.get("color") or DEFAULT_COLOR,
         "privacy_url": widget.get("privacy_url"),
         "ai_enabled": account.ai_enabled,

@@ -83,6 +83,14 @@ def normalize_phone(raw: str, country: str | None = None) -> str:
     return digits
 
 
+def country_of(phone: str | None) -> str | None:
+    """The country of a number typed with its code (+44 7911...); the first one listed where several share a code."""
+    digits = re.sub(r"[^\d+]", "", phone or "")
+    digits = "+" + digits[2:] if digits.startswith("00") else digits
+    found = [k for k, code in DIAL_CODES.items() if digits.startswith("+" + code)]
+    return max(found, key=lambda k: len(DIAL_CODES[k])) if found else None
+
+
 def fold(text: str) -> str:
     """Lowercase without Vietnamese marks, for accent-insensitive search: "Ngọc" ~ "ngoc"."""
     text = unicodedata.normalize("NFD", text or "").replace("đ", "d").replace("Đ", "D")

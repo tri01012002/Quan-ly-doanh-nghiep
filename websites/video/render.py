@@ -1,6 +1,7 @@
 """Xuất video giới thiệu Danama từ websites/video/index.html (macOS, cần Google Chrome).
 
     python websites/video/render.py                    # websites/video/danama-gioi-thieu.mp4
+    python websites/video/render.py --lang en          # bản tiếng Anh: danama-introduction.mp4
     python websites/video/render.py --at 2,6,15 --out thu_muc   # chỉ chụp vài giây để xem trước
 """
 
@@ -93,13 +94,16 @@ def shoot(work: Path, address: str, jobs: list[tuple[float, Path]], workers: int
 def main() -> None:
     args = argparse.ArgumentParser()
     args.add_argument("--at")
-    args.add_argument("--out", default=str(ROOT / "video" / "danama-gioi-thieu.mp4"))
+    args.add_argument("--lang", choices=("vi", "en"), default="vi")
+    args.add_argument("--out")
     args.add_argument("--fps", type=int, default=30)
     args.add_argument("--seconds", type=float, default=34)
     a = args.parse_args()
+    names = {"vi": ("danama-gioi-thieu", "gioi-thieu", "poster"), "en": ("danama-introduction", "danama-en", "poster-en")}[a.lang]
+    a.out = a.out or str(ROOT / "video" / f"{names[0]}.mp4")
     server = Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    address = f"http://127.0.0.1:{server.server_port}/video/index.html"
+    address = f"http://127.0.0.1:{server.server_port}/video/index.html?lang={a.lang}"
     work = Path(tempfile.mkdtemp(prefix="danama-video-"))
     try:
         if a.at:
@@ -114,8 +118,8 @@ def main() -> None:
         subprocess.run([work / "encode", frames, str(a.fps), a.out], check=True)
         web = ROOT / "danama-v2" / "video"  # the light copy the website plays, and the picture shown before it starts
         web.mkdir(exist_ok=True)
-        subprocess.run([work / "encode", frames, str(a.fps), web / "gioi-thieu.mp4", "1280", "2000000"], check=True)
-        shutil.copy(frames / f"{round(3.4 * a.fps):05d}.jpg", web / "poster.jpg")
+        subprocess.run([work / "encode", frames, str(a.fps), web / f"{names[1]}.mp4", "1280", "2000000"], check=True)
+        shutil.copy(frames / f"{round(3.4 * a.fps):05d}.jpg", web / f"{names[2]}.jpg")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

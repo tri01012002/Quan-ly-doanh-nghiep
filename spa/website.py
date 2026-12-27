@@ -14,6 +14,7 @@ import re
 from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
@@ -64,6 +65,12 @@ def _titles() -> dict[str, tuple[str | None, str | None]]:
     return found
 
 
+def _json(file: Path) -> dict:
+    """The object in one of the site's script files that are written as JSON (en.js, en-links.js)."""
+    text = file.read_text("utf-8")
+    return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+
 def _article(path: str) -> dict | None:
     """The post at an address, to put its text in the page for whoever reads it without running scripts."""
     posts = (ROOT / "shared" / "posts.js").read_text("utf-8")
@@ -76,6 +83,11 @@ def create_website(name: str, design: str = "") -> FastAPI:
     if not (folder / "index.html").is_file():
         raise RuntimeError(f"No website design in {folder}")
     files = {"style.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "logo.png": "image/png", "og.jpg": "image/jpeg"}
+    words, links = {}, {}  # the English edition under /en: Vietnamese text -> English, Vietnamese address -> English
+    if (folder / "en.js").is_file():
+        words, links = _json(folder / "en.js")["words"], _json(folder / "en-links.js")
+        files |= {"en.js": files["app.js"], "en-links.js": files["app.js"], "og-en.jpg": "image/jpeg"}
+    pages_en = {f"en/{links.get(path, path)}".rstrip("/"): path for path in titles} if words else {}
     if (folder / "noi-dung.js").is_file():  # what the clinic fills in itself: doctors, customers, feedback
         files["noi-dung.js"] = files["app.js"]
     production = settings.ENVIRONMENT == "production"
@@ -95,8 +107,8 @@ def create_website(name: str, design: str = "") -> FastAPI:
         return {"status": "ok"}
 
     @app.get(f"{api}/info")
-    def info(session: SessionDep) -> dict:
-        return clinic_site.info(session, name)
+    def info(session: SessionDep, lang: Literal["vi", "en"] = "vi") -> dict:
+        return clinic_site.info(session, name, lang)
 
     @app.get(f"{api}/slots")
     def slots(service: str, day: date, session: SessionDep, request: Request) -> dict:
@@ -128,7 +140,7 @@ def create_website(name: str, design: str = "") -> FastAPI:
 
     @app.get("/sitemap.xml")
     def sitemap(request: Request) -> Response:
-        urls = "".join(f"<url><loc>{html.escape(base(request) + path)}</loc></url>" for path in titles)
+        urls = "".join(f"<url><loc>{html.escape(base(request) + path)}</loc></url>" for path in (*titles, *pages_en))
         return Response(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',
                         media_type="application/xml")
 
@@ -145,35 +157,50 @@ def create_website(name: str, design: str = "") -> FastAPI:
     @app.get("/{path:path}")
     def page(path: str, request: Request, session: SessionDep) -> Response:
         path = path.strip("/")
-        known, (title, summary) = path in titles, titles.get(path, (None, None))
-        text, home = (folder / "index.html").read_text("utf-8"), base(request)
-        summary = summary or re.search(r'<meta name="description" content="([^"]*)', text)[1]
-        full = f"{title} | {name_shown}" if title else name_shown
-        post, address, image = _article(path), home + path if known else home, home + "og.jpg"
+        english = bool(words) and (path == "en" or path.startswith("en/"))
+        key = pages_en.get(path) if english else path if path in titles else None  # the page's Vietnamese address
+        known, home = key is not None, base(request)
+
+        def say(text: str | None) -> str | None:
+            return words.get(text, text) if english and text else text
+
+        title, summary = (say(text) for text in titles.get(key, (None, None)))
+        text = (folder / "index.html").read_text("utf-8")
+        summary = summary or say(re.search(r'<meta name="description" content="([^"]*)', text)[1])
+        brand = clinic_site.config(name)["name_en"] if english else name_shown
+        full = f"{title} | {brand}" if title else brand
+        post, address, image = _article(key or ""), home + path if known else home, home + ("og-en.jpg" if english else "og.jpg")
+        editions = {"vi": home + key, "en": home + next(k for k, v in pages_en.items() if v == key)} if known and pages_en else {}
         data = [clinic_site.listing(session, name, home, image)]
         if post:
-            data.append({"@context": "https://schema.org", "@type": "Article", "headline": post["title"], "description": post["summary"],
-                         "mainEntityOfPage": address, "image": image, "inLanguage": "vi", "publisher": {"@id": home + "#phong-kham"}})
+            data.append({"@context": "https://schema.org", "@type": "Article", "headline": title, "description": summary,
+                         "mainEntityOfPage": address, "image": image, "inLanguage": "en" if english else "vi",
+                         "publisher": {"@id": home + "#phong-kham"}})
         head = "".join((
             '<base href="/">', f'<link rel="canonical" href="{_tag(address)}">' if known else "",
+            *(f'<link rel="alternate" hreflang="{k}" href="{_tag(v)}">' for k, v in editions.items()),
+            f'<link rel="alternate" hreflang="x-default" href="{_tag(editions["en"])}">' if editions else "",
             '<link rel="icon" type="image/png" sizes="48x48" href="/shared/brand/icon-48.png">',
             '<link rel="apple-touch-icon" href="/shared/brand/icon-180.png">',
             '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
             *(f'<meta property="og:{k}" content="{_tag(v)}">' for k, v in (
-                ("type", "article" if post else "website"), ("site_name", name_shown), ("locale", "vi_VN"), ("title", full),
-                ("description", summary), ("url", address), ("image", image), ("image:width", "1200"), ("image:height", "630"))),
+                ("type", "article" if post else "website"), ("site_name", brand), ("locale", "en_US" if english else "vi_VN"),
+                ("title", full), ("description", summary), ("url", address), ("image", image), ("image:width", "1200"),
+                ("image:height", "630"))),
             '<meta name="twitter:card" content="summary_large_image">',
             # "<" is written as an escape so that no text can close the element.
             '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False).replace("<", "\\u003c") + "</script>"))
-        body = f"<h1>{_tag(title or 'Chăm sóc tận tâm, kiến tạo nụ cười')}</h1><p>{_tag(summary)}</p>" + "".join(
-            f"<h2>{_tag(h)}</h2>" + "".join(f"<p>{_tag(p)}</p>" for p in ps) for h, ps in (post or {}).get("body", []))
+        body = f"<h1>{_tag(title or say('Chăm sóc tận tâm, kiến tạo nụ cười'))}</h1><p>{_tag(summary)}</p>" + "".join(
+            f"<h2>{_tag(say(h))}</h2>" + "".join(f"<p>{_tag(say(p))}</p>" for p in ps) for h, ps in (post or {}).get("body", []))
         text = re.sub(r'(<meta name="description" content=")[^"]*', lambda m: m[1] + _tag(summary), text)
         text = re.sub(r'<meta name="claude:search"[^>]*>\n?', "", text)  # describes the design preview, not the clinic
         text = text.replace(f"<title>{name_shown}</title>", f"<title>{_tag(full)}</title>")
+        if not english:
+            text = text.replace('<script src="en.js"></script>', "")
         text = re.sub(r'((?:src|href)=")((?:\.\./shared/)?[\w-]+\.(?:js|css))"', stamp, text)
         # The same files also open as a plain preview: these marks tell the page a server is behind it. The script puts
         # the real page in place of the plain text in <main>.
-        text = text.replace('<html lang="vi">', '<html lang="vi" data-live>').replace("<head>", "<head>" + head)
+        text = text.replace('<html lang="vi">', f'<html lang="{"en" if english else "vi"}" data-live>').replace("<head>", "<head>" + head)
         text = text.replace('<main id="view"></main>', f'<main id="view"><div class="w first">{body}</div></main>')
         headers = dict(PAGE_HEADERS) if production else {**PAGE_HEADERS, "X-Robots-Tag": "noindex"}
         return HTMLResponse(text, status_code=200 if known else 404, headers=headers)

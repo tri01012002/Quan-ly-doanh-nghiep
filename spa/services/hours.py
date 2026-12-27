@@ -16,6 +16,7 @@ from spa.models import Branch
 
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$|^24:00$")
 DAYS = ("Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật")
+DAYS_EN = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
 def clean(raw: dict | None) -> str | None:
@@ -54,16 +55,17 @@ def is_open(branch: Branch, start: datetime, end: datetime | None = None) -> boo
     return any(a <= first and last <= b for a, b in hours.get(str(local.weekday()), []))
 
 
-def describe(branch: Branch) -> str | None:
-    """"Thứ 2 - Thứ 7: 08:00–20:00; Chủ nhật: nghỉ", for the chat, the public pages and reports."""
+def describe(branch: Branch, lang: str = "vi") -> str | None:
+    """"Thứ 2 - Thứ 7: 08:00–20:00; Chủ nhật: nghỉ", for the chat, the public pages and reports. In English for visitors."""
     hours = parse(branch)
     if hours is None:
         return None
-    texts = [", ".join(f"{a}–{b}" for a, b in hours[str(d)]) or "nghỉ" for d in range(7)]
+    days, closed = (DAYS_EN, "closed") if lang == "en" else (DAYS, "nghỉ")
+    texts = [", ".join(f"{a}–{b}" for a, b in hours[str(d)]) or closed for d in range(7)]
     parts, start = [], 0
     for day in range(1, 8):
         if day == 7 or texts[day] != texts[start]:
-            name = DAYS[start] if day - 1 == start else f"{DAYS[start]} - {DAYS[day - 1]}"
+            name = days[start] if day - 1 == start else f"{days[start]} - {days[day - 1]}"
             parts.append(f"{name}: {texts[start]}")
             start = day
     return "; ".join(parts)

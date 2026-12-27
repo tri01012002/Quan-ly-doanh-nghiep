@@ -197,3 +197,71 @@ def test_a_crowd_waits_its_turn_instead_of_stopping_the_site(site):
     with ThreadPoolExecutor(120) as crowd:
         answers = list(crowd.map(lambda _: site.http.get(f"{SITE}/info").status_code, range(360)))
     assert set(answers) == {200} and time.monotonic() - start < 25
+
+
+# ------------------------------------------------------------------ the English edition of the second design (/en)
+
+SITES_DIR = Path(__file__).resolve().parent.parent / "websites"
+VIETNAMESE = re.compile("[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹằắặẳẵầấậẩẫềếệểễồốộổỗờớợởỡừứựửữ]", re.I)
+
+
+def _english(name: str) -> dict:
+    text = (SITES_DIR / "danama-v2" / name).read_text("utf-8")
+    return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+
+def test_every_page_has_an_english_address_and_each_edition_names_the_other(site, monkeypatch):
+    monkeypatch.setattr(settings, "WEBSITE_URL", "https://danama.example")
+    with TestClient(create_website("danama", "v2")) as http:
+        urls = [u.removeprefix("https://danama.example") for u in re.findall("<loc>(.*?)</loc>", http.get("/sitemap.xml").text)]
+        english = [u for u in urls if u == "/en" or u.startswith("/en/")]
+        assert len(english) * 2 == len(urls) == len(set(urls))
+        for url in english:
+            page = http.get(url)
+            assert page.status_code == 200 and '<html lang="en" data-live>' in page.text, url
+            title = re.search("<title>(.*?)</title>", page.text)[1]
+            assert "Danama Dental Clinic" in title and not VIETNAMESE.search(title), url
+            assert not VIETNAMESE.search(re.sub("2 Tháng 9", "", page.text[page.text.index("<main"):page.text.index("</main>")])), url
+            other = re.search('hreflang="vi" href="https://danama.example(.*?)"', page.text)[1]
+            back = http.get(other)
+            assert f'hreflang="en" href="https://danama.example{url}"' in back.text and '<html lang="vi" data-live>' in back.text
+            assert "en.js" in page.text and '"en.js' not in back.text  # Vietnamese visitors do not download the translation
+        assert http.get("/en/khong-co").status_code == 404 and '<html lang="en"' in http.get("/en/khong-co").text
+        for file in ("og-en.jpg", "video/danama-en.mp4", "video/poster-en.jpg", "en.js", "en-links.js"):
+            assert http.get(f"/{file}").status_code == 200, file
+    assert site.http.get("/en").status_code == 404  # the first design has no English edition
+
+
+def test_no_sentence_is_left_without_english():
+    """Changing a Vietnamese sentence without its line in en.js would show Vietnamese on the English pages."""
+    words, patterns = _english("en.js")["words"], [re.compile(p) for p, _ in _english("en.js")["patterns"]]
+    posts, wanted = (SITES_DIR / "shared" / "posts.js").read_text("utf-8"), set()
+    for post in json.loads(posts[posts.index("["):posts.rindex("]") + 1]):
+        wanted |= {post["group"], post["title"], post["summary"], *(h for h, _ in post["body"]), *(p for _, ps in post["body"] for p in ps)}
+    for file in ("shared/data.js", "danama-v2/app.js", "danama-v2/index.html"):
+        text = re.sub(r"^\s*//.*$|<meta name=\"claude.*$|/\*.*?\*/", "", (SITES_DIR / file).read_text("utf-8"), flags=re.M)
+        if file == "shared/data.js":
+            text = text.split("const ARTICLES")[0] + text[text.index("const FAQ"):]  # ARTICLES is the first draft's
+        for part in re.findall(r"'([^'\n]*)'", text) + re.findall(r">([^<>`]*)<", text):
+            for piece in re.split(r"[<>`]|\$\{[^}]*\}", part):
+                if VIETNAMESE.search(piece):
+                    wanted.add(piece.strip())
+    days = {"Chủ nhật", "Tiếng Việt", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"}
+    missing = {w for w in wanted if w not in words and w not in days and not any(p.search(w) or w in p.pattern for p in patterns)}
+    assert not missing
+    assert not [v for v in words.values() if VIETNAMESE.search(v.replace("2 Tháng 9", ""))]
+
+
+def test_an_english_visitor_books_and_the_desk_reads_vietnamese(site):
+    w = site
+    info = w.http.get(f"{SITE}/info", params={"lang": "en"}).json()
+    assert info["hours"] == "Mon - Sun: 08:00–20:00" and info["policy"]["title"] == "Privacy policy"
+    assert "Danama Dental Clinic" in info["policy"]["text"] and not VIETNAMESE.search(info["policy"]["text"])
+    sent = _send(w, "site-key-en01", language="en", phone="+44 7911 123 456", full_name="Emma Wilson", start_at=_slots(w)[0]["start_at"])
+    assert sent.status_code == 201 and sent.json()["booked"]
+    lead = w.session.execute(select(WebLead)).scalars().one()
+    assert (lead.language, lead.country, lead.phone) == ("en", "GB", "+447911123456")
+    assert lead.message.startswith("Khách dùng website tiếng Anh") and "Muốn đến: 09:00" in lead.message
+    assert "tiếng Anh" in w.session.execute(select(Booking)).scalars().one().note
+    assert _send(w, "site-key-vi01", phone="0903777111").status_code == 201
+    assert "tiếng Anh" not in (w.session.execute(select(WebLead).where(WebLead.phone == "0903777111")).scalars().one().message or "")

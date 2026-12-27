@@ -1,6 +1,6 @@
 // Spa web chat loader. Add to the website (before </body>):
 //   <script src="https://<api-domain>/api/v1/public/webchat/widget.js" data-widget="wc_..." async></script>
-// Optional: data-position="left", data-launcher="none". The site can open the chat from its own button with window.SpaWebchat.open().
+// Optional: data-position="left", data-launcher="none", data-lang="en" (chat window in English). The site can open the chat from its own button with window.SpaWebchat.open().
 // The chat itself runs in an iframe on the API's domain; this script only draws the launcher button.
 (function () {
   'use strict'
@@ -14,6 +14,8 @@
   var BASE = src.href.replace(/widget\.js(\?.*)?$/, '')
   var SIDE = script.getAttribute('data-position') === 'left' ? 'left' : 'right'
   var HIDDEN = script.getAttribute('data-launcher') === 'none'  // the site opens the chat from its own button
+  var EN = script.getAttribute('data-lang') === 'en'
+  var OPEN = EN ? 'Open the chat' : 'Mở khung chat tư vấn'
   var mobile = window.matchMedia('(max-width: 480px)')
 
   function css(node, styles) { for (var k in styles) node.style.setProperty(k, styles[k]); return node }
@@ -27,8 +29,8 @@
     'box-shadow': '0 12px 40px rgba(15, 23, 42, .25)',
   })
   var frame = css(document.createElement('iframe'), { width: '100%', height: '100%', border: '0', display: 'block' })
-  frame.title = 'Khung chat tư vấn'
-  frame.src = BASE + encodeURIComponent(key) + '/frame'
+  frame.title = EN ? 'Chat' : 'Khung chat tư vấn'
+  frame.src = BASE + encodeURIComponent(key) + '/frame' + (EN ? '?lang=en' : '')
   frame.setAttribute('referrerpolicy', 'no-referrer')
   panel.appendChild(frame)
 
@@ -40,7 +42,7 @@
   })
   launcher.style.setProperty(SIDE, '20px')
   launcher.type = 'button'
-  launcher.setAttribute('aria-label', 'Mở khung chat tư vấn')
+  launcher.setAttribute('aria-label', OPEN)
   launcher.setAttribute('aria-expanded', 'false')
   var NS = 'http://www.w3.org/2000/svg'
   var icon = document.createElementNS(NS, 'svg')
@@ -86,7 +88,7 @@
     isOpen = true
     panel.style.display = 'block'
     launcher.setAttribute('aria-expanded', 'true')
-    launcher.setAttribute('aria-label', 'Thu nhỏ khung chat')
+    launcher.setAttribute('aria-label', EN ? 'Close the chat' : 'Thu nhỏ khung chat')
     layout()
     post('open')
   }
@@ -95,7 +97,7 @@
     isOpen = false
     panel.style.display = 'none'
     launcher.setAttribute('aria-expanded', 'false')
-    launcher.setAttribute('aria-label', 'Mở khung chat tư vấn')
+    launcher.setAttribute('aria-label', OPEN)
     layout()
     post('close')
     launcher.focus()
@@ -109,7 +111,7 @@
     if (data.type === 'ready') {
       ready = true
       if (/^#[0-9a-f]{6}$/i.test(data.color)) launcher.style.background = data.color
-      if (typeof data.title === 'string') launcher.title = 'Chat với ' + data.title
+      if (typeof data.title === 'string') launcher.title = (EN ? 'Chat with ' : 'Chat với ') + data.title
       layout()
     } else if (data.type === 'unread') {
       var count = Math.max(0, Math.min(99, Number(data.count) || 0))

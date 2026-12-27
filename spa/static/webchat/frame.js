@@ -11,6 +11,18 @@
   var STORE = 'spa-webchat:' + KEY
   var EMBEDDED = window.parent !== window
   var WAIT_MS = 60000
+  var EN = new URLSearchParams(location.search).get('lang') === 'en'
+  var T = EN ? {
+    ai: 'AI assistant', staff: 'Our staff', sending: 'Sending…', typing: 'Replying', quick: ['Price list', 'I would like to book', 'Talk to a person'],
+    fast: 'That was a little fast. Wait a moment, then tap to send again.', failed: 'Not sent. Tap to send again.',
+    subAi: 'AI assistant · our staff help when needed', noticeAi: 'You are chatting with an AI assistant. Messages are stored so we can advise you and book your visit. ',
+    notice: 'Messages are stored so we can advise you and book your visit. ', privacy: 'Privacy policy',
+  } : {
+    ai: 'Trợ lý ảo (AI)', staff: 'Nhân viên tư vấn', sending: 'Đang gửi…', typing: 'Đang trả lời', quick: ['Bảng giá dịch vụ', 'Tôi muốn đặt lịch', 'Gặp nhân viên tư vấn'],
+    fast: 'Anh/chị nhắn hơi nhanh, chờ một chút rồi bấm để gửi lại.', failed: 'Chưa gửi được. Bấm để gửi lại.',
+    subAi: 'Trợ lý ảo (AI) · nhân viên hỗ trợ khi cần', noticeAi: 'Bạn đang chat với trợ lý ảo (AI). Tin nhắn được lưu để spa tư vấn và đặt lịch. ',
+    notice: 'Tin nhắn được lưu để spa tư vấn và đặt lịch. ', privacy: 'Chính sách bảo mật',
+  }
 
   var $ = function (id) { return document.getElementById(id) }
   var log = $('log'); var input = $('input'); var sendButton = $('send'); var quick = $('quick')
@@ -77,10 +89,10 @@
   function timeOf(iso) {
     var date = new Date(iso)
     if (isNaN(date)) return ''
-    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+    return date.toLocaleTimeString(EN ? 'en-GB' : 'vi-VN', { hour: '2-digit', minute: '2-digit' })
   }
 
-  var WHO = { ai: 'Trợ lý ảo (AI)', staff: 'Nhân viên tư vấn' }
+  var WHO = { ai: T.ai, staff: T.staff }
 
   function render() {
     var nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80
@@ -109,14 +121,14 @@
         retry.addEventListener('click', function () { deliver(p) })
         row.appendChild(retry)
       } else {
-        row.appendChild(el('div', 'meta', 'Đang gửi…'))
+        row.appendChild(el('div', 'meta', T.sending))
       }
       log.appendChild(row)
     })
     if (isWaiting()) {
       var typing = el('div', 'row')
       var dots = el('div', 'bubble typing')
-      dots.setAttribute('aria-label', 'Đang trả lời')
+      dots.setAttribute('aria-label', T.typing)
       dots.appendChild(el('i')); dots.appendChild(el('i')); dots.appendChild(el('i'))
       typing.appendChild(dots)
       log.appendChild(typing)
@@ -136,7 +148,7 @@
   function renderQuick() {
     quick.textContent = ''
     if (!state.cfg.ai_enabled || state.messages.length || state.pending.length) return
-    ;['Bảng giá dịch vụ', 'Tôi muốn đặt lịch', 'Gặp nhân viên tư vấn'].forEach(function (text) {
+    T.quick.forEach(function (text) {
       var button = el('button', null, text)
       button.type = 'button'
       button.addEventListener('click', function () { send(text) })
@@ -199,8 +211,8 @@
       if (err.status === 401) resetConversation()
       item.status = 'failed'
       item.error = err.status === 429
-        ? 'Anh/chị nhắn hơi nhanh, chờ một chút rồi bấm để gửi lại.'
-        : 'Chưa gửi được. Bấm để gửi lại.'
+        ? T.fast
+        : T.failed
       render()
     })
   }
@@ -283,17 +295,28 @@
 
   // ------------------------------------------------------------------ start
 
-  call('/' + encodeURIComponent(KEY) + '/config').then(function (cfg) {
+  if (EN) {
+    document.documentElement.lang = 'en'
+    document.title = 'Chat'
+    input.placeholder = 'Type a message…'
+    input.setAttribute('aria-label', 'Message')
+    sendButton.setAttribute('aria-label', 'Send')
+    log.setAttribute('aria-label', 'Messages')
+    $('close').setAttribute('aria-label', 'Close the chat')
+    $('unavailable').textContent = 'The chat is closed at the moment. Please call us.'
+  }
+
+  call('/' + encodeURIComponent(KEY) + '/config' + (EN ? '?lang=en' : '')).then(function (cfg) {
     state.cfg = cfg
     if (/^#[0-9a-f]{6}$/i.test(cfg.color)) document.documentElement.style.setProperty('--accent', cfg.color)
     $('title').textContent = cfg.title
-    $('sub').textContent = cfg.ai_enabled ? 'Trợ lý ảo (AI) · nhân viên hỗ trợ khi cần' : 'Nhân viên tư vấn'
+    $('sub').textContent = cfg.ai_enabled ? T.subAi : T.staff
     var notice = $('notice')
     notice.appendChild(document.createTextNode(cfg.ai_enabled
-      ? 'Bạn đang chat với trợ lý ảo (AI). Tin nhắn được lưu để spa tư vấn và đặt lịch. '
-      : 'Tin nhắn được lưu để spa tư vấn và đặt lịch. '))
+      ? T.noticeAi
+      : T.notice))
     if (cfg.privacy_url && /^https?:\/\//.test(cfg.privacy_url)) {
-      var link = el('a', null, 'Chính sách bảo mật')
+      var link = el('a', null, T.privacy)
       link.href = cfg.privacy_url
       link.target = '_blank'
       link.rel = 'noopener noreferrer'

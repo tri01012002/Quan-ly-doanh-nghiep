@@ -78,7 +78,8 @@ NO = re.compile(r"\b(thoi|khong|huy|de sau|chua|bo|khoi)\b")
 REFUSE_PHONE = re.compile(r"\b(khong|ngai|so)\b.*\b(de lai|cho|dua|cung cap|muon)\b.*\b(so|dien thoai)\b|\bkhong (cho|dua) so\b")
 GREETING = re.compile(r"^(da |em |a |oi )*(chao|hello|hi|alo|hey|xin chao)\b|^(em|shop|ad|spa|ban) oi$")
 THANKS = re.compile(r"\b(cam on|thanks|thank|cam on em)\b")
-FOREIGN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff]|\b(how much|price|appointment|do you|can i|i want|i would|please|hello|what time|where are)\b", re.I)
+FOREIGN = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff]|\b(how much|price|appointment|do you|can i|i want|i would|please|hello|what time|where are|"
+                     r"talk to|speak (to|with)|is it|are you|does it|cost|teeth|tooth|dentist|good (morning|afternoon|evening)|thank you)\b", re.I)
 PHONE = re.compile(r"(?<!\d)(\+?\d[\d .\-]{7,14}\d)(?!\d)")
 PERIODS = {"sang": (0, 12), "trua": (11, 14), "chieu": (12, 18), "toi": (17, 24)}
 NAME_WORDS = r"[^\W\d_]+(?:\s+[^\W\d_]+){0,3}"
