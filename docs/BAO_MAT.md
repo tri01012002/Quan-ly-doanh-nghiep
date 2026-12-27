@@ -26,6 +26,8 @@ Phần mềm chỉ cho **một tài khoản chủ spa**. Để không phụ thu�
 - Quyền mặc định từng vai trò: [tham-chieu/PHAN_QUYEN.md](tham-chieu/PHAN_QUYEN.md). Chủ spa cấp thêm hoặc bớt ở **Cấu hình → Phân quyền**.
 - Tài khoản nhân viên cơ sở nào chỉ gắn cơ sở đó.
 - Kỹ thuật viên, phụ tá, marketing thấy số điện thoại khách dạng che.
+- Hạ đơn giá, hoặc giảm quá 10%, chỉ quản lý và chủ spa làm được. Lễ tân nhập ở ô giảm giá (đến 10%) hoặc gửi xin duyệt.
+- Không ai tự nhập lương, thưởng, ngày công, hoa hồng hay tỷ lệ hoa hồng của chính mình, trừ chủ spa. Tài khoản kế toán phải gắn với hồ sơ nhân viên thì phần mềm mới nhận ra "chính mình".
 - Hồ sơ điều trị chỉ mở cho bác sĩ, kỹ thuật viên đã hoặc sắp làm cho khách, quản lý và chủ spa.
 
 ## 3. Cấp, đổi, thu hồi quyền

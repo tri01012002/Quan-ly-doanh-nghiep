@@ -255,6 +255,7 @@ def _put_rule(session: Session, ctx: TenantContext, *, role: str, kind: str, ser
               service_group: str | None, staff_status: str | None, base: str, tiers: list[dict] | None,
               department: str | None) -> dict:
     """set_rule once the caller's permission is checked (also used by the CTV module for CTV rates)."""
+    permissions.refuse_own(ctx, employee_id)
     if role not in COMMISSION_ROLES:
         raise InvalidRequest("Unknown commission role", code="invalid_commission_role")
     if kind not in RULE_KINDS:
@@ -317,6 +318,7 @@ def _delete_rule(session: Session, ctx: TenantContext, rule_id: str, role: str |
                         code="branch_forbidden")
     if rule.branch_id is not None:
         ctx.check_branch(rule.branch_id)
+    permissions.refuse_own(ctx, rule.employee_id)
     session.delete(rule)
     session.commit()
 
@@ -1375,6 +1377,7 @@ def add_adjustment(session: Session, ctx: TenantContext, *, branch_id: str, mont
     employee = session.get(Employee, employee_id)
     if employee is None or employee.organization_id != ctx.organization_id:
         raise NotFound("Employee not found", code="employee_not_found")
+    permissions.refuse_own(ctx, employee.id)
     if role is not None and role not in COMMISSION_ROLES:
         raise InvalidRequest("Unknown role", code="invalid_role")
     if not isinstance(amount_vnd, int) or amount_vnd == 0 or abs(amount_vnd) > 10_000_000_000:
@@ -1395,6 +1398,7 @@ def delete_adjustment(session: Session, ctx: TenantContext, adjustment_id: str) 
     if row is None or row.organization_id != ctx.organization_id:
         raise NotFound("Adjustment not found", code="adjustment_not_found")
     load_branch(session, ctx, row.branch_id)
+    permissions.refuse_own(ctx, row.employee_id)
     if _period(session, row.branch_id, row.month) is not None:
         raise Conflict("This month is closed", code="commission_month_closed", details={"month": row.month})
     branch_id, month = row.branch_id, row.month

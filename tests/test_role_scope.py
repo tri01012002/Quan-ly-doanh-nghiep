@@ -5,11 +5,15 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
+from sqlalchemy import select
 
 from spa.errors import Forbidden
-from spa.models import Customer, CustomerNote
-from spa.services import crm, employees, expenses, permissions, setup
+from spa.models import CommissionAdjustment, Customer, CustomerNote
+from spa.services import (
+    bookings, commissions, crm, employees, expenses, finance, payroll, permissions, setup, timesheet,
+)
 from spa.tenancy import resolve_context
+from tests.conftest import vn
 
 
 @pytest.fixture
@@ -56,3 +60,87 @@ def test_marketing_sees_masked_contacts_on_both_customer_screens(two):
     permissions.set_matrix(s, w.owner, [{"permission": "customers.contact", "role": "marketing", "allowed": True}])
     assert crm.profile(s, mkt, customer.id)["phone"] == customer.phone
     assert crm.profile(s, w.ctx_for("receptionist"), customer.id)["phone"] == customer.phone
+
+
+def _refused(call):
+    with pytest.raises(Forbidden) as err:
+        call()
+    return err.value.code
+
+
+def test_the_desk_does_not_lower_prices_past_the_free_discount(world, clock):
+    w, s = world, world.session
+    clock.set(vn(10))
+    desk, manager, accountant = (w.ctx_for(role) for role in ("receptionist", "manager", "accountant"))
+    customer = w.customers[0]
+    customer.assigned_user_id = desk.user_id
+    s.commit()
+
+    def quote(ctx, **item):
+        return finance.create_plan(s, ctx, branch_id=w.branch_id, customer_id=customer.id, title="KH",
+                                   items=[{"service_id": w.facial.id, **item}])
+
+    def done(ctx, **kw):
+        return bookings.record_service(s, ctx, branch_id=w.branch_id, customer_id=customer.id,
+                                       employee_id=w.employees["Hoa"].id, service_id=w.facial.id, **kw)
+
+    for ctx in (desk, accountant):
+        assert _refused(lambda ctx=ctx: quote(ctx, unit_price_vnd=1)) == "unit_price_needs_manager"
+        s.rollback()
+        assert _refused(lambda ctx=ctx: quote(ctx, discount_vnd=60_000)) == "discount_needs_manager"
+        s.rollback()
+    assert _refused(lambda: done(desk, discount_vnd=300_000)) == "discount_needs_manager"
+    s.rollback()
+    visit = done(desk, discount_vnd=50_000)  # 10%
+    assert _refused(lambda: bookings.set_charged(s, desk, visit.id, 100_000)) == "discount_needs_manager"
+    s.rollback()
+    bookings.set_charged(s, manager, visit.id, 300_000)
+    assert bookings.set_charged(s, desk, visit.id, 350_000).charged_vnd == 350_000  # up from what a manager allowed
+    assert done(accountant, discount_vnd=300_000).charged_vnd == 200_000  # KT-003
+    booked, _ = bookings.create_booking(s, w.owner, branch_id=w.branch_id, service_id=w.facial.id, customer_id=customer.id,
+                                        start_at=vn(11), employee_id=w.employees["Mai"].id, idempotency_key=w.key())
+    clock.set(vn(11))
+    bookings.check_in(s, w.owner, booked.id)
+    assert _refused(lambda: bookings.complete(s, desk, booked.id, charged_vnd=1)) == "discount_needs_manager"
+    s.rollback()
+    # The way that is left: ask, and a manager decides.
+    plan = quote(desk)
+    line = finance.get_plan(s, desk, plan.id)["items"][0]["id"]
+    asked = finance.request_discount(s, desk, line, discount_vnd=250_000, reason="Khách cũ giới thiệu")
+    finance.decide_discount(s, manager, asked["id"], approve=True, note=None)
+    assert finance.get_plan(s, desk, plan.id)["value_vnd"] == 250_000
+
+
+@pytest.mark.parametrize("role", ["accountant", "chief_accountant"])
+def test_nobody_enters_their_own_pay(world, clock, role):
+    w, s = world, world.session
+    clock.set(vn(10))
+    me = employees.create_employee(s, w.owner, branch_id=w.branch_id, code="KT09", full_name="Linh", department="accounting")
+    ctx, other = w.ctx_for(role, me), w.employees["Lan"]
+    permissions.set_matrix(s, w.owner, [{"permission": "commissions.configure", "role": role, "allowed": True}])
+    month = {"branch_id": w.branch_id, "month": "2026-12"}
+    bonus = {**month, "kind": "bonus", "amount_vnd": 5_000_000, "note": "thưởng"}
+    extra = {**month, "amount_vnd": 5_000_000, "reason": "bù thêm"}
+    day = {"branch_id": w.branch_id, "day": date(2026, 12, 12), "code": "work", "reason": "quên chấm"}
+    given = payroll.add_adjustment(s, w.owner, employee_id=me.id, **{**bonus, "kind": "deduction"})
+    commissions.add_adjustment(s, w.owner, employee_id=me.id, **{**extra, "amount_vnd": -100_000})
+    cut = s.execute(select(CommissionAdjustment.id)).scalar_one()
+    rate = commissions.set_rule(s, w.owner, role="seller", kind="percent", percent=1, employee_id=me.id)["id"]
+    for call in (
+        lambda: payroll.set_pay(s, ctx, me.id, pay_type="monthly", base_salary_vnd=99_000_000),
+        lambda: payroll.add_adjustment(s, ctx, employee_id=me.id, **bonus),
+        lambda: payroll.delete_adjustment(s, ctx, given.id),
+        lambda: commissions.add_adjustment(s, ctx, employee_id=me.id, **extra),
+        lambda: commissions.delete_adjustment(s, ctx, cut),
+        lambda: commissions.set_rule(s, ctx, role="seller", kind="percent", percent=50, employee_id=me.id),
+        lambda: commissions.delete_rule(s, ctx, rate),
+        lambda: timesheet.set_day(s, ctx, employee_id=me.id, **day),
+    ):
+        assert _refused(call) == "own_pay"
+        s.rollback()
+    # Everyone else's is still their job, and the owner enters anybody's.
+    payroll.set_pay(s, ctx, other.id, pay_type="monthly", base_salary_vnd=9_000_000)
+    payroll.add_adjustment(s, ctx, employee_id=other.id, **bonus)
+    commissions.add_adjustment(s, ctx, employee_id=other.id, **extra)
+    timesheet.set_day(s, ctx, employee_id=other.id, **day)
+    payroll.set_pay(s, w.owner, me.id, pay_type="monthly", base_salary_vnd=12_000_000)

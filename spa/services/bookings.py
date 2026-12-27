@@ -685,6 +685,20 @@ def _check_charged(charged_vnd: int) -> None:
         raise InvalidRequest("The amount charged must be zero or more", code="invalid_amount")
 
 
+def _check_discount(session: Session, ctx: TenantContext, price_vnd: int, charged_vnd: int, before: int | None = None) -> None:
+    """The desk charges less than the price list only within the free discount, as on a quote. More is for who approves
+    discounts; accountants record what was agreed (Excel nghiệp vụ kế toán KT-003). ``before``: an amount already
+    allowed, which may stay or go up."""
+    from spa.services import finance  # noqa: PLC0415
+
+    if charged_vnd * 100 >= price_vnd * (100 - finance.FREE_DISCOUNT_PCT) or (before is not None and charged_vnd >= before):
+        return
+    if ctx.has_role("accountant") or permissions.has(session, ctx, "discounts.approve"):
+        return
+    raise Forbidden("A larger discount needs the owner or a manager", code="discount_needs_manager",
+                    details={"max_pct": finance.FREE_DISCOUNT_PCT})
+
+
 _UNSET = object()
 
 
@@ -743,6 +757,7 @@ def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd:
             raise Forbidden("The front desk records the amount charged", code="charged_by_front_desk")
     if charged_vnd is not None:
         _check_charged(charged_vnd)
+        _check_discount(session, ctx, booking.price_vnd, charged_vnd)
     # The package session is checked before anything changes: the booking is not completed on a refusal.
     plan_line = _plan_item(session, ctx, booking, plan_item_id) if plan_item_id is not None else None
     commissions.ensure_month_open(session, booking)
@@ -805,6 +820,7 @@ def set_charged(session: Session, ctx: TenantContext, booking_id: str, charged_v
     commissions.ensure_month_open(session, booking)
     before = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
     if before != charged_vnd:
+        _check_discount(session, ctx, booking.price_vnd, charged_vnd, before)
         booking.charged_vnd = charged_vnd
         booking.version += 1
         booking.updated_at = timeutil.now()
@@ -887,6 +903,7 @@ def record_done(session: Session, ctx: TenantContext, *, branch_id: str, custome
                              code="done_in_future")
     if not 0 <= discount_vnd <= service.price_vnd:
         raise InvalidRequest("The discount is between 0 and the price", code="invalid_discount")
+    _check_discount(session, ctx, service.price_vnd, service.price_vnd - discount_vnd)
     periods.ensure_open(session, ctx.organization_id, done_at, branch.timezone, "recorded service")
     note = (note or "").strip()[:2000] or None
     staff = [dict(s) for s in staff or []]

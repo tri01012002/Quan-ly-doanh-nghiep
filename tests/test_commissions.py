@@ -55,7 +55,7 @@ def test_most_specific_rate_wins_on_the_amount_charged(world, clock):
     cancelled = _book(w, vn(15), 3, employee_id=mai.id)
     _book(w, vn(16), 4, employee_id=hoa.id)                                 # still confirmed
     clock.set(vn(15, 30))
-    _done(w, reception, facial, charged=400_000)                           # 20% new-customer discount
+    _done(w, w.owner, facial, charged=400_000)                           # 20% new-customer discount
     _done(w, reception, laser_mai)
     _done(w, reception, laser_hoa)
     bookings.cancel(w.session, w.owner, cancelled.id, reason=None)
@@ -263,7 +263,7 @@ def test_assistant_and_customer_care_earn_and_come_off_the_service_profit(world,
         bookings.complete(s, reception, first.id, assistant_employee_id=hoa.id)  # the performer is not their own assistant
     assert err.value.code == "assistant_is_performer"
     s.rollback()
-    bookings.complete(s, reception, first.id, charged_vnd=400_000, assistant_employee_id=mai.id,
+    bookings.complete(s, o, first.id, charged_vnd=400_000, assistant_employee_id=mai.id,
                       sales_employee_id=tuan.id)
     # The performer completing their own booking cannot credit others: the front desk records it afterwards.
     bookings.complete(s, tech, second.id, assistant_employee_id=mai.id)

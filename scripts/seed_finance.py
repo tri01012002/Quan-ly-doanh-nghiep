@@ -61,6 +61,11 @@ def add_finance_demo(session, owner, today: date) -> bool:
     front_user = session.execute(select(User).join(Membership, Membership.user_id == User.id).where(
         Membership.organization_id == owner.organization_id, Membership.role == "receptionist")).scalars().first()
     front = resolve_context(session, front_user.id, owner.organization_id) if front_user else owner
+    # Unit prices below the price list (a treatment priced by stage) are set by the manager.
+    boss_user = session.execute(select(User).join(Membership, Membership.user_id == User.id).where(
+        Membership.organization_id == owner.organization_id, Membership.role == "manager",
+        Membership.branch_id == branch.id)).scalars().first()
+    boss = resolve_context(session, boss_user.id, owner.organization_id) if boss_user else owner
     # Money goes in through the cashier (Excel nghiệp vụ kế toán: lễ tân không thu tiền mặc định).
     till_user = session.execute(select(User).join(Membership, Membership.user_id == User.id).where(
         Membership.organization_id == owner.organization_id, Membership.role == "cashier")).scalars().first()
@@ -83,9 +88,9 @@ def add_finance_demo(session, owner, today: date) -> bool:
 
     plans: dict[str, object] = {}
 
-    def plan(key, days, hour, customer, title, items, *, accept=True, schedule=None, cancel=None, send=False):
+    def plan(key, days, hour, customer, title, items, *, accept=True, schedule=None, cancel=None, send=False, by=None):
         def make():
-            p = finance.create_plan(session, front, branch_id=branch.id, customer_id=customer.id, title=title,
+            p = finance.create_plan(session, by or front, branch_id=branch.id, customer_id=customer.id, title=title,
                                     doctor_employee_id=doctor.id if doctor else None, items=items)
             plans[key] = p
             if send:
@@ -119,7 +124,7 @@ def add_finance_demo(session, owner, today: date) -> bool:
          "discount_vnd": 500_000},
         {"service_id": svc["IMPLANT"].id, "tooth": "36", "description": "Gắn mão sứ (sau 3 tháng)",
          "unit_price_vnd": 5_500_000, "discount_vnd": 500_000}],
-        schedule=[(-40, 6_500_000, "Đặt cọc"), (-10, 6_000_000, "Kỳ 1"), (20, 5_000_000, "Kỳ 2")])
+        schedule=[(-40, 6_500_000, "Đặt cọc"), (-10, 6_000_000, "Kỳ 1"), (20, 5_000_000, "Kỳ 2")], by=boss)
     pay(-40, 11, "implant", 6_500_000, "cash", a)
     done(-40, 11, "implant", 0)
     done(-33, 15, "implant", 1)
@@ -129,7 +134,7 @@ def add_finance_demo(session, owner, today: date) -> bool:
         {"service_id": svc["BRACES"].id, "tooth": "2 hàm", "description": "Siết dây, tái khám hằng tháng đến khi tháo",
          "unit_price_vnd": 20_000_000}],
          schedule=[(-60, 10_000_000, "Đặt cọc"), (-30, 5_000_000, "Tháng 1"), (0, 5_000_000, "Tháng 2"),
-                   (30, 5_000_000, "Tháng 3"), (60, 5_000_000, "Tháng 4"), (90, 5_000_000, "Tháng 5")])
+                   (30, 5_000_000, "Tháng 3"), (60, 5_000_000, "Tháng 4"), (90, 5_000_000, "Tháng 5")], by=boss)
     pay(-60, 10, "braces", 10_000_000, "bank_transfer", b)
     done(-60, 11, "braces", 0)
     pay(-30, 17, "braces", 5_000_000, "bank_transfer", b)

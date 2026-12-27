@@ -179,6 +179,7 @@ def list_pay(session: Session, ctx: TenantContext, *, branch_id: str) -> list[di
 def set_pay(session: Session, ctx: TenantContext, employee_id: str, **fields) -> dict:
     ctx = permissions.require(session, ctx, "payroll.salary")
     employee = _employee(session, ctx, employee_id)
+    permissions.refuse_own(ctx, employee.id)
     pay = session.execute(select(EmployeePay).where(EmployeePay.employee_id == employee.id)).scalar_one_or_none()
     if pay is None:
         pay = EmployeePay(organization_id=ctx.organization_id, employee_id=employee.id, **PAY_DEFAULTS)
@@ -230,6 +231,7 @@ def add_adjustment(session: Session, ctx: TenantContext, *, branch_id: str, mont
     employee = _employee(session, ctx, employee_id)
     if employee.branch_id != branch_id:
         raise InvalidRequest("This employee belongs to another branch", code="employee_other_branch")
+    permissions.refuse_own(ctx, employee.id)
     if kind not in ADJUSTMENT_KINDS:
         raise InvalidRequest("Unknown kind", code="invalid_adjustment_kind")
     if _money(amount_vnd, "amount_vnd") <= 0:
@@ -251,6 +253,7 @@ def delete_adjustment(session: Session, ctx: TenantContext, adjustment_id: str) 
     if row is None or row.organization_id != ctx.organization_id:
         raise NotFound("Not found", code="adjustment_not_found")
     ctx.check_branch(row.branch_id)
+    permissions.refuse_own(ctx, row.employee_id)
     _ensure_open(session, row.branch_id, row.month)
     if session.execute(select(CommissionPayout.id).where(CommissionPayout.payroll_adjustment_id == row.id,
                                                          CommissionPayout.voided_at.is_(None))).first():

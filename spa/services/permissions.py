@@ -229,6 +229,13 @@ def refuse(permission: str) -> Forbidden:
                      details={"permission": permission, "label": PERMISSIONS[permission].label})
 
 
+def refuse_own(ctx: TenantContext, employee_id: str | None) -> None:
+    """Nobody but the owner enters what decides their own pay: salary, bonus, workdays, commission and its rates."""
+    if ctx.role != "owner" and ctx.employee_id is not None and employee_id == ctx.employee_id:
+        raise Forbidden("Lương, ngày công và hoa hồng của chính bạn phải do chủ spa hoặc người khác nhập",
+                        code="own_pay")
+
+
 def require(session: Session, ctx: TenantContext, *keys: str) -> TenantContext:
     """Refuse unless the account has one of these permissions. Returns the context limited to the branches that
     function covers for the account: go on with it."""

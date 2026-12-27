@@ -251,6 +251,7 @@ def set_day(session: Session, ctx: TenantContext, *, branch_id: str, employee_id
     if employee is None or employee.organization_id != ctx.organization_id or employee.branch_id != branch.id \
             or employee.department == "collaborator":
         raise NotFound("Employee not found", code="employee_not_found")
+    permissions.refuse_own(ctx, employee.id)
     if code is not None and code not in TIMESHEET_CODES:
         raise InvalidRequest("Unknown kind of day", code="invalid_timesheet_code")
     reason = (reason or "").strip()[:500]

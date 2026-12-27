@@ -320,26 +320,16 @@ def check_performer(session: Session, ctx: TenantContext, employee_id: str | Non
 CHARGE_FIELDS = ("quantity", "unit_price_vnd", "discount_vnd")
 
 
-def _check_list_price(session: Session, ctx: TenantContext, item: TreatmentPlanItem, before: tuple) -> None:
-    """A lower unit price is a discount under another name: without "revenue.record" (doctors, technicians) the line
-    may not go further below the price list than the free discount, however it is written."""
-    if permissions.has(session, ctx, "revenue.record"):
-        return
-    quantity, unit, discount = before
-    if unit is not None and quantity and item.quantity <= quantity and (item.unit_price_vnd * item.quantity - item.discount_vnd) * quantity \
-            >= (unit * quantity - (discount or 0)) * item.quantity:
-        return  # not cheaper per unit than the price someone allowed already
-    service = session.get(Service, item.service_id) if item.service_id else None
-    listed = (service.price_vnd or 0) * item.quantity if service is not None else 0
-    if item.unit_price_vnd * item.quantity >= listed:
-        return  # the discount itself is checked against the free limit
-    if (item.unit_price_vnd * item.quantity - item.discount_vnd) * 100 < listed * (100 - FREE_DISCOUNT_PCT):
-        raise Forbidden("A larger discount needs the owner or a manager", code="discount_needs_manager",
-                        details={"max_pct": FREE_DISCOUNT_PCT})
+def _check_unit_price(session: Session, ctx: TenantContext, item: TreatmentPlanItem, before: int) -> None:
+    """A lower unit price is a discount under another name, one the free limit would not see: only who approves
+    discounts lowers it. Everyone else gives the discount as a discount, or asks for it (``request_discount``)."""
+    if item.unit_price_vnd < before and not permissions.has(session, ctx, "discounts.approve"):
+        raise Forbidden(f"Không tự hạ đơn giá: giảm đến {FREE_DISCOUNT_PCT}% thì nhập ở ô giảm giá, hơn nữa thì gửi xin "
+                        "duyệt giảm giá", code="unit_price_needs_manager")
 
 
 def _set_item_fields(session: Session, ctx: TenantContext, item: TreatmentPlanItem, raw: dict) -> None:
-    before = (item.quantity, item.unit_price_vnd, item.discount_vnd)
+    price_before = item.unit_price_vnd or 0  # of a new line: the price list's
     if any(raw.get(k) is not None and raw[k] != (getattr(item, k) or 0) for k in ("unit_price_vnd", "discount_vnd")):
         permissions.require(session, ctx, "customer_services.price")  # otherwise the price list applies
     if "quantity" in raw:
@@ -363,8 +353,7 @@ def _set_item_fields(session: Session, ctx: TenantContext, item: TreatmentPlanIt
     if priced and item.discount_vnd * 100 > gross * FREE_DISCOUNT_PCT and not permissions.has(session, ctx, "discounts.approve"):
         raise Forbidden("A larger discount needs the owner or a manager", code="discount_needs_manager",
                         details={"max_pct": FREE_DISCOUNT_PCT})
-    if (item.quantity, item.unit_price_vnd, item.discount_vnd) != before:
-        _check_list_price(session, ctx, item, before)
+    _check_unit_price(session, ctx, item, price_before)
 
 
 # ------------------------------------------------------------------ discounts above the free limit

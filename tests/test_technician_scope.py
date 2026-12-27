@@ -62,23 +62,17 @@ def test_a_low_unit_price_counts_as_a_discount(spa):
     with pytest.raises(Forbidden):  # by default a technician changes no price at all
         _plan(w, w.hoa, w.mine, unit_price_vnd=450_000)
     s.rollback()
-    # Even when the owner lets them change prices, a low price does not go around the discount limit.
+    # Even when the owner lets them change prices, a low price is not theirs to give.
     permissions.set_matrix(s, w.owner, [{"permission": "customer_services.price", "role": "technician", "allowed": True}])
-    for item in ({"unit_price_vnd": 0}, {"unit_price_vnd": 1_000}, {"unit_price_vnd": 460_000, "discount_vnd": 40_000}):
-        with pytest.raises(Forbidden) as err:
-            _plan(w, w.hoa, w.mine, **item)
-        assert err.value.code == "discount_needs_manager"
-        s.rollback()
-    plan = _plan(w, w.hoa, w.mine, unit_price_vnd=450_000)  # 10%: within the free limit
-    line = finance.get_plan(s, w.hoa, plan.id)["items"][0]["id"]
-    with pytest.raises(Forbidden):
-        finance.update_item(s, w.hoa, line, unit_price_vnd=100_000)
+    with pytest.raises(Forbidden) as err:
+        _plan(w, w.hoa, w.mine, unit_price_vnd=499_000)
+    assert err.value.code == "unit_price_needs_manager"
     s.rollback()
-    # Whoever records revenue may; the technician can then still write the tooth or a note on that line.
-    finance.update_item(s, w.ctx_for("receptionist"), line, unit_price_vnd=100_000)
+    plan = _plan(w, w.hoa, w.mine, discount_vnd=50_000)  # as a discount: up to 10%
+    line = finance.get_plan(s, w.hoa, plan.id)["items"][0]["id"]
+    finance.update_item(s, w.ctx_for("manager"), line, unit_price_vnd=100_000, discount_vnd=0)
     assert finance.update_item(s, w.hoa, line, description="Vùng má").description == "Vùng má"
-    with pytest.raises(Forbidden):
-        finance.update_item(s, w.hoa, line, quantity=3)
+    assert finance.update_item(s, w.hoa, line, unit_price_vnd=300_000).unit_price_vnd == 300_000  # up is fine
 
 
 def test_service_records_of_other_customers(spa):
