@@ -79,8 +79,8 @@ export default function AttendancePage({ me, branch }) {
                     <Td className="text-right">{r.attended_shifts}</Td>
                     <Td className={`text-right ${r.absent_shifts ? 'font-medium text-rose-700' : ''}`}>{r.absent_shifts}</Td>
                     <Td className="text-right">{r.leave_days ? `${r.leave_days} ngày` : '–'}</Td>
-                    <Td className={`text-right ${r.late_count ? 'text-amber-700' : ''}`}>{r.late_count ? `${r.late_count} lần · ${r.late_minutes}′` : '–'}</Td>
-                    <Td className={`text-right ${r.early_leave_count ? 'text-amber-700' : ''}`}>{r.early_leave_count ? `${r.early_leave_count} lần · ${r.early_leave_minutes}′` : '–'}</Td>
+                    <Td className={`whitespace-nowrap text-right ${r.late_count ? 'text-amber-700' : ''}`}>{r.late_count ? `${r.late_count} lần · ${r.late_minutes}′` : '–'}</Td>
+                    <Td className={`whitespace-nowrap text-right ${r.early_leave_count ? 'text-amber-700' : ''}`}>{r.early_leave_count ? `${r.early_leave_count} lần · ${r.early_leave_minutes}′` : '–'}</Td>
                     <Td className={`text-right ${r.missing_checkout ? 'font-medium text-rose-700' : ''}`}>{r.missing_checkout || '–'}</Td>
                     <Td className="text-right">{r.off_shift_checkins || '–'}</Td>
                     <Td className="text-right">{hours(r.worked_minutes)}</Td>

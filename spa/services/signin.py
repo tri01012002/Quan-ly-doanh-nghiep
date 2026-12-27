@@ -307,7 +307,7 @@ def _issuer(session: Session, user: User) -> str:
     return name or settings.APP_NAME
 
 
-def _qr_svg(uri: str) -> str:
+def qr_svg(uri: str) -> str:
     import qrcode
     import qrcode.image.svg
 
@@ -331,7 +331,7 @@ def start_mfa_setup(session: Session, user: User, *, restart: bool = False) -> d
     issuer = _issuer(session, user)
     uri = (f"otpauth://totp/{quote(issuer)}:{quote(user.email)}?secret={user.mfa_secret}"
            f"&issuer={quote(issuer)}&digits={TOTP_DIGITS}&period={TOTP_STEP_SECONDS}")
-    return {"secret": user.mfa_secret, "otpauth_uri": uri, "qr_svg": _qr_svg(uri)}
+    return {"secret": user.mfa_secret, "otpauth_uri": uri, "qr_svg": qr_svg(uri)}
 
 
 def enable_mfa(session: Session, user: User, code: str) -> dict:

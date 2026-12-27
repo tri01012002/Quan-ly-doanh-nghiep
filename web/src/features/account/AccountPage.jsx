@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, clearToken, errorText, setToken } from '../../lib/api.js'
 import { Badge, Button, ErrorBanner, Field, Modal, inputClass } from '../../components/ui.jsx'
 import MfaSetup, { BackupCodes } from './MfaSetup.jsx'
+import PhoneSection from './PhoneSection.jsx'
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : null)
 
@@ -20,13 +21,15 @@ export default function AccountPage({ onLoggedOut, onChanged }) {
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl space-y-5 p-6">
+      <div className="mx-auto max-w-2xl space-y-5 p-4 sm:p-6">
         <div>
           <h1 className="text-lg font-semibold text-slate-900">Tài khoản của tôi</h1>
           {status && <p className="text-sm text-slate-500">{status.full_name} · {status.email}</p>}
         </div>
         <ErrorBanner error={error} />
         {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</div>}
+
+        <PhoneSection />
 
         <section className="rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="font-medium text-slate-900">Đổi mật khẩu</h2>

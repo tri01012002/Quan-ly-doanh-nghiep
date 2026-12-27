@@ -45,7 +45,7 @@ export default function LoginPage({ onLoggedIn, error: initialError }) {
   }
 
   return (
-    <div className="flex h-full items-center justify-center p-4">
+    <div className="flex h-full items-start justify-center p-4 pt-[10vh] sm:items-center sm:pt-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
         <div>
           <h1 className="text-lg font-semibold text-slate-900">{mfaToken ? 'Xác thực hai lớp' : 'Đăng nhập'}</h1>

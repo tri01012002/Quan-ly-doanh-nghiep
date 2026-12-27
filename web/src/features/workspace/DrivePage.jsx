@@ -193,7 +193,7 @@ export default function DrivePage({ me, space = 'shared', folderId }) {
 
 function FolderMenu({ onRename, onDelete }) {
   return (
-    <span className="invisible flex gap-1 group-hover:visible">
+    <span className="invisible flex gap-1 group-hover:visible pointer-coarse:visible">
       <button type="button" className="text-xs text-slate-500 hover:text-slate-800" onClick={onRename}>Đổi tên</button>
       <button type="button" className="text-xs text-rose-500 hover:text-rose-700" onClick={onDelete}>Xóa</button>
     </span>
@@ -234,7 +234,7 @@ function FileTable({ files, empty, onOpen, onRename, onDelete, onRestore, trash 
               {trash ? (
                 <Button className="text-xs" onClick={() => onRestore(f)}>Khôi phục</Button>
               ) : (
-                <span className="invisible inline-flex gap-2 group-hover:visible">
+                <span className="invisible inline-flex gap-2 group-hover:visible pointer-coarse:visible">
                   <button type="button" className="text-xs text-slate-500 hover:text-slate-800" onClick={() => openFile(f)}>Tải về</button>
                   {f.level === 'edit' && onRename && <button type="button" className="text-xs text-slate-500 hover:text-slate-800" onClick={() => onRename(f)}>Đổi tên</button>}
                   {f.level === 'edit' && onDelete && <button type="button" className="text-xs text-rose-500 hover:text-rose-700" onClick={() => onDelete(f)}>Xóa</button>}

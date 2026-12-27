@@ -12,7 +12,7 @@ export function Button({ variant = 'secondary', className = '', ...props }) {
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition active:scale-[.98] disabled:cursor-not-allowed ${BUTTON[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition pointer-coarse:min-h-10 active:scale-[.98] disabled:cursor-not-allowed ${BUTTON[variant]} ${className}`}
       {...props}
     />
   )
@@ -56,25 +56,26 @@ export function Modal({ title, onClose, children, footer, wide = false }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && close.current()
     window.addEventListener('keydown', onKey)
-    ref.current?.querySelector('input,select,textarea')?.focus()
+    // On a phone this would throw the keyboard over the dialog before anyone has read it.
+    if (!window.matchMedia('(pointer: coarse)').matches) ref.current?.querySelector('input,select,textarea')?.focus()
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[90vh] w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} flex-col rounded-xl bg-white shadow-xl`}
+        className={`flex max-h-[92dvh] w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} flex-col rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] shadow-xl sm:max-h-[90vh] sm:rounded-xl sm:pb-0`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Đóng">✕</button>
+          <button type="button" onClick={onClose} className="-m-2 p-2 text-slate-400 hover:text-slate-600" aria-label="Đóng">✕</button>
         </div>
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-3">{footer}</div>}
       </div>
     </div>
   )

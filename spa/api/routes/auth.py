@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request, status
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request, status
 
 from spa.api.deps import ContextDep, MfaUserDep, SessionDep, SetupContextDep, client_ip
 from spa.errors import Forbidden
@@ -83,6 +85,12 @@ def _me(session, ctx: TenantContext) -> User:
 def my_security(ctx: SetupContextDep, session: SessionDep):
     """Own account: two-step login on or required, backup codes left, last password change."""
     return signin.account_status(session, _me(session, ctx))
+
+
+@router.get("/auth/phone-code")
+def phone_code(ctx: SetupContextDep, address: Annotated[str, Query(max_length=200, pattern=r"^https?://[A-Za-z0-9.\-]+(:\d{1,5})?$")]) -> dict:
+    """A QR code of this system's own address, to open it on a phone. It holds the address only, nothing to sign in with."""
+    return {"svg": signin.qr_svg(address)}
 
 
 @router.post("/auth/password", response_model=TokenOut)

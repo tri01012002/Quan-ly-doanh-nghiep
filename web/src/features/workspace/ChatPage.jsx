@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, errorText, fileSize, openFile } from '../../lib/api.js'
 import { ROLES } from '../../lib/labels.js'
 import { PushToggle } from './push.jsx'
-import { Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal, usePolling } from '../../components/ui.jsx'
+import { BackToList, Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal, usePolling } from '../../components/ui.jsx'
 
 const pad = (n) => String(n).padStart(2, '0')
 function stamp(value) {
@@ -41,7 +41,7 @@ export default function ChatPage({ me, roomId }) {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-80 shrink-0 flex-col border-r border-slate-200 bg-white">
+      <aside className={`${roomId ? 'hidden md:flex' : 'flex'} w-full shrink-0 flex-col border-r border-slate-200 bg-white md:w-80`}>
         <div className="space-y-2 border-b border-slate-200 p-3">
           <div className="flex gap-2">
             <Button variant="primary" className="flex-1" onClick={() => setDialog('direct')}>+ Nhắn tin</Button>
@@ -82,7 +82,9 @@ export default function ChatPage({ me, roomId }) {
         </p>
       </aside>
 
-      <section className="min-w-0 flex-1 bg-slate-50">
+      <section className={`${roomId ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col bg-slate-50`}>
+        {roomId && <BackToList href="#/chat" className="md:hidden">Tin nhắn</BackToList>}
+        <div className="min-h-0 flex-1">
         {error && <div className="p-3"><ErrorBanner error={error} onClose={() => setError(null)} /></div>}
         {roomId && current ? (
           <Conversation key={roomId} me={me} room={current} onChanged={reloadRooms} />
@@ -91,6 +93,7 @@ export default function ChatPage({ me, roomId }) {
         ) : (
           <Empty>Chọn một cuộc trò chuyện bên trái, hoặc bấm “+ Nhắn tin”.</Empty>
         )}
+        </div>
       </section>
 
       {dialog && (
@@ -296,7 +299,7 @@ function Conversation({ me, room, onChanged }) {
             Date.parse(m.created_at) - Date.parse(prev.created_at) > 5 * 60000
           return (
             <div key={m.id} className={`group flex ${mine ? 'justify-end' : 'justify-start'} ${firstOfRun ? 'pt-2' : ''}`}>
-              <div className={`max-w-[70%] ${mine ? 'items-end' : 'items-start'} flex flex-col`}>
+              <div className={`max-w-[85%] sm:max-w-[70%] ${mine ? 'items-end' : 'items-start'} flex flex-col`}>
                 {firstOfRun && (
                   <span className="mb-0.5 px-1 text-[11px] text-slate-400">
                     {!mine && room.kind === 'group' && <b className="font-medium text-slate-600">{m.sender_name} · </b>}{stamp(m.created_at)}
@@ -305,7 +308,7 @@ function Conversation({ me, room, onChanged }) {
                 <div className="flex items-center gap-1">
                   {mine && !m.deleted && (
                     <button type="button" onClick={() => unsend(m)} title="Thu hồi"
-                            className="invisible text-xs text-slate-400 hover:text-rose-600 group-hover:visible">Thu hồi</button>
+                            className="invisible text-xs text-slate-400 hover:text-rose-600 group-hover:visible pointer-coarse:visible">Thu hồi</button>
                   )}
                   <div className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${m.deleted ? 'border border-dashed border-slate-300 bg-transparent italic text-slate-400'
                     : mine ? 'bg-indigo-600 text-white' : 'bg-white text-slate-800 shadow-sm ring-1 ring-slate-200'}`}>

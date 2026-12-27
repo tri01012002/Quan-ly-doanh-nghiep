@@ -19,6 +19,7 @@
 html, body, #root {
   height: 100%;
 }
+#root { height: 100dvh; }  /* phones: what is left beside the browser's own bars */
 
 body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -38,6 +39,28 @@ body {
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* Touch screens. Smaller text in a field makes iPhone zoom into the page at every tap. */
+@media (pointer: coarse) {
+  input:not([type=checkbox], [type=radio]), select, textarea { font-size: 16px; }
+  input[type=checkbox], input[type=radio] { width: 18px; height: 18px; }
+}
+
+/* iPhone gives date and time fields their own fixed width, wider than a narrow form. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type=date], [type=time], [type=month], [type=datetime-local]) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+  ::-webkit-date-and-time-value { text-align: left; min-height: 1.5em; }
+}
+
+/* Phones: a wide table keeps readable columns and slides sideways, with the first column (who or what) staying in view. */
+@media (max-width: 639px) {
+  .overflow-x-auto > table { min-width: 34rem; }
+  .overflow-x-auto > table > thead > tr > th:first-child:not([colspan]),
+  .overflow-x-auto > table > tbody > tr > td:first-child:not([colspan]) {
+    position: sticky; left: 0; z-index: 1; max-width: 42vw; background-color: #fff; box-shadow: 1px 0 0 #e2e8f0;
+  }
+  .overflow-x-auto > table td > span.inline-flex { white-space: nowrap; }
+}
 
 /* Printing a receipt: only the receipt, nothing around it */
 @media print {

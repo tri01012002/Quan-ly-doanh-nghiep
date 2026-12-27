@@ -250,7 +250,7 @@ export default function App() {
             {menuOpen ? 'Ẩn menu' : 'Menu'}
           </button>
           <button type="button" onClick={() => setMenu(true)} aria-label="Mở menu" aria-expanded={menu}
-                  className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden">
+                  className="hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:block lg:hidden">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
@@ -282,18 +282,18 @@ export default function App() {
       </header>
       {menu && (
         <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onMouseDown={() => setMenu(false)}>
-          <nav className="flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-xl" aria-label="Chức năng" onMouseDown={(e) => e.stopPropagation()}>
+          <nav className="flex h-full w-72 max-w-[85vw] flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-xl" aria-label="Chức năng" onMouseDown={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
               <div>
                 <div className="font-semibold text-slate-900">Danama · Quản lý</div>
                 <div className="text-xs text-slate-500">{[me.full_name, roleName(me)].filter(Boolean).join(' · ')}</div>
               </div>
-              <button type="button" onClick={() => setMenu(false)} className="p-1 text-slate-400 hover:text-slate-600" aria-label="Đóng menu">✕</button>
+              <button type="button" onClick={() => setMenu(false)} className="-m-2 p-3 text-slate-400 hover:text-slate-600" aria-label="Đóng menu">✕</button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-2"><MenuGroups groups={groups} page={current} onPick={() => setMenu(false)} /></div>
             <div className="flex justify-between border-t border-slate-200 px-4 py-3 text-sm">
-              <a href="#/account" onClick={() => setMenu(false)} className="text-slate-600">Tài khoản</a>
-              <button type="button" onClick={logout} className="text-slate-600">Đăng xuất</button>
+              <a href="#/account" onClick={() => setMenu(false)} className="-m-2 p-2 text-slate-600">Tài khoản</a>
+              <button type="button" onClick={logout} className="-m-2 p-2 text-slate-600">Đăng xuất</button>
             </div>
           </nav>
         </div>
@@ -373,7 +373,53 @@ export default function App() {
         )}
       </main>
       </div>
+      <PhoneBar role={me.role} titles={titles} page={current} menuOpen={menu} onMenu={() => setMenu(true)} />
     </div>
+  )
+}
+
+// The four screens each role opens most, one thumb away on a phone. Screens this account may not see are skipped, and
+// the general order fills the places left.
+const PHONE_FIRST = {
+  owner: ['dashboard', 'calendar', 'customers', 'cashier'], manager: ['dashboard', 'calendar', 'work', 'inbox'],
+  receptionist: ['calendar', 'customers', 'cashier', 'inbox'], telesale: ['care', 'customers', 'inbox', 'calendar'],
+  technician: ['calendar', 'my-week', 'commission', 'chat'], doctor: ['calendar', 'records', 'my-week', 'chat'],
+  assistant: ['calendar', 'my-week', 'records', 'chat'], marketing: ['marketing', 'inbox', 'dashboard', 'chat'],
+  cashier: ['cashier', 'calendar', 'customers', 'invoices'], accountant: ['cashier', 'accounting', 'invoices', 'reports'],
+  chief_accountant: ['cashier', 'accounting', 'invoices', 'reports'],
+}
+const PHONE_ORDER = ['calendar', 'customers', 'cashier', 'my-week', 'chat', 'inbox', 'dashboard', 'care', 'work', 'leave', 'drive']
+const PHONE_LABEL = { customers: 'Khách', 'my-week': 'Lịch làm', records: 'Hồ sơ', care: 'Chăm sóc', invoices: 'Hóa đơn', commission: 'Hoa hồng', cashier: 'Thu ngân' }
+const PHONE_ICON = {
+  dashboard: 'M4 20V10M10 20V4M16 20v-7M21 20H3', calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', customers: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7.5M18.5 15.5c2 .8 3.5 2.5 3.5 5.5',
+  cashier: 'M3 7h18v12H3zM3 11h18M7 15h4', inbox: 'M4 5h16v14H4zM4 13h5l1.5 2.5h3L15 13h5', chat: 'M4 4h16v12H10l-6 5z', care: 'M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z',
+  'my-week': 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', commission: 'M12 3v18M16.5 7.5C15.5 6 14 5.5 12 5.5c-2.5 0-4.5 1.2-4.5 3.2 0 4.300 9.5 2.3 9.5 6.6 0 2-2 3.200-5 3.2-2.3 0-4-.7-5-2.3', records: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
+  work: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 1.5-2M4 12l1 1 1.5-2M4 18l1 1 1.5-2', marketing: 'M4 10v4h4l9 5V5l-9 5zM20 9.5v5', accounting: 'M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2', invoices: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  reports: 'M4 4v16h16M8 15l4-5 3 3 5-6', leave: 'M4 6h16v14H4zM4 10h16M9 14l6 4M15 14l-6 4', drive: 'M3 6h6l2 2h10v11H3z', menu: 'M4 6h16M4 12h16M4 18h16',
+}
+
+/** The bar at the bottom of a phone: this role's four main screens, and the whole menu. */
+function PhoneBar({ role, titles, page, menuOpen, onMenu }) {
+  const keys = [...new Set([...(PHONE_FIRST[role] || []), ...PHONE_ORDER])].filter((k) => titles[k]).slice(0, 4)
+  const tab = 'relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 pb-1.5 pt-2 text-[11px] leading-4'
+  const icon = (k) => (
+    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PHONE_ICON[k]} /></svg>
+  )
+  return (
+    <nav aria-label="Màn hình chính" className="flex shrink-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
+      {keys.map((k) => (
+        <a key={k} href={`#/${k}`} aria-current={page === k ? 'page' : undefined} className={`${tab} ${page === k ? 'font-semibold text-indigo-700' : 'text-slate-500'}`}>
+          {icon(k)}
+          <span className="max-w-full truncate">{(k !== 'cashier' || titles[k] === 'Thu ngân' ? PHONE_LABEL[k] : 'Kế hoạch') || titles[k]}</span>
+          {k === 'chat' && <span className="absolute left-1/2 top-1 ml-1"><UnreadChats /></span>}
+        </a>
+      ))}
+      <button type="button" onClick={onMenu} aria-label="Mở menu" aria-expanded={menuOpen}
+              className={`${tab} ${keys.includes(page) ? 'text-slate-500' : 'font-semibold text-indigo-700'}`}>
+        {icon('menu')}
+        <span>Menu</span>
+      </button>
+    </nav>
   )
 }
 

@@ -48,6 +48,7 @@ if ($Action -eq 'start') {
 & docker @compose ps
 $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress
 Write-Host "CRM cho nhân viên    : http://${ip}:$port"
+Write-Host "  Trên điện thoại    : vào cùng Wi-Fi rồi mở địa chỉ CRM ở trên, hoặc mở CRM trên máy tính, vào Tài khoản, quét mã QR"
 Write-Host "Website Danama bản 1 : http://${ip}:$webPort"
 Write-Host "Website Danama bản 2 : http://${ip}:$web2Port"
 Write-Host "Mật khẩu             : dòng DEMO_PASSWORD trong $EnvFile"

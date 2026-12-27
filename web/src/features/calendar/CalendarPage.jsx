@@ -70,7 +70,7 @@ export default function CalendarPage({ me, branch, branches = [], initialDay, in
   }, [view, rates])
 
   const Stat = ({ label, value }) => (
-    <div className="rounded-lg bg-slate-50 px-3 py-1.5 ring-1 ring-slate-200">
+    <div className="shrink-0 whitespace-nowrap rounded-lg bg-slate-50 px-3 py-1.5 ring-1 ring-slate-200 max-sm:px-2 max-sm:py-1">
       <div className="text-[11px] text-slate-500">{label}</div>
       <div className="text-sm font-semibold text-slate-900">{value}</div>
     </div>
@@ -88,7 +88,7 @@ export default function CalendarPage({ me, branch, branches = [], initialDay, in
                onChange={(e) => e.target.value && setDay(e.target.value)} aria-label="Chọn ngày" />
         <h2 className="font-semibold text-slate-900">{fmtDay(day)}</h2>
         {stats && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2 max-sm:w-full max-sm:overflow-x-auto max-sm:p-px sm:flex-wrap">
             <Stat label="Lịch hẹn" value={stats.total} />
             <Stat label="Đã đến" value={stats.arrived} />
             {stats.held > 0 && <Stat label="Đang giữ chỗ" value={stats.held} />}

@@ -85,6 +85,13 @@ Bản tiếng Anh của thiết kế 2 ở `https://<tên miền>/en`. Câu ch�
 
 Thêm ảnh, bác sĩ, feedback: sửa `websites/danama-v2/noi-dung.js`, chép ảnh vào `websites/danama-v2/photos`, rồi chạy lại lệnh ở bước 3.
 
+### Dùng CRM trên điện thoại
+
+- Mở CRM trên máy tính bằng địa chỉ thật (không phải `localhost`), vào **Tài khoản**, quét mã QR bằng điện thoại. Mã chỉ chứa địa chỉ, ai mở cũng phải đăng nhập.
+- Trên điện thoại, mục **Tài khoản** chỉ cách đưa biểu tượng "Danama QL" ra màn hình chính.
+- Địa chỉ mạng nội bộ (`http://192.168...`) chỉ vào được khi cùng Wi-Fi và không có thông báo đẩy. Muốn dùng ngoài phòng khám và nhận thông báo thì cần tên miền có HTTPS (mục 3).
+- Sửa giao diện trong `web/src` xong phải chạy `sh scripts/build_web.sh` để dựng lại `web/dist`.
+
 ## 4. Cập nhật phiên bản
 
 1. Chạy một bản sao lưu và chờ dòng `Backup ok`.

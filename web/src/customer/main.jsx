@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import '../lib/uuid.js'
 import '../index.css'
 import CustomerApp from './CustomerApp.jsx'
 

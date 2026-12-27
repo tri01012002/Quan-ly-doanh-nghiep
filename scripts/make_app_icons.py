@@ -1,4 +1,5 @@
-"""Draws the PNG icons of the customers' app (no image library needed): a teal rounded square, white ring."""
+"""Draws the PNG icons (no image library needed), white ring on a rounded square: the customers' app teal, the staff's
+blue, so nobody with both on the phone opens the wrong one."""
 
 import struct
 import sys
@@ -6,7 +7,7 @@ import zlib
 from pathlib import Path
 
 
-def png(size: int) -> bytes:
+def png(size: int, colour: tuple[int, int, int], rounded: bool = True) -> bytes:
     rows = []
     r_corner = size * 0.22
     c = size / 2
@@ -20,12 +21,12 @@ def png(size: int) -> bytes:
             d = ((px - c) ** 2 + (py - c * 1.02) ** 2) ** 0.5
             ring = size * 0.20 <= d <= size * 0.26
             dot = d <= size * 0.09
-            if not inside:
+            if rounded and not inside:
                 row += bytes([0, 0, 0, 0])
             elif ring or dot:
                 row += bytes([255, 255, 255, 255])
             else:
-                row += bytes([15, 118, 110, 255])
+                row += bytes([*colour, 255])
         rows.append(bytes(row))
 
     def chunk(kind: bytes, data: bytes) -> bytes:
@@ -38,4 +39,5 @@ def png(size: int) -> bytes:
 if __name__ == "__main__":
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "web/public")
     for size in (192, 512):
-        (out / f"app-icon-{size}.png").write_bytes(png(size))
+        (out / f"app-icon-{size}.png").write_bytes(png(size, (15, 118, 110)))
+        (out / f"staff-icon-{size}.png").write_bytes(png(size, (21, 93, 252), rounded=False))  # the phone rounds it itself
