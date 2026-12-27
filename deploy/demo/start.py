@@ -54,7 +54,8 @@ def main() -> int:
         subprocess.Popen([sys.executable, "-m", "spa.jobs", "--interval", "20"], stdout=subprocess.DEVNULL),
     ]
     # Not one of the parts above: the demo stays up without it.
-    live = subprocess.Popen([sys.executable, "scripts/demo_live.py"]) if os.environ.get("DEMO_LIVE", "").lower() == "true" else None
+    live = subprocess.Popen([sys.executable, "scripts/demo_live.py"]) if (
+        os.environ.get("DEMO_LIVE", "").lower() == "true" and not os.environ.get("LAN_MOVED_TO")) else None
     stopping = []
     for name in (signal.SIGTERM, signal.SIGINT):
         signal.signal(name, lambda *_: stopping.append(True))

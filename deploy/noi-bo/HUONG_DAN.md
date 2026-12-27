@@ -31,6 +31,30 @@ powershell -ExecutionPolicy Bypass -File .\noi-bo.ps1 them -Ten "Tên 1, Tên 2"
 
 Vai trò: `telesale`, `receptionist`, `technician`, `doctor`, `assistant`, `marketing`. Quản lý và kế toán thì chủ tạo trong **Cấu hình → Tài khoản đăng nhập**. Tên và mật khẩu nằm trong `deploy\noi-bo\tai-khoan.txt`: gửi riêng từng người rồi **xóa file**. Mỗi người đổi mật khẩu ở mục **Tài khoản**.
 
+## Chuyển mọi người từ bản dùng thử sang đây
+
+Sau khi đã tạo tài khoản cho mọi người:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\noi-bo.ps1 chuyen
+```
+
+Lệnh này lần lượt:
+
+1. Sao lưu bản dùng thật.
+2. Đóng CRM dùng thử. Ai mở địa chỉ cũ (cổng 8010) được dẫn sang bản dùng thật. Hai website vẫn chạy.
+3. Cất toàn bộ dữ liệu giả vào một tệp `du-lieu-gia-<ngày giờ>.tar.gz` trong thư mục `Danama-sao-luu`.
+4. Liệt kê khách do người nhập ở bản dùng thử, hỏi lại, rồi chuyển họ kèm ghi chú và lịch sử chăm sóc. Số điện thoại đã có thì giữ nguyên, nên chạy lại không bị trùng.
+
+Lịch hẹn và tiền ở bản dùng thử được chép thành ghi chú, cần nhập lại nếu là thật. Dịch vụ, bảng giá, nhân viên không tự chuyển.
+
+Dùng lại dữ liệu giả, trong `deploy\lan`:
+
+- `lan.ps1 molai`: mở lại CRM dùng thử như lúc đóng.
+- `lan.ps1 nap -Tep "C:\...\du-lieu-gia-....tar.gz"`: nạp một tệp đã cất. Dữ liệu demo đang có được giữ sang bên cạnh. Nạp trên máy khác thì chép cả `deploy\lan\.env`.
+
+Tệp dữ liệu giả không mã hóa và có cả những khách mọi người đã nhập: đừng gửi ra ngoài.
+
 ## Trước khi nhập khách thật
 
 - Chép `BACKUP_ENCRYPTION_KEY` trong `deploy\noi-bo\.env` vào nơi an toàn khác máy này. Mất khóa thì không khôi phục được bản sao lưu.

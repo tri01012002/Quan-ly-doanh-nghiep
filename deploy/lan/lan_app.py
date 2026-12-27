@@ -4,7 +4,10 @@ Browsers offer crypto.randomUUID only on https or localhost, and the web app nee
 every web page loads a small stand-in first. Mounted over /demo/demo_app.py by docker-compose.lan.yml.
 """
 
-from fastapi.responses import HTMLResponse, Response
+import os
+
+from fastapi import Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from spa.main import WEB_DIST, app
 
@@ -34,3 +37,16 @@ app.add_api_route("/", lambda: page("index.html"), include_in_schema=False)
 app.add_api_route("/index.html", lambda: page("index.html"), include_in_schema=False)
 app.add_api_route("/app.html", lambda: page("app.html"), include_in_schema=False)
 app.router.routes.extend(kept)  # the web app's own files are mounted at "/", so these pages must come first
+
+MOVED_TO = os.environ.get("LAN_MOVED_TO", "").strip()
+
+
+@app.middleware("http")
+async def moved(request: Request, call_next):
+    """Once everybody works in the real system: the old address leads there, and nothing more is typed into the demo."""
+    if not MOVED_TO or request.url.path == "/health":
+        return await call_next(request)
+    if request.method in ("GET", "HEAD") and not request.url.path.startswith("/api/"):
+        return RedirectResponse(f"http://{request.url.hostname}:{MOVED_TO}/", 307, {"Cache-Control": "no-store"})
+    return JSONResponse({"error": {"code": "demo_closed", "message": "Bản dùng thử đã đóng, tải lại trang để sang bản dùng thật",
+                                   "details": {}}}, 410)

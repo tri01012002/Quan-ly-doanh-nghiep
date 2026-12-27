@@ -71,6 +71,9 @@ def test_the_real_system_is_not_the_demo():
     compose = (ROOT / "deploy" / "noi-bo" / "docker-compose.noi-bo.yml").read_text("utf-8")
     assert script.startswith(b"\xef\xbb\xbf")  # Windows PowerShell reads Vietnamese only with this mark
     text = script.decode("utf-8-sig")
-    assert "docker-compose.prod.yml" in text and "danama-that" in text and "danama-lan" not in text
+    assert "docker-compose.prod.yml" in text and "danama-that" in text
+    # Only the move out of the demo touches the demo, and only to read it.
+    start, end = text.index("if ($Action -eq 'chuyen') {\n    $lanEnv"), text.index("$ip = (Get-NetIP")
+    assert "danama-lan" not in text[:start] + text[end:]
     for danger in ("down -v", "'reset'", "seed_demo", "DEMO_"):
         assert danger not in text + compose, danger
