@@ -94,6 +94,7 @@ class Settings(BaseSettings):
 
     # A clinic's own website (spa/website.py): which one this server shows, and its branch when the name is not enough.
     WEBSITE: str = "danama"
+    WEBSITE_DESIGN: str = ""  # another look of the same site: websites/<WEBSITE>-<WEBSITE_DESIGN>, e.g. "v2"
     WEBSITE_BRANCH_ID: str = ""
 
     # The header the reverse proxy puts the visitor's address in, when it sets it itself and a visitor cannot

@@ -1,4 +1,5 @@
-"""Runs the demo in one container: fresh made-up data, the CRM (8000), the clinic's website (8001) and the jobs.
+"""Runs the demo in one container: fresh made-up data, the CRM (8000), the clinic's website (8001), its second design
+(8002, websites/danama-v2: same data and form, for the board to choose) and the jobs.
 
 By default the data is made again on the first start of each day, and at 03:00 the container ends (Docker starts it
 again) to do that. DEMO_RESET_NIGHTLY=false keeps whatever people did; `demo.ps1 reset` makes new data at any time.
@@ -47,6 +48,9 @@ def main() -> int:
                           "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]),
         subprocess.Popen([sys.executable, "-m", "uvicorn", "spa.website:app", "--host", "0.0.0.0", "--port", "8001",
                           "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]),
+        subprocess.Popen([sys.executable, "-m", "uvicorn", "spa.website:app", "--host", "0.0.0.0", "--port", "8002",
+                          "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"],
+                         env={**os.environ, "WEBSITE_DESIGN": "v2"}),
         subprocess.Popen([sys.executable, "-m", "spa.jobs", "--interval", "20"], stdout=subprocess.DEVNULL),
     ]
     # Not one of the parts above: the demo stays up without it.

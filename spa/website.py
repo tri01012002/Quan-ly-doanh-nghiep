@@ -1,5 +1,7 @@
 """A clinic's public website as its own server: WEBSITE=danama uvicorn spa.website:app --port 8001
 
+WEBSITE_DESIGN=v2 serves the second look of the same site (websites/danama-v2): two servers, two ports, same data.
+
 Same database as the CRM, but only the site, its form and its chat answer here: the management app and its API are
 not reachable from the website's address.
 """
@@ -57,9 +59,11 @@ def _titles() -> dict[str, tuple[str | None, str | None]]:
     return found
 
 
-def create_website(name: str) -> FastAPI:
+def create_website(name: str, design: str = "") -> FastAPI:
     name_shown = clinic_site.config(name)["name"]
-    folder, titles = ROOT / name, _titles()
+    folder, titles = ROOT / (f"{name}-{design}" if design else name), _titles()
+    if not (folder / "index.html").is_file():
+        raise RuntimeError(f"No website design in {folder}")
     production = settings.ENVIRONMENT == "production"
     middleware.install_log_redaction()
     app = FastAPI(title=name_shown, docs_url=None, redoc_url=None, openapi_url=None)
@@ -123,4 +127,4 @@ def create_website(name: str) -> FastAPI:
     return app
 
 
-app = create_website(settings.WEBSITE)
+app = create_website(settings.WEBSITE, settings.WEBSITE_DESIGN)

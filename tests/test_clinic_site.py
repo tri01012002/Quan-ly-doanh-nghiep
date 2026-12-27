@@ -117,3 +117,21 @@ def test_only_the_website_answers(site):
     assert http.post("/api/v1/auth/login", json={}).status_code in (404, 405)
     for asset in ("/style.css", "/app.js", "/logo.png", "/shared/data.js", "/shared/posts.js", "/photos/implant.jpg"):
         assert http.get(asset).status_code == 200
+
+
+def test_the_second_design_is_the_same_site_with_another_look(site):
+    """websites/danama-v2 on its own port: same details, pages and form; a time taken on one is taken on the other."""
+    w = site
+    with TestClient(create_website("danama", "v2")) as second:
+        page = second.get("/dich-vu/implant")
+        assert page.status_code == 200 and "Trồng răng Implant | Nha khoa Danama" in page.text and "data-live" in page.text
+        assert page.text != w.http.get("/dich-vu/implant").text
+        for path in ("app.js", "style.css", "logo.png", "photos/implant.jpg", "shared/data.js"):
+            assert second.get(f"/{path}").status_code == 200, path
+        assert second.get("/api/v1/customers").status_code == 404 and second.get(f"{SITE}/info").json() == w.http.get(f"{SITE}/info").json()
+        first = _slots(w)[0]
+        sent = second.post(f"{SITE}/requests", json={**FORM, "submission_key": "site-key-v2-1", "start_at": first["start_at"]})
+        assert sent.status_code == 201 and sent.json()["booked"]
+        assert first["start_at"] not in [s["start_at"] for s in _slots(w)]
+    with pytest.raises(RuntimeError):
+        create_website("danama", "khong-co")

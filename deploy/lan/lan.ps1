@@ -23,11 +23,13 @@ function New-Password {
 
 if (-not (Test-Path $EnvFile)) {
     $lines = @("SECRET_KEY=$(New-Key)", "DATA_ENCRYPTION_KEYS=$(New-Key)", "BACKUP_ENCRYPTION_KEY=$(New-Key)",
-        "DEMO_PASSWORD=$(New-Password)", 'DEMO_PORT=8010', 'WEB_PORT=8011', 'DEMO_RESET_NIGHTLY=false')
+        "DEMO_PASSWORD=$(New-Password)", 'DEMO_PORT=8010', 'WEB_PORT=8011', 'WEB2_PORT=8012', 'DEMO_RESET_NIGHTLY=false')
     [IO.File]::WriteAllLines($EnvFile, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
 }
 $port = ((Get-Content $EnvFile) -match '^DEMO_PORT=')[0].Split('=')[1]
 $webPort = ((Get-Content $EnvFile) -match '^WEB_PORT=')[0].Split('=')[1]
+$web2Line = @((Get-Content $EnvFile) -match '^WEB2_PORT=')   # máy cài trước khi có bản 2 thì chưa có dòng này
+$web2Port = if ($web2Line.Count) { $web2Line[0].Split('=')[1] } else { '8012' }
 $compose = @('compose', '-p', 'danama-lan', '--env-file', $EnvFile,
     '-f', '..\demo\docker-compose.yml', '-f', 'docker-compose.lan.yml')
 
@@ -46,5 +48,6 @@ if ($Action -eq 'start') {
 & docker @compose ps
 $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress
 Write-Host "CRM cho nhân viên    : http://${ip}:$port"
-Write-Host "Website Danama       : http://${ip}:$webPort"
+Write-Host "Website Danama bản 1 : http://${ip}:$webPort"
+Write-Host "Website Danama bản 2 : http://${ip}:$web2Port"
 Write-Host "Mật khẩu             : dòng DEMO_PASSWORD trong $EnvFile"

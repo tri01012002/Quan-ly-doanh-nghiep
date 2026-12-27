@@ -27,6 +27,6 @@ def build(site: str) -> Path:
 
 
 if __name__ == "__main__":
-    for name in ("danama", "apec"):
+    for name in ("danama", "danama-v2", "apec"):
         if (ROOT / name / "index.html").is_file():
             print(build(name))

@@ -7,6 +7,7 @@
 !scripts
 !web/dist
 !websites/danama
+!websites/danama-v2
 !websites/shared
 !deploy/demo/start.py
 !deploy/demo/demo_app.py

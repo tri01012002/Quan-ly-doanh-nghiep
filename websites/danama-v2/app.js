@@ -1,0 +1,204 @@
+{
+// Bản thiết kế 2. Nội dung, đường dẫn và phần gửi form giống bản 1 (websites/danama/app.js), chỉ giao diện khác.
+const $ = id => document.getElementById(id)
+const PHOTO = { 'rang-su': "photos/rang-su.jpg", veneer: "photos/veneer.jpg", 'nieng-rang': "photos/nieng-rang.jpg", implant: "photos/implant.jpg", 'tay-trang': "photos/tay-trang.jpg", 'tong-quat': "photos/tong-quat.jpg" }
+const ICON = {
+  phone: 'M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z',
+  pin: 'M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', cal: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6', users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7.5M18.5 15.5c2 .8 3.5 2.5 3.5 5.5', grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  send: 'M21 3L10 14M21 3l-7 18-4-7-7-4z', go: 'M5 12h14M13 6l6 6-6 6', check: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6', shield: 'M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10zM8.5 12l2.5 2.5 4.5-5',
+  tooth: 'M7 3C4 3 3 6 4 9.5c.7 2.5 1.5 3.5 2 7C6.3 19 7 21 8.3 21c1.9 0 1.3-6 3.7-6s1.8 6 3.7 6c1.3 0 2-2 2.3-4.5.5-3.5 1.3-4.5 2-7C21 6 20 3 17 3c-2 0-3 1.2-5 1.2S9 3 7 3z',
+  heart: 'M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 20.5 12 20.5z', eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', flag: 'M5 22V3h13l-3 5 3 5H5', award: 'M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.5 14L7 22l5-3 5 3-1.5-8',
+  up: 'M3 17l6-6 4 4 8-9M15 6h6v6', search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v5M12 16v.1', play: 'M8 5l11 7-11 7z', photo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.5 9.5v.1', chat: 'M4 4h16v12H10l-6 5z' }
+const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`
+const PIC = (id, alt, cls = 'pic') => PHOTO[id] ? `<img class="${cls}" src="${PHOTO[id]}" alt="${alt}">` : art(byId(id)?.art || id, alt).replace('class="art"', `class="${cls}"`)
+const PAGES = [['trang-chu', 'Trang chủ'], ['gioi-thieu', 'Giới thiệu'], ['dich-vu', 'Dịch vụ'], ['cong-nghe', 'Công nghệ'], ['cam-nhan', 'Cảm nhận khách hàng'], ['kien-thuc', 'Kiến thức'], ['lien-he', 'Liên hệ']]
+const slot = () => '<div class="slot" aria-hidden="true"></div>'
+// LIVE: máy chủ (spa/website.py) đứng sau. Mở như tệp xem trước thì form chỉ mô phỏng và địa chỉ dùng #.
+const LIVE = document.documentElement.hasAttribute('data-live'), API = '/api/v1/site'
+const C = { phone: '0935 668 313', address: '274 đường 2/9, Đà Nẵng', hours: '', email: '', company: '', tax_code: '', bookable: [], days_ahead: 14, chat: null, policy: null }
+const val = k => C[k] ? esc(C[k]) : '<span class="empty"></span>'
+const tel = () => C.phone.replace(/[^\d+]/g, '')
+const path = h => h === 'trang-chu' ? '/' : '/' + h.replace(/^dv-/, 'dich-vu/').replace(/^bv-/, 'kien-thuc/')
+const here = () => LIVE ? (location.pathname.replace(/^\/|\/$/g, '').replace(/^dich-vu\//, 'dv-').replace(/^kien-thuc\//, 'bv-') || 'trang-chu') : (location.hash.slice(1) || 'trang-chu')
+const F = { name: '', phone: '', service: '', day: '', time: '', note: '', ok: '' }
+let opened = Date.now()
+const newKey = () => self.crypto?.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(16).slice(2)
+let key = newKey()
+const days = () => [...Array(C.days_ahead)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i + 1); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, `${['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`] })
+const WISH = ['Buổi sáng', 'Buổi chiều', 'Buổi tối'].map(t => `<option>${t}</option>`).join('')
+const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const UP = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg>', DOWN = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'
+const TWO = '<i><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6M12 6l6 6-6 6"/></svg></i>'
+const book = (t = 'Đặt lịch hẹn', c = '') => `<button type="button" class="btn ${c}" data-dialog><span>${t}</span>${TWO}</button>`
+const cut = on => `<span class="cut"${on ? ` style="--on:var(--${on})"` : ''}><span>${UP}</span></span>`
+const chip = (icon, t) => `<span class="chip">${ic(icon)}${t}</span>`
+const opt = (v, t, k) => `<option value="${v}"${F[k] === v ? ' selected' : ''}>${t}</option>`
+const form = (title, text, p = 'f') => `<div class="form" data-form><h2>${title}</h2><p>${text}</p><form novalidate>
+  <div class="fld"><label for="${p}-name">Họ và tên</label><input id="${p}-name" data-k="name" autocomplete="name" maxlength="120" value="${esc(F.name)}"><p class="err" data-e="name" role="alert"></p></div>
+  <div class="fld"><label for="${p}-phone">Số điện thoại</label><input id="${p}-phone" data-k="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(F.phone)}"><p class="err" data-e="phone" role="alert"></p></div>
+  <div class="fld full"><label for="${p}-service">Dịch vụ</label><select id="${p}-service" data-k="service"><option value="">Khám và tư vấn, chưa rõ dịch vụ</option>${SERVICES.map(s => opt(s.id, s.name, 'service')).join('')}${opt('khac', 'Tư vấn dịch vụ khác', 'service')}</select></div>
+  <div class="fld"><label for="${p}-day">Ngày đến khám</label><select id="${p}-day" data-k="day"><option value="">Chọn ngày</option>${days().map(([v, t]) => opt(v, t, 'day')).join('')}</select></div>
+  <div class="fld"><label for="${p}-time">Giờ đến khám</label><select id="${p}-time" data-k="time"><option value="">Chọn giờ</option>${WISH}</select><p class="err" data-e="time" role="alert"></p></div>
+  <div class="fld full"><label for="${p}-note">Ghi chú (không bắt buộc)</label><textarea id="${p}-note" data-k="note" rows="2" maxlength="500">${esc(F.note)}</textarea></div>
+  <div class="hp" aria-hidden="true"><label for="${p}-web">Website</label><input id="${p}-web" name="website" tabindex="-1" autocomplete="off"></div>
+  <div class="full"><label class="check"><input type="checkbox" id="${p}-ok" data-k="ok"${F.ok ? ' checked' : ''}><span>Tôi đồng ý để Danama lưu thông tin này để liên hệ, theo <a href="#chinh-sach">chính sách dữ liệu</a>.</span></label><p class="err" data-e="ok" role="alert"></p></div>
+  <button class="btn wide full" type="submit"><span>Gửi yêu cầu đặt lịch</span>${TWO}</button>
+  <p class="fine full">Phòng khám sẽ gọi lại để xác nhận lịch hẹn với bạn.</p></form></div>`
+const POINTS = [['Khảo sát mật độ xương hàm, dây thần kinh và xoang hàm', 'Hỗ trợ lập kế hoạch cấy ghép Implant và nhổ răng khôn', 'Hỗ trợ đánh giá răng ngầm và bệnh lý vùng chóp'], ['Quét toàn hàm trong vài phút, không cần vật liệu lấy dấu', 'Dùng cho khay niềng trong suốt, răng sứ và Veneer', 'Xem hướng dịch chuyển răng ngay trên màn hình'], ['Tác động lên mô cứng, hạn chế ảnh hưởng mô mềm', 'Giúp giảm chảy máu và sưng sau tiểu phẫu', 'Hỗ trợ quá trình lành thương'], ['Hiển thị hình ảnh chỉ sau vài giây chụp', 'Liều tia X ở mức thấp', 'Hỗ trợ phát hiện sâu kẽ, viêm quanh chóp và theo dõi điều trị'], ['Nệm ghế nâng đỡ tư thế trong những ca điều trị kéo dài', 'Đèn chiếu không hắt bóng, tay khoan giảm rung', 'Bố trí trong phòng điều trị riêng']]
+const PLEDGE = [['shield', 'Quy trình vô trùng khép kín', 'Mỗi bộ dụng cụ qua bốn bước: ngâm khử khuẩn, rửa siêu âm, đóng gói chỉ thị màu, hấp tiệt trùng và lưu trữ.'], ['award', 'Bảo hành chính hãng minh bạch', 'Thẻ bảo hành theo vật liệu sứ và theo từng dòng trụ Implant.'], ['users', 'Bác sĩ tận tâm, tư vấn trực tiếp 1:1', 'Bác sĩ lắng nghe, giải thích lựa chọn điều trị và đồng hành chăm sóc sau điều trị.'], ['chat', 'Hội chẩn kỹ, tư vấn rõ ràng', 'Bạn được nghe lợi ích, giới hạn và những lưu ý cần thiết trước khi quyết định.'], ['tooth', 'Công nghệ nha khoa kỹ thuật số', 'CT Cone Beam OSSTEM, máy scan iTero (Invisalign), Piezotome và X-quang sensor kỹ thuật số.']]
+const mapUrl = () => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Nha khoa Danama ' + C.address)
+const GEN = ['tong-quat', 'noi-nha', 'rang-khon', 'thao-lap'], AES = ['rang-su', 'veneer', 'nieng-rang', 'implant', 'tay-trang', 'dinh-da']
+const checks = a => `<ul class="fit">${a.map(x => `<li>${ic('check')}<span>${x}</span></li>`).join('')}</ul>`
+const order = a => a.map(([t, d], i) => `<li><span class="n">${i + 1}</span><h3>${t}</h3><p>${d}</p></li>`).join('')
+const card = s => `<a class="svc" href="#dv-${s.id}">${PIC(s.id, s.name)}<div><small>${s.group}</small><h3>${s.name}</h3><p>${s.text}</p></div>${cut()}</a>`
+const ppic = a => PIC(a.pic, a.title)
+const article = a => `<a class="post" href="#bv-${a.id}">${ppic(a)}<div><small>${a.group}, ${a.min} phút đọc</small><h3>${a.title}</h3><p>${a.summary}</p></div>${cut()}</a>`
+const crumb = (...a) => `<nav class="crumb" aria-label="Đường dẫn"><a href="#trang-chu">Trang chủ</a>${a.map(([t, h]) => `<span>/</span>${h ? `<a href="#${h}">${t}</a>` : `<b>${t}</b>`}`).join('')}</nav>`
+const sub = (c, h, p, btn = '') => `<section class="sub"><div class="w">${crumb([c])}<div class="hd"><h1>${h}</h1><div>${p ? `<p>${p}</p>` : ''}${btn}</div></div></div></section>`
+const booking = () => `<section class="sec flat"><div class="w"><div class="bk"><div>${chip('cal', 'Đặt lịch')}<h2>Nụ cười của bạn, sự quan tâm của chúng tôi</h2><p>Dù bạn muốn cải thiện thẩm mỹ nụ cười, phục hồi răng mất hay kiểm tra răng miệng định kỳ, Danama luôn sẵn sàng tiếp nhận nhu cầu tư vấn.</p>
+  <dl><div><dt>Điện thoại</dt><dd><a href="tel:${tel()}">${esc(C.phone)}</a></dd></div><div><dt>Địa chỉ</dt><dd>${esc(C.address)}</dd></div><div><dt>Giờ mở cửa</dt><dd>${val('hours')}</dd></div></dl></div>${form('Đặt lịch hẹn', 'Chọn dịch vụ và ngày để xem giờ còn trống.')}</div></div></section>`
+
+// Dãy dịch vụ ở màn hình đầu: bấm (hoặc di chuột) vào một ô thì ô đó mở rộng.
+const PANS = [['tong-quat', 'Nha khoa tổng quát', '68% 50%'], ['nieng-rang', 'Niềng răng', '78% 50%'], ['rang-su', 'Răng sứ thẩm mỹ', '60% 50%'], ['implant', 'Trồng Implant', '50% 50%']]
+const pans = () => `<div class="pans" id="pans">${PANS.map(([id, t, at], i) => { const s = byId(id); return `<div class="pan${i ? '' : ' on'}"><img src="${PHOTO[id]}" alt="" style="object-position:${at}">
+  <button type="button" class="v" aria-label="Mở ${t}"><span>${t}</span></button><div class="in"><h2>${t}</h2><p>${s.text}</p><small>${s.time}</small><span class="cut"><a href="#dv-${id}" aria-label="Xem ${t}">${UP}</a></span></div></div>` }).join('')}</div>`
+const numbers = () => [[SERVICES.length, 'dịch vụ, từ khám tổng quát đến phục hình và thẩm mỹ'], [TECH.length, 'thiết bị chẩn đoán và điều trị'], [STERILE.length, 'bước vô trùng cho mỗi bộ dụng cụ'], ['1:1', 'bác sĩ tư vấn trực tiếp với từng khách']].map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')
+const photoBox = (id, tag, cls = '') => { const s = byId(id); return `<a class="box ph ${cls}" href="#dv-${id}"><img src="${PHOTO[id]}" alt=""><div>${tag ? `<span class="chip w1">${tag}</span>` : ''}<h3>${s.name}</h3><p>${s.time}</p></div>${cut()}</a>` }
+const bento = () => `<div class="bento"><div class="box y2"><h3>Bạn đang cần chăm sóc điều gì?</h3><p>Chọn nhanh để xem thời gian, quy trình và lưu ý.</p><div class="pills">${['tong-quat', 'noi-nha', 'rang-khon', 'thao-lap', 'dinh-da', 'tay-trang', 'rang-su'].map(id => `<a href="#dv-${id}">${byId(id).name}</a>`).join('')}</div></div>
+  ${photoBox('nieng-rang', 'Chỉnh nha')}<a class="box side x2" href="#dv-implant"><div><h3>${byId('implant').name}</h3><p>${byId('implant').text}</p></div><img src="${PHOTO.implant}" alt="">${cut()}</a>
+  <a class="box ring" href="#tham-my"><h3>Nha khoa thẩm mỹ</h3><p>Phục hình, chỉnh nha và cải thiện thẩm mỹ nụ cười.</p><span class="big">${AES.length}<small>dịch vụ</small></span>${cut()}</a>${photoBox('veneer', '')}${photoBox('tay-trang', '')}</div>`
+const team = () => `<div class="team">${`<div class="doc">${slot()}<span class="empty"></span><span class="empty"></span></div>`.repeat(4)}</div>`
+const sterile = () => `<ol class="stp">${order(STERILE)}</ol>`
+const group = (t, d, ids) => sub(t, t, d, book()) + `<section class="sec flat"><div class="w grid">${ids.map(id => card(byId(id))).join('')}</div></section>${booking()}`
+
+const VIEW = {
+  'trang-chu': () => `<section class="hero"><div class="w"><div class="hd"><div><p class="eye">Vững trong chuyên môn, mềm trong chăm sóc</p><h1>Chăm sóc tận tâm, kiến tạo nụ cười</h1></div><div><p>Một nụ cười khỏe đẹp bắt đầu từ sự thấu hiểu, chăm sóc đúng cách và lựa chọn phương pháp điều trị phù hợp.</p>${book()}</div></div>${pans()}</div></section>
+    <section class="sec"><div class="w about"><div>${chip('tooth', 'Về Danama')}<h2>Nơi sức khỏe và thẩm mỹ nụ cười được trân trọng</h2><p class="lead">Thăm khám kỹ lưỡng, tư vấn rõ ràng và lựa chọn phương án phù hợp luôn là nguyên tắc được đề cao, từ khâu tiếp đón đến chăm sóc sau điều trị.</p><div class="nums">${numbers()}</div></div>
+      <div class="blob"><img src="${PHOTO['tay-trang']}" alt="Khách hàng đang tẩy trắng răng"><div class="tag a"><small>Trước khi quyết định</small>Nghe rõ lợi ích, giới hạn và lưu ý</div><div class="tag b">Vô trùng khép kín</div></div></div></section>
+    <section class="sec flat"><div class="w"><div class="sh">${chip('grid', 'Dịch vụ')}<h2>Khám, điều trị và thẩm mỹ răng miệng tại một nơi</h2></div>${bento()}</div></section>
+    <section class="band"><div class="w"><div class="blob"><img src="${PHOTO['tong-quat']}" alt="Bác sĩ khám răng cho khách"></div><div>${chip('eye', 'Công nghệ')}<h2>Bác sĩ thấy rõ hơn, bạn thoải mái hơn</h2><ul class="dev">${TECH.slice(0, 4).map(([t, o, d]) => `<li><b>${t}</b><span>${o}</span><p>${d}</p></li>`).join('')}</ul><a class="btn light" href="#cong-nghe"><span>Xem công nghệ</span>${TWO}</a></div></div></section>
+    <section class="sec"><div class="w"><div class="row"><div>${chip('users', 'Đội ngũ')}<h2>Bác sĩ Răng Hàm Mặt tận tâm</h2></div><a class="link" href="#gioi-thieu">Về chúng tôi ${ic('go')}</a></div>${team()}</div></section>
+    <section class="sec flat"><div class="w faq"><div>${chip('chat', 'Hỏi đáp')}<h2 style="margin-top:18px">Giải đáp trước khi bạn đến khám</h2><img class="pic" src="${PHOTO['rang-su']}" alt="Mão răng sứ"></div><div>${FAQ.map(([q, a], i) => `<details class="q"${i ? '' : ' open'}><summary>${q}${DOWN}</summary><p>${a}</p></details>`).join('')}</div></div></section>
+    <section class="sec flat"><div class="w"><div class="row"><div>${chip('info', 'Kiến thức')}<h2>Hiểu đúng để chăm răng tốt hơn</h2></div><a class="link" href="#kien-thuc">Tất cả bài viết ${ic('go')}</a></div><div class="arts">${[1, 0, 2].map(i => article(POSTS[i])).join('')}</div></div></section>${booking()}`,
+  'tong-quat': () => group('Nha khoa tổng quát', 'Khám, phòng ngừa và điều trị bệnh lý răng miệng.', GEN),
+  'tham-my': () => group('Nha khoa thẩm mỹ', 'Phục hình, chỉnh nha và cải thiện thẩm mỹ nụ cười.', AES),
+  'gioi-thieu': () => sub('Giới thiệu', 'Nơi sức khỏe và thẩm mỹ nụ cười được trân trọng', `Nha khoa Danama ở ${esc(C.address)}, cung cấp dịch vụ chăm sóc sức khỏe răng miệng, phục hình và thẩm mỹ nha khoa.`, book()) +
+    `<section class="sec flat"><div class="w about"><div class="blob"><img src="${PHOTO['tong-quat']}" alt="Bác sĩ khám răng cho khách"><div class="tag b">Tư vấn trực tiếp 1:1</div></div><div>${chip('heart', 'Khách hàng là trung tâm')}<h2>Mỗi người một tình trạng răng miệng, một mong muốn</h2><p class="lead">Danama chú trọng trải nghiệm thăm khám từ tiếp đón, tư vấn đến điều trị và chăm sóc sau điều trị. Thăm khám kỹ lưỡng, tư vấn rõ ràng và lựa chọn phương án phù hợp luôn là nguyên tắc được đề cao.</p></div></div></section>
+    <section class="sec flat"><div class="w vals two"><div class="box ring"><h3>Tầm nhìn</h3><p>Địa chỉ chăm sóc nha khoa đáng tin cậy tại Đà Nẵng, được khách hàng tin tưởng nhờ chất lượng chuyên môn, sự minh bạch và trải nghiệm chăm sóc chu đáo.</p></div><div class="box"><h3>Sứ mệnh</h3><p>Đồng hành cùng khách hàng bảo vệ sức khỏe răng miệng, cải thiện ăn nhai và gìn giữ nụ cười tự tin.</p></div></div></section>
+    <section class="sec flat"><div class="w"><div class="sh">${chip('award', 'Giá trị')}<h2>Nền tảng phục vụ tại Danama</h2></div><div class="vals">${VALUES.map(([t, d]) => `<div class="box"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
+    <section class="sec flat"><div class="w"><div class="sh">${chip('shield', 'Cam kết')}<h2>Điều bạn nhận được ở mỗi lần đến khám</h2></div><div class="grid">${PLEDGE.map(([, t, d]) => `<div class="box"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
+    <section class="sec flat"><div class="w"><div class="sh">${chip('users', 'Đội ngũ')}<h2>Bác sĩ Răng Hàm Mặt tận tâm</h2></div>${team()}</div></section>${booking()}`,
+  'dich-vu': () => sub('Dịch vụ', 'Giải pháp nha khoa toàn diện', 'Mỗi phương án điều trị được tư vấn dựa trên tình trạng răng miệng và nhu cầu thực tế.', book()) + `<section class="sec flat"><div class="w grid">${SERVICES.map(card).join('')}</div></section>${booking()}`,
+  'cong-nghe': () => sub('Công nghệ', 'Công nghệ nha khoa tại Danama', 'Hệ thống chẩn đoán và điều trị giúp bác sĩ thấy rõ hơn và giúp bạn thoải mái hơn.', book()) +
+    `<section class="sec flat"><div class="w">${TECH.map(([t, o, d], i) => `<div class="mach">${slot()}<article><h2>${t}</h2><p class="mut">Xuất xứ ${o}. ${d}</p>${checks(POINTS[i])}</article></div>`).join('')}</div></section><section class="sec flat"><div class="w"><div class="sh">${chip('shield', 'Vô trùng')}<h2>Quy trình kiểm soát vô trùng khép kín</h2></div>${sterile()}</div></section>${booking()}`,
+  'cam-nhan': () => sub('Cảm nhận khách hàng', 'Cảm nhận khách hàng', '') + `<section class="sec flat"><div class="w gal">${slot().repeat(8)}</div></section>${booking()}`,
+  'kien-thuc': () => sub('Kiến thức nha khoa', 'Hiểu đúng về răng miệng, chăm sóc tốt hơn mỗi ngày', 'Các vấn đề nha khoa thường gặp và giải pháp điều trị.') +
+    `<section class="sec flat"><div class="w"><div class="tools"><div class="tabs" id="atabs">${['Tất cả', ...new Set(POSTS.map(a => a.group))].map((g, i) => `<button type="button" aria-pressed="${!i}">${g}</button>`).join('')}</div><label class="sr" for="find">Tìm bài viết</label><input id="find" type="search" placeholder="Tìm bài viết"></div><div class="arts" id="alist"></div></div></section>`,
+  'chinh-sach': () => sub(C.policy?.title || 'Chính sách dữ liệu cá nhân', C.policy?.title || 'Chính sách dữ liệu cá nhân', '') + `<section class="sec flat"><div class="w read">${C.policy ? C.policy.text.split('\n').filter(t => t.trim()).map(t => `<p>${esc(t)}</p>`).join('') : '<span class="empty"></span>'}</div></section>`,
+  'lien-he': () => sub('Liên hệ', 'Chủ động chăm sóc nụ cười của bạn', 'Để lại thông tin hoặc liên hệ trực tiếp để được đội ngũ Danama hỗ trợ.') + booking() +
+    `<section class="sec flat"><div class="w vals two"><div class="box ring"><h3>Đường đến Danama</h3><p>${esc(C.address)}</p><a class="link" target="_blank" rel="noopener" href="${mapUrl()}">Mở chỉ đường trên Google Maps ${ic('go')}</a></div><div class="box"><h3>Đơn vị vận hành</h3><p>Tên công ty: ${val('company')}</p><p>Mã số doanh nghiệp: ${val('tax_code')}</p><p>Email: ${val('email')}</p></div></div></section>`,
+}
+const reading = a => `<section class="sub"><div class="w">${crumb(['Kiến thức nha khoa', 'kien-thuc'], [a.title])}<div class="hd"><h1>${a.title}</h1><div><p class="eye">${a.group}</p><p>${a.summary}</p><p class="fine">${a.min} phút đọc</p></div></div></div></section>
+  <section class="sec flat"><div class="w dg"><article class="read">${ppic(a)}${a.body.map(([h, ps]) => `<h2>${h}</h2>${ps.map(p => `<p>${p}</p>`).join('')}`).join('')}<p class="fine">Bài viết chỉ để tham khảo, không thay cho thăm khám trực tiếp.${a.source ? ` Nguồn: <a href="${a.source[1]}" target="_blank" rel="noopener">${a.source[0]}</a>.` : ''}</p></article><div class="paper">${form('Đăng ký tư vấn', 'Để lại thông tin, Danama sẽ gọi lại để tư vấn cho bạn.')}</div></div></section>
+  <section class="sec flat"><div class="w"><div class="row"><h2>Bài viết khác</h2></div><div class="arts">${POSTS.filter(x => x !== a && x.group === a.group).slice(0, 3).map(article).join('')}</div></div></section>`
+const detail = s => { F.service = s.id; return `<section class="sub"><div class="w">${crumb(['Dịch vụ', 'dich-vu'], [s.name])}<div class="dt"><div>${chip('tooth', s.group)}<h1>${s.name}</h1><p class="lead">${s.text}</p>${s.time ? `<div class="fact"><div><small>Thời gian dự kiến</small><span>${s.time}</span></div><div><small>Chính sách</small><span>${s.policy}</span></div></div>` : '<br>'}${book('Đặt lịch dịch vụ này')}</div>${PIC(s.id, s.name)}</div></div></section>
+  <section class="sec flat"><div class="w dg"><div>${s.steps ? `<h2>Trường hợp phù hợp</h2>${checks(s.fit)}<h2>Quy trình tại Danama</h2><ol class="ord">${order(s.steps)}</ol><div class="note"><h3>Lưu ý từ bác sĩ</h3><p>${s.note}</p></div>` : `<h2>Trước khi điều trị</h2>${checks(['Bác sĩ khám và chụp phim khi cần', 'Bác sĩ giải thích các lựa chọn, thời gian và chi phí', 'Bạn quyết định rồi mới bắt đầu điều trị'])}`}</div><div class="paper">${form('Đăng ký tư vấn', 'Bác sĩ sẽ thăm khám trực tiếp, đánh giá tình trạng thực tế và tư vấn phương án phù hợp.')}</div></div></section>
+  <section class="sec flat"><div class="w"><div class="row"><h2>Dịch vụ khác tại Danama</h2><a class="link" href="#dich-vu">Tất cả dịch vụ ${ic('go')}</a></div><div class="grid">${SERVICES.filter(x => x.steps && x !== s).slice(0, 3).map(card).join('')}</div></div></section>` }
+
+const item = id => `<a href="#dv-${id}">${byId(id).name}</a>`
+const MENU = [['Giới thiệu', 'gioi-thieu', '<a href="#gioi-thieu">Về chúng tôi</a><a href="#cong-nghe">Công nghệ</a><a href="#cam-nhan">Cảm nhận khách hàng</a>'], ['Tổng quát', 'tong-quat', GEN.map(item).join('')], ['Thẩm mỹ', 'tham-my', AES.map(item).join('')], ['Kiến thức', 'kien-thuc', ''], ['Liên hệ', 'lien-he', '']]
+const frame = () => {
+$('nav').innerHTML = MENU.map(([t, h, d]) => `<div><a href="#${h}">${t}</a>${d ? `<div class="dd">${d}</div>` : ''}</div>`).join('')
+$('mnav').innerHTML = MENU.map(([t, h, d]) => `<a href="#${h}"><b>${t}</b></a>${d}`).join('')
+$('bottom').innerHTML = `<footer class="foot"><div class="w"><div><img src="${document.querySelector('.logo img').src}" width="136" alt="Danama"><p class="say">Vững trong chuyên môn, mềm trong chăm sóc</p></div>
+  <div><h2>Danama</h2><ul>${PAGES.slice(1).map(([h, t]) => `<li><a href="#${h}">${t}</a></li>`).join('')}</ul></div>
+  <div><h2>Dịch vụ</h2><ul>${SERVICES.filter(s => s.steps).map(s => `<li>${item(s.id)}</li>`).join('')}</ul></div>
+  <div><h2>Liên hệ</h2><a class="t" href="tel:${tel()}">${esc(C.phone)}</a><ul style="margin-top:8px"><li>${esc(C.address)}</li><li>Giờ mở cửa: ${val('hours')}</li><li>Email: ${val('email')}</li><li>Giấy phép hoạt động: <span class="empty"></span></li></ul></div>
+  <div class="end"><span>© 2026 Nha khoa Danama. Đơn vị vận hành: ${val('company')}</span><a href="#chinh-sach">Chính sách dữ liệu cá nhân</a></div></div></footer>
+  <div class="fl"><a class="call" href="tel:${tel()}">${ic('phone')}Gọi</a><button type="button" data-chat>${ic('chat')}Chat</button><button type="button" class="hot" data-dialog>${ic('cal')}Đặt lịch</button></div>
+  <dialog id="dlg" aria-label="Đặt lịch hẹn"><button type="button" class="x" data-close aria-label="Đóng">×</button><div id="dform"></div></dialog>`
+}
+
+const openPan = p => { for (const x of p.parentNode.children) x.classList.toggle('on', x === p) }
+let timer
+const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(timer); timer = setTimeout(() => { $('toast').hidden = true }, 3500) }
+const list = () => { const g = document.querySelector('#atabs [aria-pressed=true]').textContent, q = $('find').value.trim().toLowerCase()
+  $('alist').innerHTML = POSTS.map(a => (g === 'Tất cả' || a.group === g) && (a.title + a.summary).toLowerCase().includes(q) ? article(a) : '').join('') || '<p>Không tìm thấy bài viết phù hợp.</p>'; links($('alist')) }
+// Mỗi liên kết giữ tên trang trong data-h; có máy chủ thì hiện địa chỉ thật (/dich-vu/implant).
+const links = root => { for (const a of root.querySelectorAll('a[href^="#"]')) { a.dataset.h = a.getAttribute('href').slice(1); if (LIVE) a.setAttribute('href', path(a.dataset.h)) } }
+const title0 = document.title
+const route = first => { if (first !== true) F.service = ''
+  const h = here(), s = h.startsWith('dv-') && byId(h.slice(3)), b = h.startsWith('bv-') && POSTS.find(x => x.id === h.slice(3)), k = VIEW[h] ? h : b ? 'kien-thuc' : 'trang-chu'
+  $('view').innerHTML = s ? detail(s) : b ? reading(b) : VIEW[k]()
+  links($('view'))
+  for (const a of document.querySelectorAll('#nav>div>a')) a.toggleAttribute('aria-current', a.dataset.h === (s ? (GEN.includes(s.id) ? 'tong-quat' : 'tham-my') : k))
+  document.querySelector('.menu').open = false
+  if ($('dlg').open) $('dlg').close()
+  if (k === 'kien-thuc' && !s && !b) list()
+  if (first !== true) { document.title = k === 'trang-chu' && !s ? 'Nha khoa Danama' : `${$('view').querySelector('h1').textContent} | Nha khoa Danama`; scrollTo(0, 0) }
+  times() }
+addEventListener(LIVE ? 'popstate' : 'hashchange', () => route())
+const go = h => { if (LIVE) { history.pushState(null, '', path(h)); route() } else location.hash = h }
+
+// Giờ trống thật của dịch vụ và ngày đã chọn, từ lịch của phòng khám. Dịch vụ chưa đặt được thì hỏi buổi mong muốn.
+let asked = 0
+const times = async (keep = '') => {
+  const boxes = document.querySelectorAll('[data-k=time]'), real = LIVE && F.day && C.bookable.includes(F.service), n = ++asked
+  F.time = ''
+  const fill = t => boxes.forEach(b => { b.innerHTML = t; if (keep && [...b.options].some(o => o.value === keep)) { b.value = keep; F.time = keep } })
+  if (!real) return fill('<option value="">Chọn buổi mong muốn</option>' + WISH)
+  fill('<option value="">Đang tìm giờ trống…</option>')
+  try {
+    const r = await fetch(`${API}/slots?service=${F.service}&day=${F.day}`), j = await r.json()
+    if (n !== asked) return
+    if (!r.ok) throw 0
+    fill(j.slots.length ? '<option value="">Chọn giờ trống</option>' + j.slots.map(s => `<option value="${s.start_at}">${s.time}</option>`).join('') : '<option value="">Ngày này hết giờ trống, chọn ngày khác hoặc buổi</option>' + WISH)
+  } catch { if (n === asked) fill('<option value="">Chọn buổi mong muốn</option>' + WISH) } }
+
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-wait]'); if (w) toast(w.dataset.wait)
+  if (e.target.closest('[data-dialog]')) { F.service = here().startsWith('dv-') ? here().slice(3) : ''; $('dform').innerHTML = form('Đặt lịch hẹn', 'Chọn dịch vụ và ngày để xem giờ còn trống.', 'd'); links($('dform')); times(); $('dlg').showModal() }
+  if (e.target.closest('[data-close]') || e.target === $('dlg')) $('dlg').close()
+  const pan = e.target.closest('.pan'); if (pan && !pan.classList.contains('on')) openPan(pan)
+  if (e.target.closest('[data-chat]')) { if (self.SpaWebchat) SpaWebchat.open(); else toast(LIVE ? 'Khung chat chưa sẵn sàng, vui lòng gọi điện.' : 'Chat hoạt động khi website chạy thật.') }
+  const a = e.target.closest('a[data-h]'); if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); if (a.dataset.h === here()) { $('dlg').close(); scrollTo(0, 0) } else go(a.dataset.h) }
+  const t = e.target.closest('.tabs button'); if (!t) return
+  for (const b of t.parentNode.children) b.setAttribute('aria-pressed', b === t)
+  list() })
+document.addEventListener('input', e => { if (e.target.dataset.k) { F[e.target.dataset.k] = e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value; if (['service', 'day'].includes(e.target.dataset.k)) times(); self.claude?.hot?.snapshot(() => F) } if (e.target.id === 'find') list() })
+const thanks = (box, booked) => {
+  const s = byId(F.service), at = booked ? new Date(booked) : null
+  const when = at ? at.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', weekday: 'long', day: 'numeric', month: 'numeric' }) : [days().find(d => d[0] === F.day)?.[1], F.time.includes('T') ? '' : F.time].filter(Boolean).join(', ')
+  box.innerHTML = `<div class="ok" role="status" tabindex="-1"><h3>${booked ? 'Đã giữ giờ hẹn cho bạn' : 'Đã nhận yêu cầu tư vấn'}</h3><p>${esc(F.name.trim())} · ${s ? s.name : 'Tư vấn chung'}${when ? ' · ' + when : ''}</p><p>Danama sẽ gọi lại để xác nhận.</p>${LIVE ? '' : '<p class="fine">Đây là bản xem trước: thông tin chưa được gửi hay lưu lại.</p>'}</div>`
+  box.firstChild.focus(); for (const k in F) F[k] = ''; key = newKey(); opened = Date.now() }
+document.addEventListener('submit', async e => { e.preventDefault()
+  const box = e.target.closest('[data-form]'), btn = box.querySelector('[type=submit]')
+  if (btn.disabled) return
+  const say = bad => { for (const k of ['name', 'phone', 'time', 'ok']) { box.querySelector(`[data-e=${k}]`).textContent = bad[k] || ''; box.querySelector(`[data-k=${k}]`).setAttribute('aria-invalid', !!bad[k]) }
+    const x = Object.keys(bad).find(k => bad[k]); if (x) box.querySelector(`[data-k=${x}]`).focus(); return !!x }
+  if (say({ name: F.name.trim().length > 1 ? '' : 'Nhập họ và tên', phone: /^(0|\+84)\d{9}$/.test(F.phone.replace(/[\s.-]/g, '')) ? '' : 'Nhập số điện thoại 10 chữ số', ok: F.ok ? '' : 'Cần bạn đồng ý để Danama liên hệ lại' })) return
+  if (!LIVE) return thanks(box)
+  const slot = F.time.includes('T') ? F.time : null, q = new URLSearchParams(location.search), label = btn.innerHTML
+  btn.disabled = true; btn.textContent = 'Đang gửi…'
+  try {
+    const r = await fetch(`${API}/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      submission_key: key, full_name: F.name, phone: F.phone, consent: true, service: F.service || null, interest: byId(F.service)?.name || null, start_at: slot,
+      wish: slot ? null : [days().find(d => d[0] === F.day)?.[1], F.time].filter(Boolean).join(', ') || null, message: F.note || null, website: box.querySelector('[name=website]').value || null,
+      elapsed_seconds: Math.round((Date.now() - opened) / 1000), page: location.pathname, utm_source: q.get('utm_source'), utm_campaign: q.get('utm_campaign') }) })
+    const j = await r.json()
+    if (r.ok) return thanks(box, j.booked ? j.start_at : null)
+    if (j.error?.code === 'slot_taken') { await times(); return say({ time: 'Giờ này vừa có người đặt, vui lòng chọn giờ khác' }) }
+    const f = j.error?.details?.fields
+    if (f) return say({ name: f.full_name ? 'Kiểm tra lại họ và tên' : '', phone: f.phone ? 'Số điện thoại chưa đúng' : '', ok: f.consent ? 'Cần bạn đồng ý để Danama liên hệ lại' : '' })
+    toast(r.status === 429 ? 'Bạn đã gửi nhiều lần, vui lòng chờ ít phút.' : 'Chưa gửi được, vui lòng thử lại hoặc gọi điện.')
+  } catch { toast('Mất kết nối, thông tin vẫn còn trên trang. Vui lòng thử lại.') } finally { btn.disabled = false; if (btn.isConnected) btn.innerHTML = label } })
+const start = async d => { for (const k in F) if (typeof d?.[k] === 'string') F[k] = d[k]
+  if (LIVE) try {
+    const j = await (await fetch(API + '/info', { signal: AbortSignal.timeout(4000) })).json()
+    for (const k in C) if (j[k]) C[k] = j[k]
+    if (C.chat) { const w = document.createElement('script'); w.src = '/api/v1/public/webchat/widget.js'; w.dataset.widget = C.chat; w.dataset.launcher = 'none'; document.body.append(w) }
+  } catch { /* trang vẫn dùng được với thông tin có sẵn */ }
+  frame(); links(document.body); route(true) }
+if (self.claude?.hot?.ready) self.claude.hot.ready(start); else start(self.claude?.hot?.data)
+}

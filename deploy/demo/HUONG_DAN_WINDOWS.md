@@ -33,6 +33,7 @@ Link cố định, làm trước khi cài:
 3. Ở bước cài đặt, chọn Docker và chép **chuỗi dài sau `--token`**. Không cần chạy lệnh đó. Giữ kín chuỗi này.
 4. Thêm 2 **Public hostname**, Service đều chọn loại **HTTP**:
    - Website: để trống subdomain (hoặc `www`), chọn tên miền, địa chỉ **`crm:8001`**.
+   - Website bản 2 (nếu muốn cho xem): subdomain `v2`, địa chỉ **`crm:8002`**, rồi ghi `WEB2_LINK=https://v2.tenmien.vn` vào `.env`.
    - CRM: subdomain `crm`, địa chỉ **`crm:8000`**.
 
 Tên các mục trên trang Cloudflare có thể thay đổi đôi chút.
@@ -46,7 +47,7 @@ powershell -ExecutionPolicy Bypass -File .\demo.ps1
 ```
 
 Script hỏi mã tunnel (Enter nếu dùng link tạm) và hỏi có tắt chế độ ngủ khi cắm sạc không. Lần đầu mất khoảng 5–10 phút.
-Xong, màn hình hiện **link website, link CRM, tài khoản và mật khẩu**. Website không cần đăng nhập. Mật khẩu được tạo riêng cho máy này, dùng chung cho mọi vai trò.
+Xong, màn hình hiện **link website bản 1, link website bản 2, link CRM, tài khoản và mật khẩu**. Hai bản website dùng chung nội dung và cùng gửi lịch vào CRM, chỉ khác giao diện, để ban điều hành chọn. Website không cần đăng nhập. Mật khẩu được tạo riêng cho máy này, dùng chung cho mọi vai trò.
 
 ## 4. Kiểm tra trước khi gửi ban điều hành
 
@@ -81,5 +82,5 @@ Xong, màn hình hiện **link website, link CRM, tài khoản và mật khẩu*
 | "Docker Desktop chưa chạy" | Mở Docker Desktop, đợi báo Running, chạy lại |
 | Docker báo thiếu WSL hoặc ảo hóa | Chạy `wsl --install` trong PowerShell quyền quản trị, khởi động lại; bật Virtualization trong BIOS |
 | Link báo lỗi 502 hoặc 1033 | Đợi 2 phút (đang khởi động), rồi chạy lệnh `link`; vẫn lỗi thì chạy lại `demo.ps1` |
-| Cổng 8000 đã dùng | Đổi `DEMO_PORT=8010` trong `.env`, chạy lại (website: `WEB_PORT`) |
+| Cổng 8000 đã dùng | Đổi `DEMO_PORT=8010` trong `.env`, chạy lại (website: `WEB_PORT`, bản 2: `WEB2_PORT`) |
 | Đăng nhập báo khóa | Sai mật khẩu 5 lần: đợi 15 phút |

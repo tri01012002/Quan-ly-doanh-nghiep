@@ -28,7 +28,7 @@ function Read-Settings {
     $map = @{}
     if (Test-Path $EnvFile) {
         foreach ($line in [IO.File]::ReadAllLines($EnvFile)) {
-            if ($line -match '^([A-Z_]+)=(.*)$') { $map[$Matches[1]] = $Matches[2] }
+            if ($line -match '^([A-Z0-9_]+)=(.*)$') { $map[$Matches[1]] = $Matches[2] }
         }
     }
     return $map
@@ -48,14 +48,16 @@ function Show-Link {
     $s = Read-Settings
     if ($s.Count -eq 0) { Stop-With 'Chưa cài. Chạy demo.ps1 trước.' }
     & docker compose --profile domain --profile temp ps
-    if ($s['TUNNEL_TOKEN']) { $link = $s['DEMO_LINK']; $web = $s['WEB_LINK'] }
-    else { $link = Get-TempLink 'tunnel-temp'; $web = Get-TempLink 'tunnel-temp-web' }
+    if ($s['TUNNEL_TOKEN']) { $link = $s['DEMO_LINK']; $web = $s['WEB_LINK']; $web2 = $s['WEB2_LINK'] }
+    else { $link = Get-TempLink 'tunnel-temp'; $web = Get-TempLink 'tunnel-temp-web'; $web2 = Get-TempLink 'tunnel-temp-web2' }
     $webPort = if ($s['WEB_PORT']) { $s['WEB_PORT'] } else { '8001' }
+    $web2Port = if ($s['WEB2_PORT']) { $s['WEB2_PORT'] } else { '8002' }
     Write-Host ''
-    if ($web) { Write-Host "  Website Danama         : $web" -ForegroundColor Green }
+    if ($web) { Write-Host "  Website Danama, bản 1  : $web" -ForegroundColor Green }
+    if ($web2) { Write-Host "  Website Danama, bản 2  : $web2" -ForegroundColor Green }
     if ($link) { Write-Host "  CRM quản lý            : $link" -ForegroundColor Green }
     if (-not ($link -and $web)) { Write-Host '  Còn thiếu link. Đợi 1 phút rồi chạy: demo.ps1 link' -ForegroundColor Yellow }
-    Write-Host "  Trên laptop này        : website http://localhost:$webPort , CRM http://localhost:$($s['DEMO_PORT'])"
+    Write-Host "  Trên laptop này        : website http://localhost:$webPort (bản 1), http://localhost:$web2Port (bản 2), CRM http://localhost:$($s['DEMO_PORT'])"
     Write-Host '  Tài khoản chủ          : owner@spa.demo'
     Write-Host "  Mật khẩu (mọi vai trò) : $($s['DEMO_PASSWORD'])"
     Write-Host ''
@@ -88,7 +90,7 @@ if (-not (Test-Path $EnvFile)) {
     }
     $lines = @(
         "SECRET_KEY=$(New-Key)", "DATA_ENCRYPTION_KEYS=$(New-Key)", "BACKUP_ENCRYPTION_KEY=$(New-Key)",
-        "DEMO_PASSWORD=$(New-Password)", 'DEMO_PORT=8000', 'DEMO_RESET_NIGHTLY=true', "TUNNEL_TOKEN=$token", "DEMO_LINK=$link", 'WEB_PORT=8001', "WEB_LINK=$web")
+        "DEMO_PASSWORD=$(New-Password)", 'DEMO_PORT=8000', 'DEMO_RESET_NIGHTLY=true', "TUNNEL_TOKEN=$token", "DEMO_LINK=$link", 'WEB_PORT=8001', "WEB_LINK=$web", 'WEB2_PORT=8002', 'WEB2_LINK=')
     # Không BOM: Docker đọc .env sẽ hiểu sai dòng đầu nếu có.
     [IO.File]::WriteAllLines($EnvFile, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
 }
