@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 from pydantic import Field
 
-from spa.api.deps import ContextDep, SessionDep, client_ip
+from spa.api.deps import ContextDep, ExportReason, SessionDep, client_ip
 from spa.schemas.api import (
     ClosingIn,
     DecisionIn,
@@ -27,7 +27,7 @@ from spa.schemas.api import (
     _In,
 )
 from spa.errors import InvalidRequest
-from spa.services import auto_invoices, finance, invoices, packages, periods, receivables, security
+from spa.services import auto_invoices, finance, guard, invoices, packages, periods, receivables, security
 from spa.tenancy import load_branch
 
 router = APIRouter(prefix="/finance", tags=["finance"])
@@ -127,7 +127,7 @@ def customer_account(customer_id: str, request: Request, session: SessionDep, ct
 
 @router.get("/debts")
 def debts(branch_id: str, session: SessionDep, ctx: ContextDep) -> dict:
-    return finance.debts(session, ctx, branch_id)
+    return guard.hide(session, ctx, finance.debts(session, ctx, branch_id))
 
 
 @router.post("/payments", status_code=status.HTTP_201_CREATED)
@@ -196,7 +196,7 @@ def plan_version(plan_id: str, version: int, session: SessionDep, ctx: ContextDe
 
 @router.get("/quotes")
 def quotes(branch_id: str, session: SessionDep, ctx: ContextDep, state: str | None = None) -> list[dict]:
-    return finance.quotes(session, ctx, branch_id, state)
+    return guard.hide(session, ctx, finance.quotes(session, ctx, branch_id, state))
 
 
 # ---------------------------------------------------------------- discounts above the free limit
@@ -272,10 +272,10 @@ def receivables_report(start: date, end: date, session: SessionDep, ctx: Context
 
 
 @router.get("/receivables/export")
-def receivables_export(start: date, end: date, request: Request, session: SessionDep, ctx: ContextDep,
+def receivables_export(start: date, end: date, request: Request, why: ExportReason, session: SessionDep, ctx: ContextDep,
                        branch_id: str | None = None) -> Response:
     text = receivables.export_csv(session, ctx, start_day=start, end_day=end, branch_id=branch_id)
-    security.record(session, ctx, "export", label="Công nợ phải thu", rows=max(0, text.count("\n") - 1), ip=client_ip(request))
+    guard.log_export(session, ctx, "Công nợ phải thu", why, rows=max(0, text.count("\n") - 1), ip=client_ip(request))
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="phai-thu-{start}-{end}.csv"'})
 @router.post("/packages/sell", status_code=status.HTTP_201_CREATED)

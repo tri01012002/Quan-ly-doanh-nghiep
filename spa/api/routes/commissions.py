@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 
-from spa.api.deps import ContextDep, SessionDep
+from spa.api.deps import ContextDep, ExportReason, SessionDep, client_ip
 from spa.schemas.api import (
     CollaboratorActiveIn,
     CollaboratorCreateIn,
@@ -22,7 +22,7 @@ from spa.schemas.api import (
     TimesheetDayIn,
     VoidIn,
 )
-from spa.services import collaborators, commissions, timesheet
+from spa.services import collaborators, commissions, guard, timesheet
 
 router = APIRouter(tags=["commission"])
 
@@ -139,9 +139,10 @@ def history(branch_id: str, session: SessionDep, ctx: ContextDep, limit: int = 2
 
 
 @router.get("/commissions/export.xlsx")
-def export_xlsx(branch_id: str, month: str, session: SessionDep, ctx: ContextDep) -> Response:
+def export_xlsx(branch_id: str, month: str, request: Request, why: ExportReason, session: SessionDep, ctx: ContextDep) -> Response:
     """The month in Excel: summary, allocations, per service, timesheet, corrections, payouts."""
     body = commissions.export_xlsx(session, ctx, branch_id=branch_id, month=month)
+    guard.log_export(session, ctx, f"Công và hoa hồng {month}", why, ip=client_ip(request))
     return Response(content=body,
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="cong-hoa-hong-{month}.xlsx"'})

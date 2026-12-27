@@ -4,6 +4,7 @@ import { api, errorText } from '../../lib/api.js'
 import { can, LEAD_STATUS } from '../../lib/labels.js'
 import { addDays, fmtDateTime, fromLocalInput, toLocalInput, todayIn } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, usePolling } from '../../components/ui.jsx'
+import { Phone } from '../../components/guard.jsx'
 import { Card, useAction, useLoad } from '../settings/common.jsx'
 import { canSeeDashboard, presets } from '../dashboard/common.jsx'
 import TelesalesView from '../dashboard/TelesalesView.jsx'
@@ -98,7 +99,7 @@ export function Task({ t, tz, all, onFinish, onMove, showCustomer = true }) {
           <div className="font-medium text-slate-900">{t.title}</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
             {showCustomer && <a className="font-medium text-indigo-700 hover:underline" href={`#/crm/${t.customer_id}`}>{t.customer_name}</a>}
-            {showCustomer && <a className="text-indigo-700 hover:underline" href={`tel:${t.customer_phone}`}>{t.customer_phone}</a>}
+            {showCustomer && <Phone id={t.customer_id} phone={t.customer_phone} />}
             {showCustomer && t.interest && <span>Quan tâm: {t.interest}</span>}
             <span>{t.kind_label}{t.attempt > 1 && ` · lần ${t.attempt}`}</span>
             {showCustomer && LEAD_STATUS[t.lead_status] && <Badge className={LEAD_STATUS[t.lead_status].badge}>{LEAD_STATUS[t.lead_status].label}</Badge>}
@@ -155,7 +156,7 @@ export function FinishDialog({ me, task, tz, onClose, onSaved }) {
              <Button variant={result === 'stop' ? 'danger' : 'primary'} disabled={busy || !result} onClick={save}>Lưu kết quả</Button></>}>
       <p className="text-sm text-slate-600">
         <a className="font-medium text-indigo-700 hover:underline" href={`#/crm/${task.customer_id}`}>{task.customer_name}</a>
-        {' · '}<a className="text-indigo-700 hover:underline" href={`tel:${task.customer_phone}`}>{task.customer_phone}</a>
+        {' · '}<Phone id={task.customer_id} phone={task.customer_phone} />
         {task.interest && ` · quan tâm ${task.interest}`}
       </p>
       {guide && <GuidePanel me={me} compact />}

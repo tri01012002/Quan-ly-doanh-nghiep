@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request, Response, status
 
 from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.schemas.api import EntryIn, FileRemoveIn, FollowUpIn, FollowUpUpdate, RecordIn, RecordUpdate
-from spa.services import records, security
+from spa.services import guard, records, security
 
 router = APIRouter(tags=["records"])
 
@@ -21,8 +21,8 @@ def schema(session: SessionDep, ctx: ContextDep) -> dict:
 @router.get("/records")
 def list_records(session: SessionDep, ctx: ContextDep, branch_id: str | None = None, customer_id: str | None = None,
                  status: str | None = None, model: str | None = None, q: str | None = None) -> list[dict]:
-    return records.list_records(session, ctx, branch_id=branch_id, customer_id=customer_id, status=status,
-                                model=model, q=q)
+    return guard.hide(session, ctx, records.list_records(session, ctx, branch_id=branch_id, customer_id=customer_id, status=status,
+                                model=model, q=q))
 
 
 @router.post("/records", status_code=status.HTTP_201_CREATED)
@@ -33,7 +33,7 @@ def create_record(body: RecordIn, session: SessionDep, ctx: ContextDep) -> dict:
 
 @router.get("/records/follow-ups")
 def due_follow_ups(branch_id: str, session: SessionDep, ctx: ContextDep, days: int = 7) -> list[dict]:
-    return records.due_follow_ups(session, ctx, branch_id, days)
+    return guard.hide(session, ctx, records.due_follow_ups(session, ctx, branch_id, days))
 
 
 @router.patch("/records/follow-ups/{follow_up_id}")

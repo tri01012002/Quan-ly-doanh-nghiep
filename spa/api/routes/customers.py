@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from spa.api.deps import ContextDep, SessionDep, client_ip
+from spa.api.deps import ContextDep, ExportReason, SessionDep, client_ip
 from spa.schemas.api import (
     CollaboratorIn,
     ReferrerIn,
@@ -19,7 +19,7 @@ from spa.schemas.api import (
     MergeRequestIn,
     ReasonIn,
 )
-from spa.services import customer_lifecycle, customers, security
+from spa.services import customer_lifecycle, customers, guard, security
 
 router = APIRouter(prefix="/customers", tags=["customers"])
 
@@ -39,7 +39,7 @@ def search_customers(session: SessionDep, ctx: ContextDep, q: str | None = None,
     see; ``desk`` (booking a visit, taking money): also anybody's customer by the whole phone number, masked."""
     items = customers.search_customers(session, ctx, q=q, limit=limit, desk=desk,
                                        **_filters(lead_status, tier, source, assigned, branch_id, follow_up_due))
-    return customers.to_out(session, ctx, items)
+    return guard.hide(session, ctx, customers.to_out(session, ctx, items))
 
 
 @router.get("/summary")
@@ -50,13 +50,13 @@ def summary(session: SessionDep, ctx: ContextDep, q: str | None = None, tier: st
 
 
 @router.get("/export")
-def export(request: Request, session: SessionDep, ctx: ContextDep, q: str | None = None, lead_status: str | None = None,
+def export(request: Request, why: ExportReason, session: SessionDep, ctx: ContextDep, q: str | None = None, lead_status: str | None = None,
            tier: str | None = None, source: str | None = None, assigned: str | None = None,
            branch_id: str | None = None, follow_up_due: bool = False) -> Response:
     """CSV of the customer list (needs the export permission; same scope and masking as the screen)."""
     body = customers.export_csv(session, ctx, q=q,
                                 **_filters(lead_status, tier, source, assigned, branch_id, follow_up_due))
-    security.record(session, ctx, "export", label="Danh sách khách hàng", rows=max(0, body.count("\n") - 1), ip=client_ip(request))
+    guard.log_export(session, ctx, "Danh sách khách hàng", why, rows=max(0, body.count("\n") - 1), ip=client_ip(request))
     return Response(content=body.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="khach-hang.csv"'})
 
@@ -76,12 +76,12 @@ def create_customer(body: CustomerIn, session: SessionDep, ctx: ContextDep):
 @router.get("/duplicates")
 def duplicates(session: SessionDep, ctx: ContextDep) -> list[dict]:
     """Pairs of records that look like one person (customers.merge)."""
-    return customer_lifecycle.duplicate_pairs(session, ctx)
+    return guard.hide(session, ctx, customer_lifecycle.duplicate_pairs(session, ctx))
 
 
 @router.get("/merge-requests")
 def merge_requests(session: SessionDep, ctx: ContextDep, status: str | None = "pending") -> list[dict]:
-    return customer_lifecycle.merge_requests(session, ctx, status or None)
+    return guard.hide(session, ctx, customer_lifecycle.merge_requests(session, ctx, status or None))
 
 
 @router.post("/merge-requests", status_code=status.HTTP_201_CREATED)
@@ -105,7 +105,7 @@ def reject_merge(request_id: str, body: DecisionIn, session: SessionDep, ctx: Co
 @router.get("/hidden")
 def hidden(session: SessionDep, ctx: ContextDep) -> list[dict]:
     """Removed (hidden) and merged records, newest first (customers.delete)."""
-    return customer_lifecycle.hidden(session, ctx)
+    return guard.hide(session, ctx, customer_lifecycle.hidden(session, ctx))
 
 
 @router.get("/{customer_id}", response_model=CustomerOut)
@@ -119,6 +119,13 @@ def get_customer(customer_id: str, request: Request, session: SessionDep, ctx: C
 def update_customer(customer_id: str, body: CustomerUpdate, session: SessionDep, ctx: ContextDep):
     customer = customers.update_customer(session, ctx, customer_id, **body.model_dump(exclude_unset=True))
     return customers.to_out(session, ctx, [customer])[0]
+
+
+@router.post("/{customer_id}/phone")
+def reveal_phone(customer_id: str, request: Request, session: SessionDep, ctx: ContextDep,
+                 use: str = Query(default="view", pattern="^(view|call|copy)$")) -> dict:
+    """The number behind the stars of a list, one customer at a time; every request is in the access log."""
+    return guard.reveal_phone(session, ctx, customer_id, use=use, ip=client_ip(request))
 
 
 @router.get("/{customer_id}/duplicates")

@@ -8,11 +8,11 @@ from datetime import date
 from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import FileResponse
 
-from spa.api.deps import ContextDep, SessionDep
+from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.errors import Forbidden, InvalidRequest, NotFound
 from spa.schemas.api import CallAccountIn, CallAccountUpdate, CallAgentIn, CallScriptIn
 from spa.schemas.operations import CallSummaryIn, CallTranscriptIn
-from spa.services import calls
+from spa.services import calls, guard, security
 
 router = APIRouter(tags=["call centre"])
 
@@ -78,13 +78,16 @@ def summary(branch_id: str, start_day: date, end_day: date, session: SessionDep,
 def list_calls(branch_id: str, start_day: date, end_day: date, session: SessionDep, ctx: ContextDep,
                employee_id: str | None = None, outcome: str | None = None) -> list[dict]:
     """Managers see every call of the branch; other staff only their own."""
-    return calls.list_calls(session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day,
-                            employee_id=employee_id, outcome=outcome)
+    return guard.hide(session, ctx, calls.list_calls(session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day,
+                            employee_id=employee_id, outcome=outcome), strangers=True)
 
 
 @router.get("/calls/{call_id}")
-def get_call(call_id: str, session: SessionDep, ctx: ContextDep) -> dict:
-    return calls.get_call(session, ctx, call_id)
+def get_call(call_id: str, request: Request, session: SessionDep, ctx: ContextDep) -> dict:
+    out = calls.get_call(session, ctx, call_id)
+    # The list hides every number, unknown callers' too; opening a call shows it.
+    security.record(session, ctx, "customer", out.get("customer_id") or call_id, label="Từ cuộc gọi", ip=client_ip(request))
+    return out
 
 
 @router.get("/calls/{call_id}/recording")

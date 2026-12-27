@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 
-from spa.api.deps import ContextDep, SessionDep
-from spa.services import booking_report, reports, revenue_reports
+from spa.api.deps import ContextDep, ExportReason, SessionDep, client_ip
+from spa.services import booking_report, guard, reports, revenue_reports
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -67,9 +67,10 @@ def bookings_report(start_day: date, end_day: date, session: SessionDep, ctx: Co
 
 
 @router.get("/bookings/export")
-def bookings_export(start_day: date, end_day: date, session: SessionDep, ctx: ContextDep, branch_id: str | None = None,
+def bookings_export(start_day: date, end_day: date, request: Request, why: ExportReason, session: SessionDep, ctx: ContextDep, branch_id: str | None = None,
                     service_id: str | None = None, employee_id: str | None = None, status: str | None = None) -> Response:
     text = booking_report.export_csv(session, ctx, start_day=start_day, end_day=end_day, branch_id=branch_id,
                                      service_id=service_id, employee_id=employee_id, status=status)
+    guard.log_export(session, ctx, "Danh sách lịch hẹn", why, rows=max(0, text.count("\n") - 1), ip=client_ip(request))
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="lich-hen-{start_day}-{end_day}.csv"'})

@@ -4,6 +4,7 @@ import { api, errorText } from '../../lib/api.js'
 import { BOOKING_STATUS, can, CHANNELS, DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime, fmtTime, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
+import { Phone } from '../../components/guard.jsx'
 import { BookingStaff } from './BookingStaff.jsx'
 
 export default function BookingPanel({ booking: b, tz, me, branchId, onClose, onChanged, onReschedule }) {
@@ -131,7 +132,7 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
               {paid !== b.price_vnd && <span className="ml-1 text-xs text-slate-500">({paid < b.price_vnd ? 'giảm' : 'thêm'} {vnd(Math.abs(b.price_vnd - paid))})</span>}
             </Row>
           )}
-          {b.customer_phone && <Row label="Điện thoại"><a className="text-indigo-600 hover:underline" href={`tel:${b.customer_phone}`}>{b.customer_phone}</a></Row>}
+          {b.customer_phone && <Row label="Điện thoại"><Phone id={b.customer_id} phone={b.customer_phone} /></Row>}
           <Row label="Nguồn">{CHANNELS[b.channel]?.label || b.channel}</Row>
           {!seesStaff && b.assistant_employee_id && <Row label="Phụ tá">{staffName(b.assistant_employee_id)}</Row>}
           {!seesStaff && b.sales_employee_id && <Row label="Tư vấn">{staffName(b.sales_employee_id)}</Row>}

@@ -15,7 +15,7 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token)
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
 
-export async function api(path, { method = 'GET', body, params, token: explicitToken } = {}) {
+export async function api(path, { method = 'GET', body, params, token: explicitToken, reason } = {}) {
   const url = new URL(`/api/v1${path}`, window.location.origin)
   for (const [key, value] of Object.entries(params || {})) {
     if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value)
@@ -24,6 +24,7 @@ export async function api(path, { method = 'GET', body, params, token: explicitT
   // explicitToken: the short-lived token between the password and the 2FA code (not a session)
   const token = explicitToken || getToken()
   if (token) headers.Authorization = `Bearer ${token}`
+  if (reason) headers['X-Export-Reason'] = encodeURIComponent(reason)
   // A file (Blob) goes as it is, e.g. the attlog file copied off a time clock; anything else as JSON.
   const raw = body instanceof Blob
   if (body !== undefined) headers['Content-Type'] = raw ? 'application/octet-stream' : 'application/json'
@@ -618,6 +619,8 @@ const MESSAGES = {
   alert_note_required: 'Ghi kết quả kiểm tra',
   expiry_needs_manager: 'Chỉ chủ spa hoặc quản lý đổi được hạn dùng của gói',
   package_expired: 'Gói này đã hết hạn dùng',
+  export_reason_required: 'Ghi lý do tải tệp (ít nhất 5 ký tự)',
+  phone_limit: (d) => `Bạn đã xem ${d.limit} số trong một giờ. Chờ ít phút, hoặc nhờ chủ spa nâng ngưỡng ở Cấu hình → Truy cập dữ liệu`,
 }
 
 export function errorText(error) {
@@ -641,9 +644,10 @@ export async function apiText(path) {
 }
 
 /** A file from the API (a document, a chat attachment) with the login token, as a Blob. */
-export async function apiBlob(path) {
+/** ``reason``: why a file is taken out, asked before every download (components/guard.jsx). */
+export async function apiBlob(path, { reason } = {}) {
   const res = await fetch(new URL(`/api/v1${path}`, window.location.origin), {
-    headers: { Authorization: `Bearer ${getToken()}` },
+    headers: { Authorization: `Bearer ${getToken()}`, ...(reason ? { 'X-Export-Reason': encodeURIComponent(reason) } : {}) },
   })
   if (!res.ok) {
     const data = await res.json().catch(() => null)
@@ -671,8 +675,10 @@ export const fileSize = (bytes) => bytes >= 1048576 ? `${(bytes / 1048576).toFix
   : bytes >= 1024 ? `${Math.round(bytes / 1024)} KB` : `${bytes} B`
 
 /** Saves text as a file in the browser's downloads. */
-export function saveText(text, name, type = 'application/xml') {
-  const url = URL.createObjectURL(new Blob([text], { type }))
+export const saveText = (text, name, type = 'application/xml') => saveBlob(new Blob([text], { type }), name)
+
+export function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = name

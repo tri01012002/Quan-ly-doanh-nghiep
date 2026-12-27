@@ -21,7 +21,7 @@ export default function Reports({ me, branch, month, statement }) {
               ['Dịch vụ', 'Số lượt', 'Doanh thu', 'Tư vấn', 'Thực hiện', 'Phụ tá', 'Giới thiệu', 'CTV', 'Tổng hoa hồng', 'Tỷ lệ HH / doanh thu (%)'],
               ...services.rows.map((r) => [r.service_name, r.bookings, r.revenue_vnd, r.seller_vnd, r.performer_vnd, r.assistant_vnd,
                 r.referrer_vnd, r.collaborator_vnd, r.total_vnd, r.revenue_vnd ? (100 * r.total_vnd / r.revenue_vnd).toFixed(1) : '']),
-            ], `hoa-hong-theo-dich-vu-${month}.csv`)}>Tải CSV</Button>
+            ], `hoa-hong-theo-dich-vu-${month}.csv`, `Hoa hồng theo dịch vụ ${month}`)}>Tải CSV</Button>
           )}
         </div>
         <table className="w-full text-sm">

@@ -52,6 +52,9 @@ body {
   ::-webkit-date-and-time-value { text-align: left; min-height: 1.5em; }
 }
 
+.no-copy { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.no-copy :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+
 /* Phones: a wide table keeps readable columns and slides sideways, with the first column (who or what) staying in view. */
 @media (max-width: 639px) {
   .overflow-x-auto > table { min-width: 34rem; }

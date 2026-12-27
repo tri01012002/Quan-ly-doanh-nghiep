@@ -126,7 +126,7 @@ def test_opening_customers_is_logged_and_unusual_access_raises_an_alert(world, c
     assert s.query(StaffNotification).filter_by(user_id=w.owner.user_id, kind="security").count() == 1
 
     owner = auth(login(client, "owner@spa.test"))
-    assert client.get(f"{API}/customers/export", headers=owner).status_code == 200
+    assert client.get(f"{API}/customers/export", headers={**owner, "X-Export-Reason": "Kiem thu"}).status_code == 200
     s.expire_all()
     assert s.query(DataAccessLog).filter_by(action="export").one().rows == 7
     assert s.query(SecurityAlert).filter_by(kind="big_export").count() == 0  # the owner's own export alarms nobody

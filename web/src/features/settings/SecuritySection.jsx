@@ -9,6 +9,11 @@ const NUMBERS = [
   ['max_customers_per_hour', 'Số khách một người mở trong một giờ'], ['max_export_rows', 'Số dòng trong một lần xuất tệp'],
   ['max_failed_logins', 'Số lần đăng nhập sai của một tài khoản trong một giờ'], ['work_start_hour', 'Giờ làm việc bắt đầu'], ['work_end_hour', 'Giờ làm việc kết thúc'],
 ]
+const GUARDS = [
+  ['hide_phones', 'Che số điện thoại trong danh sách', 'Muốn xem số nào thì bấm "Hiện số", mỗi lần bấm được ghi vào nhật ký.'],
+  ['watermark', 'Chữ chìm tên người dùng trên màn hình', 'Ảnh chụp màn hình bị lộ thì biết từ tài khoản nào, lúc nào.'],
+  ['block_copy', 'Không cho chọn và chép ở màn hình khách', 'Áp dụng cho mọi người trừ chủ spa. Số điện thoại vẫn có nút Chép riêng, có ghi nhật ký.'],
+]
 const selectClass = 'min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm'
 
 /** Who opened customer data, and alerts about unusual access (contract 8.2, 8.3). */
@@ -43,6 +48,7 @@ export default function SecuritySection({ branch }) {
               </tbody>
             </table>
           </Card>
+          <Guards data={data} busy={busy} onSave={patch} />
           <Rules data={data} busy={busy} onSave={patch} />
           <AccessLog data={data} tz={tz} />
         </>
@@ -55,6 +61,34 @@ export default function SecuritySection({ branch }) {
         </Modal>
       )}
     </>
+  )
+}
+
+/** What the screens do so that customer data stays on them. Works for everyone from their next page load. */
+function Guards({ data, busy, onSave }) {
+  const [minutes, setMinutes] = useState(data.settings.lock_minutes)
+  useEffect(() => setMinutes(data.settings.lock_minutes), [data.settings.lock_minutes])
+  const off = !data.can_edit || busy
+  const value = toInt(minutes)
+  return (
+    <Card className="mt-4 p-4">
+      <h2 className="mb-3 text-sm font-semibold text-slate-900">Bảo vệ trên màn hình</h2>
+      <div className="space-y-3">
+        {GUARDS.map(([key, label, hint]) => (
+          <div key={key} className="flex items-start justify-between gap-4">
+            <div className="min-w-0 text-sm"><div className="font-medium text-slate-800">{label}</div><div className="text-xs text-slate-500">{hint}</div></div>
+            <Toggle checked={data.settings[key]} label={data.settings[key] ? 'Bật' : 'Tắt'} disabled={off} onChange={(v) => onSave({ [key]: v })} />
+          </div>
+        ))}
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Tự khóa màn hình sau (phút)" hint="0 là không tự khóa. Mở lại bằng mật khẩu, việc đang làm dở vẫn còn.">
+            <input type="number" min={0} max={240} className={inputClass} disabled={off} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+          </Field>
+          {data.can_edit && <Button variant="primary" disabled={busy || value == null || value === data.settings.lock_minutes} onClick={() => onSave({ lock_minutes: value })}>Lưu</Button>}
+        </div>
+      </div>
+      <p className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-500">Trình duyệt không chặn được chụp màn hình. Các lớp này làm giảm dữ liệu bị lộ và cho biết từ ai. Mọi tệp tải về đều phải ghi lý do.</p>
+    </Card>
   )
 }
 

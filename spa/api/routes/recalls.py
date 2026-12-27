@@ -8,7 +8,7 @@ from fastapi import APIRouter, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import RecallContactIn, RecallRuleIn, RecallRuleUpdate, RecallTargetIn
-from spa.services import recalls
+from spa.services import guard, recalls
 
 router = APIRouter(tags=["recalls"])
 
@@ -30,7 +30,7 @@ def update_rule(rule_id: str, body: RecallRuleUpdate, session: SessionDep, ctx: 
 
 @router.get("/recalls")
 def recall_list(branch_id: str, session: SessionDep, ctx: ContextDep, view: str = "todo") -> dict:
-    return recalls.recall_list(session, ctx, branch_id, view)
+    return guard.hide(session, ctx, recalls.recall_list(session, ctx, branch_id, view))
 
 
 @router.post("/recalls/message", status_code=status.HTTP_201_CREATED)

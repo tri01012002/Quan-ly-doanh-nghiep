@@ -4,6 +4,7 @@ import { api, apiBlob, fileSize } from '../../lib/api.js'
 import { addDays, fmtDateTime, fromLocalInput, relative, todayIn, toLocalInput, vnd, zonedIso } from '../../lib/time.js'
 import { canAny, BOOKING_STATUS, can, CHANNELS, CUSTOMER_SOURCES, ROLES, sourceLabel } from '../../lib/labels.js'
 import { Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { Phone } from '../../components/guard.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
 import { CustomerTasks } from '../care/CarePage.jsx'
@@ -156,7 +157,7 @@ function CustomerList({ me, branch, view }) {
                       onClick={() => { window.location.hash = `#/crm/${r.id}` }}>
                       <Td>
                         <a href={`#/crm/${r.id}`} className="font-medium text-slate-900 hover:text-indigo-700">{r.full_name}</a>
-                        <div className="text-xs text-slate-500">{r.phone}{r.interest ? ` · ${r.interest}` : ''}</div>
+                        <div className="text-xs text-slate-500"><Phone id={r.id} phone={r.phone} />{r.interest ? ` · ${r.interest}` : ''}</div>
                       </Td>
                       <Td>{sourceLabel(r.source)}</Td>
                       <Td><StageBadge stage={r.stage} />{r.lost_reason && <div className="mt-0.5 text-xs text-slate-500">{r.lost_reason}</div>}</Td>

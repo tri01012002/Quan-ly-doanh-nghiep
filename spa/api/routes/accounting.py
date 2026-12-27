@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 
-from spa.api.deps import ContextDep, SessionDep
+from spa.api.deps import ContextDep, ExportReason, SessionDep, client_ip
 from spa.schemas.api import AccountingConnectionIn, AccountingMappingIn, SandboxEditIn, TaxReopenIn
-from spa.services import accounting, tax_periods
+from spa.services import accounting, guard, tax_periods
 
 router = APIRouter(tags=["accounting"])
 
@@ -65,8 +65,9 @@ def reconciliation(start: date, end: date, session: SessionDep, ctx: ContextDep)
 
 
 @router.get("/accounting/reconciliation/export")
-def reconciliation_export(start: date, end: date, session: SessionDep, ctx: ContextDep) -> Response:
+def reconciliation_export(start: date, end: date, request: Request, why: ExportReason, session: SessionDep, ctx: ContextDep) -> Response:
     text = accounting.reconcile_csv(session, ctx, start=start, end=end)
+    guard.log_export(session, ctx, "Đối soát kế toán", why, rows=max(0, text.count("\n") - 1), ip=client_ip(request))
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="doi-soat-ke-toan-{start}-{end}.csv"'})
 

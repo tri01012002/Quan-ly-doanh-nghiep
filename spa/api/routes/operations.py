@@ -16,9 +16,7 @@ from spa.schemas.operations import (
     ContentActionIn, ContentIn, ContentUpdate, LeadFormIn, MetricIn, RuleIn, TicketIn, TicketMoveIn,
     TicketUpdate, TranslateIn,
 )
-from spa.services import (
-    automation, site, site_articles, source_report, system_status, tickets, web_leads,
-)
+from spa.services import automation, guard, site, site_articles, source_report, system_status, tickets, web_leads
 
 ASSETS = Path(__file__).resolve().parents[2] / "static" / "site"
 router = APIRouter(tags=["operations"])
@@ -68,7 +66,7 @@ def submit_lead(organization_id: str, body: LeadFormIn, session: SessionDep, req
 @router.get("/web-leads")
 def list_web_leads(session: SessionDep, ctx: ContextDep, days: int = 30,
                    status: str | None = Query(default=None, pattern="^(accepted|existing|spam)$")) -> dict:
-    return web_leads.listing(session, ctx, status=status, days=days)
+    return guard.hide(session, ctx, web_leads.listing(session, ctx, status=status, days=days))
 
 
 @router.post("/web-leads/{lead_id}/not-spam", status_code=status.HTTP_204_NO_CONTENT)

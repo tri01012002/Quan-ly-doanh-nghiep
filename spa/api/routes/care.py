@@ -8,7 +8,7 @@ from pydantic import AwareDatetime, Field
 from spa.ai import runner
 from spa.api.deps import ContextDep, SessionDep
 from spa.schemas.api import _In
-from spa.services import assistant, care, guides
+from spa.services import assistant, care, guard, guides
 
 router = APIRouter(tags=["care"])
 
@@ -35,7 +35,7 @@ class TaskUpdate(_In):
 
 @router.get("/care/tasks")
 def tasks(session: SessionDep, ctx: ContextDep, view: str = "open", mine: bool = False, customer_id: str | None = None) -> dict:
-    return care.tasks(session, ctx, view=view, mine=mine, customer_id=customer_id)
+    return guard.hide(session, ctx, care.tasks(session, ctx, view=view, mine=mine, customer_id=customer_id))
 
 
 @router.post("/care/tasks", status_code=status.HTTP_201_CREATED)

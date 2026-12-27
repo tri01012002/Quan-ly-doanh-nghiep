@@ -30,9 +30,10 @@ from spa.schemas.api import (
     StaffAccountOut,
     StaffAccountUpdate,
     TokenOut,
+    UnlockIn,
     UserOut,
 )
-from spa.services import permissions, setup, signin
+from spa.services import guard, permissions, setup, signin
 from spa.tenancy import TenantContext
 
 router = APIRouter(tags=["auth & setup"])
@@ -68,7 +69,7 @@ def login_code(body: LoginCodeIn, session: SessionDep, user: MfaUserDep, request
 def me(ctx: SetupContextDep, session: SessionDep) -> MeOut:
     user = session.get(User, ctx.user_id)
     status_ = signin.account_status(session, user)
-    return MeOut(user_id=ctx.user_id, organization_id=ctx.organization_id, role=ctx.role,
+    return MeOut(full_name=user.full_name, guard=guard.page_rules(session, ctx), user_id=ctx.user_id, organization_id=ctx.organization_id, role=ctx.role,
                  branch_id=ctx.branch_id, all_branches=ctx.branch_ids is None,
                  branch_ids=None if ctx.branch_ids is None else sorted(ctx.branch_ids), profile=ctx.profile,
                  profile_name=permissions.role_name(session, ctx.organization_id, permissions.profile_of(session, ctx)),
@@ -99,6 +100,12 @@ def change_password(body: PasswordChangeIn, ctx: SetupContextDep, session: Sessi
     the returned token keeps this one signed in."""
     return TokenOut(**signin.change_password(session, _me(session, ctx), body.current_password, body.new_password,
                                              ip=client_ip(request), user_agent=_agent(request)))
+
+
+@router.post("/auth/unlock", status_code=status.HTTP_204_NO_CONTENT)
+def unlock(body: UnlockIn, ctx: ContextDep, session: SessionDep, request: Request) -> None:
+    """The screen locked itself: the same person's password opens it again. Wrong ones count towards the sign-in lock."""
+    signin.check_password(session, _me(session, ctx), body.password, ip=client_ip(request), user_agent=_agent(request))
 
 
 @router.post("/auth/logout-all", status_code=status.HTTP_204_NO_CONTENT)

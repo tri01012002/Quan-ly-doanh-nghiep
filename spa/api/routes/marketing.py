@@ -14,7 +14,7 @@ from spa import ratelimit
 from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.errors import NotFound
 from spa.schemas.api import DecisionIn, _In
-from spa.services import landing, marketing
+from spa.services import guard, landing, marketing
 
 ASSETS = Path(__file__).resolve().parents[2] / "static" / "landing"
 
@@ -275,7 +275,7 @@ def request_page_approval(page_id: str, session: SessionDep, ctx: ContextDep) ->
 
 @router.get("/marketing/pages/{page_id}/leads")
 def page_leads(page_id: str, session: SessionDep, ctx: ContextDep) -> list[dict]:
-    return landing.submissions(session, ctx, page_id)
+    return guard.hide(session, ctx, landing.submissions(session, ctx, page_id))
 
 
 @router.get("/marketing/pages/{page_id}/preview")

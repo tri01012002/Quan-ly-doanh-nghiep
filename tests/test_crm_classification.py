@@ -206,10 +206,10 @@ def test_roles_contact_masking_and_export(client, spa):
     assert res.status_code == 403 and res.json()["error"]["code"] == "permission_denied"
 
     # Export: manager yes, marketing no, even calling the URL directly.
-    res = client.get(f"{API}/customers/export", headers=spa["manager"])
+    res = client.get(f"{API}/customers/export", headers={**spa["manager"], "X-Export-Reason": "Kiem thu"})
     assert res.status_code == 200 and res.headers["content-type"].startswith("text/csv")
     assert "0912345678" in res.content.decode("utf-8-sig")
-    assert client.get(f"{API}/customers/export", headers=spa["marketing"]).status_code == 403
+    assert client.get(f"{API}/customers/export", headers={**spa["marketing"], "X-Export-Reason": "Kiem thu"}).status_code == 403
     assert client.get(f"{API}/customers/export").status_code == 401
 
     # The owner withdraws export from managers and gives contact details to technicians.
@@ -217,7 +217,7 @@ def test_roles_contact_masking_and_export(client, spa):
         {"permission": "customers.export", "role": "manager", "allowed": False},
         {"permission": "customers.contact", "role": "technician", "allowed": True}])
     assert res.status_code == 200, res.text
-    assert client.get(f"{API}/customers/export", headers=spa["manager"]).status_code == 403
+    assert client.get(f"{API}/customers/export", headers={**spa["manager"], "X-Export-Reason": "Kiem thu"}).status_code == 403
     assert client.get(f"{API}/customers/{cid}", headers=spa["tech"]).json()["phone"] == "0912345678"
     assert "customers.contact" in client.get(f"{API}/auth/me", headers=spa["tech"]).json()["permissions"]
     # Managers see the matrix but cannot change it; the owner's own permissions are fixed.

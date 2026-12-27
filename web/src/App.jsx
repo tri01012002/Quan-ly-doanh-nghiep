@@ -42,6 +42,7 @@ import DrivePage from './features/workspace/DrivePage.jsx'
 import { disablePush } from './features/workspace/push.jsx'
 import TicketsPage, { canSeeTickets } from './features/operations/TicketsPage.jsx'
 import { ErrorBanner, usePolling } from './components/ui.jsx'
+import { freshStart, LockScreen, ReasonHost, useIdleLock, Watermark } from './components/guard.jsx'
 
 
 /** Tiny hash router: #/inbox, #/inbox/<conversation id>, #/calendar?day=YYYY-MM-DD */
@@ -70,6 +71,7 @@ export default function App() {
   const [branchId, setBranchId] = useState(() => localStorage.getItem('spa.branch') || '')
   const [menu, setMenu] = useState(false)  // the drawer on phones and tablets
   const route = useRoute()
+  const [locked, unlock] = useIdleLock(session?.me.guard?.lock_minutes || 0)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -121,7 +123,7 @@ export default function App() {
 
   if (!session) {
     if (loading) return <div className="p-8 text-sm text-slate-500">Đang tải…</div>
-    return <LoginPage onLoggedIn={load} error={error} />
+    return <LoginPage onLoggedIn={() => { freshStart(); load() }} error={error} />
   }
 
   const { me, branches, work } = session
@@ -207,6 +209,8 @@ export default function App() {
     : route.page === 'inbox' && canInbox ? 'inbox'
       : route.page === '' && canInbox ? 'inbox' : 'calendar'
 
+  const noCopy = Boolean(me.guard?.block_copy) && CUSTOMER_PAGES.includes(page)
+
   const chooseBranch = (id) => { localStorage.setItem('spa.branch', id); setBranchId(id) }
 
   // Grouped like the work, not one long row: whoever has three screens sees three, not empty headings.
@@ -242,7 +246,11 @@ export default function App() {
   const current = page === 'settings' && route.id === 'staff' && titles['settings/staff'] ? 'settings/staff' : page
 
   return (
-    <div className="flex h-full flex-col">
+    <>
+    {locked && <LockScreen name={me.full_name} minutes={me.guard.lock_minutes} onUnlock={unlock} onLogout={logout} />}
+    {me.guard?.watermark && <Watermark name={me.full_name || roleName(me)} />}
+    <div className={`h-full flex-col ${locked ? 'hidden' : 'flex'}`}>
+      <ReasonHost />
       <header className="shrink-0 border-b border-slate-200 bg-white">
         <div className="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
           <button type="button" onClick={() => setMenuOpen((v) => { localStorage.setItem('spa.menu', v ? 'closed' : 'open'); return !v })}
@@ -305,7 +313,7 @@ export default function App() {
           <MenuGroups groups={groups} page={current} />
         </nav>
       )}
-      <main className="min-h-0 min-w-0 flex-1">
+      <main className={`min-h-0 min-w-0 flex-1 ${noCopy ? 'no-copy' : ''}`} onCopy={noCopy ? keepHere : undefined} onCut={noCopy ? keepHere : undefined}>
         {page === 'account' ? (
           <AccountPage onLoggedOut={() => setSession(null)} onChanged={load} />
         ) : page === 'chat' ? (
@@ -375,8 +383,13 @@ export default function App() {
       </div>
       <PhoneBar role={me.role} titles={titles} page={current} menuOpen={menu} onMenu={() => setMenu(true)} />
     </div>
+    </>
   )
 }
+
+// Screens full of customers' details: nothing on them can be selected and copied, except inside a field being typed in.
+const CUSTOMER_PAGES = ['calendar', 'customers', 'crm', 'customer-services', 'care', 'recalls', 'calls', 'records', 'cashier']
+const keepHere = (e) => { if (!e.target.closest?.('input, textarea')) e.preventDefault() }
 
 // The four screens each role opens most, one thumb away on a phone. Screens this account may not see are skipped, and
 // the general order fills the places left.

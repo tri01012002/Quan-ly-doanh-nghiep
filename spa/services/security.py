@@ -24,17 +24,18 @@ from spa.tenancy import TenantContext
 
 ACTIONS = {
     "customer": "Mở hồ sơ khách", "record": "Mở hồ sơ dịch vụ / điều trị", "file": "Mở tệp hồ sơ",
-    "account": "Mở công nợ và thanh toán của khách", "export": "Xuất danh sách ra tệp",
+    "account": "Mở công nợ và thanh toán của khách", "export": "Tải tệp về máy", "phone": "Xem số điện thoại",
 }
 KIND_LABELS = {"many_customers": "Mở nhiều hồ sơ khách bất thường", "off_hours": "Mở dữ liệu khách ngoài giờ làm việc",
                "big_export": "Xuất danh sách lớn", "failed_logins": "Nhiều lần đăng nhập sai"}
 REPEAT_MINUTES = 10
 LIMITS = {"max_customers_per_hour": (5, 5000), "max_export_rows": (1, 100000), "max_failed_logins": (3, 1000),
-          "work_start_hour": (0, 23), "work_end_hour": (1, 24)}
+          "work_start_hour": (0, 23), "work_end_hour": (1, 24), "lock_minutes": (0, 240)}
+SWITCHES = ("alerts_enabled", "hide_phones", "watermark", "block_copy")
 TZ = "Asia/Ho_Chi_Minh"
 
 
-def _settings(session: Session, organization_id: str) -> SecuritySetting:
+def rules(session: Session, organization_id: str) -> SecuritySetting:
     row = session.get(SecuritySetting, organization_id)
     if row is None:
         defaults = {c.name: c.default.arg for c in SecuritySetting.__table__.columns if c.default is not None}
@@ -78,25 +79,25 @@ def _alert(session: Session, organization_id: str, kind: str, key: str, detail: 
 
 
 def _check(session: Session, ctx: TenantContext, log: DataAccessLog, now: datetime) -> None:
-    rules = _settings(session, ctx.organization_id)
-    if not rules.alerts_enabled:
+    limits = rules(session, ctx.organization_id)
+    if not limits.alerts_enabled:
         return
     user = session.get(User, ctx.user_id)
     local = now.astimezone(timeutil.zone(TZ))
-    if log.action == "export" and (log.rows or 0) >= rules.max_export_rows:
+    if log.action == "export" and (log.rows or 0) >= limits.max_export_rows:
         _alert(session, ctx.organization_id, "big_export", f"export:{log.id}",
                f"{user.full_name} xuất {log.rows} dòng ({log.label or 'danh sách'}) lúc {local:%H:%M %d/%m/%Y}", ctx.user_id)
-    if not rules.work_start_hour <= local.hour < rules.work_end_hour:
+    if not limits.work_start_hour <= local.hour < limits.work_end_hour:
         _alert(session, ctx.organization_id, "off_hours", f"hours:{ctx.user_id}:{local:%Y%m%d}",
                f"{user.full_name} mở dữ liệu khách lúc {local:%H:%M %d/%m/%Y}, ngoài khung "
-               f"{rules.work_start_hour}h–{rules.work_end_hour}h", ctx.user_id)
+               f"{limits.work_start_hour}h–{limits.work_end_hour}h", ctx.user_id)
     if log.action != "export":
         count = session.execute(select(func.count(func.distinct(DataAccessLog.entity_id))).where(
             DataAccessLog.user_id == ctx.user_id, DataAccessLog.organization_id == ctx.organization_id,
             DataAccessLog.action != "export", DataAccessLog.created_at > now - timedelta(hours=1))).scalar_one()
-        if count > rules.max_customers_per_hour:
+        if count > limits.max_customers_per_hour:
             _alert(session, ctx.organization_id, "many_customers", f"many:{ctx.user_id}:{local:%Y%m%d%H}",
-                   f"{user.full_name} mở {count} khách trong một giờ (ngưỡng {rules.max_customers_per_hour}), "
+                   f"{user.full_name} mở {count} khách trong một giờ (ngưỡng {limits.max_customers_per_hour}), "
                    f"tới {local:%H:%M %d/%m/%Y}", ctx.user_id)
 
 
@@ -111,8 +112,8 @@ def check_logins(session: Session) -> int:
                            .group_by(Membership.organization_id)).all()
     made = 0
     for organization_id, tries, accounts in rows:
-        rules = _settings(session, organization_id)
-        if rules.alerts_enabled and tries >= rules.max_failed_logins:
+        limits = rules(session, organization_id)
+        if limits.alerts_enabled and tries >= limits.max_failed_logins:
             local = now.astimezone(timeutil.zone(TZ))
             made += _alert(session, organization_id, "failed_logins", f"logins:{local:%Y%m%d%H}",
                            f"{tries} lần đăng nhập sai trên {accounts} tài khoản trong một giờ, tới {local:%H:%M %d/%m/%Y}")
@@ -137,13 +138,13 @@ def _require(session: Session, ctx: TenantContext) -> None:
 
 def overview(session: Session, ctx: TenantContext) -> dict:
     _require(session, ctx)
-    rules = _settings(session, ctx.organization_id)
+    current = rules(session, ctx.organization_id)
     alerts = list(session.execute(select(SecurityAlert).where(SecurityAlert.organization_id == ctx.organization_id)
                                   .order_by(SecurityAlert.resolved_at.is_not(None), SecurityAlert.created_at.desc())
                                   .limit(200)).scalars())
     names = _names(session, {a.user_id for a in alerts} | {a.resolved_by_user_id for a in alerts})
     return {
-        "settings": {"alerts_enabled": rules.alerts_enabled, **{k: getattr(rules, k) for k in LIMITS}},
+        "settings": {k: getattr(current, k) for k in (*SWITCHES, *LIMITS)},
         "can_edit": permissions.has(session, ctx, "security.configure"), "keep_days": settings.ACCESS_LOG_DAYS,
         "open": sum(a.resolved_at is None for a in alerts),
         "alerts": [{"id": a.id, "kind": a.kind, "kind_label": KIND_LABELS[a.kind], "detail": a.detail, "user": names.get(a.user_id),
@@ -161,11 +162,11 @@ def update_settings(session: Session, ctx: TenantContext, **fields) -> dict:
     ctx = permissions.require(session, ctx, "security.configure")
     row = session.get(SecuritySetting, ctx.organization_id)
     if row is None:
-        row = _settings(session, ctx.organization_id)
+        row = rules(session, ctx.organization_id)
         session.add(row)
     for key, value in fields.items():
-        if key == "alerts_enabled":
-            row.alerts_enabled = bool(value)
+        if key in SWITCHES:
+            setattr(row, key, bool(value))
             continue
         low, high = LIMITS[key]
         if not low <= value <= high:

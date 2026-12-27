@@ -9,9 +9,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import Field
 
-from spa.api.deps import ContextDep, SessionDep, client_ip
+from spa.api.deps import ContextDep, ExportReason, SessionDep, client_ip
 from spa.schemas.api import DecisionIn, _In
-from spa.services import companies, dashboard, exports, kpi, security
+from spa.services import companies, dashboard, exports, guard, kpi
 
 router = APIRouter(tags=["dashboard"])
 
@@ -54,10 +54,10 @@ def approve_definitions(body: DecisionIn, session: SessionDep, ctx: ContextDep) 
 
 
 @router.get("/dashboard/export")
-def export(request: Request, session: SessionDep, ctx: ContextDep, filters: FiltersDep, view: str = "overview") -> Response:
+def export(request: Request, why: ExportReason, session: SessionDep, ctx: ContextDep, filters: FiltersDep, view: str = "overview") -> Response:
     """The dashboard (or the telesales report, or one metric's rows) as CSV; needs the export permission and is logged."""
     text, rows, name = exports.dashboard_csv(session, ctx, view, filters)
-    security.record(session, ctx, "export", label=name, rows=rows, ip=client_ip(request))
+    guard.log_export(session, ctx, name, why, rows=rows, ip=client_ip(request))
     return Response(content=text.encode("utf-8"), media_type="text/csv; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="dieu-hanh-{view}-{filters["start_day"]}-{filters["end_day"]}.csv"'})
 

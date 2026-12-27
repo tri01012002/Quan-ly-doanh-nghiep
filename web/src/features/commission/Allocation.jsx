@@ -53,7 +53,7 @@ export default function Allocation({ me, data, branch, month, all }) {
     rows.push([])
     rows.push(['Đối soát', '', 'Tổng dòng phân bổ', data.reconcile.lines_vnd, 'Điều chỉnh', data.reconcile.adjustments_vnd,
       'Tổng theo nhân viên', data.reconcile.employees_vnd, data.reconcile.ok ? 'Khớp' : 'LỆCH'])
-    saveCsv(rows, `phan-bo-hoa-hong-${branch.name}-${month}.csv`)
+    saveCsv(rows, `phan-bo-hoa-hong-${branch.name}-${month}.csv`, `Phân bổ hoa hồng ${month}`)
   }
 
   if (!data) return null

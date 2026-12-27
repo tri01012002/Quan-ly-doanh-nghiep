@@ -264,7 +264,7 @@ def rating_out(session: Session, ctx: TenantContext, r: BookingRating) -> dict:
     customer = session.get(Customer, request.customer_id)
     by = session.get(User, r.followed_up_by_user_id) if r.followed_up_by_user_id else None
     return {
-        "id": r.id, "booking_id": r.booking_id, "visit_day": request.visit_day, "rating": r.rating,
+        "id": r.id, "booking_id": r.booking_id, "customer_id": request.customer_id, "visit_day": request.visit_day, "rating": r.rating,
         "comment": r.comment, "rated_at": r.rated_at,
         "customer_name": customers.names(session, ctx, [customer.id])[customer.id],
         # Managers call unhappy customers back; marketing and accounting see scores, not phone numbers.

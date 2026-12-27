@@ -4,6 +4,7 @@ import { api } from '../../lib/api.js'
 import { can, CHANNELS, DEPARTMENTS, HANDOFF_REASONS, sourceLabel } from '../../lib/labels.js'
 import { addDays, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { Phone } from '../../components/guard.jsx'
 import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import BookingReport from './BookingReport.jsx'
 import { RevenueReports } from '../cashier/RevenueReports.jsx'
@@ -376,7 +377,7 @@ function Feedback({ data, error, me, onChanged }) {
                 <div key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
                   <div className="min-w-[9rem]">
                     <div className="font-medium text-slate-900">{r.customer_name}</div>
-                    {r.customer_phone && <div className="text-xs text-slate-500">{r.customer_phone}</div>}
+                    {r.customer_phone && <div className="text-xs text-slate-500"><Phone id={r.customer_id} phone={r.customer_phone} /></div>}
                   </div>
                   <div className="min-w-[12rem]">
                     <div><span className="text-amber-600" aria-label={`${r.rating} sao`}>{stars(r.rating)}</span> {r.service_name}</div>

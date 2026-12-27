@@ -101,7 +101,7 @@ const FIELDS = {
   max_attempts: 'Số lần gọi', no_reply_days: 'Nhắc báo giá sau (ngày)', after_visit_days: 'Hỏi thăm sau (ngày)', at_risk_days: 'Nguy cơ bỏ sót sau (ngày)',
   scoring_json: 'Thang điểm', scoring_approved_at: 'Duyệt thang điểm lúc', priority: 'Thứ tự', interest_words: 'Từ khóa nhu cầu', user_ids: 'Giao cho',
   stage: 'Giai đoạn', language: 'Ngôn ngữ', sort_order: 'Thứ tự hiện', alerts_enabled: 'Bật cảnh báo',
-  max_customers_per_hour: 'Số khách mở mỗi giờ', max_export_rows: 'Số dòng xuất tệp', max_failed_logins: 'Số lần đăng nhập sai',
+  max_customers_per_hour: 'Số khách mở mỗi giờ', hide_phones: 'Che số trong danh sách', watermark: 'Chữ chìm tên người dùng', block_copy: 'Chặn chép ở màn hình khách', lock_minutes: 'Tự khóa màn hình (phút)', max_export_rows: 'Số dòng xuất tệp', max_failed_logins: 'Số lần đăng nhập sai',
   work_start_hour: 'Giờ làm bắt đầu', work_end_hour: 'Giờ làm kết thúc',
   objective: 'Mục tiêu', audience: 'Khách hướng tới', positioning: 'Định vị', message: 'Thông điệp', platforms: 'Kênh', end_day: 'Kết thúc',
   budget_vnd: 'Ngân sách', resources: 'Nguồn lực', target_leads: 'Mục tiêu khách mới', target_bookings: 'Mục tiêu lịch hẹn',

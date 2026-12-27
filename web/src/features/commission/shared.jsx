@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { apiBlob } from '../../lib/api.js'
 import { Badge, Button, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { downloadHere } from '../../components/guard.jsx'
 
 export const shiftMonth = (month, n) => {
   const [y, m] = month.split('-').map(Number)
@@ -40,16 +40,6 @@ export function ReasonDialog({ title, label = 'Lý do', confirmLabel = 'Xác nh�
   )
 }
 
-export async function downloadFile(path, name) {
-  const blob = await apiBlob(path)
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 export function Stat({ label, value, strong, hint }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
@@ -61,11 +51,4 @@ export function Stat({ label, value, strong, hint }) {
 }
 
 export const toCsv = (rows) => `﻿${rows.map((r) => r.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n')}`
-export function saveCsv(rows, name) {
-  const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+export const saveCsv = (rows, name, label) => downloadHere(toCsv(rows), name, label, rows.length - 1)

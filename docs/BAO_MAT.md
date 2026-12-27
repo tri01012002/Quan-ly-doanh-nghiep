@@ -55,6 +55,22 @@ Mọi thay đổi tài khoản và quyền tự ghi vào **Cấu hình → Nhậ
 
 Chủ spa đặt các ngưỡng này trên cùng trang. Đóng cảnh báo phải ghi rõ đó là việc gì.
 
+### Bảo vệ trên màn hình
+
+Trình duyệt **không chặn được chụp màn hình**. Các lớp dưới đây làm giảm dữ liệu bị lộ và cho biết từ ai. Chủ spa bật tắt ở **Cấu hình → Truy cập dữ liệu → Bảo vệ trên màn hình**.
+
+| Lớp | Cách hoạt động |
+|---|---|
+| Che số trong danh sách | Bấm **Hiện số** mới thấy từng số, tự che lại sau 2 phút; bấm xem, gọi, chép đều ghi nhật ký. Quá gấp đôi ngưỡng "số khách mỗi giờ" thì phần mềm ngừng đưa số (trừ chủ spa) |
+| Chữ chìm | Tên người dùng và giờ hiện mờ trên mọi màn hình |
+| Không chọn, không chép | Áp dụng ở màn hình khách, trừ chủ spa. Người rành máy tính vẫn vượt được |
+| Tự khóa màn hình | Sau 15 phút không ai dùng; mở lại bằng mật khẩu, việc đang làm dở vẫn còn |
+| Tải tệp | Luôn phải ghi lý do; tên người, giờ, số dòng và lý do vào nhật ký |
+
+Trang của từng khách vẫn hiện đủ số; mỗi lần mở được ghi lại. Ảnh hồ sơ điều trị và nội dung chat với khách không bị che.
+
+Phần mềm không thay được: cam kết bảo mật có chữ ký của từng nhân viên (nhờ luật sư soạn), mỗi người một tài khoản, khóa tài khoản ngay khi nghỉ việc.
+
 ## 5. Dữ liệu gửi cho AI bên ngoài
 
 | Chức năng | Mặc định | Dữ liệu gửi đi khi bật |

@@ -22,7 +22,7 @@ from spa.schemas.api import (
     InvoiceSettingsIn,
     InvoiceUpdate,
 )
-from spa.services import auto_invoices, invoices, tax
+from spa.services import auto_invoices, invoices, security, tax
 
 router = APIRouter(tags=["invoices"])
 # Public: what the customer opens with the lookup code printed on the invoice.
@@ -143,8 +143,9 @@ def adjust(invoice_id: str, body: AdjustmentIn, session: SessionDep, ctx: Contex
 
 
 @router.get("/invoices/{invoice_id}/xml")
-def invoice_xml(invoice_id: str, session: SessionDep, ctx: ContextDep) -> Response:
+def invoice_xml(invoice_id: str, request: Request, session: SessionDep, ctx: ContextDep) -> Response:
     name, xml = invoices.xml_document(session, ctx, invoice_id)
+    security.record(session, ctx, "export", label=f"Hóa đơn {name}", rows=1, ip=client_ip(request))
     return Response(xml, media_type="application/xml; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})
 

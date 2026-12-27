@@ -1,9 +1,10 @@
 import { useState } from 'react'
 
-import { api, apiBlob } from '../../lib/api.js'
+import { api } from '../../lib/api.js'
 import { BOOKING_STATUS, can } from '../../lib/labels.js'
 import { addDays, fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
+import { download } from '../../components/guard.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 
 const STATUSES = ['confirmed', 'checked_in', 'completed', 'no_show', 'cancelled']
@@ -19,15 +20,8 @@ export default function BookingReport({ me, branch }) {
   const [data, error] = useLoad(() => api('/reports/bookings', { params: f }), Object.values(f))
   const { busy, error: actError, run } = useAction()
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  const download = () => run(async () => {
-    const query = new URLSearchParams(Object.entries(f).filter(([, v]) => v))
-    const url = URL.createObjectURL(await apiBlob(`/reports/bookings/export?${query}`))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `lich-hen-${f.start_day}-${f.end_day}.csv`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  })
+  const exportCsv = () => run(() => download(`/reports/bookings/export?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`,
+    `lich-hen-${f.start_day}-${f.end_day}.csv`, 'Danh sách lịch hẹn'))
   const select = (k, label, options) => (
     <select className={inputClass} value={f[k]} onChange={set(k)} aria-label={label}>
       <option value="">{label}</option>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -50,7 +44,7 @@ export default function BookingReport({ me, branch }) {
             <span><b className="tabular-nums">{data.count}</b> lịch hẹn</span><span>Thành tiền <b className="tabular-nums">{vnd(data.amount_vnd)}</b></span>
             {STATUSES.filter((s) => data.by_status[s]).map((s) => <span key={s} className="text-slate-600">{BOOKING_STATUS[s].label} {data.by_status[s]}</span>)}
             <span className="ml-auto flex gap-2"><Button variant="ghost" onClick={() => setF(empty)}>Bỏ lọc</Button>
-              {can(me, 'reports.export') && <Button disabled={busy || !data.count} onClick={download}>Tải CSV</Button>}</span>
+              {can(me, 'reports.export') && <Button disabled={busy || !data.count} onClick={exportCsv}>Tải CSV</Button>}</span>
           </div>
           <Card className="max-h-[28rem] overflow-auto">
             {data.count === 0 ? <p className="p-4 text-sm text-slate-500">Không có lịch hẹn nào khớp bộ lọc.</p> : (

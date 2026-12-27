@@ -459,7 +459,7 @@ def test_api_routes_and_permissions(world, clock):
     res = client.get(f"{API}/timesheet", headers=acc,
                      params={"branch_id": w.branch_id, "start_day": "2026-12-01", "end_day": "2026-12-31"})
     assert res.status_code == 200 and res.json()["can_edit"]
-    res = client.get(f"{API}/commissions/export.xlsx", headers=acc, params=month)
+    res = client.get(f"{API}/commissions/export.xlsx", headers={**acc, "X-Export-Reason": "Kiem thu"}, params=month)
     assert res.status_code == 200 and res.content[:2] == b"PK"
     assert "spreadsheetml" in res.headers["content-type"]
     res = client.post(f"{API}/collaborators", headers=acc, json={"branch_id": w.branch_id, "full_name": "Quân CTV"})
@@ -475,7 +475,7 @@ def test_api_routes_and_permissions(world, clock):
     cashier = auth(login(client, email[cashier_ctx.user_id]))
     for path, params in (("/commissions/summary", month), ("/commissions/export.xlsx", month),
                          ("/collaborators/overview", month)):
-        assert client.get(f"{API}{path}", headers=cashier, params=params).status_code == 403, path
+        assert client.get(f"{API}{path}", headers={**cashier, "X-Export-Reason": "Kiem thu"}, params=params).status_code == 403, path
     res = client.put(f"{API}/timesheet/day", headers=cashier,
                      json={"branch_id": w.branch_id, "employee_id": w.employees["Hoa"].id, "day": "2026-12-01",
                            "code": "work", "reason": "Thử"})

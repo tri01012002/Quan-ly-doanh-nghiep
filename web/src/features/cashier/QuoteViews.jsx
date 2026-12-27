@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { addDays, fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { Phone } from '../../components/guard.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy } from './common.jsx'
 
@@ -124,7 +125,7 @@ export function Quotes({ branch }) {
                 <tr key={r.id}>
                   <Td>
                     <a className="font-medium text-indigo-700 hover:underline" href={`#/cashier/${r.customer_id}`}>{r.customer_name}</a>
-                    <div className="text-xs text-slate-500">{r.customer_phone}</div>
+                    <div className="text-xs text-slate-500"><Phone id={r.customer_id} phone={r.customer_phone} /></div>
                   </Td>
                   <Td>{r.title}<div className="text-xs text-slate-500">Bản {r.version}{r.created_by && ` · lập bởi ${r.created_by}`}</div></Td>
                   <Td className="text-right font-medium tabular-nums">{vnd(r.value_vnd)}</Td>

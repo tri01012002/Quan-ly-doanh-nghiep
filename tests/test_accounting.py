@@ -355,7 +355,7 @@ def test_accounting_over_http(world, clock):
         assert trace["source"]["values"]["Số tiền"] == 120_000
         rec = client.get(f"{API}/accounting/reconciliation", params={"start": DAY, "end": DAY}, headers=owner).json()
         assert rec["matched"] == 1
-        csv = client.get(f"{API}/accounting/reconciliation/export", params={"start": DAY, "end": DAY}, headers=owner)
+        csv = client.get(f"{API}/accounting/reconciliation/export", params={"start": DAY, "end": DAY}, headers={**owner, "X-Export-Reason": "Kiem thu"})
         assert csv.status_code == 200 and csv.headers["content-type"].startswith("text/csv")
         period = client.get(f"{API}/tax/periods/2026-12", headers=owner).json()
         assert period["status"] == "draft" and period["can"]["prepare"]

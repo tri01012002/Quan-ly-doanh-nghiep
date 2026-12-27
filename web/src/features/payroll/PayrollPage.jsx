@@ -4,6 +4,7 @@ import { api } from '../../lib/api.js'
 import { can, DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { downloadHere } from '../../components/guard.jsx'
 import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import Payslip, { ADJUSTMENTS, hours, monthLabel, PAY_TYPES, TAX_MODES } from './Payslip.jsx'
 
@@ -79,11 +80,7 @@ function MonthView({ me, branch }) {
         s.insurance.bhtn, s.tax_vnd, s.deduction_vnd, s.advance_vnd, s.net_vnd, s.employer_insurance_vnd, s.cost_vnd])
     }
     const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n')
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv;charset=utf-8' }))
-    link.download = `bang-luong-${branch.name}-${month}.csv`
-    link.click()
-    URL.revokeObjectURL(link.href)
+    action.run(() => downloadHere(`\ufeff${csv}`, `bang-luong-${branch.name}-${month}.csv`, `Bảng lương ${month}`, data.slips.length))
   }
 
   const missing = (data?.slips || []).filter((s) => s.warnings.includes('no_pay_terms'))

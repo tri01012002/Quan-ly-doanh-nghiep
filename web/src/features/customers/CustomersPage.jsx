@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 
-import { api, errorText, getToken } from '../../lib/api.js'
+import { api, errorText } from '../../lib/api.js'
 import { can, canAny, CUSTOMER_SOURCES, LEAD_STATUS, sourceLabel, TIERS } from '../../lib/labels.js'
 import { fmtDateTime, relative } from '../../lib/time.js'
 import { BackToList, Badge, Button, Empty, ErrorBanner } from '../../components/ui.jsx'
+import { download } from '../../components/guard.jsx'
 const navigate = (hash) => { window.location.hash = hash }
 import CustomerDetail from './CustomerDetail.jsx'
 import NewCustomerDialog from './NewCustomerDialog.jsx'
@@ -63,20 +64,13 @@ export default function CustomersPage({ me, branch, branches, selectedId }) {
   const reload = () => setTick((t) => t + 1)
 
   const exportCsv = async () => {
-    // A real download from the server: the export permission is checked there, not only here.
-    const url = new URL('/api/v1/customers/export', window.location.origin)
-    for (const [k, v] of Object.entries(params)) if (v !== '' && v !== undefined && k !== 'limit') url.searchParams.set(k, v)
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
-    if (!res.ok) {
-      const data = await res.json().catch(() => null)
-      setError(data?.error?.code === 'permission_denied' ? 'Vai trò của bạn chưa được cấp quyền tải danh sách khách' : 'Không tải được danh sách')
-      return
+    // Made by the server: the export permission is checked there, not only here.
+    const query = new URLSearchParams(Object.entries(params).filter(([k, v]) => v !== '' && v !== undefined && k !== 'limit'))
+    try {
+      await download(`/customers/export?${query}`, 'khach-hang.csv', 'Danh sách khách hàng')
+    } catch (err) {
+      setError(err.code === 'permission_denied' ? 'Vai trò của bạn chưa được cấp quyền tải danh sách khách' : errorText(err))
     }
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(await res.blob())
-    link.download = 'khach-hang.csv'
-    link.click()
-    URL.revokeObjectURL(link.href)
   }
 
   const statusTab = (key, label, count) => (

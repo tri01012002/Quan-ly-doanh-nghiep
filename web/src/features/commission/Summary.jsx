@@ -4,9 +4,10 @@ import { api, errorText } from '../../lib/api.js'
 import { DEPARTMENTS } from '../../lib/labels.js'
 import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { download } from '../../components/guard.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { COMMISSION_ROLES } from '../settings/CommissionSection.jsx'
-import { downloadFile, monthLabel, ReasonDialog, StateBadge, Stat } from './shared.jsx'
+import { monthLabel, ReasonDialog, StateBadge, Stat } from './shared.jsx'
 
 const METHODS = { salary: 'Trả cùng lương', cash: 'Tiền mặt', bank_transfer: 'Chuyển khoản' }
 const num = (v) => (v == null ? '–' : String(v).replace('.', ','))
@@ -44,7 +45,7 @@ export default function Summary({ me, branch, month, statement, onChanged }) {
           </div>
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
-          {can.export && <Button disabled={action.busy} onClick={() => action.run(() => downloadFile(`/commissions/export.xlsx?branch_id=${branch.id}&month=${month}`, `cong-hoa-hong-${month}.xlsx`))}>Xuất Excel</Button>}
+          {can.export && <Button disabled={action.busy} onClick={() => action.run(() => download(`/commissions/export.xlsx?branch_id=${branch.id}&month=${month}`, `cong-hoa-hong-${month}.xlsx`, `Công và hoa hồng ${month}`))}>Xuất Excel</Button>}
           {can.adjust && data.state === 'open' && <Button onClick={() => setDialog({ kind: 'adjust' })}>Điều chỉnh</Button>}
           {can.close && data.state === 'open' && (
             <Button variant="primary" disabled={!canClose || action.busy} onClick={() => setDialog({ kind: 'close' })}

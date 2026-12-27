@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { addDays, fmtDateTime, fmtTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { Phone } from '../../components/guard.jsx'
 import { Card, LIVE, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { CustomerPicker } from '../calendar/NewBookingDialog.jsx'
 import {
@@ -356,7 +357,7 @@ function DebtTable({ rows, credit = false, empty }) {
           {rows.map((r) => (
             <tr key={r.customer_id}>
               <Td><a className="font-medium text-indigo-700 hover:underline" href={`#/cashier/${r.customer_id}`}>{r.full_name}</a></Td>
-              <Td><a className="hover:underline" href={`tel:${r.phone}`}>{r.phone}</a></Td>
+              <Td><Phone id={r.customer_id} phone={r.phone} /></Td>
               <Td className="text-right font-medium tabular-nums">{vnd(Math.abs(r.balance_vnd))}</Td>
               {!credit && (
                 <>

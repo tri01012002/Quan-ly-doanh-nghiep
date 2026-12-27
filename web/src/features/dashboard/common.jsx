@@ -1,5 +1,5 @@
 import { can } from '../../lib/labels.js'
-import { apiText, saveText } from '../../lib/api.js'
+import { download } from '../../components/guard.jsx'
 import { addDays, vnd } from '../../lib/time.js'
 
 export const canSeeDashboard = (me) => can(me, 'dashboard.view')
@@ -31,5 +31,5 @@ export const daysBetween = (start, end) => Math.round((Date.parse(end) - Date.pa
 
 export async function downloadCsv(view, params) {
   const query = new URLSearchParams(Object.entries({ ...params, view }).filter(([, v]) => v))
-  saveText(await apiText(`/dashboard/export?${query}`), `dieu-hanh-${view.replace(':', '-')}-${params.start}-${params.end}.csv`, 'text/csv;charset=utf-8')
+  await download(`/dashboard/export?${query}`, `dieu-hanh-${view.replace(':', '-')}-${params.start}-${params.end}.csv`, 'Bảng điều hành')
 }

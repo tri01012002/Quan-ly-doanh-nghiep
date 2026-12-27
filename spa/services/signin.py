@@ -274,13 +274,18 @@ def login_with_code(session: Session, user: User, code: str, *, ip: str | None =
 
 # --------------------------------------------------------------------------- own account
 
+def check_password(session: Session, user: User, password: str, *, ip: str | None = None, user_agent: str | None = None) -> None:
+    """The password of somebody already signed in, with the same limits as signing in."""
+    _check_not_locked(session, user.email, ip, user_agent, user.id)
+    if not verify_password(password, user.password_hash):
+        _record(session, user.email, "bad_password", ip=ip, user_agent=user_agent, user_id=user.id)
+        raise InvalidRequest("The current password is wrong", code="wrong_password")
+
+
 def change_password(session: Session, user: User, current_password: str, new_password: str, *,
                     ip: str | None = None, user_agent: str | None = None) -> dict:
     """Change one's own password. Every other session ends; this one gets a fresh token."""
-    _check_not_locked(session, user.email, ip, user_agent, user.id)
-    if not verify_password(current_password, user.password_hash):
-        _record(session, user.email, "bad_password", ip=ip, user_agent=user_agent, user_id=user.id)
-        raise InvalidRequest("The current password is wrong", code="wrong_password")
+    check_password(session, user, current_password, ip=ip, user_agent=user_agent)
     if current_password == new_password:
         raise InvalidRequest("The new password must differ from the current one", code="same_password")
     check_password_strength(new_password, email=user.email, name=user.full_name)

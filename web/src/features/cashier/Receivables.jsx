@@ -1,9 +1,10 @@
 import { useState } from 'react'
 
-import { api, getToken } from '../../lib/api.js'
+import { api, errorText } from '../../lib/api.js'
 import { can } from '../../lib/labels.js'
 import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
+import { download } from '../../components/guard.jsx'
 import { Card, Td, Th, useLoad } from '../settings/common.jsx'
 import { METHODS, Tile } from './common.jsx'
 
@@ -23,17 +24,10 @@ export function Receivables({ me, branch, branches = [] }) {
     [start, end, scope])
   const tz = branch.timezone
 
-  const download = async () => {
+  const exportCsv = () => {
     setDownloadError(null)
-    const url = new URL('/api/v1/finance/receivables/export', window.location.origin)
-    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${getToken()}` } })
-    if (!res.ok) { setDownloadError('Vai trò của bạn chưa được cấp quyền tải báo cáo ra file'); return }
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(await res.blob())
-    link.download = `phai-thu-${start}-${end}.csv`
-    link.click()
-    URL.revokeObjectURL(link.href)
+    download(`/finance/receivables/export?${new URLSearchParams(params)}`, `phai-thu-${start}-${end}.csv`, 'Công nợ phải thu')
+      .catch((err) => setDownloadError(err.status === 403 ? 'Vai trò của bạn chưa được cấp quyền tải báo cáo ra file' : errorText(err)))
   }
 
   const t = data?.totals
@@ -50,7 +44,7 @@ export function Receivables({ me, branch, branches = [] }) {
             </select>
           </label>
         )}
-        {can(me, 'reports.export') && <Button className="ml-auto" onClick={download}>Tải CSV chi tiết</Button>}
+        {can(me, 'reports.export') && <Button className="ml-auto" onClick={exportCsv}>Tải CSV chi tiết</Button>}
       </div>
       <ErrorBanner error={error || downloadError} />
       {t && (

@@ -5,6 +5,7 @@ import { LEAD_STATUS } from '../../lib/labels.js'
 import { addDays, fmtDateTime, todayIn } from '../../lib/time.js'
 import { ColumnChart } from '../../components/charts.jsx'
 import { Badge, Button, Empty, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { Phone } from '../../components/guard.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { customerHref, dayText } from '../dashboard/common.jsx'
 import { num } from './common.jsx'
@@ -91,7 +92,7 @@ function Leads({ me, page, tz, onClose }) {
           {rows && !rows.length && <tr><Td colSpan={5} className="text-center text-slate-500">Chưa có đơn nào.</Td></tr>}
           {rows?.map((r) => (
             <tr key={r.id}><Td className="whitespace-nowrap">{fmtDateTime(r.at, tz)}</Td>
-              <Td>{r.customer_id ? <a className="font-medium text-indigo-700 hover:underline" href={customerHref(me, r.customer_id)}>{r.customer_name}</a> : r.customer_name}<div className="text-xs text-slate-500">{r.phone}{!r.is_new_customer && ' · khách cũ'}</div></Td>
+              <Td>{r.customer_id ? <a className="font-medium text-indigo-700 hover:underline" href={customerHref(me, r.customer_id)}>{r.customer_name}</a> : r.customer_name}<div className="text-xs text-slate-500"><Phone id={r.customer_id} phone={r.phone} />{!r.is_new_customer && ' · khách cũ'}</div></Td>
               <Td>{r.message || '–'}</Td><Td>{[r.utm_source, r.utm_medium, r.utm_campaign].filter(Boolean).join(' / ') || 'Trực tiếp'}</Td><Td>{LEAD_STATUS[r.lead_status]?.label || r.lead_status}</Td></tr>
           ))}
         </tbody></table></div>

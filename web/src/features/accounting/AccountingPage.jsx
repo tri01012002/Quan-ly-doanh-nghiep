@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
-import { api, apiText, saveText } from '../../lib/api.js'
+import { api } from '../../lib/api.js'
 import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { download } from '../../components/guard.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
 import { PeriodLock } from '../cashier/PeriodLock.jsx'
@@ -224,8 +225,7 @@ function Reconcile({ me, branch }) {
   const [end, setEnd] = useState(today)
   const [report, error, reload] = useLoad(() => api('/accounting/reconciliation', { params: { start, end } }), [start, end])
   const { busy, error: actionError, run } = useAction()
-  const exportCsv = () => run(async () => saveText(await apiText(`/accounting/reconciliation/export?start=${start}&end=${end}`),
-    `doi-soat-ke-toan-${start}-${end}.csv`, 'text/csv'))
+  const exportCsv = () => run(async () => download(`/accounting/reconciliation/export?start=${start}&end=${end}`, `doi-soat-ke-toan-${start}-${end}.csv`, 'Đối soát kế toán'))
   const resend = (itemId) => run(async () => { await api(`/accounting/queue/${itemId}/resend`, { method: 'POST' }); reload() })
   const canOperate = can(me, 'accounting.operate')
   return (

@@ -4,6 +4,7 @@ import { api } from '../../lib/api.js'
 import { CUSTOMER_SOURCES, LEAD_STATUS, sourceLabel } from '../../lib/labels.js'
 import { fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { Phone } from '../../components/guard.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { COUNTRY_NAMES, LANGUAGES } from './site.js'
 
@@ -109,7 +110,7 @@ export function Forms({ branch }) {
               {(data?.items || []).map((r) => (
                 <tr key={r.id}>
                   <Td className="whitespace-nowrap tabular-nums">{fmtDateTime(r.created_at, branch.timezone)}</Td>
-                  <Td><div className="font-medium">{r.full_name}</div><div className="text-xs text-slate-500">{r.phone} · {COUNTRY_NAMES[r.country] || r.country} · {LANGUAGES[r.language]}</div></Td>
+                  <Td><div className="font-medium">{r.full_name}</div><div className="text-xs text-slate-500"><Phone id={r.customer_id} phone={r.phone} /> · {COUNTRY_NAMES[r.country] || r.country} · {LANGUAGES[r.language]}</div></Td>
                   <Td><div>{r.interest || '—'}</div>{r.message && <div className="max-w-md truncate text-xs text-slate-500" title={r.message}>{r.message}</div>}</Td>
                   <Td>{sourceLabel(r.source)}{r.campaign && <div className="text-xs text-slate-500">{r.campaign}</div>}</Td>
                   <Td><Badge className={FORM_STATUS[r.status][1]}>{FORM_STATUS[r.status][0]}</Badge>{r.spam_reason && <div className="text-xs text-slate-500">{SPAM[r.spam_reason]}</div>}</Td>

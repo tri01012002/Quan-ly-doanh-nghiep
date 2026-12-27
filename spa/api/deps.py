@@ -14,7 +14,7 @@ from spa.db import get_session
 from spa.errors import Forbidden, Unauthorized
 from spa.models import User
 from spa.security import decode_token
-from spa.services import audit
+from spa.services import audit, guard
 from spa.tenancy import TenantContext, resolve_context
 
 _bearer = HTTPBearer(auto_error=False)
@@ -87,6 +87,13 @@ def client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
+
+def export_reason(request: Request, _signed_in: Annotated[TenantContext, Depends(get_context)]) -> str:
+    """Every file taken out of the system says what it is for (header X-Export-Reason)."""
+    return guard.reason(request.headers.get(guard.REASON_HEADER))
+
+
+ExportReason = Annotated[str, Depends(export_reason)]
 ContextDep = Annotated[TenantContext, Depends(get_context)]
 SetupContextDep = Annotated[TenantContext, Depends(get_setup_context)]
 MfaUserDep = Annotated[User, Depends(get_mfa_user)]

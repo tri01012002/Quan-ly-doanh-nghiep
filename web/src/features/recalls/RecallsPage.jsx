@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { api } from '../../lib/api.js'
 import { addDays, fmtDateTime, todayIn, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
+import { Phone } from '../../components/guard.jsx'
 import { Card, Td, Th, useAction, useLoad } from '../settings/common.jsx'
 import { dmy, Tile } from '../cashier/common.jsx'
 
@@ -89,7 +90,7 @@ export default function RecallsPage({ me, branch }) {
                   <tr key={`${r.customer_id}:${r.rule_id}`} className="align-top">
                     <Td>
                       <a className="font-medium text-indigo-700 hover:underline" href={`#/cashier/${r.customer_id}`}>{r.full_name}</a>
-                      <a className="block text-xs text-slate-500 hover:underline" href={`tel:${r.phone}`}>{r.phone}</a>
+                      <div className="text-xs text-slate-500"><Phone id={r.customer_id} phone={r.phone} /></div>
                     </Td>
                     <Td>{r.last_service}<span className="block text-xs text-slate-500">{dmy(r.last_day)}</span></Td>
                     <Td>
@@ -156,7 +157,7 @@ function ContactDialog({ row, method, today, onClose, onSaved }) {
            footer={<><Button variant="ghost" onClick={onClose}>Thôi</Button><Button variant="primary" disabled={busy} onClick={save}>Lưu</Button></>}>
       {method === 'call' && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-          Gọi <a className="font-medium text-indigo-700" href={`tel:${row.phone}`}>{row.phone}</a>: nhắc {row.last_service?.toLowerCase()} lần trước ngày {dmy(row.last_day)}
+          Gọi <Phone id={row.customer_id} phone={row.phone} className="font-medium" />: nhắc {row.last_service?.toLowerCase()} lần trước ngày {dmy(row.last_day)}
           {row.suggest_service && <>, mời {row.suggest_service.toLowerCase()}</>}. Nếu khách hẹn, đặt lịch ở tab Lịch hẹn.
         </p>
       )}

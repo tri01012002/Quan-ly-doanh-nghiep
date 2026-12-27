@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, status
 from pydantic import Field
 
-from spa.api.deps import ContextDep, SessionDep
+from spa.api.deps import ContextDep, ExportReason, SessionDep, client_ip
 from spa.schemas.api import _In
-from spa.services import security
+from spa.services import guard, security
 
 router = APIRouter(prefix="/security", tags=["security"])
 
@@ -19,6 +19,15 @@ class SettingsIn(_In):
     max_failed_logins: int | None = None
     work_start_hour: int | None = None
     work_end_hour: int | None = None
+    hide_phones: bool | None = None
+    watermark: bool | None = None
+    block_copy: bool | None = None
+    lock_minutes: int | None = None
+
+
+class ExportIn(_In):
+    label: str = Field(min_length=1, max_length=80)
+    rows: int | None = Field(default=None, ge=0)
 
 
 class ResolveIn(_In):
@@ -33,6 +42,13 @@ def overview(session: SessionDep, ctx: ContextDep) -> dict:
 @router.patch("/settings")
 def update_settings(body: SettingsIn, session: SessionDep, ctx: ContextDep) -> dict:
     return security.update_settings(session, ctx, **body.model_dump(exclude_unset=True, exclude_none=True))
+
+
+@router.post("/exports", status_code=status.HTTP_204_NO_CONTENT)
+def log_export(body: ExportIn, why: ExportReason, request: Request, session: SessionDep, ctx: ContextDep) -> None:
+    """A file the web app makes by itself from what is on the screen (payroll, timesheet): asked for and written down
+    like the ones the server makes."""
+    guard.log_export(session, ctx, body.label, why, rows=body.rows, ip=client_ip(request))
 
 
 @router.post("/alerts/{alert_id}/resolve")

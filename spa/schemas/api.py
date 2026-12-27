@@ -95,6 +95,12 @@ class MeOut(BaseModel):
     permissions: list[str] = []
     mfa_enabled: bool = False
     mfa_setup_required: bool = False  # this sign-in may only set up two-step login
+    full_name: str | None = None
+    guard: dict = {}  # what the web app does to keep data on the screen: services/guard.py
+
+
+class UnlockIn(BaseModel):
+    password: str = Field(min_length=1, max_length=200)
 
 
 class BranchIn(_In):

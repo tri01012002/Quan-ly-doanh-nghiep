@@ -126,6 +126,11 @@ class SecuritySetting(Base):
     max_failed_logins: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
     work_start_hour: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
     work_end_hour: Mapped[int] = mapped_column(Integer, nullable=False, default=23)
+    # On the screens (services/guard.py). lock_minutes 0: the screen never locks itself.
+    hide_phones: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    watermark: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    block_copy: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    lock_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
 
 
 class DataAccessLog(Base):

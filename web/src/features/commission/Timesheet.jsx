@@ -44,7 +44,7 @@ export default function Timesheet({ me, branch, month, onChanged }) {
       ...days.map((d) => r.days[d.iso]?.short || ''), r.totals.worked_units, r.totals.paid_leave_days, r.totals.holiday_days,
       r.totals.sick_days, r.totals.unpaid_days, r.totals.absent_days, r.totals.paid_units, std, r.totals.late_minutes,
       r.totals.missing_checkout, r.totals.adjusted_days])
-    saveCsv([head, ...body, [], ['Ký hiệu', ...data.codes.map((c) => `${c.short} = ${c.label}`)]], `bang-cong-${branch.name}-${month}.csv`)
+    saveCsv([head, ...body, [], ['Ký hiệu', ...data.codes.map((c) => `${c.short} = ${c.label}`)]], `bang-cong-${branch.name}-${month}.csv`, `Bảng công ${month}`)
   }
 
   return (
@@ -175,7 +175,7 @@ function PeriodTotals({ me, branch, month }) {
       'Nghỉ lễ', 'Nghỉ ốm', 'Không lương', 'Vắng', 'Sửa tay', 'Tổng công']
     saveCsv([head, ...data.rows.map((r) => [r.code, r.full_name, DEPARTMENTS[r.department] || r.department,
       ...data.months.map((m) => r.months[m]), r.totals.worked_units, r.totals.paid_leave_days, r.totals.holiday_days, r.totals.sick_days,
-      r.totals.unpaid_days, r.totals.absent_days, r.totals.adjusted_days, r.totals.paid_units])], `bang-cong-ky-${start}-${end}.csv`)
+      r.totals.unpaid_days, r.totals.absent_days, r.totals.adjusted_days, r.totals.paid_units])], `bang-cong-ky-${start}-${end}.csv`, 'Bảng công theo kỳ')
   }
   return (
     <Card className="overflow-x-auto">

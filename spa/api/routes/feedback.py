@@ -12,7 +12,7 @@ from spa import ratelimit
 from spa.api.deps import ContextDep, SessionDep, client_ip
 from spa.errors import NotFound
 from spa.schemas.api import FeedbackIn, FollowUpIn
-from spa.services import feedback
+from spa.services import feedback, guard
 
 ASSETS = Path(__file__).resolve().parents[2] / "static" / "feedback"
 
@@ -49,7 +49,7 @@ def _guarded(request: Request, call):
 
 @router.get("/feedback/summary")
 def summary(branch_id: str, start_day: date, end_day: date, session: SessionDep, ctx: ContextDep) -> dict:
-    return feedback.summary(session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day)
+    return guard.hide(session, ctx, feedback.summary(session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day))
 
 
 @router.post("/feedback/ratings/{rating_id}/follow-up")
