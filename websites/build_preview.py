@@ -15,8 +15,13 @@ def build(site: str) -> Path:
                   lambda m: f"<style>\n{(folder / m[1]).read_text('utf-8')}</style>", page)
     page = re.sub(r'<script src="(?!https:)([^"]+)"></script>',
                   lambda m: f"<script>\n{(folder / m[1]).read_text('utf-8')}</script>", page)
-    page = re.sub(r'"([^"\s:]+\.(png|jpg))"',
-                  lambda m: f'"data:image/{"jpeg" if m[2] == "jpg" else "png"};base64,{base64.b64encode((folder / m[1]).read_bytes()).decode()}"', page)
+    def picture(m: re.Match) -> str:
+        file = folder / m[1]
+        if not file.is_file():  # an example in noi-dung.js
+            return m[0]
+        return f'"data:image/{"jpeg" if m[2] == "jpg" else "png"};base64,{base64.b64encode(file.read_bytes()).decode()}"'
+
+    page = re.sub(r'"([^"\s:]+\.(png|jpg))"', picture, page)
     # Chỉ cho bản xem trước trên claude.ai: giữ chữ đang gõ khi trang được cập nhật.
     if "claude?.hot" not in page:
         page = page.replace("</body>", (ROOT / "shared" / "keep-fields.html").read_text("utf-8") + "</body>")

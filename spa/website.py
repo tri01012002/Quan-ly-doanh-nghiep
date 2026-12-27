@@ -106,7 +106,11 @@ def create_website(name: str, design: str = "") -> FastAPI:
 
     app.mount("/shared", StaticFiles(directory=ROOT / "shared"), name="shared")
     app.mount("/photos", StaticFiles(directory=folder / "photos"), name="photos")
+    if (folder / "video").is_dir():
+        app.mount("/video", StaticFiles(directory=folder / "video"), name="video")
     files = {"style.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "logo.png": "image/png"}
+    if (folder / "noi-dung.js").is_file():  # what the clinic fills in itself: doctors, customers, feedback
+        files["noi-dung.js"] = files["app.js"]
 
     @app.get("/{path:path}")
     def page(path: str) -> Response:

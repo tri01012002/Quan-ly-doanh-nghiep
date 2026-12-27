@@ -39,3 +39,6 @@ storage/demo_live.log
 
 # Danh sách tài khoản và mật khẩu: không đưa lên GitHub (repo công khai)
 TAI_KHOAN.md
+
+# Video bản đầy đủ, xuất lại bằng websites/video/render.py (website dùng bản nhẹ trong danama-v2/video)
+websites/video/*.mp4

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<!-- Video giới thiệu Nha khoa Danama: mỗi khung hình là trang này ở giây t (window.seek). Xuất file: python websites/video/render.py -->
+<html lang="vi"><head><meta charset="utf-8"><title>Video Danama</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="../danama-v2/style.css">
+<style>
+html,body{width:1920px;height:1080px;overflow:hidden;background:#5c7aa8}body{font-size:19px}
+#cloth{position:absolute;inset:0;width:1920px;height:1080px}
+#win{position:absolute;left:210px;top:96px;width:1500px;height:888px;background:#f1f2f3;border-radius:26px;overflow:hidden;box-shadow:0 60px 120px #14204a55}
+.sc{position:absolute;inset:0;padding:0 70px;visibility:hidden}.sc h1{font-size:80px}.sc h2{font-size:56px}
+.ln{display:block;overflow:hidden;padding-bottom:.12em;margin-bottom:-.12em}.ln>*{display:block}
+.bar{display:flex;align-items:center;height:92px;border-bottom:1px solid var(--line);gap:36px;font-weight:400;font-size:17px}.bar img{width:146px;margin-right:auto}.bar u{text-decoration:none}.bar u:last-of-type{margin-right:auto}
+.hd{grid-template-columns:minmax(0,1fr) 350px;margin:38px 0 32px}.pans{height:440px}.pan{flex:none;width:250px;transition:none}.pan .v{font-size:27px}.pan::after{display:none}.pan .veil{position:absolute;inset:0;background:linear-gradient(#cbdeee88,#e8f0f6d9)}.pan .in{display:flex;opacity:0;background:linear-gradient(90deg,#3f5f97 0,#48689fe8 48%,#48689f00 86%)}.pan .in h2{font-size:42px}.pan .in p{font-size:18px}
+.btn>span{font-size:18px}.chip{font-size:16px}
+.about{height:888px;gap:70px}.nums b{font-size:80px}.nums span{font-size:18px}.blob .tag{font-size:19px}
+.bento{grid-template-columns:repeat(4,1fr);grid-auto-rows:292px}.sh{padding-top:56px;margin-bottom:28px}.box h3{font-size:27px}.box p{font-size:17px}.pills a{font-size:16px;padding:9px 16px}
+#s4{background:radial-gradient(120% 140% at 80% 0,#8fabd6,#0000 60%),linear-gradient(120deg,#3f5f97,#5f80b6);color:#fff;text-align:center}#s4 .mid{position:absolute;left:0;right:0;top:318px}#s4 h2{font-size:76px;line-height:1.18}
+.fly{position:absolute;border-radius:20px;overflow:hidden;box-shadow:0 26px 60px #14204a4d}.fly img{width:100%;height:100%;object-fit:cover}.fly.t{background:#fff;color:var(--ink);text-align:left;padding:22px 26px}.fly.t small{display:block;color:var(--mut);font-size:16px}.fly.t b{font-size:23px;font-weight:400}.fly.p{border-radius:99px;background:#ffffffe6;color:var(--navy);padding:14px 28px;font-weight:400;font-size:20px}
+#s5{display:grid;grid-template-columns:1fr 1.12fr;gap:60px;align-items:center}#s5 h2{font-size:72px}#s5 .paper{padding:54px;border-radius:30px;box-shadow:0 30px 80px #14204a1f}#s5 .lb{font-size:19px;font-weight:400;margin:26px 0 9px}#s5 .inp{font-size:22px;height:70px;border:1px solid #c5cbd4;border-radius:12px;padding:0 18px;display:flex;align-items:center;background:#fff}
+.slots{display:flex;gap:10px}.slots span{font-size:21px;flex:1;height:70px;border-radius:12px;background:var(--mist);display:grid;place-items:center;font-weight:400;position:relative;overflow:hidden}.slots i{position:absolute;inset:0;background:var(--navy);color:#fff;display:grid;place-items:center;font-style:normal}
+#done{position:absolute;inset:0;background:#fff;border-radius:28px;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:40px}#done svg{width:96px;height:96px;color:var(--navy);stroke-width:1.1}#done h3{font-size:42px;font-weight:300}#done p{font-size:22px}#s5 .btn>span,#s5 .btn>i{min-height:66px;font-size:21px}#s5 .btn>i{width:66px}
+#cur{position:absolute;z-index:9;left:0;top:0;width:34px;filter:drop-shadow(0 4px 8px #0005)}
+#end{position:absolute;inset:0;background:#f1f2f3;visibility:hidden}#end .half{position:absolute;top:60px;bottom:60px;border-radius:34px;overflow:hidden}#end .half img{width:100%;height:100%;object-fit:cover}
+#end .txt{position:absolute;left:130px;top:0;bottom:0;width:860px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}#end h2{font-size:78px;line-height:1.16;margin:46px 0 34px}#end .row2{display:flex;gap:56px;margin-top:46px;border-top:1px solid var(--line);padding-top:28px}#end .row2 small{display:block;color:var(--mut);font-size:18px}#end .row2 b{font-size:29px;font-weight:400}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><clipPath id="blob" clipPathUnits="objectBoundingBox"><path d="M.30 .13C.45 -.02 .70 -.03 .84 .09C.97 .20 .99 .35 .88 .46C.83 .51 .86 .55 .91 .62C1 .75 .97 .92 .83 .98C.66 1.04 .50 .93 .42 .82C.37 .75 .33 .76 .25 .76C.09 .75 0 .63 .01 .48C.02 .32 .18 .26 .30 .13Z"/></clipPath></svg>
+<canvas id="cloth" width="480" height="270"></canvas>
+<div id="win"><div class="sc" id="s1"></div><div class="sc" id="s2"></div><div class="sc" id="s3"></div><div class="sc" id="s4"></div><div class="sc" id="s5"></div></div>
+<div id="end"></div>
+<svg id="cur" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1.2L8.4 21z" fill="#fff" stroke="#18214f" stroke-width="1.4" stroke-linejoin="round"/></svg>
+<script src="../shared/data.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), P = id => `../danama-v2/photos/${id}.jpg`
+const up = '<svg class="i" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></svg>', two = '<i><svg class="i" viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M12 6l6 6-6 6"/></svg></i>', cut = `<span class="cut"><span>${up}</span></span>`
+const ln = a => a.map(t => `<span class="ln"><span>${t}</span></span>`).join(''), btn = (t, c = '') => `<span class="btn ${c}"><span>${t}</span>${two}</span>`
+const PAN = [['tong-quat', 'Nha khoa tổng quát', '68% 50%'], ['nieng-rang', 'Niềng răng', '78% 50%'], ['rang-su', 'Răng sứ thẩm mỹ', '60% 50%'], ['implant', 'Trồng Implant', '50% 50%']]
+$('#s1').innerHTML = `<div class="bar"><img src="../danama-v2/logo.png"><u>Giới thiệu</u><u>Tổng quát</u><u>Thẩm mỹ</u><u>Kiến thức</u><u>Liên hệ</u><span class="ghost">Đặt lịch hẹn</span></div>
+  <div class="hd"><div><p class="eye">Nha khoa Danama, Đà Nẵng</p><h1>${ln(['Chăm sóc tận tâm,', 'kiến tạo nụ cười'])}</h1></div><div class="rt"><p>Thăm khám kỹ lưỡng, tư vấn rõ ràng, chọn phương án phù hợp với từng người.</p>${btn('Đặt lịch hẹn')}</div></div>
+  <div class="pans">${PAN.map(([id, t, at]) => `<div class="pan"><img src="${P(id)}" style="object-position:${at}"><div class="veil"></div><div class="v"><span>${t}</span></div><div class="in"><h2>${t}</h2><p>${byId(id).text}</p><small>${byId(id).time}</small>${cut}</div></div>`).join('')}</div>`
+$('#s2').innerHTML = `<div class="about"><div><span class="chip">Về Danama</span><h2>${ln(['Nơi nụ cười của bạn', 'được trân trọng'])}</h2><div class="nums">${[[SERVICES.length, 'dịch vụ, từ khám tổng quát đến phục hình và thẩm mỹ'], [TECH.length, 'thiết bị chẩn đoán và điều trị'], [STERILE.length, 'bước vô trùng cho mỗi bộ dụng cụ'], ['1:1', 'bác sĩ tư vấn trực tiếp với từng khách']].map(([n, t]) => `<div><b data-n="${n}">${n}</b><span>${t}</span></div>`).join('')}</div></div>
+  <div class="blob"><img src="${P('tay-trang')}"><div class="tag a"><small>Trước khi quyết định</small>Nghe rõ lợi ích, giới hạn và lưu ý</div><div class="tag b">Vô trùng khép kín</div></div></div>`
+const ph = (id, t) => `<div class="box ph"><img src="${P(id)}"><div><h3>${t}</h3><p>${byId(id).time}</p></div>${cut}</div>`
+$('#s3').innerHTML = `<div class="sh"><span class="chip">Dịch vụ</span><h2>${ln(['Khám, điều trị và thẩm mỹ', 'răng miệng tại một nơi'])}</h2></div><div class="bento"><div class="box y2"><h3>Bạn đang cần chăm sóc điều gì?</h3><div class="pills">${['tong-quat', 'noi-nha', 'rang-khon', 'thao-lap', 'dinh-da', 'tay-trang', 'rang-su'].map(i => `<a>${byId(i).name}</a>`).join('')}</div></div>
+  ${ph('nieng-rang', 'Niềng răng thẩm mỹ')}<div class="box side x2"><div><h3>Trồng răng Implant</h3><p>${byId('implant').text}</p></div><img src="${P('implant')}">${cut}</div><div class="box ring"><h3>Nha khoa thẩm mỹ</h3><span class="big">6<small>dịch vụ</small></span>${cut}</div>${ph('veneer', 'Dán sứ Veneer')}${ph('tay-trang', 'Tẩy trắng răng')}</div>`
+$('#s4').innerHTML = `<div class="mid"><h2>${ln(['Vững trong chuyên môn,', 'mềm trong chăm sóc'])}</h2></div>
+  ${[['', 70, 64, 300, 210, `<img src="${P('tong-quat')}">`], ['t', 440, 86, 330, 0, `<small>Hình ảnh 3D xương hàm</small><b>CT Cone Beam OSSTEM</b>`], ['', 1110, 58, 320, 226, `<img src="${P('nieng-rang')}">`], ['p', 846, 150, 0, 0, 'Tư vấn trực tiếp 1:1'], ['t', 92, 640, 330, 0, `<small>Lấy dấu răng 3D</small><b>Máy scan iTero</b>`], ['p', 500, 742, 0, 0, 'Răng sứ thẩm mỹ'], ['', 800, 612, 270, 208, `<img src="${P('veneer')}">`], ['t', 1130, 660, 300, 0, `<small>Mỗi bộ dụng cụ</small><b>4 bước vô trùng</b>`]].map(([c, x, y, w, h, b]) => `<div class="fly ${c}" style="left:${x}px;top:${y}px;${w ? `width:${w}px;` : ''}${h ? `height:${h}px` : ''}">${b}</div>`).join('')}`
+$('#s5').innerHTML = `<div><span class="chip">Đặt lịch</span><h2 style="margin:22px 0 18px">${ln(['Chọn giờ trống,', 'giữ chỗ ngay'])}</h2><p class="mut" style="font-size:22px;max-width:24em">Đặt lịch trên website, phòng khám gọi lại để xác nhận với bạn.</p></div>
+  <div class="paper" style="position:relative"><h3 style="font-size:40px;font-weight:300">Đặt lịch hẹn</h3><p class="lb">Họ và tên</p><div class="inp" data-type="Nguyễn Minh Anh"></div><p class="lb">Dịch vụ</p><div class="inp" data-type="Tẩy trắng răng"></div><p class="lb">Giờ còn trống</p><div class="slots">${['09:00', '10:30', '14:00', '16:00'].map(t => `<span>${t}${t === '14:00' ? `<i>${t}</i>` : ''}</span>`).join('')}</div><span class="btn wide" style="margin-top:34px"><span>Gửi yêu cầu đặt lịch</span>${two}</span>
+  <div id="done"><svg class="i" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6" pathLength="1" stroke-dasharray="1"/></svg><h3>Đã giữ giờ hẹn cho bạn</h3><p class="mut">Tẩy trắng răng, 14:00</p></div></div>`
+$('#end').innerHTML = `<div class="half" style="left:1060px;width:440px"><img src="${P('tong-quat')}" style="object-position:72% 50%"></div><div class="half" style="left:1520px;width:340px;bottom:560px"><img src="${P('implant')}"></div><div class="half" style="left:1520px;width:340px;top:540px"><img src="${P('nieng-rang')}" style="object-position:80% 50%"></div>
+  <div class="txt"><img src="../danama-v2/logo.png" width="330"><h2>${ln(['Chăm sóc tận tâm,', 'kiến tạo nụ cười'])}</h2>${btn('Đặt lịch hẹn')}<div class="row2"><div><small>Điện thoại</small><b>0935 668 313</b></div><div><small>Địa chỉ</small><b>274 đường 2/9, Đà Nẵng</b></div></div></div>`
+
+// Dòng thời gian (giây). A(phần tử, bắt đầu, kéo dài, khung đầu, khung cuối)
+const E = 'cubic-bezier(.16,.9,.24,1)', IO = 'cubic-bezier(.7,0,.2,1)', all = []
+const A = (el, t, d, from, to, easing = E) => { for (const x of typeof el === 'string' ? document.querySelectorAll(el) : [el]) { const a = x.animate([from, to], { delay: t * 1000, duration: d * 1000, fill: 'both', easing, composite: 'replace' }); a.pause(); all.push(a) } }
+// Nhiều chặng trên cùng một phần tử: [[giây, khung], ...]
+const K = (el, keys, easing = IO) => { const t0 = keys[0][0], t1 = keys.at(-1)[0]; for (const x of typeof el === 'string' ? document.querySelectorAll(el) : [el]) { const a = x.animate(keys.map(([t, k]) => ({ ...k, offset: (t - t0) / (t1 - t0), easing })), { delay: t0 * 1000, duration: (t1 - t0) * 1000, fill: 'both' }); a.pause(); all.push(a) } }
+const each = (s, f) => document.querySelectorAll(s).forEach(f), Y = n => ({ transform: `translateY(${n}px)`, opacity: 0 }), O = { transform: 'none', opacity: 1 }
+const lines = (s, t) => each(s + ' .ln>*', (x, i) => A(x, t + i * .12, 1, { transform: 'translateY(112%)' }, { transform: 'none' }))
+const show = (s, a, b, last) => { K(s, [[a - .01, { visibility: 'hidden' }], [a, { visibility: 'visible' }], [b, { visibility: 'visible' }], [b + .01, { visibility: last ? 'visible' : 'hidden' }]], 'step-end') }
+
+const T = { a: 0, b: 7.6, c: 12.9, d: 18.4, e: 23.2, f: 29.2, end: 34 }
+A('#win', .1, 1.3, { transform: 'translateY(1040px) scale(.94)' }, { transform: 'none' })
+// Cảnh 1: trang chủ
+show('#s1', 0, T.b + .8); each('.bar>*', (x, i) => A(x, .9 + i * .05, .7, Y(-18), O)); A('#s1 .eye', 1.1, .8, Y(16), O); lines('#s1 h1', 1.2); A('#s1 .rt', 1.6, .9, Y(26), O)
+each('#s1 .pan', (x, i) => { A(x, 1.75 + i * .13, 1.1, { transform: 'translateY(560px)' }, { transform: 'none' })
+  const S = '250px', L = '574px', open = i === 0 ? [[2.4, { width: L }], [4.6, { width: L }], [5.5, { width: S }]] : i === 3 ? [[2.4, { width: S }], [4.6, { width: S }], [5.5, { width: L }]] : null
+  if (open) K(x, open); else x.style.width = S
+  const on = i === 0 ? [[2, { opacity: 1 }], [4.6, { opacity: 1 }], [4.9, { opacity: 0 }]] : i === 3 ? [[2, { opacity: 0 }], [5.1, { opacity: 0 }], [5.6, { opacity: 1 }]] : [[2, { opacity: 0 }], [3, { opacity: 0 }]]
+  K(x.querySelector('.in'), on, 'ease'); for (const s of ['.v', '.veil']) K(x.querySelector(s), on.map(([t, k]) => [t, { opacity: 1 - k.opacity }]), 'ease') })
+// Chuyển cảnh trong khung: cảnh cũ trôi lên, cảnh mới từ dưới vào
+const flip = (from, to, t) => { A(from, t, .85, { transform: 'none' }, { transform: 'translateY(-888px)' }, IO); A(to, t, .85, { transform: 'translateY(888px)' }, { transform: 'none' }, IO) }
+flip('#s1', '#s2', T.b); flip('#s2', '#s3', T.c); flip('#s4', '#s5', T.e)
+// Cảnh 2: con số
+show('#s2', T.b, T.c + .86); A('#s2 .chip', T.b + .6, .7, Y(18), O); lines('#s2 h2', T.b + .65); each('#s2 .nums>div', (x, i) => A(x, T.b + .95 + i * .12, .8, Y(34), O))
+A('.blob>img', T.b + .3, 5, { transform: 'scale(1.09)' }, { transform: 'none' }, 'ease-out'); each('.blob .tag', (x, i) => A(x, T.b + 1.5 + i * .25, .7, { transform: 'scale(.6)', opacity: 0 }, O, 'cubic-bezier(.3,1.5,.5,1)'))
+// Cảnh 3: dịch vụ
+show('#s3', T.c, T.d + 1); A('#s3 .sh .chip', T.c + .55, .7, Y(18), O); lines('#s3 .sh h2', T.c + .6); each('#s3 .box', (x, i) => A(x, T.c + .8 + i * .13, .95, { transform: 'translateY(90px) scale(.95)', opacity: 0 }, O)); each('#s3 .pills a', (x, i) => A(x, T.c + 1.35 + i * .08, .55, { transform: 'scale(.6)', opacity: 0 }, O, 'cubic-bezier(.3,1.5,.5,1)')); A('#s3 .ph>img', T.c + .8, 5, { transform: 'scale(1.14)' }, { transform: 'none' }, 'ease-out')
+// Cảnh 4: khẩu hiệu trên nền xanh, mở từ giữa ra
+show('#s4', T.d, T.e + .86); K('#s4', [[T.d, { clipPath: 'inset(50% 50% 50% 50% round 60px)' }], [T.d + 1, { clipPath: 'inset(0% 0% 0% 0% round 0px)' }]]); lines('#s4 h2', T.d + .75)
+each('#s4 .fly', (x, i) => { const l = x.offsetLeft + x.offsetWidth / 2 - 750, y = x.offsetTop + x.offsetHeight / 2 - 444; K(x, [[T.d + .7 + i * .06, { transform: `translate(${-l * .9}px,${-y * .9}px) scale(.3)`, opacity: 0 }], [T.d + 1.9 + i * .06, { transform: 'none', opacity: 1 }], [T.e + .9, { transform: `translate(${l * .05}px,${y * .07}px)`, opacity: 1 }]], 'cubic-bezier(.16,.8,.3,1)') })
+// Cảnh 5: đặt lịch
+show('#s5', T.e, T.f + 1); A('#s5 .chip', T.e + .6, .7, Y(18), O); lines('#s5 h2', T.e + .65); A('#s5 .mut', T.e + 1, .8, Y(20), O); A('#s5 .paper', T.e + .35, 1, { transform: 'translateY(120px)' }, { transform: 'none' })
+A('.slots i', T.e + 3.15, .3, { clipPath: 'circle(0% at 50% 60%)' }, { clipPath: 'circle(120% at 50% 60%)' }, 'ease-out'); K('#s5 .btn', [[T.e + 4, { transform: 'none' }], [T.e + 4.12, { transform: 'scale(.97)' }], [T.e + 4.3, { transform: 'none' }]])
+A('#done', T.e + 4.35, .6, { clipPath: 'circle(0% at 50% 86%)' }, { clipPath: 'circle(150% at 50% 86%)' }, IO); A('#done path', T.e + 4.75, .8, { strokeDashoffset: 1 }, { strokeDashoffset: 0 }); A('#done h3', T.e + 4.85, .7, Y(18), O); A('#done p', T.e + 4.95, .7, Y(18), O)
+// Con trỏ: bấm mở ô Implant, rồi chọn giờ và gửi
+const c = (x, y, s = 1, o = 1) => ({ transform: `translate(${x}px,${y}px) scale(${s})`, opacity: o })
+const at = s => { let x = 0, y = 0, e = $(s); const w = e.offsetWidth * .55, h = e.offsetHeight * .55; while (e && e !== document.body) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent } return [x + w, y + h] }
+const g = at('.slots span:nth-child(3)'), h = at('#s5 .btn')
+K('#cur', [[0, c(1500, 1120, 1, 0)], [3.5, c(1500, 1120, 1, 0)], [3.6, c(1500, 1090)], [4.4, c(1530, 790)], [4.5, c(1530, 790, .82)], [4.65, c(1530, 790)], [6.4, c(1590, 850)], [7.4, c(1700, 1120)], [7.5, c(1700, 1120, 1, 0)], [T.e + 2.2, c(1500, 1120, 1, 0)], [T.e + 2.3, c(1500, 1100)], [T.e + 3.05, c(...g)], [T.e + 3.14, c(...g, .82)], [T.e + 3.28, c(...g)], [T.e + 3.95, c(...h)], [T.e + 4.06, c(...h, .82)], [T.e + 4.2, c(...h)], [T.e + 5, c(1480, 1120)], [T.e + 5.1, c(1480, 1120, 1, 0)], [T.end, c(1480, 1120, 1, 0)]], 'cubic-bezier(.45,.05,.25,1)')
+// Cảnh cuối
+show('#end', T.f, T.end, true); K('#end', [[T.f, { clipPath: 'inset(100% 0% 0% 0% round 40px 40px 0px 0px)' }], [T.f + .95, { clipPath: 'inset(0% 0% 0% 0% round 0px)' }]]); each('#end .half', (x, i) => { A(x, T.f + .5 + i * .14, 1.2, { transform: 'translateY(520px)' }, { transform: 'none' }); A(x.firstChild, T.f + .5, 5, { transform: 'scale(1.16)' }, { transform: 'scale(1.02)' }, 'ease-out') })
+A('#end .txt>img', T.f + .75, .9, Y(30), O); lines('#end h2', T.f + .95); A('#end .txt>.btn', T.f + 1.35, .8, Y(26), O); A('#end .row2', T.f + 1.55, .8, Y(26), O)
+
+const ease = x => 1 - (1 - x) ** 4, clamp = x => Math.max(0, Math.min(1, x))
+window.duration = T.end
+// Nền lụa: nếp gấp là tổng vài sóng cong, sáng tối theo độ dốc, trôi chậm theo thời gian.
+const cv = $('#cloth'), cx = cv.getContext('2d'), im = cx.createImageData(cv.width, cv.height)
+const cloth = t => { const { width: w, height: h } = cv, d = im.data; let k = 0
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++, k += 4) { const u = i / h, v = j / h, p = u * .82 + v * .46
+    const a = p * 6.2 + 1.5 * Math.sin(v * 2.6 - u * 1.1 + t * .16) + t * .13, b = p * 13.5 + 2.1 * Math.sin(u * 1.9 + v * 1.7 - t * .12) - t * .1, q = u * 3.1 - v * 4.2 + Math.sin(p * 3 + t * .1)
+    const s = Math.max(0, Math.min(1, .47 + .3 * Math.cos(a) + .13 * Math.cos(b) + .09 * Math.cos(q))), m = s * s * (3 - 2 * s)
+    d[k] = 62 + 96 * m; d[k + 1] = 90 + 95 * m; d[k + 2] = 140 + 84 * m; d[k + 3] = 255 }
+  cx.putImageData(im, 0, 0) }
+window.seek = t => { cloth(t); for (const a of all) a.currentTime = t * 1000
+  each('[data-n]', (x, i) => { const n = +x.dataset.n; if (n) x.textContent = Math.round(n * ease(clamp((t - T.b - 1 - i * .12) / 1.2))) })
+  each('[data-type]', (x, i) => { const s = x.dataset.type; x.textContent = s.slice(0, Math.round(s.length * clamp((t - T.e - 1.2 - i * .8) / .7))) }) }
+window.ready = document.fonts.load('300 40px Lexend', 'Đặt lịch').then(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())])).then(() => { seek(+new URLSearchParams(location.search).get('t') || 0); return true })
+if (new URLSearchParams(location.search).has('play')) window.ready.then(() => { const s = performance.now(), f = n => { seek(((n - s) / 1000) % T.end); requestAnimationFrame(f) }; requestAnimationFrame(f) })
+}
+</script></body></html>

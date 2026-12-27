@@ -126,8 +126,10 @@ def test_the_second_design_is_the_same_site_with_another_look(site):
         page = second.get("/dich-vu/implant")
         assert page.status_code == 200 and "Trồng răng Implant | Nha khoa Danama" in page.text and "data-live" in page.text
         assert page.text != w.http.get("/dich-vu/implant").text
-        for path in ("app.js", "style.css", "logo.png", "photos/implant.jpg", "shared/data.js"):
+        for path in ("app.js", "style.css", "logo.png", "photos/implant.jpg", "shared/data.js", "noi-dung.js", "video/poster.jpg"):
             assert second.get(f"/{path}").status_code == 200, path
+        part = second.get("/video/gioi-thieu.mp4", headers={"Range": "bytes=0-99"})  # Safari plays only what it can ask for in parts
+        assert part.status_code == 206 and part.headers["content-type"] == "video/mp4" and len(part.content) == 100
         assert second.get("/api/v1/customers").status_code == 404 and second.get(f"{SITE}/info").json() == w.http.get(f"{SITE}/info").json()
         first = _slots(w)[0]
         sent = second.post(f"{SITE}/requests", json={**FORM, "submission_key": "site-key-v2-1", "start_at": first["start_at"]})
