@@ -1,33 +1,33 @@
 <!DOCTYPE html>
 <!-- Video giới thiệu Nha khoa Danama: mỗi khung hình là trang này ở giây t (window.seek). Xuất file: python websites/video/render.py -->
 <html lang="vi"><head><meta charset="utf-8"><title>Video Danama</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500&family=Viaoda+Libre&display=swap">
 <link rel="stylesheet" href="../danama-v2/style.css">
 <style>
-html,body{width:1920px;height:1080px;overflow:hidden;background:#5c7aa8}body{font-size:19px}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#234d3a}body{font-size:19px}
 #cloth{position:absolute;inset:0;width:1920px;height:1080px}
-#win{position:absolute;left:210px;top:96px;width:1500px;height:888px;background:#f1f2f3;border-radius:26px;overflow:hidden;box-shadow:0 60px 120px #14204a55}
+#win{position:absolute;left:210px;top:96px;width:1500px;height:888px;background:#f4f1ed;border-radius:26px;overflow:hidden;box-shadow:0 60px 120px #1b3d2e55}
 .sc{position:absolute;inset:0;padding:0 70px;visibility:hidden}.sc h1{font-size:80px}.sc h2{font-size:56px}
 .ln{display:block;overflow:hidden;padding-bottom:.12em;margin-bottom:-.12em}.ln>*{display:block}
 .bar{display:flex;align-items:center;height:92px;border-bottom:1px solid var(--line);gap:36px;font-weight:400;font-size:17px}.bar img{width:146px;margin-right:auto}.bar u{text-decoration:none}.bar u:last-of-type{margin-right:auto}
-.hd{grid-template-columns:minmax(0,1fr) 350px;margin:38px 0 32px}.pans{height:440px}.pan{flex:none;width:250px;transition:none}.pan .v{font-size:27px}.pan::after{display:none}.pan .veil{position:absolute;inset:0;background:linear-gradient(#cbdeee88,#e8f0f6d9)}.pan .in{display:flex;opacity:0;background:linear-gradient(90deg,#3f5f97 0,#48689fe8 48%,#48689f00 86%)}.pan .in h2{font-size:42px}.pan .in p{font-size:18px}
+.hd{grid-template-columns:minmax(0,1fr) 350px;margin:38px 0 32px}.pans{height:440px}.pan{flex:none;width:250px;transition:none}.pan .v{font-size:27px}.pan::after{display:none}.pan .veil{position:absolute;inset:0;background:linear-gradient(#f4f1ed4d,#f4f1eda6)}.pan .in{display:flex;opacity:0;background:linear-gradient(90deg,#234d3a 0,#2f5e49e8 48%,#2f5e4900 86%)}.pan .in h2{font-size:42px}.pan .in p{font-size:18px}
 .btn>span{font-size:18px}.chip{font-size:16px}
 .about{height:888px;gap:70px}.nums b{font-size:80px}.nums span{font-size:18px}.blob .tag{font-size:19px}
 .bento{grid-template-columns:repeat(4,1fr);grid-auto-rows:292px}.sh{padding-top:56px;margin-bottom:28px}.box h3{font-size:27px}.box p{font-size:17px}.pills a{font-size:16px;padding:9px 16px}
-#s4{background:radial-gradient(120% 140% at 80% 0,#8fabd6,#0000 60%),linear-gradient(120deg,#3f5f97,#5f80b6);color:#fff;text-align:center}#s4 .mid{position:absolute;left:0;right:0;top:318px}#s4 h2{font-size:76px;line-height:1.18}
-.fly{position:absolute;border-radius:20px;overflow:hidden;box-shadow:0 26px 60px #14204a4d}.fly img{width:100%;height:100%;object-fit:cover}.fly.t{background:#fff;color:var(--ink);text-align:left;padding:22px 26px}.fly.t small{display:block;color:var(--mut);font-size:16px}.fly.t b{font-size:23px;font-weight:400}.fly.p{border-radius:99px;background:#ffffffe6;color:var(--navy);padding:14px 28px;font-weight:400;font-size:20px}
-#s5{display:grid;grid-template-columns:1fr 1.12fr;gap:60px;align-items:center}#s5 h2{font-size:72px}#s5 .paper{padding:54px;border-radius:30px;box-shadow:0 30px 80px #14204a1f}#s5 .lb{font-size:19px;font-weight:400;margin:26px 0 9px}#s5 .inp{font-size:22px;height:70px;border:1px solid #c5cbd4;border-radius:12px;padding:0 18px;display:flex;align-items:center;background:#fff}
+#s4{background:radial-gradient(120% 140% at 80% 0,#658170,#0000 60%),linear-gradient(120deg,#234d3a,#2f5e49);color:#fff;text-align:center}#s4 .mid{position:absolute;left:0;right:0;top:318px}#s4 h2{font-size:76px;line-height:1.18}
+.fly{position:absolute;border-radius:20px;overflow:hidden;box-shadow:0 26px 60px #1b3d2e4d}.fly img{width:100%;height:100%;object-fit:cover}.fly.t{background:#fff;color:var(--ink);text-align:left;padding:22px 26px}.fly.t small{display:block;color:var(--mut);font-size:16px}.fly.t b{font-size:23px;font-weight:400}.fly.p{border-radius:99px;background:#ffffffe6;color:var(--navy);padding:14px 28px;font-weight:400;font-size:20px}
+#s5{display:grid;grid-template-columns:1fr 1.12fr;gap:60px;align-items:center}#s5 h2{font-size:72px}#s5 .paper{padding:54px;border-radius:30px;box-shadow:0 30px 80px #1b3d2e1f}#s5 .lb{font-size:19px;font-weight:400;margin:26px 0 9px}#s5 .inp{font-size:22px;height:70px;border:1px solid #c9c0b9;border-radius:12px;padding:0 18px;display:flex;align-items:center;background:#fff}
 .slots{display:flex;gap:10px}.slots span{font-size:21px;flex:1;height:70px;border-radius:12px;background:var(--mist);display:grid;place-items:center;font-weight:400;position:relative;overflow:hidden}.slots i{position:absolute;inset:0;background:var(--navy);color:#fff;display:grid;place-items:center;font-style:normal}
 #done{position:absolute;inset:0;background:#fff;border-radius:28px;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:40px}#done svg{width:96px;height:96px;color:var(--navy);stroke-width:1.1}#done h3{font-size:42px;font-weight:300}#done p{font-size:22px}#s5 .btn>span,#s5 .btn>i{min-height:66px;font-size:21px}#s5 .btn>i{width:66px}
 #cur{position:absolute;z-index:9;left:0;top:0;width:34px;filter:drop-shadow(0 4px 8px #0005)}
-#end{position:absolute;inset:0;background:#f1f2f3;visibility:hidden}#end .half{position:absolute;top:60px;bottom:60px;border-radius:34px;overflow:hidden}#end .half img{width:100%;height:100%;object-fit:cover}
+#end{position:absolute;inset:0;background:#f4f1ed;visibility:hidden}#end .half{position:absolute;top:60px;bottom:60px;border-radius:34px;overflow:hidden}#end .half img{width:100%;height:100%;object-fit:cover}
 #end .txt{position:absolute;left:130px;top:0;bottom:0;width:860px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}#end h2{font-size:78px;line-height:1.16;margin:46px 0 34px}#end .row2{display:flex;gap:56px;margin-top:46px;border-top:1px solid var(--line);padding-top:28px}#end .row2 small{display:block;color:var(--mut);font-size:18px}#end .row2 b{font-size:29px;font-weight:400}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute"><clipPath id="blob" clipPathUnits="objectBoundingBox"><path d="M.30 .13C.45 -.02 .70 -.03 .84 .09C.97 .20 .99 .35 .88 .46C.83 .51 .86 .55 .91 .62C1 .75 .97 .92 .83 .98C.66 1.04 .50 .93 .42 .82C.37 .75 .33 .76 .25 .76C.09 .75 0 .63 .01 .48C.02 .32 .18 .26 .30 .13Z"/></clipPath></svg>
 <canvas id="cloth" width="480" height="270"></canvas>
 <div id="win"><div class="sc" id="s1"></div><div class="sc" id="s2"></div><div class="sc" id="s3"></div><div class="sc" id="s4"></div><div class="sc" id="s5"></div></div>
 <div id="end"></div>
-<svg id="cur" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1.2L8.4 21z" fill="#fff" stroke="#18214f" stroke-width="1.4" stroke-linejoin="round"/></svg>
+<svg id="cur" viewBox="0 0 24 24"><path d="M4 2l15 11-7 1.2L8.4 21z" fill="#fff" stroke="#1b3d2e" stroke-width="1.4" stroke-linejoin="round"/></svg>
 <script src="../shared/data.js"></script><script src="../danama-v2/en.js"></script>
 <script>
 {
@@ -111,7 +111,7 @@ const cloth = t => { const { width: w, height: h } = cv, d = im.data; let k = 0
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++, k += 4) { const u = i / h, v = j / h, p = u * .82 + v * .46
     const a = p * 6.2 + 1.5 * Math.sin(v * 2.6 - u * 1.1 + t * .16) + t * .13, b = p * 13.5 + 2.1 * Math.sin(u * 1.9 + v * 1.7 - t * .12) - t * .1, q = u * 3.1 - v * 4.2 + Math.sin(p * 3 + t * .1)
     const s = Math.max(0, Math.min(1, .47 + .3 * Math.cos(a) + .13 * Math.cos(b) + .09 * Math.cos(q))), m = s * s * (3 - 2 * s)
-    d[k] = 62 + 96 * m; d[k + 1] = 90 + 95 * m; d[k + 2] = 140 + 84 * m; d[k + 3] = 255 }
+    d[k] = 35 + 151 * m; d[k + 1] = 77 + 77 * m; d[k + 2] = 58 + 93 * m; d[k + 3] = 255 }
   cx.putImageData(im, 0, 0) }
 window.seek = t => { cloth(t); for (const a of all) a.currentTime = t * 1000
   each('[data-n]', (x, i) => { const n = +x.dataset.n; if (n) x.textContent = Math.round(n * ease(clamp((t - T.b - 1 - i * .12) / 1.2))) })

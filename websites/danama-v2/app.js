@@ -74,9 +74,9 @@ const sub = (c, h, p, btn = '') => `<section class="sub"><div class="w">${crumb(
 const booking = () => `<section class="sec flat"><div class="w"><div class="bk"><div>${chip('cal', 'Đặt lịch')}<h2>Nụ cười của bạn, sự quan tâm của chúng tôi</h2><p>Dù bạn muốn cải thiện thẩm mỹ nụ cười, phục hồi răng mất hay kiểm tra răng miệng định kỳ, Danama luôn sẵn sàng tiếp nhận nhu cầu tư vấn.</p>
   <dl><div><dt>Điện thoại</dt><dd><a href="tel:${tel()}">${esc(C.phone)}</a></dd></div><div><dt>Địa chỉ</dt><dd>${esc(C.address)}</dd></div><div><dt>Giờ mở cửa</dt><dd>${val('hours')}</dd></div></dl></div>${form('Đặt lịch hẹn', 'Chọn dịch vụ và ngày để xem giờ còn trống.')}</div></div></section>`
 
-// Dãy dịch vụ ở màn hình đầu: bấm (hoặc di chuột) vào một ô thì ô đó mở rộng.
+// Dãy dịch vụ dưới băng chuyền: bấm vào một ô thì ô đó mở rộng. Implant mở sẵn để không trùng ảnh với băng chuyền.
 const PANS = [['tong-quat', 'Nha khoa tổng quát', '68% 50%'], ['nieng-rang', 'Niềng răng', '78% 50%'], ['rang-su', 'Răng sứ thẩm mỹ', '60% 50%'], ['implant', 'Trồng Implant', '50% 50%']]
-const pans = () => `<div class="pans" id="pans">${PANS.map(([id, t, at], i) => { const s = byId(id); return `<div class="pan${i ? '' : ' on'}"><img src="${PHOTO[id]}" alt="" style="object-position:${at}">
+const pans = () => `<div class="pans" id="pans">${PANS.map(([id, t, at]) => { const s = byId(id); return `<div class="pan${id === 'implant' ? ' on' : ''}"><img src="${PHOTO[id]}" alt="" style="object-position:${at}">
   <button type="button" class="v" aria-label="Mở ${t}"><span>${t}</span></button><div class="in"><h2>${t}</h2><p>${s.text}</p><small>${s.time}</small><span class="cut"><a href="#dv-${id}" aria-label="Xem ${t}">${UP}</a></span></div></div>` }).join('')}</div>`
 const numbers = () => [[SERVICES.length, 'dịch vụ, từ khám tổng quát đến phục hình và thẩm mỹ'], [TECH.length, 'thiết bị chẩn đoán và điều trị'], [STERILE.length, 'bước vô trùng cho mỗi bộ dụng cụ'], ['1:1', 'bác sĩ tư vấn trực tiếp với từng khách']].map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('')
 const photoBox = (id, tag, cls = '') => { const s = byId(id); return `<a class="box ph ${cls}" href="#dv-${id}"><img src="${PHOTO[id]}" alt=""><div>${tag ? `<span class="chip w1">${tag}</span>` : ''}<h3>${s.name}</h3><p>${s.time}</p></div>${cut()}</a>` }
@@ -90,7 +90,7 @@ const photo = (src, alt = '') => src ? `<img class="slot" src="${esc(src)}" alt=
 const E0 = '<span class="empty"></span>'
 const team = () => `<div class="team">${fill(X.doctors, 4, d => `<div class="doc">${photo(d.photo, d.name)}<b>${esc(d.name || '')}</b><span class="mut">${esc(d.role || '')}</span></div>`, `<div class="doc">${slot()}${E0}${E0}</div>`)}</div>`
 const teamText = checks(['Răng sứ thẩm mỹ, dán sứ Veneer, cấy ghép Implant, chỉnh nha và nha khoa tổng quát', 'Cập nhật kỹ thuật và công nghệ điều trị', 'Tư vấn trực tiếp 1:1, minh bạch phác đồ và đồng hành sau điều trị'])
-const person = c => `<figure class="cu">${photo(c.photo, c.name)}<figcaption><b>${esc(c.name || '')}</b><span class="mut">${esc(c.service || '')}</span></figcaption></figure>`
+const person = c => `<figure class="cu">${photo(c.photo, c.name)}${c.name || c.service ? `<figcaption><b>${esc(c.name || '')}</b><span class="mut">${esc(c.service || '')}</span></figcaption>` : ''}</figure>`
 const people = n => fill(X.customers, n, person, `<figure class="cu">${slot()}</figure>`)
 const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg>'
 const quotes = n => fill(X.feedback, n, q => `<figure class="box say"><div class="st"${q.stars ? ` role="img" aria-label="${+q.stars} trên 5 sao"` : ''}>${star.repeat(Math.max(0, Math.min(5, +q.stars || 0)))}</div><blockquote>${esc(q.text || '')}</blockquote><figcaption>${q.photo ? photo(q.photo, q.name) : ''}<span><b>${esc(q.name || '')}</b><small class="mut">${esc(q.service || '')}</small></span></figcaption></figure>`,
@@ -99,11 +99,21 @@ const clips = n => fill(X.videos, n, v => `<a class="clip" href="${/^https:/.tes
 const arrows = id => `<div class="ars"><button type="button" data-go="${id},-1" aria-label="Trước"><svg class="i" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button><button type="button" data-go="${id},1" aria-label="Sau"><svg class="i" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button></div>`
 const headRow = (icon, tag, title, right = '') => `<div class="row"><div>${chip(icon, tag)}<h2>${title}</h2></div>${right}</div>`
 const SHOW = [['rang-su', 'Bọc răng sứ', 'crown'], ['implant', 'Trồng Implant', 'implant'], ['nieng-rang', 'Niềng răng', 'braces'], ['tay-trang', 'Tẩy trắng', 'white'], ['tong-quat', 'Chăm sóc răng', 'scale']]
-const tiles = id => `<a class="box ph" href="#dv-${id}"><img src="${PHOTO[id]}" alt=""><div><h3>${byId(id).name}</h3></div>${cut()}</a>` + ((a => a.map(p => photo(p, byId(id).name)).join('') + slot().repeat(Math.max(0, 6 - a.length)))(X.gallery?.[id] || []))
+const tiles = id => `<a class="box ph" href="#dv-${id}"><img src="${PHOTO[id]}" alt=""><div><h3>${byId(id).name}</h3></div>${cut()}</a>` + ((a => a.length ? a.map(p => photo(p, byId(id).name)).join('') : slot().repeat(6))(X.gallery?.[id] || []))
 const showcase = () => `<section class="sec flat"><div class="w">${headRow('photo', 'Hình ảnh', 'Kết quả theo từng dịch vụ', book('Đăng ký tư vấn'))}<div class="tabs" id="stabs">${SHOW.map(([id, t], i) => `<button type="button" data-s="${id}" aria-pressed="${!i}">${t}</button>`).join('')}</div><div class="tiles" id="tiles">${tiles('rang-su')}</div></div></section>`
 const customers = () => `<section class="sec flat"><div class="w">${headRow('heart', 'Khách hàng', 'Khách hàng tiêu biểu đã làm răng thẩm mỹ', arrows('cus'))}<div class="cus" id="cus" tabindex="0" aria-label="Khách hàng tiêu biểu">${people(6)}</div></div></section>
   <section class="sec flat"><div class="w">${headRow('chat', 'Feedback', 'Khách hàng nói về Danama', `<a class="link" href="#cam-nhan">Xem tất cả ${ic('go')}</a>`)}<div class="grid">${quotes(3)}</div></div></section>
   <section class="sec flat"><div class="w">${headRow('play', 'Video', 'Video khách hàng', arrows('vid'))}<div class="cus vid" id="vid" tabindex="0" aria-label="Video khách hàng">${clips(6)}</div></div></section>`
+// Tài trợ cuộc thi sắc đẹp (sponsors trong noi-dung.js): lần đang xem hiện như bìa tạp chí, các lần khác là ảnh đen trắng bên phải.
+const own = (o, k) => (EN && o[k + '_en']) || o[k] || ''
+const tags = o => { const a = own(o, 'tags'); return `<p class="tg">${(Array.isArray(a) ? a : [a]).filter(Boolean).map(t => `<span>#${esc(String(t))}</span>`).join('')}</p>` }
+const shot = o => `<img src="${esc(o.photo)}" alt=""${o.focus ? ` style="object-position:${esc(o.focus)}"` : ''} loading="lazy">`
+const sponsors = (at = 0) => { const a = (Array.isArray(X.sponsors) ? X.sponsors : []).filter(o => o?.photo && o.name), o = a[at]
+  if (!o) return `<div class="cov">${slot()}</div><div class="ab">${E0}${E0}</div><div class="li">${`<div class="it" aria-hidden="true">${slot()}<div>${E0}${E0}</div></div>`.repeat(3)}</div>`
+  return `<figure class="cov">${shot(o)}<div class="ma"><span>${esc(own(o, 'role'))}</span><img src="${document.querySelector('.logo img').src}" alt="Danama"></div><figcaption><b>${esc(own(o, 'cover') || own(o, 'name'))}</b>${o.date ? `<span>${esc(own(o, 'date'))}</span>` : ''}</figcaption></figure>
+  <div class="ab" aria-live="polite">${tags(o)}<h3>${esc(own(o, 'name'))}</h3>${o.role ? `<p class="mut">${esc(own(o, 'role'))}</p>` : ''}${o.text ? `<p>${esc(own(o, 'text'))}</p>` : ''}${/^https:/.test(o.link) ? `<a class="link" href="${esc(o.link)}" target="_blank" rel="noopener">Xem bài viết ${ic('go')}</a>` : ''}</div>
+  ${a.length > 1 ? `<div class="li" tabindex="0" role="group" aria-label="Các lần tài trợ khác">${a.map((s, i) => i === at ? '' : `<button type="button" class="it" data-sp="${i}">${shot(s)}<div>${tags(s)}<b>${esc(own(s, 'name'))}</b><small class="mut">${esc([own(s, 'role'), own(s, 'date')].filter(Boolean).join(', '))}</small></div></button>`).join('')}</div>` : ''}` }
+const sponsoring = () => `<section class="sec flat"><div class="w">${headRow('award', 'Tài trợ', 'Đồng hành cùng các cuộc thi sắc đẹp')}<div class="sp" id="sp">${sponsors()}</div></div></section>`
 const pledge = i => `<div><h3>${PLEDGE[i][1]}</h3><p>${PLEDGE[i][2]}</p>${book('Đăng ký tư vấn')}</div>${photo(X.pledges?.[i], PLEDGE[i][1])}`
 const pledges = () => `<section class="sec flat"><div class="w">${headRow('shield', 'Cam kết', 'Cam kết của Nha khoa Danama')}<div class="pl"><div class="ptabs" id="ptabs">${PLEDGE.map(([ico, t], i) => `<button type="button" data-p="${i}" aria-pressed="${!i}">${ic(ico)}<span>${t}</span></button>`).join('')}</div><div class="pbox" id="pbox" aria-live="polite">${pledge(0)}</div></div></div></section>`
 // Video giới thiệu: tự chạy không tiếng khi lướt tới; bản xem trước (không có máy chủ) chỉ hiện ảnh.
@@ -113,11 +123,26 @@ const more = i => { const a = POSTS[i]; return `<a class="mo" href="#bv-${a.id}"
 const sterile = () => `<ol class="stp">${order(STERILE)}</ol>`
 const group = (t, d, ids) => sub(t, t, d, book()) + `<section class="sec flat"><div class="w grid">${ids.map(id => card(byId(id))).join('')}</div></section>${booking()}`
 
+// Băng chuyền đầu trang (banners trong noi-dung.js). Ưu đãi hết hạn, hoặc ghi sai ngày, thì không hiện.
+const lastDay = s => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s).trim()), d = m && new Date(Date.UTC(m[3], m[2] - 1, m[1])); return d && d.getUTCDate() === +m[1] && d.getUTCMonth() === m[2] - 1 ? d : null }
+const running = b => { if (!b?.photo || !b.title) return false; if (!b.until) return true
+  const d = lastDay(b.until); return !!d && Date.now() < d.getTime() + 17 * 36e5 } // hết ngày theo giờ Việt Nam
+const slide = (b, i) => { const s = byId(b.service), h = i ? 'h2' : 'h1', d = b.until && lastDay(b.until)
+  return `<div class="sl${b.color === 'hong' ? ' pk' : ''}${i ? '' : ' on'}"${i ? ' inert' : ''}><img src="${esc(b.photo)}" alt=""${b.focus ? ` style="object-position:${esc(b.focus)}"` : ''}><div class="w"><div class="tx">
+  <p class="eye">${s ? s.name : 'Vững trong chuyên môn, mềm trong chăm sóc'}</p><${h}>${esc(b.title)}</${h}>${b.offer ? `<p class="of">${esc(b.offer)}</p>` : ''}<p>${esc(b.text || s?.text || '')}</p>${d ? `<p class="til">Ưu đãi đến ${d.toLocaleDateString(EN ? 'en-GB' : 'vi-VN', { timeZone: 'UTC', day: 'numeric', month: EN ? 'long' : 'numeric', year: 'numeric' })}</p>` : ''}
+  <div class="do"><button type="button" class="btn light" data-dialog="${s ? s.id : ''}"><span>Đặt lịch hẹn</span>${TWO}</button>${s ? `<a class="link" href="#dv-${s.id}">Tìm hiểu dịch vụ ${ic('go')}</a>` : ''}</div></div></div></div>` }
+const PAUSE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'
+const banners = () => { const a = (Array.isArray(X.banners) ? X.banners : []).filter(running); if (!a.length) return ''
+  return `<section class="ban" id="ban" aria-roledescription="carousel" aria-label="Ưu đãi và dịch vụ nổi bật">${a.map(slide).join('')}${a.length > 1 ? `
+  <button type="button" class="ar" data-ban="-1" aria-label="Trước"><svg class="i" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button><button type="button" class="ar nx" data-ban="1" aria-label="Sau"><svg class="i" viewBox="0 0 24 24"><path d="M10 6l6 6-6 6"/></svg></button>
+  <div class="dots"><div class="w">${a.map((_, i) => `<button type="button" data-at="${i}" aria-label="Ảnh ${i + 1}"${i ? '' : ' aria-current="true"'}><i></i></button>`).join('')}<button type="button" class="ps" id="bpause"></button></div></div>` : ''}</section>` }
+const opening = () => { const b = banners(); return b ? `${b}<section class="hero"><div class="w">${pans()}</div></section>` : `<section class="hero"><div class="w"><div class="hd"><div><p class="eye">Vững trong chuyên môn, mềm trong chăm sóc</p><h1>Chăm sóc tận tâm, kiến tạo nụ cười</h1></div><div><p>Một nụ cười khỏe đẹp bắt đầu từ sự thấu hiểu, chăm sóc đúng cách và lựa chọn phương pháp điều trị phù hợp.</p>${book()}</div></div>${pans()}</div></section>` }
+
 const VIEW = {
-  'trang-chu': () => `<section class="hero"><div class="w"><div class="hd"><div><p class="eye">Vững trong chuyên môn, mềm trong chăm sóc</p><h1>Chăm sóc tận tâm, kiến tạo nụ cười</h1></div><div><p>Một nụ cười khỏe đẹp bắt đầu từ sự thấu hiểu, chăm sóc đúng cách và lựa chọn phương pháp điều trị phù hợp.</p>${book()}</div></div>${pans()}</div></section>${film()}
+  'trang-chu': () => `${opening()}${film()}
     <section class="sec flat"><div class="w about"><div>${chip('tooth', 'Về Danama')}<h2>Nơi sức khỏe và thẩm mỹ nụ cười được trân trọng</h2><p class="lead">Thăm khám kỹ lưỡng, tư vấn rõ ràng và lựa chọn phương án phù hợp luôn là nguyên tắc được đề cao, từ khâu tiếp đón đến chăm sóc sau điều trị.</p><div class="nums">${numbers()}</div></div>
       <div class="blob"><img src="${PHOTO['tay-trang']}" alt="Khách hàng đang tẩy trắng răng"><div class="tag a"><small>Trước khi quyết định</small>Nghe rõ lợi ích, giới hạn và lưu ý</div><div class="tag b">Vô trùng khép kín</div></div></div></section>
-    <section class="sec flat"><div class="w"><div class="sh">${chip('grid', 'Dịch vụ')}<h2>Khám, điều trị và thẩm mỹ răng miệng tại một nơi</h2></div>${bento()}</div></section>${showcase()}
+    <section class="sec flat"><div class="w"><div class="sh">${chip('grid', 'Dịch vụ')}<h2>Khám, điều trị và thẩm mỹ răng miệng tại một nơi</h2></div>${bento()}</div></section>${sponsoring()}${showcase()}
     <section class="band"><div class="w"><div class="blob"><img src="${PHOTO['tong-quat']}" alt="Bác sĩ khám răng cho khách"></div><div>${chip('eye', 'Công nghệ')}<h2>Bác sĩ thấy rõ hơn, bạn thoải mái hơn</h2><ul class="dev">${TECH.slice(0, 4).map(([t, o, d]) => `<li><b>${t}</b><span>${o}</span><p>${d}</p></li>`).join('')}</ul><a class="btn light" href="#cong-nghe"><span>Xem công nghệ</span>${TWO}</a></div></div></section>
     <section class="sec"><div class="w"><div class="row"><div>${chip('users', 'Đội ngũ')}<h2>Bác sĩ Răng Hàm Mặt tận tâm</h2></div><a class="link" href="#gioi-thieu">Về chúng tôi ${ic('go')}</a></div>${team()}</div></section>${customers()}${pledges()}
     <section class="sec flat"><div class="w faq"><div>${chip('chat', 'Hỏi đáp')}<h2 style="margin-top:18px">Giải đáp trước khi bạn đến khám</h2><img class="pic" src="${PHOTO['rang-su']}" alt="Mão răng sứ"></div><div>${FAQ.map(([q, a], i) => `<details class="q"${i ? '' : ' open'}><summary>${q}${DOWN}</summary><p>${a}</p></details>`).join('')}</div></div></section>
@@ -127,7 +152,7 @@ const VIEW = {
   'gioi-thieu': () => sub('Giới thiệu', 'Nơi sức khỏe và thẩm mỹ nụ cười được trân trọng', `Nha khoa Danama ở ${esc(C.address)}, cung cấp dịch vụ chăm sóc sức khỏe răng miệng, phục hình và thẩm mỹ nha khoa.`, book()) +
     `<section class="sec flat"><div class="w about"><div class="blob"><img src="${X.clinicPhoto ? esc(X.clinicPhoto) : PHOTO['tong-quat']}" alt="Nha khoa Danama"><div class="tag b">Tư vấn trực tiếp 1:1</div></div><div>${chip('heart', 'Khách hàng là trung tâm')}<h2>Mỗi người một tình trạng răng miệng, một mong muốn</h2><p class="lead">Danama chú trọng trải nghiệm thăm khám từ tiếp đón, tư vấn đến điều trị và chăm sóc sau điều trị. Thăm khám kỹ lưỡng, tư vấn rõ ràng và lựa chọn phương án phù hợp luôn là nguyên tắc được đề cao.</p></div></div></section>
     <section class="sec flat"><div class="w vals two"><div class="box ring"><h3>Tầm nhìn</h3><p>Địa chỉ chăm sóc nha khoa đáng tin cậy tại Đà Nẵng, được khách hàng tin tưởng nhờ chất lượng chuyên môn, sự minh bạch và trải nghiệm chăm sóc chu đáo.</p></div><div class="box"><h3>Sứ mệnh</h3><p>Đồng hành cùng khách hàng bảo vệ sức khỏe răng miệng, cải thiện ăn nhai và gìn giữ nụ cười tự tin.</p></div></div></section>
-    <section class="sec flat"><div class="w"><div class="sh">${chip('award', 'Giá trị')}<h2>Nền tảng phục vụ tại Danama</h2></div><div class="vals">${VALUES.map(([t, d]) => `<div class="box"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
+    ${sponsoring()}<section class="sec flat"><div class="w"><div class="sh">${chip('award', 'Giá trị')}<h2>Nền tảng phục vụ tại Danama</h2></div><div class="vals">${VALUES.map(([t, d]) => `<div class="box"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
     <section class="sec flat"><div class="w"><div class="sh">${chip('shield', 'Cam kết')}<h2>Điều bạn nhận được ở mỗi lần đến khám</h2></div><div class="grid">${PLEDGE.map(([, t, d]) => `<div class="box"><h3>${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
     <section class="sec flat"><div class="w"><div class="sh">${chip('users', 'Đội ngũ')}<div><h2>Bác sĩ Răng Hàm Mặt tận tâm</h2><p class="lead" style="margin:14px 0 18px">Bác sĩ đánh giá tình trạng răng miệng, giải thích rõ các lựa chọn điều trị và hướng dẫn khách hàng chăm sóc lâu dài.</p>${teamText}</div></div>${team()}</div></section>${booking()}`,
   'dich-vu': () => sub('Dịch vụ', 'Giải pháp nha khoa toàn diện', 'Mỗi phương án điều trị được tư vấn dựa trên tình trạng răng miệng và nhu cầu thực tế.', book()) + `<section class="sec flat"><div class="w grid">${SERVICES.filter(s => s.steps).map(card).join('')}</div></section><section class="sec flat"><div class="w"><div class="row"><h2>Dịch vụ điều trị và chăm sóc chuyên sâu khác</h2><div class="tabs" id="tabs">${['Tất cả', ...new Set(SERVICES.filter(s => !s.steps).map(s => s.group))].map((g, i) => `<button type="button" data-g="${i ? g : ''}" aria-pressed="${!i}">${g}</button>`).join('')}</div></div><div class="grid g4" id="others">${SERVICES.filter(s => !s.steps).map(card).join('')}</div></div></section>${booking()}`,
@@ -172,6 +197,25 @@ const watch = new IntersectionObserver(a => { for (const { target: v, isIntersec
 const setFilm = () => { watch.disconnect(); const v = $('film'), b = $('fbtn'); if (!v) return
   const mark = () => { b.innerHTML = v.paused ? ic('play') : '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'; b.setAttribute('aria-label', v.paused ? 'Phát video' : 'Dừng video') }
   v.muted = true; v.onplay = v.onpause = mark; watch.observe(v) }
+// Băng chuyền cứ 5 giây trượt sang ảnh kế tiếp; dừng khi bấm nút dừng, khi dùng bàn phím trong băng chuyền, hoặc khi máy tắt hiệu ứng động.
+const EVERY = 5000, GLIDE = { duration: 700, easing: 'cubic-bezier(.4,0,.2,1)' }
+let rest = STILL, since = Date.now()
+const turn = (n, to) => { const b = $('ban'); if (!b) return
+  const a = [...b.querySelectorAll('.sl')], was = a.findIndex(x => x.classList.contains('on')), i = to ?? (was + n + a.length) % a.length
+  since = Date.now(); if (i === was) return
+  const way = to === undefined ? n : i > was ? 1 : -1
+  for (const x of a) for (const m of x.getAnimations()) m.cancel()
+  a.forEach((x, k) => { x.classList.toggle('on', k === i); x.inert = k !== i })
+  b.querySelectorAll('[data-at]').forEach((x, k) => k === i ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'))
+  if (STILL) return
+  a[was].animate([{ visibility: 'visible', transform: 'none' }, { visibility: 'visible', transform: `translateX(${-100 * way}%)` }], GLIDE)
+  a[i].animate([{ transform: `translateX(${100 * way}%)` }, { transform: 'none' }], GLIDE) }
+const setBan = () => { since = Date.now(); const p = $('bpause'); if (!p) return
+  p.innerHTML = rest ? ic('play') : PAUSE; p.setAttribute('aria-label', rest ? 'Tự chuyển ảnh' : 'Dừng chuyển ảnh') }
+setInterval(() => { const b = $('ban'); if (!b || !$('bpause') || rest || document.hidden || $('dlg')?.open || b.querySelector(':focus-visible')) { since = Date.now(); return } if (Date.now() - since >= EVERY) turn(1) }, 100)
+let from = null
+document.addEventListener('touchstart', e => { from = e.target.closest('#ban') && $('bpause') ? [e.touches[0].clientX, e.touches[0].clientY] : null }, { passive: true })
+document.addEventListener('touchend', e => { if (!from) return; const x = e.changedTouches[0].clientX - from[0], y = e.changedTouches[0].clientY - from[1]; from = null; if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.5) turn(x < 0 ? 1 : -1) }, { passive: true })
 let timer
 const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(timer); timer = setTimeout(() => { $('toast').hidden = true }, 3500) }
 const list = () => { const t = document.querySelector('#atabs [aria-pressed=true]'), g = t.dataset.g, q = $('find').value.trim().toLowerCase()
@@ -190,7 +234,7 @@ const route = first => { if (first !== true) F.service = ''
   if ($('dlg').open) $('dlg').close()
   if (k === 'kien-thuc' && !s && !b) list()
   if (first !== true) { document.title = k === 'trang-chu' && !s ? BRAND : `${$('view').querySelector('h1').textContent} | ${BRAND}`; scrollTo(0, 0) }
-  times(); setFilm() }
+  times(); setFilm(); setBan() }
 addEventListener(LIVE ? 'popstate' : 'hashchange', () => route())
 const go = h => { if (LIVE) { history.pushState(null, '', path(h)); route() } else location.hash = (EN ? 'en/' : '') + h }
 
@@ -211,8 +255,11 @@ const times = async (keep = '') => {
 
 document.addEventListener('click', e => {
   if (!LIVE && e.target.closest('[data-lang]')) { e.preventDefault(); location.hash = e.target.closest('[data-lang]').getAttribute('href'); location.reload() }
-  if (e.target.closest('[data-dialog]')) { F.service = here().startsWith('dv-') ? here().slice(3) : ''; $('dform').innerHTML = form('Đặt lịch hẹn', 'Chọn dịch vụ và ngày để xem giờ còn trống.', 'd'); links($('dform')); times(); $('dlg').showModal() }
+  const ar = e.target.closest('[data-ban]'), at = e.target.closest('[data-at]'); if (ar) turn(+ar.dataset.ban); if (at) turn(0, +at.dataset.at)
+  if (e.target.closest('#bpause')) { rest = !rest; setBan() }
+  const dl = e.target.closest('[data-dialog]'); if (dl) { F.service = dl.dataset.dialog || (here().startsWith('dv-') ? here().slice(3) : ''); $('dform').innerHTML = form('Đặt lịch hẹn', 'Chọn dịch vụ và ngày để xem giờ còn trống.', 'd'); links($('dform')); times(); $('dlg').showModal() }
   if (e.target.closest('[data-close]') || e.target === $('dlg')) $('dlg').close()
+  const sp = e.target.closest('[data-sp]'); if (sp) { $('sp').innerHTML = sponsors(+sp.dataset.sp); $('sp').querySelector('.li')?.focus({ preventScroll: true }) }
   const g = e.target.closest('[data-go]'); if (g) { const [id, n] = g.dataset.go.split(','), b = $(id), end = b.scrollLeft + b.clientWidth > b.scrollWidth - 8, start = b.scrollLeft < 8; b.scrollTo({ left: n > 0 ? (end ? 0 : b.scrollLeft + b.clientWidth) : (start ? b.scrollWidth : b.scrollLeft - b.clientWidth), behavior: STILL ? 'auto' : 'smooth' }) }
   const st = e.target.closest('[data-s],[data-p]'); if (st) { for (const b of st.parentNode.children) b.setAttribute('aria-pressed', b === st); if (st.dataset.s) { $('tiles').innerHTML = tiles(st.dataset.s); links($('tiles')) } else $('pbox').innerHTML = pledge(+st.dataset.p); return }
   if (e.target.closest('#fbtn')) { const v = $('film'); held = !v.paused; v.paused ? v.play() : v.pause() }
@@ -251,7 +298,7 @@ document.addEventListener('submit', async e => { e.preventDefault()
   } catch { toast('Mất kết nối, thông tin vẫn còn trên trang. Vui lòng thử lại.') } finally { btn.disabled = false; if (btn.isConnected) btn.innerHTML = label } })
 if (EN) {
   // Chữ tiếng Anh ghi kèm trong noi-dung.js: { role: "Chỉnh nha", role_en: "Orthodontics" }
-  for (const o of ['doctors', 'customers', 'feedback', 'videos'].flatMap(k => X[k] || [])) for (const k in o) if (typeof o[k + '_en'] === 'string') EN.words[String(o[k]).trim()] = o[k + '_en']
+  for (const o of ['banners', 'doctors', 'customers', 'feedback', 'videos'].flatMap(k => X[k] || [])) for (const k in o) if (typeof o[k + '_en'] === 'string') EN.words[String(o[k]).trim()] = o[k + '_en']
   english(document.body)
   new MutationObserver(all => { for (const m of all) if (m.type === 'childList') m.addedNodes.forEach(english); else put(m.target) })
     .observe(document.body, { subtree: true, childList: true, characterData: true, attributeFilter: ATTR })
