@@ -2,8 +2,10 @@
 #   powershell -ExecutionPolicy Bypass -File .\lan.ps1          bật, hoặc cập nhật sau khi git pull
 #   powershell -ExecutionPolicy Bypass -File .\lan.ps1 info     xem địa chỉ, trạng thái
 #   powershell -ExecutionPolicy Bypass -File .\lan.ps1 stop     tắt (dữ liệu vẫn giữ)
+#   powershell -ExecutionPolicy Bypass -File .\lan.ps1 molai    mở lại CRM dùng thử sau khi đã chuyển sang bản dùng thật
+#   powershell -ExecutionPolicy Bypass -File .\lan.ps1 nap -Tep "C:\...\du-lieu-gia-....tar.gz"   xem lại một tệp dữ liệu giả đã cất
 # Không có lệnh xóa dữ liệu.
-param([ValidateSet('start', 'info', 'stop')][string]$Action = 'start')
+param([ValidateSet('start', 'info', 'stop', 'molai', 'nap')][string]$Action = 'start', [string]$Tep = '')
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 Set-Location $PSScriptRoot
 $EnvFile = Join-Path $PSScriptRoot '.env'
@@ -26,6 +28,11 @@ if (-not (Test-Path $EnvFile)) {
         "DEMO_PASSWORD=$(New-Password)", 'DEMO_PORT=8010', 'WEB_PORT=8011', 'WEB2_PORT=8012', 'DEMO_RESET_NIGHTLY=false')
     [IO.File]::WriteAllLines($EnvFile, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
 }
+if ($Action -eq 'nap' -and -not ($Tep -and (Test-Path $Tep -PathType Leaf))) { Write-Host 'Không thấy tệp: -Tep "đường dẫn tới tệp .tar.gz"'; exit 1 }
+if ($Action -in 'molai', 'nap') {
+    [string[]]$keep = @((Get-Content $EnvFile) -notmatch '^LAN_MOVED_TO=')
+    [IO.File]::WriteAllLines($EnvFile, $keep, (New-Object Text.UTF8Encoding $false))
+}
 $port = ((Get-Content $EnvFile) -match '^DEMO_PORT=')[0].Split('=')[1]
 $webPort = ((Get-Content $EnvFile) -match '^WEB_PORT=')[0].Split('=')[1]
 $web2Line = @((Get-Content $EnvFile) -match '^WEB2_PORT=')   # máy cài trước khi có bản 2 thì chưa có dòng này
@@ -34,14 +41,25 @@ $compose = @('compose', '-p', 'danama-lan', '--env-file', $EnvFile,
     '-f', '..\demo\docker-compose.yml', '-f', 'docker-compose.lan.yml')
 
 if ($Action -eq 'stop') { & docker @compose down; exit $LASTEXITCODE }
-if ($Action -eq 'start') {
+if ($Action -in 'start', 'molai', 'nap') {
     & docker @compose up -d --build --wait --wait-timeout 300 crm
     if ($LASTEXITCODE -ne 0) { & docker @compose logs --tail 40 crm; Write-Host 'Không bật được, xem lỗi ở trên.'; exit 1 }
 }
+if ($Action -eq 'nap') {
+    & docker @compose cp $Tep crm:/tmp/nap.tar.gz
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+    & docker @compose exec -T crm python scripts/from_demo.py unpack /tmp/nap.tar.gz
+    if ($LASTEXITCODE -ne 0) { Write-Host 'Không nạp được, dữ liệu demo đang có vẫn giữ nguyên.'; exit 1 }
+    & docker @compose restart crm
+}
 & docker @compose ps
 $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1).IPv4Address.IPAddress
-Write-Host "CRM cho nhân viên    : http://${ip}:$port"
-Write-Host "  Trên điện thoại    : vào cùng Wi-Fi rồi mở địa chỉ CRM ở trên, hoặc mở CRM trên máy tính, vào Tài khoản, quét mã QR"
+$moved = @((Get-Content $EnvFile) -match '^LAN_MOVED_TO=')
+if ($moved.Count) { Write-Host "CRM dùng thử đã đóng : mở http://${ip}:$port sẽ sang bản dùng thật, cổng $($moved[0].Split('=')[1]). Mở lại: lan.ps1 molai" }
+else {
+    Write-Host "CRM cho nhân viên    : http://${ip}:$port"
+    Write-Host "  Trên điện thoại    : vào cùng Wi-Fi rồi mở địa chỉ CRM ở trên, hoặc mở CRM trên máy tính, vào Tài khoản, quét mã QR"
+}
 Write-Host "Website Danama bản 1 : http://${ip}:$webPort"
 Write-Host "Website Danama bản 2 : http://${ip}:$web2Port"
 Write-Host "Mật khẩu             : dòng DEMO_PASSWORD trong $EnvFile"

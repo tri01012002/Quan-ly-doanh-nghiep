@@ -1,6 +1,8 @@
 # Added on top of deploy/demo/docker-compose.yml by lan.ps1: open to the office network, no Internet tunnel.
 services:
   crm:
+    environment:
+      LAN_MOVED_TO: ${LAN_MOVED_TO:-}   # cổng bản dùng thật: có giá trị thì CRM dùng thử đóng và dẫn sang đó
     ports: !override
       - "${DEMO_PORT:-8000}:8000"   # CRM
       - "${WEB_PORT:-8011}:8001"    # website Danama, bản 1
