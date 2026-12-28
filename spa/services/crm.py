@@ -324,6 +324,7 @@ def profile(session: Session, ctx: TenantContext, customer_id: str) -> dict:
     can_records = _can_read_records(session, ctx, customer.id)
     out.update({
         "gender": customer.gender, "date_of_birth": customer.date_of_birth if contact else None,
+        "address": customer.address if contact else None,
         "notes": customer.notes if contact else None,
         "consent_updated_at": customer.consent_updated_at, "health_consent_at": consent,
         "has_app": session.execute(select(CustomerAppAccount.id).where(

@@ -50,7 +50,7 @@ def _mask(value, strangers: bool) -> None:
                 if isinstance(value.get(key), str) and "*" not in value[key]:
                     value[key] = mask_phone(value[key])
             if "contact_hidden" in value:  # a customer's row: the rest is on their own page
-                value["notes"] = value["date_of_birth"] = None
+                value["notes"] = value["date_of_birth"] = value["address"] = None
             if isinstance(value.get("email"), str) and "phone" in value and "*" not in value["email"]:
                 value["email"] = mask_email(value["email"])
         value = value.values()

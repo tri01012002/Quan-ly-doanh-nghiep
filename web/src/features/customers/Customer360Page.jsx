@@ -347,6 +347,7 @@ function CustomerProfile({ me, branch, customerId }) {
               <Info label="Điện thoại">{c.full_view ? <a className="text-indigo-700 hover:underline" href={`tel:${c.phone}`}>{c.phone}</a> : c.phone}</Info>
               {c.email && <Info label="Email">{c.email}</Info>}
               {c.date_of_birth && <Info label="Ngày sinh">{dmy(c.date_of_birth)}</Info>}
+              {c.address && <Info label="Địa chỉ">{c.address}</Info>}
               <Info label="Nguồn">{sourceLabel(c.source)}</Info>
               <CollaboratorInfo c={c} onSaved={changed} />
               <Info label="Là khách từ">{fmtDateTime(c.created_at, tz).slice(6)}</Info>

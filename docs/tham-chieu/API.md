@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-572 thao tác trên 480 đường dẫn.
+574 thao tác trên 482 đường dẫn.
 
 - Địa chỉ gốc: `https://<tên miền>/api/v1`. Dữ liệu vào và ra là JSON (UTF-8), thời gian ISO 8601 có múi giờ, tiền là số nguyên đồng.
 - Đăng nhập: `POST /api/v1/auth/login` trả `access_token`; các lệnh sau gửi `Authorization: Bearer <token>`. Tài khoản bật hai lớp phải gọi thêm `POST /api/v1/auth/login/code`.
@@ -413,7 +413,7 @@
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
 | GET | `/api/v1/customers` | 🔒 | Search by name (with or without accents) or phone number, with optional filters. Only customers the account may see; ``desk`` (booking a visit, taking money): also anybody's customer by the whole phone number, masked. | tham số: `q`, `lead_status`, `tier`, `source`, `assigned`, `branch_id`, `follow_up_due`, `desk`, `limit` |
-| POST | `/api/v1/customers` | 🔒 | Create Customer | gửi: `full_name`*, `phone`*, `email`, `gender`, `date_of_birth`, `source`, `marketing_consent`, `notes`, `lead_status`, `tier`, `interest`, `assigned_user_id`, `branch_id`, `next_follow_up_on`, `country`, `language`, `timezone` |
+| POST | `/api/v1/customers` | 🔒 | Create Customer | gửi: `full_name`*, `phone`*, `email`, `gender`, `date_of_birth`, `address`, `code`, `source`, `marketing_consent`, `notes`, `lead_status`, `tier`, `interest`, `assigned_user_id`, `branch_id`, `next_follow_up_on`, `country`, `language`, `timezone` |
 | GET | `/api/v1/customers/assignees` | 🔒 | Staff accounts that can look after customers. |  |
 | GET | `/api/v1/customers/duplicates` | 🔒 | Pairs of records that look like one person (customers.merge). |  |
 | GET | `/api/v1/customers/export` | 🔒 | CSV of the customer list (needs the export permission; same scope and masking as the screen). | tham số: `q`, `lead_status`, `tier`, `source`, `assigned`, `branch_id`, `follow_up_due` |
@@ -424,7 +424,7 @@
 | POST | `/api/v1/customers/merge-requests/{request_id}/reject` | 🔒 | Reject Merge | gửi: `note` |
 | GET | `/api/v1/customers/summary` | 🔒 | Customers per status for the current filters, and how many are due a call back. | tham số: `q`, `tier`, `source`, `assigned`, `branch_id` |
 | GET | `/api/v1/customers/{customer_id}` | 🔒 | Get Customer |  |
-| PATCH | `/api/v1/customers/{customer_id}` | 🔒 | Update Customer | gửi: `full_name`, `phone`, `email`, `gender`, `date_of_birth`, `source`, `marketing_consent`, `do_not_contact`, `notes`, `lead_status`, `tier`, `interest`, `assigned_user_id`, `branch_id`, `next_follow_up_on`, `country`, `language`, `timezone` |
+| PATCH | `/api/v1/customers/{customer_id}` | 🔒 | Update Customer | gửi: `full_name`, `phone`, `email`, `gender`, `date_of_birth`, `address`, `code`, `source`, `marketing_consent`, `do_not_contact`, `notes`, `lead_status`, `tier`, `interest`, `assigned_user_id`, `branch_id`, `next_follow_up_on`, `country`, `language`, `timezone` |
 | GET | `/api/v1/customers/{customer_id}/activities` | 🔒 | Care history, newest first: notes, calls, status / owner / tier changes. |  |
 | POST | `/api/v1/customers/{customer_id}/activities` | 🔒 | Add Activity | gửi: `kind`, `body`*, `lead_status`, `next_follow_up_on` |
 | PATCH | `/api/v1/customers/{customer_id}/activities/{activity_id}` | 🔒 | Correct a note one wrote; the earlier text stays in the change log. | gửi: `body`* |
@@ -536,9 +536,9 @@
 | POST | `/api/v1/finance/plan-items/{item_id}/discount-request` | 🔒 | Request Discount | gửi: `discount_vnd`*, `reason`* |
 | POST | `/api/v1/finance/plan-items/{item_id}/done` | 🔒 | Complete Item | gửi: `booking_id`, `employee_id`, `lots` |
 | POST | `/api/v1/finance/plan-items/{item_id}/undo` | 🔒 | Undo Item |  |
-| POST | `/api/v1/finance/plans` | 🔒 | Create Plan | gửi: `branch_id`*, `customer_id`*, `title`*, `doctor_employee_id`, `note`, `items`* |
+| POST | `/api/v1/finance/plans` | 🔒 | Create Plan | gửi: `branch_id`*, `customer_id`*, `title`*, `doctor_employee_id`, `assistant_employee_id`, `sales_by_stage`, `note`, `items`* |
 | GET | `/api/v1/finance/plans/{plan_id}` | 🔒 | Get Plan |  |
-| PATCH | `/api/v1/finance/plans/{plan_id}` | 🔒 | Update Plan | gửi: `title`, `doctor_employee_id`, `note`, `expires_on` |
+| PATCH | `/api/v1/finance/plans/{plan_id}` | 🔒 | Update Plan | gửi: `title`, `doctor_employee_id`, `assistant_employee_id`, `sales_by_stage`, `note`, `expires_on` |
 | POST | `/api/v1/finance/plans/{plan_id}/accept` | 🔒 | Accept Plan |  |
 | POST | `/api/v1/finance/plans/{plan_id}/cancel` | 🔒 | Cancel Plan | gửi: `reason` |
 | PUT | `/api/v1/finance/plans/{plan_id}/installments` | 🔒 | Set Installments | gửi: `installments`* |
@@ -831,6 +831,8 @@
 | GET | `/api/v1/reports/revenue/collaborators` | 🔒 | Revenue of the customers each CTV brought. | tham số: `start_day`*, `end_day`*, `branch_id` |
 | GET | `/api/v1/reports/revenue/employees` | 🔒 | Each employee's part of the revenue, per role. | tham số: `start_day`*, `end_day`*, `branch_id` |
 | GET | `/api/v1/reports/revenue/services` | 🔒 | Revenue per service: how many done, customers, list price, discount, revenue. | tham số: `start_day`*, `end_day`*, `branch_id` |
+| GET | `/api/v1/reports/sales-book` | 🔒 | The month as the clinic's own sheet (bảng tổng hợp doanh thu): sales, money in, what is still owed, totals. | tham số: `month`*, `branch_id` |
+| GET | `/api/v1/reports/sales-book/export.xlsx` | 🔒 | Sales Book Export | tham số: `month`*, `branch_id` |
 | GET | `/api/v1/reports/utilization` | 🔒 | Schedule fill rate per employee and per hour of day (find empty hours to fill). | tham số: `branch_id`*, `start_day`*, `end_day`* |
 
 ## resources

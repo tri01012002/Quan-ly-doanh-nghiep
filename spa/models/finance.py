@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from spa import timeutil
@@ -59,6 +60,11 @@ class TreatmentPlan(Base):
     package_id: Mapped[str | None] = mapped_column(String(36))
     # Last day its sessions can be used (packages with a validity); None: no limit.
     expires_on: Mapped[date | None] = mapped_column(Date)
+    # The second doctor (bác sĩ phụ) next to ``doctor_employee_id``. No database foreign key, like package_id.
+    assistant_employee_id: Mapped[str | None] = mapped_column(String(36))
+    # Long treatments (braces, implants): the sale (doanh số) of each line is booked when that line is started or
+    # done, not all of it on the day the customer agrees. See SalesEntry.
+    sales_by_stage: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=sa_false())
 
     __table_args__ = (
         CheckConstraint("status IN ('draft','accepted','completed','cancelled')", name="ck_treatment_plans_status"),
@@ -108,6 +114,35 @@ class TreatmentPlanItem(Base):
     @property
     def amount_vnd(self) -> int:
         return self.unit_price_vnd * self.quantity - self.discount_vnd
+
+
+SALES_KINDS = ("sale", "changed", "cancelled")
+
+
+class SalesEntry(Base):
+    """One line of the sales book (doanh số) of a plan line: plus on the day it is sold, plus or minus on the day its
+    price changes, minus on the day it is cancelled. Written by spa.services.sales_book, never changed afterwards:
+    the entries of a line add up to what it is sold for now, and past months keep their figures."""
+
+    __tablename__ = "sales_entries"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), nullable=False)
+    branch_id: Mapped[str] = mapped_column(ForeignKey("branches.id"), nullable=False)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("treatment_plans.id"), nullable=False)
+    item_id: Mapped[str] = mapped_column(ForeignKey("treatment_plan_items.id"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    amount_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+    # The line as it was at that moment (it may change later).
+    quantity: Mapped[int | None] = mapped_column(Integer)
+    unit_price_vnd: Mapped[int | None] = mapped_column(BigInteger)
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('sale','changed','cancelled')", name="ck_sales_entries_kind"),
+        Index("ix_sales_entries_branch", "branch_id", "recorded_at"),
+        Index("ix_sales_entries_plan", "plan_id"),
+    )
 
 
 class TreatmentPlanVersion(Base):

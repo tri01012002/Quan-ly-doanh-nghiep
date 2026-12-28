@@ -214,6 +214,7 @@ function ReferrerCard({ me, customer, onSaved }) {
 
 const pick = (c) => ({
   full_name: c.full_name, phone: c.phone, email: c.email || '', gender: c.gender || '', date_of_birth: c.date_of_birth || '',
+  address: c.address || '', code: c.code || '',
   source: c.source, interest: c.interest || '', lead_status: c.lead_status, tier: c.tier,
   assigned_user_id: c.assigned_user_id || '', branch_id: c.branch_id || '', next_follow_up_on: c.next_follow_up_on || '',
   marketing_consent: c.marketing_consent, do_not_contact: c.do_not_contact,
@@ -401,6 +402,12 @@ export default function CustomerDetail({ me, branches, customerId, assignees, on
           <Field label="Ngày sinh">
             <input type="date" className={inputClass} value={form.date_of_birth} onChange={set('date_of_birth')} disabled={!canEdit || contactLocked} />
             <FieldError>{fieldErrors.date_of_birth}</FieldError>
+          </Field>
+          <Field label="Địa chỉ">
+            <input className={inputClass} value={form.address} onChange={set('address')} disabled={!canEdit || contactLocked} maxLength={300} />
+          </Field>
+          <Field label="Mã khách" hint="Đổi được sang mã trong sổ cũ, VD: Sa674">
+            <input className={inputClass} value={form.code} onChange={set('code')} disabled={!canEdit} maxLength={16} />
           </Field>
           <Field label="Giới tính">
             <select className={inputClass} value={form.gender} onChange={set('gender')} disabled={!canEdit}>

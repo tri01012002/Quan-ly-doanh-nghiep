@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import APIRouter, Request, Response
 
 from spa.api.deps import ContextDep, ExportReason, SessionDep, client_ip
-from spa.services import booking_report, guard, reports, revenue_reports
+from spa.services import booking_report, guard, reports, revenue_reports, sales_book
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -56,6 +56,21 @@ def revenue_by_collaborator(start_day: date, end_day: date, session: SessionDep,
                             branch_id: str | None = None) -> dict:
     """Revenue of the customers each CTV brought."""
     return revenue_reports.by_collaborator(session, ctx, start_day=start_day, end_day=end_day, branch_id=branch_id)
+
+
+@router.get("/sales-book")
+def sales_book_report(month: str, session: SessionDep, ctx: ContextDep, branch_id: str | None = None) -> dict:
+    """The month as the clinic's own sheet (bảng tổng hợp doanh thu): sales, money in, what is still owed, totals."""
+    return sales_book.report(session, ctx, month=month, branch_id=branch_id)
+
+
+@router.get("/sales-book/export.xlsx")
+def sales_book_export(month: str, request: Request, why: ExportReason, session: SessionDep, ctx: ContextDep,
+                      branch_id: str | None = None) -> Response:
+    body, rows = sales_book.export_xlsx(session, ctx, month=month, branch_id=branch_id)
+    guard.log_export(session, ctx, f"Bảng tổng hợp doanh thu {month}", why, rows=rows, ip=client_ip(request))
+    return Response(content=body, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="tong-hop-doanh-thu-{month}.xlsx"'})
 
 
 @router.get("/bookings")

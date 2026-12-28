@@ -20,7 +20,7 @@ from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Customer, Service, ServicePackage, ServicePackageItem, TreatmentPlan, TreatmentPlanItem
 from spa.models.package import MAX_SESSIONS
-from spa.services import audit, permissions
+from spa.services import audit, permissions, sales_book
 from spa.services import customers as customer_records
 from spa.tenancy import TenantContext, load_branch
 
@@ -195,6 +195,7 @@ def sell(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: s
                 unit_price_vnd=unit, discount_vnd=0, status="planned", sort_order=order, added_by_user_id=ctx.user_id,
             ))
             order += 1
+    sales_book.sync(session, plan)
     session.commit()
     return plan
 

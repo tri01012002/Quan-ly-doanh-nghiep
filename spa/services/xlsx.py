@@ -41,16 +41,19 @@ def _cell(ref: str, value, style: int = 0) -> str:
     return f'<c r="{ref}" t="inlineStr"{s}><is><t xml:space="preserve">{text}</t></is></c>'
 
 
-def _sheet(header: list[str], rows: list[list], widths: list[int] | None, title: str | None) -> str:
+def _sheet(header: list[str], rows: list[list], widths: list[int] | None, title: str | None,
+           money: set[int] = frozenset(), bold: set[int] = frozenset()) -> str:
     out, r = [], 1
     if title:
         out.append(f'<row r="{r}">{_cell(f"A{r}", title, 2)}</row>')
         r += 2
     head_row = r
     out.append(f'<row r="{r}">' + "".join(_cell(f"{_col(i)}{r}", h, 1) for i, h in enumerate(header)) + "</row>")
-    for row in rows:
+    for n, row in enumerate(rows):
         r += 1
-        out.append(f'<row r="{r}">' + "".join(_cell(f"{_col(i)}{r}", v) for i, v in enumerate(row)) + "</row>")
+        out.append(f'<row r="{r}">' + "".join(
+            _cell(f"{_col(i)}{r}", v, (4 if n in bold else 3) if i in money else (5 if n in bold else 0))
+            for i, v in enumerate(row)) + "</row>")
     widths = widths or [max(10, min(45, len(str(h)) + 4)) for h in header]
     cols = "".join(f'<col min="{i + 1}" max="{i + 1}" width="{w}" customWidth="1"/>' for i, w in enumerate(widths))
     pane = (f'<sheetViews><sheetView workbookViewId="0"><pane ySplit="{head_row}" topLeftCell="A{head_row + 1}" '
@@ -61,7 +64,8 @@ def _sheet(header: list[str], rows: list[list], widths: list[int] | None, title:
 
 
 def workbook(sheets: list[dict]) -> bytes:
-    """``sheets``: [{name, header: [...], rows: [[...]], widths?: [...], title?: str}] -> the .xlsx bytes."""
+    """``sheets``: [{name, header: [...], rows: [[...]], widths?: [...], title?: str, money?: {column
+    numbers shown as 3.500.000}, bold?: {row numbers in bold}}] -> the .xlsx bytes."""
     names, used = [], set()
     for k, sheet in enumerate(sheets):
         name = _SHEET_NAME.sub(" ", sheet["name"]).strip()[:31] or f"Sheet{k + 1}"
@@ -116,12 +120,16 @@ def workbook(sheets: list[dict]) -> bytes:
                    '</patternFill></fill></fills>'
                    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
                    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-                   '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+                   '<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
                    '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
-                   '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+                   '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+                   '<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
+                   '<xf numFmtId="3" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>'
+                   '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
                    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
                    '</styleSheet>')
         for i, sheet in enumerate(sheets):
             z.writestr(f"xl/worksheets/sheet{i + 1}.xml",
-                       _sheet(sheet["header"], sheet["rows"], sheet.get("widths"), sheet.get("title")))
+                       _sheet(sheet["header"], sheet["rows"], sheet.get("widths"), sheet.get("title"),
+                              set(sheet.get("money", ())), set(sheet.get("bold", ()))))
     return buf.getvalue()

@@ -33,6 +33,8 @@ export function PlanDialog({ branch, customer, me, onClose, onSaved }) {
   const { services, doctors, error: loadError } = useCatalog(branch)
   const [title, setTitle] = useState('')
   const [doctor, setDoctor] = useState(me.employee_id || '')
+  const [second, setSecond] = useState('')
+  const [byStage, setByStage] = useState(false)
   const [note, setNote] = useState('')
   const [lines, setLines] = useState([blankLine()])
   const { busy, error, run } = useAction()
@@ -45,7 +47,7 @@ export function PlanDialog({ branch, customer, me, onClose, onSaved }) {
       method: 'POST',
       body: {
         branch_id: branch.id, customer_id: customer.id, title: title.trim(), doctor_employee_id: doctor || null,
-        note: note.trim() || null,
+        assistant_employee_id: second || null, sales_by_stage: byStage, note: note.trim() || null,
         items: lines.map((l) => ({
           service_id: l.service_id, tooth: l.tooth.trim() || null, quantity: l.quantity,
           unit_price_vnd: l.unit_price_vnd, discount_vnd: l.discount_vnd, description: l.description.trim() || null,
@@ -63,12 +65,18 @@ export function PlanDialog({ branch, customer, me, onClose, onSaved }) {
              <Button variant="primary" disabled={busy || !title.trim() || lines.some((l) => !l.service_id)} onClick={save}>Lưu báo giá</Button>
            </>}>
       <ErrorBanner error={loadError} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Tên kế hoạch"><input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="VD: Implant răng 36, trám 2 răng" /></Field>
-        <Field label="Bác sĩ phụ trách">
-          <select className={inputClass} value={doctor} onChange={(e) => setDoctor(e.target.value)}>
+        <Field label="Bác sĩ chính">
+          <select className={inputClass} value={doctor} onChange={(e) => { setDoctor(e.target.value); if (e.target.value === second) setSecond('') }}>
             <option value="">Chưa chọn</option>
             {doctors.map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
+          </select>
+        </Field>
+        <Field label="Bác sĩ phụ">
+          <select className={inputClass} value={second} onChange={(e) => setSecond(e.target.value)}>
+            <option value="">Không có</option>
+            {doctors.filter((d) => d.id !== doctor).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
           </select>
         </Field>
       </div>
@@ -101,6 +109,14 @@ export function PlanDialog({ branch, customer, me, onClose, onSaved }) {
           <p className="text-xs text-slate-500">Giảm trên 10% một dòng cần chủ hoặc quản lý duyệt.</p>
         )}
       </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5" checked={byStage} onChange={(e) => setByStage(e.target.checked)} />
+        <span>Ghi doanh số theo từng giai đoạn (niềng răng, implant…)
+          <span className="block text-xs text-slate-500">
+            {byStage ? 'Mỗi dòng là một giai đoạn, vào doanh số khi bắt đầu hoặc làm xong dòng đó.' : 'Không chọn: cả kế hoạch vào doanh số ngày khách đồng ý.'}
+          </span>
+        </span>
+      </label>
       <Field label="Ghi chú cho khách / bác sĩ">
         <textarea className={inputClass} rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />
       </Field>

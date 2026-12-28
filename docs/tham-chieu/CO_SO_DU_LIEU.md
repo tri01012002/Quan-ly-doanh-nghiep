@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-156 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
+157 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
 
 Quy ước: khóa chính `id` là UUID; `organization_id` tách dữ liệu từng doanh nghiệp; `branch_id` là cơ sở; tiền là số nguyên đồng (`*_vnd`); thời điểm lưu giờ UTC. `*` = bắt buộc, `→` = khóa ngoại.
 
@@ -306,7 +306,7 @@ A contact or remark on the customer's timeline: a call, a message, a visit, a no
 
 ### customers
 
-`id`* varchar(36), `organization_id`* varchar(36) → organizations, `full_name`* varchar(200), `phone`* varchar(32), `email` varchar(254), `gender` varchar(16), `date_of_birth` date, `source`* varchar(32), `marketing_consent`* boolean, `consent_updated_at` datetime, `do_not_contact`* boolean, `notes` text, `lead_status`* varchar(16), `tier`* varchar(16), `interest` varchar(200), `assigned_user_id` varchar(36) → users, `branch_id` varchar(36) → branches, `next_follow_up_on` date, `last_activity_at` datetime, `code` varchar(16), `collaborator_id` varchar(36) → employees, `referrer_employee_id` varchar(36) → employees, `deleted_at` datetime, `deleted_by_user_id` varchar(36) → users, `delete_reason` varchar(500), `merged_into_id` varchar(36) → customers, `created_at`* datetime, `country` varchar(2), `language` varchar(5), `timezone` varchar(64), `campaign` varchar(120), `lead_stage`* varchar(16), `follow_up_at` datetime, `lost_reason` varchar(300), `last_contacted_at` datetime, `health_consent_at` datetime, `campaign_id` varchar(36)
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `full_name`* varchar(200), `phone`* varchar(32), `email` varchar(254), `gender` varchar(16), `address` varchar(300), `date_of_birth` date, `source`* varchar(32), `marketing_consent`* boolean, `consent_updated_at` datetime, `do_not_contact`* boolean, `notes` text, `lead_status`* varchar(16), `tier`* varchar(16), `interest` varchar(200), `assigned_user_id` varchar(36) → users, `branch_id` varchar(36) → branches, `next_follow_up_on` date, `last_activity_at` datetime, `code` varchar(16), `collaborator_id` varchar(36) → employees, `referrer_employee_id` varchar(36) → employees, `deleted_at` datetime, `deleted_by_user_id` varchar(36) → users, `delete_reason` varchar(500), `merged_into_id` varchar(36) → customers, `created_at`* datetime, `country` varchar(2), `language` varchar(5), `timezone` varchar(64), `campaign` varchar(120), `lead_stage`* varchar(16), `follow_up_at` datetime, `lost_reason` varchar(300), `last_contacted_at` datetime, `health_consent_at` datetime, `campaign_id` varchar(36)
 
 ### record_files
 
@@ -424,6 +424,12 @@ Giving money back needs two people: someone asks (front desk, accountant, manage
 
 `id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `customer_id`* varchar(36) → customers, `plan_id` varchar(36) → treatment_plans, `method`* varchar(16), `amount_vnd`* bigint, `reason`* varchar(500), `reference` varchar(100), `status`* varchar(16), `requested_at`* datetime, `requested_by_user_id`* varchar(36) → users, `decided_at` datetime, `decided_by_user_id` varchar(36) → users, `decision_note` varchar(500), `payment_id` varchar(36) → payments, `booking_id` varchar(36) → bookings
 
+### sales_entries
+
+One line of the sales book (doanh số) of a plan line: plus on the day it is sold, plus or minus on the day its price changes, minus on the day it is cancelled. Written by spa.services.sales_book, never changed afterwards: the entries of a line add up to what it is sold for now, and past months keep their figures.
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `plan_id`* varchar(36) → treatment_plans, `item_id`* varchar(36) → treatment_plan_items, `kind`* varchar(16), `amount_vnd`* bigint, `recorded_at`* datetime, `quantity` integer, `unit_price_vnd` bigint
+
 ### treatment_plan_items
 
 One line of a plan: a service, which teeth, how many, at what price. Marked ``done`` when the work is performed: from then on it is owed. ``booking_id`` links the appointment it was done in, so that booking is not charged a second time (and its commission follows the plan price).
@@ -440,7 +446,7 @@ A copy of a quote as the customer saw it: made when it is sent, or when it is ac
 
 A quote for a course of treatment (braces, implants, several fillings). ``draft`` is the quote; ``accepted`` when the customer agrees: then they can pay against it and items get done; ``completed`` when no item is left planned. Its value is the sum of its items that are not cancelled.
 
-`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `customer_id`* varchar(36) → customers, `title`* varchar(200), `doctor_employee_id` varchar(36) → employees, `status`* varchar(16), `note` text, `created_by_user_id` varchar(36) → users, `created_at`* datetime, `accepted_at` datetime, `closed_at` datetime, `cancel_reason` varchar(500), `version`* integer, `sent_at` datetime, `sent_by_user_id` varchar(36) → users, `valid_until` date, `accepted_version` integer, `package_id` varchar(36), `expires_on` date
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `customer_id`* varchar(36) → customers, `title`* varchar(200), `doctor_employee_id` varchar(36) → employees, `status`* varchar(16), `note` text, `created_by_user_id` varchar(36) → users, `created_at`* datetime, `accepted_at` datetime, `closed_at` datetime, `cancel_reason` varchar(500), `version`* integer, `sent_at` datetime, `sent_by_user_id` varchar(36) → users, `valid_until` date, `accepted_version` integer, `package_id` varchar(36), `expires_on` date, `assistant_employee_id` varchar(36), `sales_by_stage`* boolean
 
 ## governance
 

@@ -74,7 +74,7 @@ export default function CashierPage({ me, branch, branches = [], customerId, vie
         {view === 'discounts' && <DiscountRequests key={tick} me={me} branch={branch} />}
         {view === 'refunds' && <Refunds key={tick} me={me} branch={branch} onReceipt={setReceipt} />}
         {view === 'receivables' && can(me, 'reports.accounting') && <Receivables key={tick} me={me} branch={branch} branches={branches} />}
-        {view === 'revenue' && can(me, 'reports.accounting') && <RevenueReports branch={branch} />}
+        {view === 'revenue' && can(me, 'reports.accounting') && <RevenueReports me={me} branch={branch} />}
         {view === 'period' && (canAny(me, 'books.view', 'books.lock')) && <PeriodLock me={me} />}
         {view === 'customer' && <CustomerView key={`${customerId}-${tick}`} me={me} branch={branch} customerId={customerId}
                                               onReceipt={setReceipt} />}
@@ -598,11 +598,12 @@ function PlanCard({ plan: p, tz, cashier, planner, doer, recorder, me, onAccept,
           <div className="flex items-center gap-2">
             <h3 className="font-medium text-slate-900">{p.title}</h3>
             {isPackage && <Badge className="bg-amber-50 text-amber-800">Gói</Badge>}
+            {p.sales_by_stage && <Badge className="bg-sky-50 text-sky-800">Doanh số theo giai đoạn</Badge>}
             <Badge className={status.badge}>{isPackage && p.status === 'accepted' ? 'Đang dùng' : status.label}</Badge>
             {expired && <Badge className="bg-rose-50 text-rose-700">Hết hạn</Badge>}
           </div>
           <div className="text-xs text-slate-500">
-            {p.doctor_name && `Phụ trách ${p.doctor_name} · `}Lập {fmtDateTime(p.created_at, tz)}
+            {p.doctor_name && `Phụ trách ${p.doctor_name}${p.assistant_name ? `, phụ ${p.assistant_name}` : ''} · `}Lập {fmtDateTime(p.created_at, tz)}
             {p.status === 'draft' && ` · bản ${p.version}`}
             {p.sent_at && ` · gửi ${fmtDateTime(p.sent_at, tz)}`}
             {p.valid_until && p.status === 'draft' && p.sent_at && ` · hiệu lực đến ${dmy(p.valid_until)}`}

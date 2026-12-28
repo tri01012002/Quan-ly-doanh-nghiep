@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from spa import timeutil
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import Booking, ConfigChange, Customer, Employee, Service, TreatmentPlan, TreatmentPlanItem
-from spa.services import audit, bookings, finance, permissions
+from spa.services import audit, bookings, finance, permissions, sales_book
 from spa.services import customers as customer_records
 from spa.tenancy import TenantContext, load_branch
 
@@ -264,6 +264,7 @@ def update(session: Session, ctx: TenantContext, item_id: str, **fields) -> dict
             if plan.status != "accepted":
                 raise Conflict("The customer has not agreed yet", code="plan_not_accepted")
             item.started_at = timeutil.now()
+            sales_book.sync(session, plan)
     after = {"service": _service_name(session, item), "quantity": item.quantity, "description": item.description,
              "performer": _name(session, item.employee_id), "price": item.unit_price_vnd, "work_note": item.work_note,
              "result_note": item.result_note, "started": bool(item.started_at)}

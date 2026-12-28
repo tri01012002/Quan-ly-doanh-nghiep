@@ -37,7 +37,7 @@ from spa.models import (
 )
 from spa.models.finance import PAYMENT_METHODS, PAYMENT_PURPOSES, PURPOSE_LABELS
 from spa.services import business_models
-from spa.services import commissions, periods, permissions
+from spa.services import commissions, periods, permissions, sales_book
 from spa.services import customers as customer_records
 from spa.services.bookings import _event
 from spa.tenancy import TenantContext, load_branch
@@ -438,6 +438,7 @@ def decide_discount(session: Session, ctx: TenantContext, request_id: str, *, ap
             raise Conflict("The line changed since the request", code="discount_line_changed")
         item.discount_vnd = row.discount_vnd
         _revise(plan)
+        sales_book.sync(session, plan)
     row.status = "approved" if approve else "rejected"
     row.decided_by_user_id, row.decided_at, row.decision_note = ctx.user_id, timeutil.now(), note
     if row.requested_by_user_id != ctx.user_id:
@@ -484,13 +485,21 @@ def discount_requests(session: Session, ctx: TenantContext, branch_id: str, stat
     return [r for r in out if r["customer_id"] not in hidden]
 
 
+def _check_second_doctor(session: Session, ctx: TenantContext, doctor_id: str | None, assistant_id: str | None) -> None:
+    _employee(session, ctx, assistant_id)
+    if assistant_id is not None and assistant_id == doctor_id:
+        raise InvalidRequest("The main and the second doctor are two people", code="same_doctor_twice")
+
+
 def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, title: str,
-                items: list[dict], doctor_employee_id: str | None = None, note: str | None = None) -> TreatmentPlan:
+                items: list[dict], doctor_employee_id: str | None = None, note: str | None = None,
+                assistant_employee_id: str | None = None, sales_by_stage: bool = False) -> TreatmentPlan:
     ctx = permissions.require(session, ctx, "customer_services.add")
     load_branch(session, ctx, branch_id)
     _customer(session, ctx, customer_id)
     _check_sees(session, ctx, customer_id)
     _employee(session, ctx, doctor_employee_id)
+    _check_second_doctor(session, ctx, doctor_employee_id, assistant_employee_id)
     if not 1 <= len(items) <= MAX_ITEMS:
         raise InvalidRequest("A plan needs 1 to 50 lines", code="plan_items")
     title = _clean(title, 200)
@@ -498,6 +507,7 @@ def create_plan(session: Session, ctx: TenantContext, *, branch_id: str, custome
         raise InvalidRequest("The plan needs a title", code="plan_title")
     plan = TreatmentPlan(organization_id=ctx.organization_id, branch_id=branch_id, customer_id=customer_id,
                          title=title, doctor_employee_id=doctor_employee_id, note=_clean(note, 2000),
+                         assistant_employee_id=assistant_employee_id, sales_by_stage=sales_by_stage,
                          created_by_user_id=ctx.user_id, status="draft")
     session.add(plan)
     session.flush()
@@ -525,6 +535,14 @@ def update_plan(session: Session, ctx: TenantContext, plan_id: str, **fields) ->
     if "doctor_employee_id" in fields:
         _employee(session, ctx, fields["doctor_employee_id"])
         plan.doctor_employee_id = fields["doctor_employee_id"]
+    if "assistant_employee_id" in fields:
+        plan.assistant_employee_id = fields["assistant_employee_id"]
+    if {"doctor_employee_id", "assistant_employee_id"} & fields.keys():
+        _check_second_doctor(session, ctx, plan.doctor_employee_id, plan.assistant_employee_id)
+    if fields.get("sales_by_stage") is not None and fields["sales_by_stage"] != plan.sales_by_stage:
+        if plan.status != "draft":
+            raise Conflict("Sales already booked: choose this before the customer agrees", code="sales_mode_locked")
+        plan.sales_by_stage = fields["sales_by_stage"]
     if "note" in fields:
         plan.note = _clean(fields["note"], 2000)
     if session.is_modified(plan):
@@ -554,6 +572,7 @@ def add_item(session: Session, ctx: TenantContext, plan_id: str, raw: dict) -> T
     session.flush()
     _record_discount(session, ctx, plan, item)
     _revise(plan)
+    sales_book.sync(session, plan)
     session.commit()
     return item
 
@@ -570,6 +589,7 @@ def update_item(session: Session, ctx: TenantContext, item_id: str, **fields) ->
     if session.is_modified(item):
         _revise(plan)
         _record_discount(session, ctx, plan, item)
+        sales_book.sync(session, plan)
     session.commit()
     return item
 
@@ -584,6 +604,7 @@ def change_service(session: Session, ctx: TenantContext, item: TreatmentPlanItem
     business_models.check_service_at_branch(session.get(Branch, plan.branch_id), service)
     item.service_id, item.unit_price_vnd, item.discount_vnd = service.id, service.price_vnd, 0
     _revise(plan)
+    sales_book.sync(session, plan)
 
 
 def cancel_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPlanItem:
@@ -598,6 +619,7 @@ def cancel_item(session: Session, ctx: TenantContext, item_id: str) -> Treatment
     item.status = "cancelled"
     _revise(plan)
     _refresh_status(session, plan)
+    sales_book.sync(session, plan)
     session.commit()
     return item
 
@@ -615,6 +637,7 @@ def accept_plan(session: Session, ctx: TenantContext, plan_id: str) -> Treatment
     plan.status = "accepted"
     plan.accepted_at = timeutil.now()
     session.flush()
+    sales_book.sync(session, plan)
     version = _version_row(session, plan.id, plan.version) or _snapshot(session, ctx, plan, "accepted")
     plan.accepted_version = plan.version
     customer = session.get(Customer, plan.customer_id)
@@ -648,6 +671,7 @@ def cancel_plan(session: Session, ctx: TenantContext, plan_id: str, reason: str 
     plan.status = "completed" if any(i.status == "done" for i in items) else "cancelled"
     plan.cancel_reason = reason
     plan.closed_at = timeutil.now()
+    sales_book.sync(session, plan)
     if declined:
         customer = session.get(Customer, plan.customer_id)
         customer_records.add_activity(session, ctx, customer, "quote",
@@ -889,6 +913,7 @@ def mark_done(session: Session, ctx: TenantContext, item: TreatmentPlanItem, pla
                                       booking_id=item.booking_id, plan_item_id=item.id, customer_id=plan.customer_id,
                                       lots=lots, ctx=ctx)
     _refresh_status(session, plan)
+    sales_book.sync(session, plan)
 
 
 def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPlanItem:
@@ -928,6 +953,7 @@ def undo_item(session: Session, ctx: TenantContext, item_id: str) -> TreatmentPl
         if not session.execute(select(TreatmentPlanItem.id).where(TreatmentPlanItem.plan_id == plan.id,
                                                                   TreatmentPlanItem.status == "done")).first():
             plan.status = "cancelled"
+    sales_book.sync(session, plan)
     session.commit()
     return item
 
@@ -962,11 +988,12 @@ def set_installments(session: Session, ctx: TenantContext, plan_id: str, rows: l
 def plan_out(session: Session, plan: TreatmentPlan, data: dict) -> dict:
     services = {s.id: s.name for s in session.execute(select(Service).where(
         Service.id.in_({i.service_id for i in data["items"]}))).scalars()} if data["items"] else {}
-    names = _employee_names(session, {plan.doctor_employee_id, *(i.employee_id for i in data["items"])})
+    names = _employee_names(session, {plan.doctor_employee_id, plan.assistant_employee_id, *(i.employee_id for i in data["items"])})
     return {
         "id": plan.id, "branch_id": plan.branch_id, "customer_id": plan.customer_id, "title": plan.title,
         "status": plan.status, "note": plan.note, "doctor_employee_id": plan.doctor_employee_id,
-        "doctor_name": names.get(plan.doctor_employee_id), "created_at": plan.created_at,
+        "doctor_name": names.get(plan.doctor_employee_id), "assistant_employee_id": plan.assistant_employee_id,
+        "assistant_name": names.get(plan.assistant_employee_id), "sales_by_stage": plan.sales_by_stage, "created_at": plan.created_at,
         "accepted_at": plan.accepted_at, "closed_at": plan.closed_at, "cancel_reason": plan.cancel_reason,
         "version": plan.version, "sent_at": plan.sent_at, "valid_until": plan.valid_until,
         "accepted_version": plan.accepted_version, "quote_state": data.get("quote_state"),

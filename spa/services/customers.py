@@ -50,7 +50,9 @@ SOURCE_LABELS = {"facebook": "Facebook", "instagram": "Instagram", "tiktok": "Ti
                  "phone": "Điện thoại", "other": "Khác"}
 GENDER_LABELS = {"male": "Nam", "female": "Nữ", "other": "Khác"}
 VALUE_LABELS = {"lead_status": STATUS_LABELS, "tier": TIER_LABELS, "source": SOURCE_LABELS, "gender": GENDER_LABELS}
-CONTACT_FIELDS = ("email", "date_of_birth", "notes")
+CONTACT_FIELDS = ("email", "date_of_birth", "address", "notes")
+# Codes the system hands out itself (next_code): nobody types one, or a later new customer would collide with it.
+OWN_CODE = re.compile(r"KH\d+", re.IGNORECASE)
 
 
 # Dialling codes of the countries offered on the website form, for a number typed without "+".
@@ -134,6 +136,8 @@ def _clean_fields(fields: dict) -> dict:
             timeutil.zone(fields["timezone"])
         except ValueError as exc:
             raise InvalidRequest(str(exc), code="invalid_timezone") from exc
+    if "address" in fields:
+        fields["address"] = " ".join((fields["address"] or "").split())[:300] or None
     if "interest" in fields:
         fields["interest"] = ((fields["interest"] or "").strip() or None)
         if fields["interest"]:
@@ -143,6 +147,23 @@ def _clean_fields(fields: dict) -> dict:
     if "tier" in fields and fields["tier"] not in TIERS:
         raise InvalidRequest(f"tier must be one of {TIERS}", code="invalid_tier")
     return fields
+
+
+def _check_code(session: Session, ctx: TenantContext, code: str | None, customer: Customer | None = None) -> str | None:
+    """The clinic's own code for a customer (kept from its books, e.g. Sa674) in place of the KH number. Upper or
+    lower case is one code; a KH number is only ever given by the system."""
+    code = "".join((code or "").split())
+    if not code or (customer is not None and code == customer.code):
+        return customer.code if customer is not None else None
+    if len(code) > 16:
+        raise InvalidRequest("A customer code has at most 16 characters", code="invalid_customer_code")
+    if OWN_CODE.fullmatch(code):
+        raise InvalidRequest("KH numbers are given by the system", code="customer_code_reserved")
+    other = session.execute(select(Customer).where(
+        Customer.organization_id == ctx.organization_id, func.lower(Customer.code) == code.lower())).scalars().first()
+    if other is not None and (customer is None or other.id != customer.id):
+        raise Conflict("Another customer has this code", code="customer_code_taken", details={"code": code})
+    return code
 
 
 def _check_assignee(session: Session, ctx: TenantContext, user_id: str | None) -> None:
@@ -406,6 +427,7 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
     for c in items:
         row = {
             "id": c.id, "code": c.code, "full_name": c.full_name, "phone": c.phone, "email": c.email, "gender": c.gender,
+            "address": c.address,
             "date_of_birth": c.date_of_birth, "source": c.source, "marketing_consent": c.marketing_consent,
             "do_not_contact": c.do_not_contact, "consent_updated_at": c.consent_updated_at, "notes": c.notes,
             "created_at": c.created_at, "lead_status": c.lead_status, "tier": c.tier, "interest": c.interest,
@@ -423,7 +445,7 @@ def to_out(session: Session, ctx: TenantContext, items: list[Customer]) -> list[
             "referrer_name": ctvs[c.referrer_employee_id].full_name if c.referrer_employee_id in ctvs else None,
         }
         if c.id not in seen:
-            row.update(phone=mask_phone(c.phone), email=None, date_of_birth=None, notes=None, contact_hidden=True)
+            row.update(phone=mask_phone(c.phone), email=None, date_of_birth=None, address=None, notes=None, contact_hidden=True)
         out.append(row)
     return out
 
@@ -575,8 +597,8 @@ def create_customer(session: Session, ctx: TenantContext, **fields) -> Customer:
     _check_branch(session, ctx, fields["branch_id"])
     from spa.services.customer_lifecycle import next_code  # noqa: PLC0415  (it imports this module)
 
-    customer = Customer(organization_id=ctx.organization_id, phone=phone, code=next_code(session, ctx.organization_id),
-                        **fields)
+    code = _check_code(session, ctx, fields.pop("code", None)) or next_code(session, ctx.organization_id)
+    customer = Customer(organization_id=ctx.organization_id, phone=phone, code=code, **fields)
     customer.lead_status = customer.lead_status or "new"
     customer.tier = customer.tier or "normal"
     if customer.marketing_consent:
@@ -592,6 +614,8 @@ def create_customer(session: Session, ctx: TenantContext, **fields) -> Customer:
 def update_customer(session: Session, ctx: TenantContext, customer_id: str, **fields) -> Customer:
     customer = get_visible_customer(session, ctx, customer_id)
     fields = _clean_fields(dict(fields))
+    if "code" in fields:
+        fields["code"] = _check_code(session, ctx, fields["code"], customer)
     changed = {k for k, v in fields.items() if v != getattr(customer, k)}
     if not changed or changed - {*STATUS_FIELDS, "assigned_user_id", "branch_id"}:
         permissions.require(session, ctx, "customers.edit")
@@ -729,7 +753,7 @@ def _filtered(session: Session, ctx: TenantContext, *, q: str | None = None, lea
     if q:
         term = q.strip()
         folded = fold(term)
-        conditions = [Customer.full_name.ilike(f"%{term}%"), Customer.code == term.upper()]
+        conditions = [Customer.full_name.ilike(f"%{term}%"), func.lower(Customer.code) == term.lower()]
         if exact_phone:
             conditions.append(Customer.phone == exact_phone)
         else:
@@ -811,6 +835,7 @@ FIELD_LABELS = {"full_name": "Họ tên", "phone": "Số điện thoại", "emai
                 "do_not_contact": "Không liên hệ", "notes": "Ghi chú", "lead_status": "Trạng thái",
                 "tier": "Phân loại", "interest": "Nhu cầu", "assigned_user_id": "Người phụ trách",
                 "branch_id": "Chi nhánh", "next_follow_up_on": "Ngày gọi lại", "consent_updated_at": None,
+                "address": "Địa chỉ", "code": "Mã khách",
                 "country": "Quốc gia", "language": "Ngôn ngữ", "timezone": "Múi giờ", "campaign": "Chiến dịch"}
 
 
@@ -863,11 +888,11 @@ def export_csv(session: Session, ctx: TenantContext, **filters) -> str:
     rows = to_out(session, ctx, items)
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(["Họ tên", "Số điện thoại", "Email", "Nguồn", "Trạng thái", "Phân loại", "Nhu cầu",
+    writer.writerow(["Mã khách", "Họ tên", "Số điện thoại", "Địa chỉ", "Email", "Nguồn", "Trạng thái", "Phân loại", "Nhu cầu",
                      "Người phụ trách", "Chi nhánh", "Ngày gọi lại", "Đồng ý nhận tin", "Không liên hệ", "Ngày tạo"])
     for r in rows:
         writer.writerow([
-            r["full_name"], r["phone"], r["email"] or "", r["source"], STATUS_LABELS[r["lead_status"]],
+            r["code"] or "", r["full_name"], r["phone"], r["address"] or "", r["email"] or "", r["source"], STATUS_LABELS[r["lead_status"]],
             TIER_LABELS[r["tier"]], r["interest"] or "", r["assigned_name"] or "", r["branch_name"] or "",
             r["next_follow_up_on"].isoformat() if r["next_follow_up_on"] else "",
             "Có" if r["marketing_consent"] else "Không", "Có" if r["do_not_contact"] else "",

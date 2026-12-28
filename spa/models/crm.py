@@ -33,6 +33,7 @@ class Customer(Base):
     phone: Mapped[str] = mapped_column(String(32), nullable=False)
     email: Mapped[str | None] = mapped_column(String(254))
     gender: Mapped[str | None] = mapped_column(String(16))
+    address: Mapped[str | None] = mapped_column(String(300))
     date_of_birth: Mapped[date | None] = mapped_column(Date)
     source: Mapped[str] = mapped_column(String(32), nullable=False, default="other")
     # Outbound marketing (calls, ZNS, SMS) is only allowed when this is true.
@@ -50,7 +51,8 @@ class Customer(Base):
     branch_id: Mapped[str | None] = mapped_column(ForeignKey("branches.id"))
     next_follow_up_on: Mapped[date | None] = mapped_column(Date)
     last_activity_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
-    # Customer code (KH000001): unique in the spa, never reused, shown and searchable.
+    # Customer code (KH000001, or the clinic's own older code such as Sa674): unique in the spa, never reused,
+    # shown and searchable.
     code: Mapped[str | None] = mapped_column(String(16))
     # The collaborator (CTV, an employee of department "collaborator") who brought the customer: earns the
     # "collaborator" commission on their services (Excel KT-002, KT-022).

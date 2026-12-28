@@ -136,6 +136,17 @@ Quy trình đầy đủ: [QUY_TRINH_TRUYEN_THONG.md](QUY_TRINH_TRUYEN_THONG.md).
 2. Cuối ngày: **Chốt két**, nhập tiền đếm được; lệch thì ghi lý do.
 3. Thu ngân không lập phiếu hoàn tiền và không sửa phiếu đã khóa sổ.
 
+### Bảng tổng hợp doanh thu theo tháng
+
+**Thu ngân → Báo cáo doanh thu → Bảng tổng hợp**, chọn tháng, bấm **Xuất Excel** nếu cần tệp.
+
+- **Doanh số**: số tiền khách đồng ý làm, sau giảm giá, ghi vào ngày khách đồng ý. Niềng răng, implant: khi lập kế hoạch, đánh dấu **Ghi doanh số theo từng giai đoạn**, mỗi dòng là một giai đoạn và vào doanh số ngày bắt đầu hoặc làm xong.
+- **Doanh thu**: tiền thực nhận trong ngày, gồm cả đặt cọc. Tháng sau khách trả nốt là dòng mới, chỉ có doanh thu.
+- Hủy hoặc hoàn tiền là dòng mới mang số âm, ghi vào ngày hủy hoặc ngày hoàn. Tháng cũ không đổi.
+- Khách đã tới mà không phát sinh tiền (cạo vôi miễn phí, chưa làm xong, làm tiếp phần đã ghi doanh số) vẫn có một dòng 0đ. Đánh dấu **Chỉ xem dòng có tiền** để ẩn.
+- Nhóm dịch vụ (Nha tổng quát, Sứ, Implant…): xếp ở **Cấu hình → Hoa hồng**.
+- Khách có mã trong sổ cũ (VD: Sa674): nhập ở ô **Mã khách cũ** khi thêm khách, hoặc sửa ở hồ sơ khách.
+
 ## Kế toán
 
 - **Thu ngân**: thu tiền, công nợ, lập phiếu hoàn tiền chờ duyệt.

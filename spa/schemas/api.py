@@ -352,6 +352,8 @@ class CustomerIn(_In):
     email: str | None = None
     gender: str | None = None
     date_of_birth: date | None = None
+    address: str | None = Field(default=None, max_length=300)
+    code: str | None = Field(default=None, max_length=32)
     source: str = "other"
     marketing_consent: bool = False
     notes: str | None = None
@@ -372,6 +374,8 @@ class CustomerUpdate(_In):
     email: str | None = None
     gender: str | None = None
     date_of_birth: date | None = None
+    address: str | None = Field(default=None, max_length=300)
+    code: str | None = Field(default=None, max_length=32)
     source: str | None = None
     marketing_consent: bool | None = None
     do_not_contact: bool | None = None
@@ -395,6 +399,7 @@ class CustomerOut(_Out):
     email: str | None
     gender: str | None
     date_of_birth: date | None
+    address: str | None = None
     source: str
     marketing_consent: bool
     do_not_contact: bool
@@ -922,6 +927,8 @@ class PlanIn(_In):
     customer_id: str
     title: str = Field(min_length=1, max_length=200)
     doctor_employee_id: str | None = None
+    assistant_employee_id: str | None = None
+    sales_by_stage: bool = False
     note: str | None = Field(default=None, max_length=2000)
     items: list[PlanItemIn] = Field(min_length=1, max_length=50)
 
@@ -929,6 +936,8 @@ class PlanIn(_In):
 class PlanUpdate(_In):
     title: str | None = Field(default=None, max_length=200)
     doctor_employee_id: str | None = None
+    assistant_employee_id: str | None = None
+    sales_by_stage: bool | None = None
     note: str | None = Field(default=None, max_length=2000)
     expires_on: date | None = None
 

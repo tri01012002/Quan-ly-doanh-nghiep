@@ -42,7 +42,7 @@ from spa.services import customers, permissions
 from spa.tenancy import TenantContext
 
 STATUS_RANK = {s: i for i, s in enumerate(("declined", "new", "contacted", "follow_up", "booked", "customer"))}
-FILLABLE = ("email", "gender", "date_of_birth", "interest", "branch_id", "assigned_user_id", "next_follow_up_on")
+FILLABLE = ("email", "gender", "date_of_birth", "address", "interest", "branch_id", "assigned_user_id", "next_follow_up_on")
 SOURCE_LABELS = {"facebook": "Facebook", "zalo": "Zalo", "tiktok": "TikTok", "google": "Google", "website": "website",
                  "referral": "người quen giới thiệu", "walk_in": "khách vãng lai", "phone": "điện thoại", "other": "khác"}
 

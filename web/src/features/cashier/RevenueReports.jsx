@@ -7,21 +7,22 @@ import { ErrorBanner, Field, inputClass } from '../../components/ui.jsx'
 import { Card, Td, Th, useLoad } from '../settings/common.jsx'
 import { COMMISSION_ROLES } from '../settings/CommissionSection.jsx'
 import { dmy, METHODS, Tile } from './common.jsx'
+import { SalesBook } from './SalesBook.jsx'
 
 // Báo cáo kế toán (Excel nghiệp vụ kế toán KT-027…KT-030): doanh thu theo ngày, theo tháng, theo nhân viên, theo CTV.
-const KINDS = [['day', 'Theo ngày'], ['month', 'Theo tháng'], ['services', 'Theo dịch vụ'], ['employees', 'Theo nhân viên'],
+const KINDS = [['book', 'Bảng tổng hợp'], ['day', 'Theo ngày'], ['month', 'Theo tháng'], ['services', 'Theo dịch vụ'], ['employees', 'Theo nhân viên'],
   ['collaborators', 'Theo CTV']]
 const period = (p) => (p.length === 7 ? `${p.slice(5)}/${p.slice(0, 4)}` : dmy(p))
 const money = (v) => (v ? vnd(v) : '–')
 
-export function RevenueReports({ branch }) {
+export function RevenueReports({ me, branch }) {
   const today = todayIn(branch.timezone)
-  const [kind, setKind] = useState('day')
+  const [kind, setKind] = useState('book')
   const [range, setRange] = useState({ start: addDays(today, -6), end: today })
   const params = { branch_id: branch.id, start_day: range.start, end_day: range.end }
   const path = kind === 'employees' ? '/reports/revenue/employees' : kind === 'services' ? '/reports/revenue/services'
     : kind === 'collaborators' ? '/reports/revenue/collaborators' : '/reports/revenue'
-  const [data, error] = useLoad(() => api(path, { params: kind === 'day' || kind === 'month' ? { ...params, group: kind } : params }),
+  const [data, error] = useLoad(() => (kind === 'book' ? Promise.resolve(null) : api(path, { params: kind === 'day' || kind === 'month' ? { ...params, group: kind } : params })),
     [path, kind, branch.id, range.start, range.end])
   const pickKind = (k) => {
     setKind(k)
@@ -39,6 +40,7 @@ export function RevenueReports({ branch }) {
             </button>
           ))}
         </div>
+        {kind !== 'book' && <>
         <Field label="Từ ngày">
           <input type="date" className={inputClass} value={range.start} max={range.end}
                  onChange={(e) => setRange((r) => ({ ...r, start: e.target.value }))} />
@@ -47,7 +49,9 @@ export function RevenueReports({ branch }) {
           <input type="date" className={inputClass} value={range.end} min={range.start}
                  onChange={(e) => setRange((r) => ({ ...r, end: e.target.value }))} />
         </Field>
+        </>}
       </div>
+      {kind === 'book' && <SalesBook me={me} branch={branch} />}
       <ErrorBanner error={error} />
       {data && (kind === 'day' || kind === 'month') && data.rows && <ByPeriod data={data} />}
       {data && kind === 'employees' && data.role_labels && <ByEmployee data={data} />}

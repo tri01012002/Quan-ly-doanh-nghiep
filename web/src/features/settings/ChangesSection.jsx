@@ -72,6 +72,7 @@ const FIELDS = {
   serial_number: 'Số serial', allowed_ips: 'Chỉ nhận từ IP', pin: 'Mã trên máy', agent_ref: 'Mã trên tổng đài',
   permission: 'Quyền', allowed: 'Được phép', lead_status: 'Trạng thái khách', tier: 'Phân loại', interest: 'Nhu cầu',
   assigned_user_id: 'Người phụ trách', next_follow_up_on: 'Ngày gọi lại', source: 'Nguồn', gender: 'Giới tính',
+  assistant_employee_id: 'Bác sĩ phụ', sales_by_stage: 'Doanh số theo giai đoạn',
   date_of_birth: 'Ngày sinh', marketing_consent: 'Đồng ý nhận tin', do_not_contact: 'Không liên hệ', notes: 'Ghi chú',
   consent_updated_at: 'Lúc đổi đồng ý',
   amount_vnd: 'Số tiền', method: 'Hình thức', reason: 'Lý do', decision_note: 'Ghi chú duyệt', reference: 'Mã giao dịch',

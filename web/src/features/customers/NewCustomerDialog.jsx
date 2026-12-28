@@ -30,7 +30,7 @@ export function FieldError({ children }) {
 
 export default function NewCustomerDialog({ me, branch, assignees, onClose, onCreated, onOpenExisting, onLeadRecorded }) {
   const [form, setForm] = useState({
-    full_name: '', phone: '', email: '', gender: '', date_of_birth: '', source: 'phone', interest: '',
+    full_name: '', phone: '', email: '', gender: '', date_of_birth: '', address: '', code: '', source: 'phone', interest: '',
     lead_status: 'new', tier: 'normal', assigned_user_id: me.user_id, marketing_consent: false, notes: '',
     country: 'VN', language: 'vi', timezone: '',
   })
@@ -49,7 +49,7 @@ export default function NewCustomerDialog({ me, branch, assignees, onClose, onCr
     setError(null)
     try {
       const body = { ...form, branch_id: branch.id }
-      for (const k of ['email', 'gender', 'date_of_birth', 'interest', 'notes', 'timezone']) if (!body[k]) body[k] = null
+      for (const k of ['email', 'gender', 'date_of_birth', 'address', 'code', 'interest', 'notes', 'timezone']) if (!body[k]) body[k] = null
       if (!body.assigned_user_id) body.assigned_user_id = null
       onCreated(await api('/customers', { method: 'POST', body }))
     } catch (err) {
@@ -99,6 +99,12 @@ export default function NewCustomerDialog({ me, branch, assignees, onClose, onCr
         <Field label="Ngày sinh">
           <input className={inputClass} value={form.date_of_birth} onChange={set('date_of_birth')} type="date" />
           <FieldError>{show('date_of_birth')}</FieldError>
+        </Field>
+        <Field label="Địa chỉ">
+          <input className={inputClass} value={form.address} onChange={set('address')} maxLength={300} />
+        </Field>
+        <Field label="Mã khách cũ" hint="Khách đã có mã trong sổ cũ (VD: Sa674). Bỏ trống: hệ thống tự cấp mã">
+          <input className={inputClass} value={form.code} onChange={set('code')} maxLength={16} />
         </Field>
         <Field label="Giới tính">
           <select className={inputClass} value={form.gender} onChange={set('gender')}>
