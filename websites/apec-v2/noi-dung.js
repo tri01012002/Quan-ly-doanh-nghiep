@@ -8,13 +8,15 @@
 // Ảnh và lời của khách chỉ đăng khi khách đã đồng ý bằng văn bản.
 const CONTENT = {
 
-  // Ảnh lớn ở đầu trang chủ, chạy theo đúng thứ tự. Nên để 3 đến 4 ảnh.
-  //   photo: ảnh ngang từ 1200x800, người nằm giữa hoặc lệch phải (mép trái được làm mờ vào nền).
-  //   title, text: chữ ở thẻ trắng dưới ảnh. focus: phần ảnh cần giữ khi bị cắt, "50% 50%" là chính giữa.
+  // Ảnh băng chuyền ở đầu trang chủ, chạy theo đúng thứ tự, mỗi ảnh 5 giây.
+  //   photo: ảnh ngang 2000x1250, phần chính (nụ cười, bảng tên) nằm đúng giữa vì khung kính nét ở giữa màn hình.
+  //   tall: ảnh dọc 900x1300 cho điện thoại, phần chính ở khoảng một phần ba phía trên.
   hero: [
-    { photo: "photos/tu-van.jpg", title: "Tư vấn trực tiếp 1:1", text: "Bác sĩ giải thích rõ từng lựa chọn trước khi điều trị.", focus: "42% 50%" },
-    { photo: "photos/sanh.jpg", title: "Không gian sáng và thoáng", text: "Phòng khám tại 14 Nguyễn Hữu Thọ, Đà Nẵng.", focus: "58% 50%" },
-    { photo: "photos/may-ct.jpg", title: "Chẩn đoán kỹ thuật số", text: "CT Cone Beam OSSTEM cho hình ảnh 3D xương hàm.", focus: "70% 50%" },
+    { photo: "photos/dau-1.jpg", tall: "photos/dau-1-doc.jpg", title: "Khám tổng quát" },
+    { photo: "photos/dau-2.jpg", tall: "photos/dau-2-doc.jpg", title: "Tư vấn trực tiếp 1:1" },
+    { photo: "photos/dau-3.jpg", tall: "photos/dau-3-doc.jpg", title: "Tẩy trắng răng" },
+    { photo: "photos/dau-4.jpg", tall: "photos/dau-4-doc.jpg", title: "Sảnh đón khách" },
+    { photo: "photos/dau-5.jpg", tall: "photos/dau-5-doc.jpg", title: "CT Cone Beam OSSTEM" },
   ],
 
   // Chương trình ưu đãi. Để null thì ô đó giới thiệu buổi tư vấn 1:1. Hết ngày until thì ưu đãi tự ẩn. Ví dụ:

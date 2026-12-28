@@ -8,6 +8,10 @@ const P = { 'rang-su': "photos/rang-su.jpg", veneer: "photos/veneer.jpg", 'nieng
 Object.assign(P, { 'noi-nha': P.ghe, 'rang-khon': P.xq, 'thao-lap': P.cho, 'dinh-da': P.veneer })
 const MACHINES = [P.ct, P.itero, P.piezo, P.xq, P.ghe]
 const ICON = {
+  ct: 'M12 2.500l8.500 4.750v9.500L12 21.500l-8.500-4.750v-9.500zM3.500 7.250L12 12l8.500-4.750M12 12v9.500', scan: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16', wave: 'M2 12h3l2-7 4 14 4-11 2 4h5',
+  film: 'M4 3h16v18H4zM9.500 8c-1.500 0-2 1.500-1.500 3.200.4 1.200.7 1.800 1 3.500.2 1.200.6 2.300 1.200 2.300.9 0 .7-3 1.800-3s.9 3 1.800 3c.6 0 1-1.100 1.200-2.300.3-1.700.6-2.300 1-3.500.5-1.700 0-3.200-1.500-3.200-1 0-1.500.6-2.500.6S10.500 8 9.500 8z', chair: 'M6 4l2 9h7l4 3M8 13l-1 4h9M11.500 17v4M8 21h7',
+  up: 'M7 17L17 7M9 7h8v8',
+  drop: 'M12 3s6.500 7 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 10 12 3 12 3zM9 15a3 3 0 0 0 3 3', pack: 'M6 3h12v18H6zM6 7h12M9 17l1.500-2 1.500 2 1.500-2 1.500 2', heat: 'M4 4h16v16H4zM12 16.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM12 10.500v3',
   phone: 'M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z',
   pin: 'M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2', cal: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 3.5a4 4 0 0 1 0 7.5M18.5 15.5c2 .8 3.5 2.5 3.5 5.5', go: 'M5 12h14M13 6l6 6-6 6', check: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6',
@@ -64,18 +68,17 @@ const booking = () => `<section class="sec" id="dat-lich"><div class="w"><div cl
 // ------------------------------------------------------------ trang chủ
 const SLIDES = list('hero').filter(h => h.photo)
 let at = 0, rest = STILL, since = Date.now()
-const two = n => String(n).padStart(2, '0')
-const hero = () => `<section class="hero"><div class="w"><div class="tx"><p class="eye">Nha khoa tại Đà Nẵng</p><h1>Kiến tạo nụ cười, <em>nâng tầm cuộc sống</em></h1>
-  <p class="lead">Thăm khám kỹ, tư vấn rõ ràng và chọn phương án phù hợp với tình trạng răng miệng của bạn.</p>
-  <div class="do">${book()}${watch(0, 'tour')}<i>${ic(VIDEO ? 'play' : 'photo')}</i>${VIDEO ? 'Xem video giới thiệu' : 'Tham quan phòng khám'}</button></div>
-  <a class="call" href="tel:${tel()}"><i>${ic('phone')}</i><span><b>${esc(C.phone)}</b><small>Điện thoại và Zalo</small></span></a></div>
-  ${SLIDES.length ? `<div class="stage" id="stage" role="group" aria-roledescription="carousel" aria-label="Hình ảnh APEC">${SLIDES.map((h, i) => `<img src="${esc(h.photo)}" alt="${esc(h.title || '')}"${h.focus ? ` style="object-position:${esc(h.focus)}"` : ''} class="${i ? '' : 'on'}">`).join('')}</div>
-  <div class="rail"><p><b id="hn">01</b><span>/ ${two(SLIDES.length)}</span></p>${SLIDES.map((h, i) => `<button type="button" class="th" data-slide="${i}" aria-label="Ảnh ${i + 1}: ${esc(h.title || '')}"><img src="${esc(h.photo)}" alt="" style="object-position:${esc(h.focus || '50% 50%')}"></button>`).join('')}<button type="button" class="ps" id="hp"></button></div>
-  <div class="note1"><i>${ic('tooth')}</i><p id="ht"></p><button type="button" class="nx" data-slide="next" aria-label="Ảnh kế tiếp">${ic('go')}</button></div>` : ''}</div></section>`
+// Khung kính ở giữa: cùng một ảnh đặt hai lớp trùng nhau, lớp dưới mờ, lớp trên nét và chỉ hiện trong khung.
+const shots = c => `<div class="${c}">${SLIDES.map((h, i) => `<picture class="${i ? '' : 'on'}">${h.tall ? `<source media="(max-width:820px)" srcset="${esc(h.tall)}">` : ''}<img src="${esc(h.photo)}" alt=""></picture>`).join('')}</div>`
+const hero = () => `<section class="hero" aria-label="Giới thiệu">${SLIDES.length ? `<div class="stage" id="stage">${shots('dim')}${shots('clr')}</div>` : ''}
+  <div class="w"><i class="lens"></i><h1><span>Kiến tạo <em>nụ cười</em></span> <span>Nâng tầm <em>cuộc sống</em></span></h1>
+  <div class="mid"><button type="button" class="pill" data-dialog>${ic('cal')}Đặt lịch hẹn</button><p>Thăm khám kỹ, tư vấn rõ ràng và chọn phương án phù hợp với tình trạng răng miệng của bạn.</p></div>
+  <div class="low">${watch(0, 'tour')}<i>${ic(VIDEO ? 'play' : 'photo')}</i>${VIDEO ? 'Xem video' : 'Tham quan phòng khám'}</button>
+  ${SLIDES.length > 1 ? `<div class="dots" role="group" aria-label="Chuyển ảnh">${SLIDES.map((h, i) => `<button type="button" class="th" data-slide="${i}" aria-label="Ảnh ${i + 1}: ${esc(h.title || '')}"><i></i></button>`).join('')}<button type="button" class="ps" id="hp"></button><span id="ht"></span></div>` : ''}</div></div></section>`
 const slide = n => { if (!$('stage')) return; at = (n + SLIDES.length) % SLIDES.length; since = Date.now()
-  ;[...$('stage').children].forEach((x, i) => x.classList.toggle('on', i === at)); $('hn').textContent = two(at + 1)
-  document.querySelectorAll('.th').forEach((x, i) => x.toggleAttribute('aria-current', i === at))
-  $('ht').innerHTML = `<b>${esc(SLIDES[at].title || '')}</b><span>${esc(SLIDES[at].text || '')}</span>`
+  ;document.querySelectorAll('#stage picture').forEach((x, i) => x.classList.toggle('on', i % SLIDES.length === at)); if (!$('hp')) return
+  document.querySelectorAll('.th').forEach((x, i) => { x.removeAttribute('aria-current'); x.offsetWidth; x.toggleAttribute('aria-current', i === at) })
+  document.querySelector('.dots').classList.toggle('held', rest); $('ht').textContent = SLIDES[at].title || ''
   $('hp').innerHTML = ic(rest ? 'play' : 'pause'); $('hp').setAttribute('aria-label', rest ? 'Tự chuyển ảnh' : 'Dừng chuyển ảnh') }
 setInterval(() => { if (!$('stage') || rest || document.hidden || SLIDES.length < 2 || $('dlg')?.open || $('tour')?.open) { since = Date.now(); return } if (Date.now() - since >= 5000) slide(at + 1) }, 200)
 
@@ -107,12 +110,73 @@ const RESULTS = list('results').filter(r => r.before && r.after), SAID = list('f
 const results = (n, link = true) => RESULTS.length ? `<section class="sec"><div class="w">${head('Kết quả thực tế', 'Kéo thanh ở giữa để xem trước và sau điều trị.', link ? more('cam-nhan') : '')}<div class="g3">${RESULTS.slice(0, n).map(compare).join('')}</div><p class="fine">Kết quả khác nhau tùy tình trạng răng miệng của mỗi người.</p></div></section>` : ''
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.500l6.500-.9z"/></svg>'
 const said = (n, link = true) => SAID.length ? `<section class="sec"><div class="w">${head('Khách hàng nói về APEC', '', link ? more('cam-nhan') : '')}<div class="g3">${SAID.slice(0, n).map(q => `<figure class="tile say">${q.stars ? `<div class="st" role="img" aria-label="${+q.stars} trên 5 sao">${STAR.repeat(Math.max(0, Math.min(5, +q.stars || 0)))}</div>` : ''}<blockquote>${esc(q.text)}</blockquote><figcaption>${q.photo ? `<img src="${esc(q.photo)}" alt="">` : ''}<span><b>${esc(q.name || 'Khách hàng')}</b><small>${esc(q.service || '')}</small></span></figcaption></figure>`).join('')}</div></div></section>` : ''
-const tech = () => `<section class="sec"><div class="w">${head('Công nghệ tại APEC', 'Giúp bác sĩ thấy rõ hơn và bạn thoải mái hơn.', more('cong-nghe'))}<div class="g3">${[0, 1, 2].map(i => `<a class="shot" href="#cong-nghe"><img src="${MACHINES[i]}" alt="" loading="lazy"><span><b>${TECH[i][0]}</b>${TECH[i][1]}</span></a>`).join('')}</div></div></section>`
 const care = () => `<section class="w"><div class="care"><img src="${P['nieng-rang']}" alt="" loading="lazy"><div><h2>Chăm sóc đúng cách, bắt đầu từ hiểu đúng</h2><p>Hướng dẫn ngắn về răng sứ, Implant, niềng răng và vệ sinh răng miệng hằng ngày.</p><a class="btn" href="#kien-thuc">Đọc kiến thức nha khoa${ic('go')}</a></div></div></section>`
 const faq = () => `<section class="sec"><div class="w">${head('Câu hỏi thường gặp', 'Giải đáp nhanh trước khi bạn đến khám.')}<div class="faq">${FAQ.map(([q, a]) => `<details><summary>${q}${ic('plus')}</summary><p>${a}</p></details>`).join('')}</div></div></section>`
 
 const S = id => byId(id), GEN = ['tong-quat', 'noi-nha', 'rang-khon', 'thao-lap'], AES = ['rang-su', 'veneer', 'nieng-rang', 'implant', 'tay-trang', 'dinh-da']
 const POINTS = [['Khảo sát mật độ xương hàm, dây thần kinh và xoang hàm', 'Hỗ trợ lập kế hoạch cấy ghép Implant và nhổ răng khôn', 'Hỗ trợ đánh giá răng ngầm và bệnh lý vùng chóp'], ['Quét toàn hàm trong vài phút, không cần vật liệu lấy dấu', 'Dùng cho khay niềng trong suốt, răng sứ và Veneer', 'Xem hướng dịch chuyển răng ngay trên màn hình'], ['Tác động lên mô cứng, hạn chế ảnh hưởng mô mềm', 'Giúp giảm chảy máu và sưng sau tiểu phẫu', 'Hỗ trợ quá trình lành thương'], ['Hiển thị hình ảnh chỉ sau vài giây chụp', 'Liều tia X ở mức thấp', 'Hỗ trợ phát hiện sâu kẽ, viêm quanh chóp và theo dõi điều trị'], ['Nệm ghế nâng đỡ tư thế trong những ca điều trị kéo dài', 'Đèn chiếu không hắt bóng, tay khoan giảm rung', 'Bố trí trong phòng điều trị riêng']]
+// Công nghệ: như màn hình đa nhiệm của iPhone, mỗi máy là một thẻ ứng dụng xếp chồng.
+// Thẻ sau nằm lớp dưới bên trái; vuốt sang phải thì thẻ trên trượt đi và thẻ sau trồi lên.
+// [chữ mảnh, chữ đậm, tên ứng dụng, biểu tượng, phần ảnh cần giữ]
+const APPS = [['CT Cone Beam', 'OSSTEM', 'CT 3D', 'ct', '76%'], ['Máy scan', 'iTero Invisalign', 'iTero', 'scan', '52%'], ['Phẫu thuật siêu âm', 'Piezotome', 'Piezotome', 'wave', '76%'], ['X-quang và sensor', 'kỹ thuật số', 'X-quang số', 'film', '46%'], ['Ghế nha khoa', 'OSSTEM', 'Ghế OSSTEM', 'chair', '52%']]
+// Quy trình vô trùng: bốn thẻ nối tiếp phần công nghệ. Thẻ đang chạy mở rộng và diễn lại đúng bước đó,
+// thanh trên cùng đầy thì sang bước kế, hết bước 4 quay lại bước 1. Chạm vào thẻ để xem riêng một bước.
+const KIT = '<g class="kit" fill="none" stroke-linecap="round"><g stroke="#73869e" stroke-width="5"><path d="M172 70v92M200 162V86c0-14 11-16 12-32M231 162l-6-104M231 162l7-104"/><circle cx="172" cy="56" r="13" fill="#eef7ff" stroke-width="4"/></g><path d="M172 112v34M200 112v34" stroke="#2f7fd6" stroke-width="9"/></g>'
+const MARK = '<g class="mk" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M160 184l7-8 7 8M182 184l7-8 7 8M204 184l7-8 7 8M226 184l7-8 7 8"/></g>'
+const scene = (n, x) => `<svg class="sc s${n}" viewBox="-40 -22 480 264" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${x}</svg>`
+const SCENES = [
+  scene(1, `<clipPath id="q1"><rect x="112" y="62" width="176" height="146" rx="18"/></clipPath><rect x="112" y="62" width="176" height="146" rx="18" fill="#ffffff80"/><g transform="translate(0 32)">${KIT}</g><g clip-path="url(#q1)"><path class="wv" d="M12 104q25-12 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0V220H12z" fill="#4fa6f5" fill-opacity=".45"/><path class="wv w2" d="M12 110q25-12 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0V220H12z" fill="#2f8be6" fill-opacity=".28"/><g class="bub" fill="#fff">${[[134, 5], [152, 3], [186, 4], [216, 6], [246, 3], [268, 5], [170, 3], [258, 4]].map(([x, r], i) => `<circle cx="${x}" cy="204" r="${r}" style="animation-delay:${-i * .37}s"/>`).join('')}</g></g><rect x="112" y="62" width="176" height="146" rx="18" fill="none" stroke="#fff" stroke-width="4"/><path d="M126 84v70" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/>`),
+  scene(2, `<g class="rng" fill="none" stroke="#1a9cc4" stroke-width="3">${[0, 1, 2, 3].map(i => `<circle cx="200" cy="112" r="96" style="animation-delay:${-i * .55}s"/>`).join('')}</g>${KIT}<g class="dst" fill="#1286b8">${[[-70, -40], [-50, -74], [62, -58], [78, -18], [-84, 4], [40, -84]].map(([x, y], i) => `<circle cx="200" cy="106" r="${3 + i % 2}" style="--x:${x}px;--y:${y}px;animation-delay:${-i * .3}s"/>`).join('')}</g><path d="M104 138h192l-12 62a14 14 0 0 1-14 10H130a14 14 0 0 1-14-10z" fill="#f5fbff"/><path d="M96 134h208" stroke="#a9c3da" stroke-width="9" stroke-linecap="round"/><path class="bz" d="M140 176h16l8-14 12 28 12-32 12 30 10-18 8 6h42" fill="none" stroke="#1286b8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`),
+  scene(3, `<clipPath id="q3"><rect x="138" y="14" width="124" height="196" rx="10"/></clipPath><rect x="138" y="14" width="124" height="196" rx="10" fill="#ffffffd9" stroke="#a9b8f0" stroke-width="3"/><g clip-path="url(#q3)"><g transform="translate(0 4)">${KIT}</g><rect x="138" y="14" width="124" height="196" fill="#cfdcff" opacity=".3"/><path class="sh" d="M120 220L190 0h26l-70 220z" fill="#fff" opacity=".7"/></g><rect class="sl" x="141" y="22" width="118" height="13" fill="#5f79e6"/><rect class="hd" x="252" y="12" width="14" height="33" rx="5" fill="#3f55c9"/>${MARK}`),
+  scene(4, `<rect x="86" y="8" width="228" height="204" rx="28" fill="#f7faff" stroke="#c9d7e8" stroke-width="3"/><circle cx="200" cy="110" r="84" fill="#dfe9fb"/><circle class="uv" cx="200" cy="110" r="80" fill="#8d7bff"/><g transform="translate(80 44) scale(.6)"><rect x="138" y="14" width="124" height="196" rx="10" fill="#fffffff0" stroke="#a9b8f0" stroke-width="3"/><rect x="141" y="22" width="118" height="13" fill="#5f79e6"/><g transform="translate(0 4)">${KIT}</g>${MARK}</g><g class="stm" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round">${[146, 200, 254].map((x, i) => `<path d="M${x} 168q-12-14 0-28t0-28" style="animation-delay:${-i * .7}s"/>`).join('')}</g><circle cx="200" cy="110" r="84" fill="none" stroke="#cbd8ea" stroke-width="9"/><circle class="rg" cx="200" cy="110" r="84" pathLength="100" fill="none" stroke="#5a5fe0" stroke-width="9" stroke-linecap="round" transform="rotate(-90 200 110)"/>`)]
+const flow = () => `<div class="flow"><div class="thr" aria-hidden="true"><i></i><b>${ic('shield')}</b></div><div class="w"><div class="aph"><div><p class="no">( <b id="qn">01</b> / 0${STERILE.length} )</p><h2>Quy trình vô trùng <b>khép kín</b></h2><p>Áp dụng cho từng bộ dụng cụ.</p></div>${STILL ? '' : `<div class="arr"><button type="button" class="sq" data-halt aria-label="Tạm dừng">${ic('pause')}</button></div>`}</div>
+  <ol class="pr${STILL ? '' : ' wait'}" id="pr">${STERILE.map(([t, d], i) => `<li data-step="${i}"${i ? '' : ' class="on"'} style="--i:${i}"><span class="br"><i></i></span>${SCENES[i]}<div class="tx nm"><i class="c${[0, 1, 2, 3][i]}">${ic(['drop', 'wave', 'pack', 'heat'][i])}</i><h3><button type="button" aria-expanded="${!i}">${t}</button></h3><p>${d}</p></div></li>`).join('')}</ol></div></div>`
+const step = n => { const p = $('pr'); if (!p) return; n %= STERILE.length; $('qn').textContent = '0' + (n + 1)
+  ;[...p.children].forEach((c, i) => { c.classList.toggle('on', i === n); c.classList.toggle('done', i < n); c.querySelector('button').setAttribute('aria-expanded', i === n) }) }
+document.addEventListener('animationend', e => { if (e.animationName === 'fill' && e.target.closest('#pr')) step(+e.target.closest('li').dataset.step + 1) })
+const work = () => { const p = $('pr'); if (!p || STILL) return
+  new IntersectionObserver(x => { const v = x[x.length - 1].isIntersecting; p.classList.toggle('run', v); if (v) p.classList.remove('wait') }, { threshold: .25 }).observe(p) }
+const tech = (all = true) => `<section class="ap${all ? '' : ' top0'}" aria-label="Công nghệ tại APEC"><img class="wall" src="${P.sanh}" alt="" loading="lazy">
+  <div class="w aph"><div>${all ? '' : crumb(['Công nghệ'])}<p class="no">( <b id="an">01</b> / 0${TECH.length} )</p><${all ? 'h2' : 'h1'}>Công nghệ <b>tại APEC</b></${all ? 'h2' : 'h1'}><p>Vuốt qua lại hoặc bấm vào một công nghệ để xem.</p></div>
+    <div class="arr"><button type="button" class="sq" data-app="-1" aria-label="Công nghệ trước">${ic('prev')}</button><button type="button" class="sq" data-app="+1" aria-label="Công nghệ kế tiếp">${ic('next')}</button>${all ? '<a class="gl" href="#cong-nghe">Xem trang công nghệ</a>' : ''}</div></div>
+  <div class="deck" id="sw" tabindex="0" role="group" aria-label="${TECH.length} công nghệ, dùng phím mũi tên để chuyển">${TECH.map(([n, o, d], i) => `<article data-card="${i}" aria-label="${n}"><p class="nm"><i class="c${i}">${ic(APPS[i][3])}</i><span>${APPS[i][2]}</span></p>
+    <div class="cdv"><img src="${MACHINES[i]}" alt="${n}" style="object-position:${APPS[i][4]} 50%" loading="lazy" draggable="false"><span class="tag2">Xuất xứ <b>${o}</b></span>
+    <div><h3>${APPS[i][0]} <b>${APPS[i][1]}</b></h3><p>${d}</p><ul>${POINTS[i].map(x => `<li>${ic('check')}${x}</li>`).join('')}</ul><button type="button" class="cta" data-dialog><span>Đặt lịch khám</span><i>${ic('up')}</i></button></div></div></article>`).join('')}</div>${all ? '' : flow()}</section>`
+// pos: vị trí đang vẽ (có thể lẻ khi đang vuốt), aim: thẻ sẽ dừng lại. Các thẻ xoay vòng, không có thẻ cuối:
+// far(i) là khoảng cách tới thẻ giữa, số âm nằm bên trái, số dương nằm bên phải.
+const turn = n => ((n % TECH.length) + TECH.length) % TECH.length, HALF = TECH.length / 2, far = (i, p) => turn(i - p + HALF) - HALF
+let pos = 0, aim = 0, run = 0, then = 0, hold = null
+// Thẻ giữa đủ cỡ và mở thông tin; càng xa giữa càng nhỏ, chỉ còn ảnh và tên (--t: 0 ở giữa, 1 ở bên).
+const paint = () => { const s = $('sw'); if (!s) return
+  const w = s.firstElementChild.offsetWidth
+  ;[...s.children].forEach((c, i) => { const r = far(i, pos), a = Math.abs(r), t = Math.min(1, a), b = Math.max(0, a - 1)
+    c.style.transform = `translate3d(${Math.sign(r) * (t * .8 + b * .5) * w}px,0,0) scale(${1 - t * .28 - b * .16})`
+    c.style.zIndex = 50 - Math.round(a * 10); c.style.opacity = Math.min(1, (HALF - a) * 2); c.style.setProperty('--t', t.toFixed(3)) }) }
+const roll = now => { const k = 1 - Math.exp(-Math.min(50, now - then) / 95); then = now; pos += (aim - pos) * k
+  if (Math.abs(aim - pos) < .002) { pos = aim; run = 0 } else run = requestAnimationFrame(roll)
+  paint() }
+const glide = n => { aim = n; const at = turn(n); if (!$('sw')) return
+  $('an').textContent = '0' + (at + 1)
+  document.querySelectorAll('#sw>article').forEach((c, i) => { c.setAttribute('aria-hidden', i !== at); c.querySelector('.cta').tabIndex = i === at ? 0 : -1 })
+  if (STILL) { pos = aim; return paint() }
+  if (!run) { then = performance.now(); run = requestAnimationFrame(roll) } }
+const pull = p => { cancelAnimationFrame(run); run = 0; pos = p; paint() }
+document.addEventListener('pointerdown', e => { const s = e.target.closest?.('#sw'); if (s && e.isPrimary && !e.button) hold = { s, x: e.clientX, at: pos, n: aim, w: s.firstElementChild.offsetWidth * .8, lx: e.clientX, lt: e.timeStamp, v: 0, on: false } })
+document.addEventListener('pointermove', e => { const h = hold; if (!h || !e.isPrimary) return
+  const d = e.clientX - h.x; if (!h.on) { if (Math.abs(d) < 7) return; h.on = true; h.s.setPointerCapture(e.pointerId); h.s.classList.add('drag') }
+  const dt = Math.max(1, e.timeStamp - h.lt); h.v = h.v * .6 + (e.clientX - h.lx) / dt * .4; h.lx = e.clientX; h.lt = e.timeStamp; pull(h.at - d / h.w) })
+for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, e => { const h = hold; if (!h || !e.isPrimary) return; hold = null; if (!h.on) return
+  h.s.classList.remove('drag'); const d = e.clientX - h.x, v = e.timeStamp - h.lt > 90 ? 0 : Math.max(-2.5, Math.min(2.5, h.v))
+  let n = Math.round(pos - v * 110 / h.w); if (n === h.n && k === 'pointerup' && Math.abs(d) > 45) n -= Math.sign(d); glide(n)
+  const no = x => { x.stopPropagation(); x.preventDefault() }; addEventListener('click', no, { capture: true, once: true }); setTimeout(() => removeEventListener('click', no, true)) })
+let rolled
+document.addEventListener('wheel', e => { if (!e.target.closest?.('#sw') || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
+  e.preventDefault(); pull(pos + e.deltaX / 420); clearTimeout(rolled); rolled = setTimeout(() => glide(Math.round(pos)), 110) }, { passive: false })
+document.addEventListener('keydown', e => { if (e.target.id === 'sw' && ['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); glide(aim + (e.key === 'ArrowLeft' ? -1 : 1)) } })
+addEventListener('resize', paint)
+// Lần đầu cuộn tới: các thẻ lướt nhẹ một nhịp để khách biết là vuốt được.
+const greet = () => { pos = 0; glide(0); paint(); const s = $('sw'); if (!s || STILL) return
+  new IntersectionObserver((x, o) => { if (!x[0].isIntersecting) return; o.disconnect(); if (!aim && !hold) { pos = -1.7; glide(0) } }, { threshold: .35 }).observe(s) }
 const group = (t, d, ids, photo) => sub(t, t, d, photo) + `<section class="sec"><div class="w g3">${ids.map(id => card(S(id))).join('')}</div></section>${booking()}`
 const VIEW = {
   'trang-chu': () => `${hero()}${perks()}${about()}
@@ -129,8 +193,7 @@ const VIEW = {
     <section class="sec"><div class="w">${head('Đội ngũ bác sĩ', 'Người trực tiếp khám và đồng hành cùng bạn.')}${doctors()}</div></section>
     <section class="sec"><div class="w">${head('Không gian phòng khám', 'Bấm vào ảnh để xem lớn.')}<div class="g3">${TOUR.slice(0, 3).map(([src, t], i) => `<button type="button" class="shot" data-tour="${i}"><img src="${src}" alt="" loading="lazy"><span><b>${t}</b></span></button>`).join('')}</div></div></section>${sponsors()}${booking()}`,
   'dich-vu': () => sub('Dịch vụ', 'Giải pháp nha khoa toàn diện', 'Mỗi phương án được tư vấn theo tình trạng răng miệng và nhu cầu thực tế của bạn.', 'phong') + `<section class="sec"><div class="w g3">${SERVICES.filter(s => s.steps).map(s => card(s)).join('')}</div></section><section class="sec"><div class="w">${head('Dịch vụ chuyên sâu khác')}<div class="g4">${SERVICES.filter(s => !s.steps).map(s => card(s)).join('')}</div></div></section>${booking()}`,
-  'cong-nghe': () => sub('Công nghệ', 'Công nghệ nha khoa tại APEC', 'Năm công nghệ đang dùng để chẩn đoán và điều trị.', 'ct') + `<section class="sec"><div class="w">${TECH.map(([t, o, d], i) => `<div class="mach"><img src="${MACHINES[i]}" alt="${t}" loading="lazy"><div><h2>${t}</h2><p>Xuất xứ ${o}. ${d}</p>${checks(POINTS[i])}</div></div>`).join('')}</div></section>
-    <section class="sec"><div class="w">${head('Quy trình vô trùng khép kín', 'Áp dụng cho từng bộ dụng cụ.')}<ol class="g4 num">${STERILE.map(([t, d]) => `<li class="tile"><h3>${t}</h3><p>${d}</p></li>`).join('')}</ol></div></section>${booking()}`,
+  'cong-nghe': () => tech(false) + booking(),
   'cam-nhan': () => sub('Cảm nhận', 'Cảm nhận khách hàng', RESULTS.length || SAID.length || MOMENTS.length ? 'Hình ảnh và chia sẻ của khách tại APEC.' : 'APEC đang xin phép khách hàng để đăng cảm nhận và hình ảnh điều trị. Trong lúc chờ, mời bạn xem các chia sẻ trên Facebook.', 'cho') + results(99, false) + moments() + said(99, false) + (RESULTS.length || SAID.length || MOMENTS.length ? '' : `<section class="sec"><div class="w"><a class="btn" href="${NET[0][2]}" target="_blank" rel="noopener">Xem Facebook của APEC${ic('go')}</a></div></section>`) + booking(),
   'kien-thuc': () => sub('Kiến thức', 'Kiến thức nha khoa', 'Các vấn đề răng miệng thường gặp và cách chăm sóc.', 'tong-quat') +
     `<section class="sec"><div class="w"><div class="tools"><div class="tabs" id="atabs" role="group" aria-label="Chủ đề">${['Tất cả', ...new Set(POSTS.map(a => a.group))].map((g, i) => `<button type="button" data-g="${i ? g : ''}" aria-pressed="${!i}">${g}</button>`).join('')}</div><label class="sr" for="find">Tìm bài viết</label><input id="find" type="search" placeholder="Tìm bài viết"></div><div class="g3" id="alist"></div></div></section>`,
@@ -157,6 +220,7 @@ const PAGES = [['trang-chu', 'Trang chủ'], ['dich-vu', 'Dịch vụ', [...AES,
 const net = () => NET.map(([i, t, h]) => `<a href="${h}" target="_blank" rel="noopener" aria-label="${t}">${ic(i)}</a>`).join('')
 const frame = () => {
   $('addr').innerHTML = `${ic('pin')}<a href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`
+  $('ct').innerHTML = `<a href="tel:${tel()}">${esc(C.phone)}</a><a href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`
   $('hours').innerHTML = `${ic('clock')}${esc(C.hours)}`; $('social').innerHTML = net()
   $('nav').innerHTML = PAGES.map(([h, t, d]) => `<div><a href="#${h}">${t}</a>${d ? `<div class="dd">${d}</div>` : ''}</div>`).join('')
   $('mnav').innerHTML = PAGES.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')
@@ -176,15 +240,19 @@ const articles = () => { const g = document.querySelector('#atabs [aria-pressed=
   $('alist').innerHTML = POSTS.filter(a => (!g || a.group === g) && `${a.title} ${a.summary}`.toLowerCase().includes(q)).map(post).join('') || '<p>Không tìm thấy bài viết phù hợp.</p>'; links($('alist')) }
 // Mỗi liên kết giữ tên trang trong data-h; có máy chủ thì hiện địa chỉ thật (/dich-vu/implant).
 const links = root => { for (const a of root.querySelectorAll('a[href^="#"]')) { const h = a.getAttribute('href').slice(1); if (h === 'view') continue; a.dataset.h = h; if (LIVE) a.setAttribute('href', path(h)) } }
+// Trang chủ: đầu trang trong suốt nằm trên ảnh, cuộn xuống thì thành nền trắng.
+const shade = () => document.body.classList.toggle('clear', document.body.classList.contains('home') && scrollY < 40)
+addEventListener('scroll', shade, { passive: true })
 const route = first => { if (first !== true) F.service = ''
   const h = here(), s = h.startsWith('dv-') && byId(h.slice(3)), b = h.startsWith('bv-') && POSTS.find(x => x.id === h.slice(3)), k = VIEW[h] ? h : b ? 'kien-thuc' : 'trang-chu'
   $('view').innerHTML = s ? detail(s) : b ? reading(b) : VIEW[k](); links($('view'))
   for (const a of document.querySelectorAll('#nav>div>a')) a.toggleAttribute('aria-current', a.dataset.h === (s || ['tong-quat', 'tham-my'].includes(k) ? 'dich-vu' : k))
+  document.body.classList.toggle('home', k === 'trang-chu' && !s); shade()
   document.querySelector('.menu').open = false
   for (const d of document.querySelectorAll('dialog[open]')) d.close()
   if (k === 'kien-thuc' && !s && !b) articles()
   if (first !== true) { document.title = k === 'trang-chu' && !s ? BRAND : `${$('view').querySelector('h1').textContent} | ${BRAND}`; scrollTo(0, 0) }
-  times(); slide(0) }
+  times(); slide(0); greet(); work() }
 // Ảnh khách không nằm trên GitHub: máy nào chưa chép ảnh thì ẩn ô đó thay vì hiện ảnh vỡ.
 document.addEventListener('error', e => { const m = e.target.closest?.('.mo'); if (!m) return; const s = m.closest('section'); m.remove(); if (!s.querySelector('.mo')) s.remove() }, true)
 addEventListener(LIVE ? 'popstate' : 'hashchange', () => { if (location.hash !== '#view') route() })
@@ -207,6 +275,10 @@ const times = async () => {
 document.addEventListener('click', e => {
   const on = q => e.target.closest(q)
   const sl = on('[data-slide]'); if (sl) slide(sl.dataset.slide === 'next' ? at + 1 : +sl.dataset.slide)
+  const st = on('[data-step]'); if (st) return step(+st.dataset.step)
+  const ha = on('[data-halt]'); if (ha) { const h = $('pr').classList.toggle('halt'); ha.innerHTML = ic(h ? 'play' : 'pause'); return ha.setAttribute('aria-label', h ? 'Chạy tiếp' : 'Tạm dừng') }
+  const ap = on('[data-app]'); if (ap) glide(aim + +ap.dataset.app)
+  const cd = on('[data-card]'); if (cd && +cd.dataset.card !== turn(aim)) return glide(aim + far(+cd.dataset.card, aim))
   if (on('#hp')) { rest = !rest; slide(at) }
   const tr = on('[data-tour]'); if (tr) visit(+tr.dataset.tour)
   if (on('[data-video]')) { $('tour').innerHTML = `<button type="button" class="x" data-close aria-label="Đóng">×</button><video src="${esc(VIDEO.file)}" poster="${esc(VIDEO.poster || '')}" controls autoplay muted playsinline></video>`; $('tour').showModal() }
