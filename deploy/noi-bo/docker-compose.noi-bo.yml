@@ -20,3 +20,13 @@ services:
       WEBSITE_DESIGN: v2
     ports:
       - "${WEB_PORT:-8021}:8001"
+  website-apec:   # website APEC (websites/apec-v2): cùng CRM, khách vào chi nhánh APEC
+    extends:
+      file: docker-compose.prod.yml
+      service: website
+    env_file: !override [deploy/noi-bo/.env]
+    environment:
+      WEBSITE: apec
+      WEBSITE_DESIGN: v2
+    ports:
+      - "${WEB_APEC_PORT:-8022}:8001"

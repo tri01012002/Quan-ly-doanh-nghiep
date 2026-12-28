@@ -90,6 +90,9 @@ def create_website(name: str, design: str = "") -> FastAPI:
     pages_en = {f"en/{links.get(path, path)}".rstrip("/"): path for path in titles} if words else {}
     if (folder / "noi-dung.js").is_file():  # what the clinic fills in itself: doctors, customers, feedback
         files["noi-dung.js"] = files["app.js"]
+    # The tab icon: the clinic's own when its folder has one.
+    icons = {size: next(f for f in (folder / f"icon-{size}.png", ROOT / "shared" / "brand" / f"icon-{size}.png") if f.is_file())
+             for size in (48, 180)}
     production = settings.ENVIRONMENT == "production"
     middleware.install_log_redaction()
     app = FastAPI(title=name_shown, docs_url=None, redoc_url=None, openapi_url=None)
@@ -130,8 +133,11 @@ def create_website(name: str, design: str = "") -> FastAPI:
 
     @app.get("/favicon.ico")
     def favicon() -> Response:
-        return Response((ROOT / "shared" / "brand" / "icon-48.png").read_bytes(), media_type="image/png",
-                        headers={"Cache-Control": "public, max-age=86400"})
+        return Response(icons[48].read_bytes(), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/icon-{size}.png")
+    def icon(size: Literal["48", "180"]) -> Response:
+        return Response(icons[int(size)].read_bytes(), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
     @app.get("/robots.txt")
     def robots(request: Request) -> PlainTextResponse:
@@ -180,8 +186,8 @@ def create_website(name: str, design: str = "") -> FastAPI:
             '<base href="/">', f'<link rel="canonical" href="{_tag(address)}">' if known else "",
             *(f'<link rel="alternate" hreflang="{k}" href="{_tag(v)}">' for k, v in editions.items()),
             f'<link rel="alternate" hreflang="x-default" href="{_tag(editions["en"])}">' if editions else "",
-            '<link rel="icon" type="image/png" sizes="48x48" href="/shared/brand/icon-48.png">',
-            '<link rel="apple-touch-icon" href="/shared/brand/icon-180.png">',
+            '<link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">',
+            '<link rel="apple-touch-icon" href="/icon-180.png">',
             '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
             *(f'<meta property="og:{k}" content="{_tag(v)}">' for k, v in (
                 ("type", "article" if post else "website"), ("site_name", brand), ("locale", "en_US" if english else "vi_VN"),

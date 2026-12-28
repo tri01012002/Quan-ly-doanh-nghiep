@@ -149,6 +149,28 @@ def _data(text: str) -> list[dict]:
     return json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', text)[1])
 
 
+def test_apec_has_its_own_site_on_the_same_crm(site, monkeypatch):
+    """websites/apec-v2: APEC's name, address and icon, and its visitors land in APEC's branch."""
+    w = site
+    monkeypatch.setattr(settings, "WEBSITE_URL", "https://apec.example")
+    with TestClient(create_website("apec", "v2")) as http:
+        page = http.get("/dich-vu/tong-quat").text
+        assert "Nha Khoa Quốc Tế APEC" in re.search("<title>(.*?)</title>", page)[1] and "Danama" not in page
+        for url in re.findall("<loc>https://apec.example(.*?)</loc>", http.get("/sitemap.xml").text):
+            assert http.get(url or "/").status_code == 200, url
+        folder = SITES_DIR / "apec-v2"
+        assert http.get("/icon-48.png").content == (folder / "icon-48.png").read_bytes() == http.get("/favicon.ico").content
+        assert w.http.get("/icon-48.png").content == (SITES_DIR / "shared" / "brand" / "icon-48.png").read_bytes()
+        for photo in set(re.findall(r'"(photos/[\w-]+\.jpg)"', re.sub(r"^\s*//.*$", "", (folder / "app.js").read_text("utf-8") + (folder / "noi-dung.js").read_text("utf-8"), flags=re.M))):
+            if "khach-" not in photo:  # customers' photos are not in the repository
+                assert http.get(f"/{photo}").status_code == 200, photo
+        assert http.get("/en").status_code == 404
+        start = http.get(f"{SITE}/slots", params={"service": "tong-quat", "day": "2026-12-15"}).json()["slots"][0]["start_at"]
+        sent = http.post(f"{SITE}/requests", json={**FORM, "submission_key": "apec-key-0001", "start_at": start})
+        assert sent.status_code == 201 and sent.json()["booked"]
+    assert w.session.execute(select(Booking)).scalars().one().branch_id == w.branch_id
+
+
 def test_search_engines_and_shared_links_get_the_real_address(site, monkeypatch):
     http = site.http
     monkeypatch.setattr(settings, "WEBSITE_URL", "https://danama.example/")
@@ -185,7 +207,7 @@ def test_the_production_setup_carries_the_website():
     """The image has the files of both designs, Caddy knows the domain, and an empty WEBSITE_DOMAIN stays valid."""
     root = Path(__file__).resolve().parent.parent
     image, compose, caddy = ((root / f).read_text("utf-8") for f in ("Dockerfile", "docker-compose.prod.yml", "deploy/Caddyfile"))
-    for folder in ("shared", "danama", "danama-v2"):
+    for folder in ("shared", "danama", "danama-v2", "apec-v2"):
         assert f"COPY websites/{folder} " in image and (root / "websites" / folder).is_dir()
     assert "spa.website:app" in compose and "{$WEBSITE_ADDRESS}" in caddy and "reverse_proxy website:8001" in caddy
     assert "${WEBSITE_DOMAIN:-http://" in compose

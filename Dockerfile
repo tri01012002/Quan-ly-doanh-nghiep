@@ -17,6 +17,7 @@ COPY scripts ./scripts
 COPY websites/shared ./websites/shared
 COPY websites/danama ./websites/danama
 COPY websites/danama-v2 ./websites/danama-v2
+COPY websites/apec-v2 ./websites/apec-v2
 
 # Never run as root: a bug in the app must not own the container.
 RUN useradd --create-home --uid 10001 spa && mkdir -p /app/storage /backups && chown -R spa /app/storage /backups

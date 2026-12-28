@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- Ghép ảnh /_frames/00000.jpg... thành video H.264 (.mp4) ngay trong Chrome, dùng trên máy không có Swift. render.py gọi encode(...). -->
+<meta charset="utf-8"><script>
+const u32 = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], u16 = n => [n >> 8 & 255, n & 255], str = s => [...s].map(c => c.charCodeAt(0)), zero = n => Array(n).fill(0)
+const box = (name, ...parts) => { const body = parts.flat(); return [...u32(body.length + 8), ...str(name), ...body] }, full = (name, flags, ...parts) => box(name, u32(flags), ...parts)
+const MATRIX = [65536, 0, 0, 0, 65536, 0, 0, 0, 1073741824].flatMap(u32)
+// Một track hình, mọi khung nằm liền nhau trong một chunk; moov đứng trước mdat để web phát được ngay.
+const mp4 = (chunks, avcC, w, h, fps) => {
+  const n = chunks.length, long = n * 1000 / fps, sizes = chunks.map(c => c.data.length), keys = chunks.flatMap((c, i) => c.key ? [i + 1] : [])
+  const colr = box('colr', str('nclx'), u16(1), u16(1), u16(1), [0])
+  const avc1 = box('avc1', zero(6), u16(1), zero(16), u16(w), u16(h), u32(0x480000), u32(0x480000), zero(4), u16(1), zero(32), u16(24), u16(0xffff), box('avcC', [...avcC]), colr)
+  const moov = at => box('moov', full('mvhd', 0, zero(8), u32(1000), u32(long), u32(65536), u16(256), zero(10), MATRIX, zero(24), u32(2)),
+    box('trak', full('tkhd', 3, zero(8), u32(1), zero(4), u32(long), zero(8), zero(8), MATRIX, u32(w * 65536), u32(h * 65536)),
+      box('mdia', full('mdhd', 0, zero(8), u32(fps * 1000), u32(n * 1000), u16(0x55c4), u16(0)), full('hdlr', 0, zero(4), str('vide'), zero(12), str('Video'), [0]),
+        box('minf', full('vmhd', 1, zero(8)), box('dinf', full('dref', 0, u32(1), full('url ', 1))),
+          box('stbl', full('stsd', 0, u32(1), avc1), full('stts', 0, u32(1), u32(n), u32(1000)), full('stss', 0, u32(keys.length), keys.flatMap(u32)), full('stsc', 0, u32(1), u32(1), u32(n), u32(1)), full('stsz', 0, u32(0), u32(n), sizes.flatMap(u32)), full('stco', 0, u32(1), u32(at)))))))
+  const head = box('ftyp', str('isom'), u32(512), str('isomiso2avc1mp41')), total = sizes.reduce((a, b) => a + b, 0)
+  return new Blob([new Uint8Array([...head, ...moov(head.length + moov(0).length + 8), ...u32(total + 8), ...str('mdat')]), ...chunks.map(c => c.data)], { type: 'video/mp4' })
+}
+window.encode = async (n, fps, w, bitrate, out) => {
+  const pic = i => fetch(`/_frames/${String(i).padStart(5, '0')}.jpg`).then(r => r.blob()).then(createImageBitmap)
+  const first = await pic(0), h = Math.round(first.height * w / first.width / 2) * 2, chunks = []; let avcC, wrong, config
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42002a']) { const c = { codec, width: w, height: h, bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', avc: { format: 'avc' } }; if ((await VideoEncoder.isConfigSupported(c)).supported) { config = c; break } }
+  if (!config) throw Error('Chrome trên máy này không ghi được H.264')
+  const enc = new VideoEncoder({ output: (c, m) => { if (m.decoderConfig?.description) avcC = new Uint8Array(m.decoderConfig.description); const data = new Uint8Array(c.byteLength); c.copyTo(data); chunks.push({ data, key: c.type === 'key', at: c.timestamp }) }, error: e => { wrong = e } })
+  enc.configure(config)
+  const cv = new OffscreenCanvas(w, h), x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'
+  for (let i = 0; i < n; i++) { if (wrong) throw wrong
+    const b = i ? await pic(i) : first; x.drawImage(b, 0, 0, w, h); b.close()
+    const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) }); enc.encode(f, { keyFrame: i % (fps * 2) === 0 }); f.close()
+    while (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 4)) }
+  await enc.flush(); if (wrong) throw wrong
+  if (chunks.length !== n || chunks.some((c, i) => i && c.at <= chunks[i - 1].at)) throw Error('Thiếu khung hình hoặc sai thứ tự')
+  const r = await fetch('/_out/' + out, { method: 'POST', body: mp4(chunks, avcC, w, h, fps) }); if (!r.ok) throw Error(r.status)
+  return `${config.codec} ${w}x${h}, ${n} khung`
+}
+window.ready = Promise.resolve(true)
+</script>

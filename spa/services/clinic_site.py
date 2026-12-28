@@ -25,17 +25,22 @@ from spa.services.customer_app import system_context
 MAX_UPCOMING = 2  # visits one phone number may hold through the website; more go to the front desk as a request
 DAYS_AHEAD = 14
 WEEK = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+# Service on the website -> its code, or else its name, in the CRM's price list. Not found: request only.
+DENTAL = {
+    "rang-su": ("CROWN", "Bọc răng sứ Zirconia"), "nieng-rang": ("BRACES", "Niềng răng mắc cài kim loại"),
+    "implant": ("IMPLANT", "Cấy ghép Implant"), "tay-trang": ("WHITEN", "Tẩy trắng răng"),
+    "tong-quat": ("SCALE", "Lấy cao răng"), "noi-nha": ("FILLING", "Trám răng composite"),
+    "veneer": ("VENEER", "Dán sứ Veneer"), "rang-khon": ("WISDOM", "Nhổ răng khôn"),
+    "thao-lap": ("DENTURE", "Hàm tháo lắp"), "dinh-da": ("GEM", "Gắn đá răng"),
+}
 SITES = {
     "danama": {
-        "name": "Nha khoa Danama", "name_en": "Danama Dental Clinic", "branch": "Danama", "phone": "0935 668 313", "address": "274 đường 2/9, Đà Nẵng",
-        # Service on the website -> its code, or else its name, in the CRM's price list. Not found: request only.
-        "services": {
-            "rang-su": ("CROWN", "Bọc răng sứ Zirconia"), "nieng-rang": ("BRACES", "Niềng răng mắc cài kim loại"),
-            "implant": ("IMPLANT", "Cấy ghép Implant"), "tay-trang": ("WHITEN", "Tẩy trắng răng"),
-            "tong-quat": ("SCALE", "Lấy cao răng"), "noi-nha": ("FILLING", "Trám răng composite"),
-            "veneer": ("VENEER", "Dán sứ Veneer"), "rang-khon": ("WISDOM", "Nhổ răng khôn"),
-            "thao-lap": ("DENTURE", "Hàm tháo lắp"), "dinh-da": ("GEM", "Gắn đá răng"),
-        },
+        "name": "Nha khoa Danama", "name_en": "Danama Dental Clinic", "branch": "Danama", "phone": "0935 668 313",
+        "address": "274 đường 2/9, Đà Nẵng", "services": DENTAL,
+    },
+    "apec": {
+        "name": "Nha Khoa Quốc Tế APEC", "name_en": "APEC International Dental Clinic", "branch": "APEC", "phone": "076 546 8899",
+        "address": "14 Nguyễn Hữu Thọ, phường Hòa Cường, Đà Nẵng", "services": DENTAL,
     },
 }
 lookups = MissCounter("clinic_site_slots", limit=150)

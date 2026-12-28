@@ -56,3 +56,6 @@ deploy/noi-bo/tai-khoan.txt
 
 # Ảnh khách hàng: chỉ để trên máy chạy website, không đưa lên GitHub (repo công khai)
 websites/danama-v2/photos/khach-*
+websites/apec-v2/photos/khach-*
+# Bản xem trước này có sẵn ảnh khách bên trong.
+websites/preview/apec-v2.html

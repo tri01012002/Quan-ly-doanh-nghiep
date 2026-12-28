@@ -501,7 +501,7 @@ const ENGLISH = {
   "Người nghiến răng nặng mà không mang máng bảo vệ, hoặc lệch khớp cắn nghiêm trọng. Bác sĩ sẽ khám và gợi ý cách khác.": "People who grind their teeth heavily without wearing a night guard, or who have a severe bite problem. The dentist will examine you and suggest another option.",
   "Ưu đãi và dịch vụ nổi bật": "Offers and featured services",
   "Tài trợ": "Sponsorship",
-  "Đồng hành cùng các cuộc thi sắc đẹp": "Proud supporter of beauty pageants",
+  "Đồng hành cùng sinh viên và cộng đồng": "Supporting students and the community",
   "Xem bài viết": "Read the story",
   "Các lần tài trợ khác": "Other sponsorships",
   "Tìm hiểu dịch vụ": "About this service",

@@ -83,7 +83,7 @@ API từ chối khởi động nếu thiếu khóa, dùng SQLite, tắt hai lớ
 
 Bản tiếng Anh của thiết kế 2 ở `https://<tên miền>/en`. Câu chữ nằm trong `websites/danama-v2/en.js`: vế trái là câu tiếng Việt trên trang, vế phải là tiếng Anh. Sửa câu tiếng Việt thì sửa cả vế trái, nếu không trang tiếng Anh hiện tiếng Việt ở chỗ đó.
 
-Thêm ảnh, bác sĩ, feedback: sửa `websites/danama-v2/noi-dung.js`, chép ảnh vào `websites/danama-v2/photos`, rồi chạy lại lệnh ở bước 3.
+Thêm ảnh, bác sĩ, feedback: sửa `websites/danama-v2/noi-dung.js`, chép ảnh vào `websites/danama-v2/photos`, rồi chạy lại lệnh ở bước 3. Website APEC làm giống vậy trong `websites/apec-v2` (`WEBSITE=apec`, `WEBSITE_DESIGN=v2`).
 
 ### Dùng CRM trên điện thoại
 

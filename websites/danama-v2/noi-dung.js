@@ -24,13 +24,14 @@ const CONTENT = {
     { photo: "photos/tay-trang.jpg", title: "Làm sáng nụ cười của bạn", title_en: "Brighten your smile", service: "tay-trang", color: "xanh", focus: "50% 40%" },
   ],
 
-  // Các lần tài trợ cuộc thi sắc đẹp, mới nhất để trên cùng. Lần đầu tiên hiện lớn như bìa tạp chí, các lần sau nằm bên phải; khách bấm vào thì đổi chỗ.
+  // Các lần tài trợ cuộc thi và hoạt động cộng đồng, mới nhất để trên cùng. Lần đầu tiên hiện lớn như bìa tạp chí, các lần sau nằm bên phải; khách bấm vào thì đổi chỗ.
   //   photo: ảnh từ 1200x1200, ảnh chụp bình thường, KHÔNG cần chèn chữ hay logo: website tự ghép tên cuộc thi, logo và ngày lên ảnh.
   //   name: tên cuộc thi. cover: chữ lớn trên bìa (bỏ trống thì dùng name). role: vai trò tài trợ. date: thời gian. tags: các nhãn.
   //   text: vài câu giới thiệu. link: bài báo hoặc album (https). focus: phần ảnh cần giữ khi bị cắt, "50% 20%" là lấy nhiều phía trên.
   // Chỉ đăng ảnh thí sinh và tên cuộc thi khi ban tổ chức cho phép. Ví dụ:
   //   { photo: "photos/tai-tro-1.jpg", name: "Tên cuộc thi", cover: "Tỏa sáng", role: "Nhà tài trợ", date: "Tháng 12/2026", tags: ["Tài trợ", "Đà Nẵng"], text: "Danama đã đồng hành thế nào", link: "https://...", focus: "50% 20%" },
   sponsors: [
+    { photo: "photos/hien-mau-1.jpg", name: "Ngày hội hiến máu tại Trường Đại học Kinh tế, Đại học Đà Nẵng", name_en: "Blood donation day at the University of Economics, Da Nang", cover: "Trao giọt hồng", cover_en: "Give blood", role: "Đơn vị đồng hành", role_en: "Supporting partner", date: "Tháng 12/2026", date_en: "December 2026", tags: ["Hiến máu", "Cộng đồng"], tags_en: ["Blood donation", "Community"], text: "Danama góp mặt với gian vòng quay và quà tặng dành cho các bạn sinh viên.", text_en: "Danama joined with a lucky wheel and gifts for the students.", focus: "50% 20%" },
   ],
 
   // Bác sĩ. Ví dụ: { photo: "photos/bs-minh.jpg", name: "BS. Nguyễn Văn Minh", role: "Phục hình, Implant" },
