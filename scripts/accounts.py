@@ -66,7 +66,7 @@ def init(session: Session, owner_name: str, owner_login: str, branches: list[str
 
 def add(session: Session, names: list[str], role: str, branch_name: str) -> list[tuple[str, str, str]]:
     """An employee record and an account each. A name that already has an account of this role is left as it is."""
-    owner_id = session.execute(select(Membership.user_id).where(Membership.role == "owner")).scalar_one_or_none()
+    owner_id = session.execute(select(Membership.user_id).where(Membership.role == "owner").order_by(Membership.created_at)).scalars().first()
     if owner_id is None:
         raise SystemExit("Hệ thống chưa được khởi tạo: chạy init trước")
     owner = resolve_context(session, owner_id, None)

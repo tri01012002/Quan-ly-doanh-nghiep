@@ -5,7 +5,8 @@ A day is, in this order:
 1. corrected by hand (TimesheetAdjustment: đi làm, nửa công, vắng, nghỉ phép năm / việc riêng / ốm / không lương,
    nghỉ lễ), with who did it, when and why;
 2. approved leave (annual and personal leave are paid, sick leave is paid by social insurance, unpaid is not);
-3. a check-in: a worked day (1 công), half when the day's planned shift is only a morning or an afternoon;
+3. a check-in: a worked day (1 công), half when the day's planned shift is only a morning or an afternoon, or when
+   the Wi-Fi attendance of the day was entered as half a day;
 4. a public holiday of the payroll settings (paid), from the hiring day on;
 5. a planned shift without a check-in, once the day is over: absent (vắng, not paid);
 6. otherwise nothing: no shift, a day off.
@@ -24,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import Conflict, InvalidRequest, NotFound
-from spa.models import Attendance, Branch, ConfigChange, Employee, PayrollPeriod, Shift, TimesheetAdjustment
+from spa.models import Attendance, Branch, ConfigChange, Employee, PayrollPeriod, Shift, TimesheetAdjustment, WifiDay
 from spa.models.hr import TIMESHEET_CODES
 from spa.services import audit, leave, permissions, workdays
 from spa.services.attendance import MAX_SESSION
@@ -94,6 +95,9 @@ def days(session: Session, organization_id: str, branch: Branch, first: date, la
             TimesheetAdjustment.employee_id.in_(ids), TimesheetAdjustment.day >= first,
             TimesheetAdjustment.day <= last)).scalars():
         fixed[a.employee_id][a.day] = a
+    wifi_halves = set(session.execute(select(WifiDay.attendance_id).where(
+        WifiDay.employee_id.in_(ids), WifiDay.half.is_(True), WifiDay.attendance_id.is_not(None),
+        WifiDay.day >= first, WifiDay.day <= last)).scalars())
     holidays = {d for d in _holidays(session, organization_id) if first <= d <= last}
 
     out: dict[str, dict[date, dict]] = {}
@@ -116,7 +120,8 @@ def days(session: Session, organization_id: str, branch: Branch, first: date, la
             if day in leave_days.get(e.id, {}):
                 auto, source = leave_days[e.id][day], "leave"
             elif records:
-                auto, source = "half" if halves or workdays.is_half(shifts[e.id].get(day, [])) else "work", "attendance"
+                half = halves or workdays.is_half(shifts[e.id].get(day, [])) or all(r.id in wifi_halves for r in records)
+                auto, source = "half" if half else "work", "attendance"
             elif holiday:
                 auto, source = "holiday", "holiday"
             elif entry["shift"] and day < today:

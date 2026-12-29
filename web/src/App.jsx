@@ -6,6 +6,7 @@ import LoginPage from './features/auth/LoginPage.jsx'
 import AccountPage from './features/account/AccountPage.jsx'
 import MfaSetup from './features/account/MfaSetup.jsx'
 import AttendancePage from './features/attendance/AttendancePage.jsx'
+import WifiAttendancePage from './features/attendance/WifiAttendancePage.jsx'
 import AssistantPage, { canUseAssistant } from './features/assistant/AssistantPage.jsx'
 import ChatBot, { BotIcon } from './features/assistant/ChatBot.jsx'
 import { useAssistantChat } from './features/assistant/ChatThread.jsx'
@@ -159,6 +160,7 @@ export default function App() {
   const canCommission = seesAllCommission(me) || (Boolean(me.employee_id) && can(me, 'commissions.own'))
   const canCalls = canSeeCalls(me)
   const canAttendance = can(me, 'attendance.view')
+  const canWifi = canAttendance || (Boolean(me.employee_id) && can(me, 'attendance.self'))
   const canReports = can(me, 'reports.view')
   const canCashier = canSeeCashier(me)
   const canStock = canSeeStock(me)
@@ -197,6 +199,7 @@ export default function App() {
     : route.page === 'recalls' && canRecalls ? 'recalls'
     : route.page === 'calls' && canCalls ? 'calls'
     : route.page === 'attendance' && canAttendance ? 'attendance'
+    : route.page === 'wifi-attendance' && canWifi ? 'wifi-attendance'
     : route.page === 'reports' && canReports ? 'reports'
     : route.page === 'leave' && canLeave ? 'leave'
     : route.page === 'my-week' && canMyWeek ? 'my-week'
@@ -236,7 +239,7 @@ export default function App() {
     ]],
     ['Nhân sự', [
       can(me, 'staff.view') && ['settings/staff', 'Nhân viên'],
-      canAttendance && ['attendance', 'Chấm công'], canLeave && ['leave', 'Nghỉ phép'],
+      canWifi && ['wifi-attendance', 'Chấm công Wi-Fi'], canAttendance && ['attendance', 'Chấm công'], canLeave && ['leave', 'Nghỉ phép'],
       canCommission && ['commission', seesAllCommission(me) ? 'Công & hoa hồng' : 'Hoa hồng'],
       canPayroll && ['payroll', 'Lương'], canPayslips && ['payslips', 'Phiếu lương'],
     ]],
@@ -360,6 +363,8 @@ export default function App() {
           <LeavePage key={branch.id} branch={branch} me={me} />
         ) : page === 'reports' ? (
           <ReportsPage key={branch.id} branch={branch} me={me} />
+        ) : page === 'wifi-attendance' ? (
+          <WifiAttendancePage key={branch.id} me={me} branch={branch} result={route.params.kq} />
         ) : page === 'attendance' ? (
           <AttendancePage key={branch.id} me={me} branch={branch} />
         ) : page === 'calls' ? (

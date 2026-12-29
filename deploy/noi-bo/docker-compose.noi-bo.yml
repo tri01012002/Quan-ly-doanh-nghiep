@@ -10,6 +10,8 @@ services:
     depends_on: !override [api]
   api:
     env_file: !override [deploy/noi-bo/.env]
+    environment:
+      ATTENDANCE_GRACE_MINUTES: "1"   # 08:01 vẫn đúng giờ, 08:02 là trễ
   jobs:
     env_file: !override [deploy/noi-bo/.env]
   backup:

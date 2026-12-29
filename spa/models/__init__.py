@@ -117,6 +117,7 @@ from spa.models.org import Branch, Membership, Organization, PeriodLockEvent, Ro
 from spa.models.records import BusinessModelConfig, CareRecord, RecordFollowUp, ServiceRecordEntry, ServiceRecordFile
 
 from spa.models.staff_app import AttendanceNetwork, EmployeePhoto, WeekRequest, WorkMonth
+from spa.models.wifi import WifiDay, WifiPhone, WifiSite
 
 __all__ = [
     "AiCall",
@@ -136,6 +137,9 @@ __all__ = [
     "AttendanceNetwork",
     "EmployeePhoto",
     "WeekRequest",
+    "WifiDay",
+    "WifiPhone",
+    "WifiSite",
     "WorkMonth",
     "AssignmentRule",
     "AssistantQuery",
