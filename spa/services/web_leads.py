@@ -123,6 +123,36 @@ def submit(session: Session, organization_id: str, *, ip: str | None, **fields) 
     return lead
 
 
+def subscribe_email(session: Session, organization_id: str, *, ip: str | None, email: str, message: str, **fields) -> None:
+    """Someone who left only an email for offers: kept with the website's forms and told to staff. Not a customer, since a
+    customer is a phone number."""
+    key, email = _text(fields.get("submission_key"), 80), _text(email, 254)
+    if not customers.EMAIL.match(email or ""):
+        raise InvalidRequest("Please check the form", code="form_invalid", details={"fields": {"contact": "invalid"}})
+    known = select(WebLead.id).where(WebLead.organization_id == organization_id,
+                                     or_(WebLead.submission_key == key, (WebLead.email == email) & (WebLead.phone == "")))
+    if session.execute(known.limit(1)).first():
+        return
+    _check_rate(ip)
+    spam = _spam(fields)
+    session.add(WebLead(
+        organization_id=organization_id, branch_id=fields.get("branch_id"), submission_key=key, email=email, phone="",
+        status="spam" if spam else "accepted", spam_reason=spam, full_name="Khách đăng ký nhận tin", source="website",
+        language=fields.get("language") if fields.get("language") in customers.LANGUAGES else "vi",
+        interest=fields.get("interest"), message=f"{message}. Email: {email}", page=_text(fields.get("page"), 300)))
+    try:
+        session.flush()
+    except IntegrityError:  # pressed twice at the same moment
+        session.rollback()
+        return
+    if not spam:
+        from spa.services.landing import lead_givers  # noqa: PLC0415
+
+        automation.notify(session, organization_id, lead_givers(session, organization_id, fields.get("branch_id")),
+                          "Khách đăng ký nhận tin trên website", f"Email: {email}")
+    session.commit()
+
+
 def to_customer(session: Session, lead: WebLead, *, marketing_consent: bool = False) -> Customer:
     ctx = TenantContext(user_id=None, organization_id=lead.organization_id, role="receptionist")
     note = f"Form website: {lead.message}" if lead.message else "Gửi form liên hệ trên website"
@@ -186,5 +216,9 @@ def not_spam(session: Session, ctx: TenantContext, lead_id: str) -> None:
     lead = session.get(WebLead, lead_id)
     if lead is None or lead.organization_id != ctx.organization_id or lead.status != "spam":
         raise NotFound("Form not found", code="web_lead_not_found")
+    if not lead.phone:  # an email left for offers, not a customer
+        lead.status, lead.spam_reason = "accepted", None
+        session.commit()
+        return
     lead.status, lead.spam_reason = "accepted", None
     to_customer(session, lead)

@@ -18,13 +18,25 @@ const ICON = {
   shield: 'M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10zM8.5 12l2.5 2.5 4.5-5', heart: 'M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9 2.3C21 15 12 20.5 12 20.5z',
   tooth: 'M7 3C4 3 3 6 4 9.5c.7 2.5 1.5 3.5 2 7C6.3 19 7 21 8.3 21c1.9 0 1.3-6 3.7-6s1.8 6 3.7 6c1.3 0 2-2 2.3-4.5.5-3.5 1.3-4.5 2-7C21 6 20 3 17 3c-2 0-3 1.2-5 1.2S9 3 7 3z', screen: 'M3 4h18v12H3zM8 21h8M12 16v5M7 11l3-3 2 2 4-4',
   photo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.5 9.500v.1',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c5 5.500 5 12.500 0 18-5-5.500-5-12.500 0-18z', out: 'M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9', send: 'M21 3L3 10l7 3 3 7zM21 3L10 13',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', chat: 'M4 4h16v12H10l-6 5z', prev: 'M14 6l-6 6 6 6', next: 'M10 6l6 6-6 6', plus: 'M12 5v14M5 12h14', mail: 'M3 5h18v14H3zM3 7l9 6 9-6', both: 'M9 6l-6 6 6 6M15 6l6 6-6 6',
   facebook: 'M14 22v-8h3l.5-4H14V7.5c0-1.2.4-2 2-2h1.8V2.2C17.4 2.1 16.4 2 15.2 2 12.6 2 11 3.6 11 6.9V10H8v4h3v8', tiktok: 'M14 3v11.5a4 4 0 1 1-4-4M14 3c.3 3 2.200 5 5 5.200', youtube: 'M3 6h18v12H3zM10 9.500l5 2.500-5 2.500z' }
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const pic = (id, alt = '', at = '') => P[id] ? `<img class="pic" src="${P[id]}" alt="${alt}"${at ? ` style="object-position:${at}"` : ''} loading="lazy">` : art(id, alt).replace('class="art"', 'class="pic"')
 // LIVE: máy chủ (spa/website.py) đứng sau. Mở như tệp xem trước thì form chỉ mô phỏng và địa chỉ dùng #.
-const LIVE = document.documentElement.hasAttribute('data-live'), API = '/api/v1/site', BRAND = 'Nha Khoa Quốc Tế APEC'
+const LIVE = document.documentElement.hasAttribute('data-live'), API = '/api/v1/site'
+// NGÔN NGỮ: trang luôn vẽ bằng tiếng Việt, rồi từng câu được đổi theo tệp <mã>.js (en, ko, zh, ja, ru) trước khi hiện ra.
+// Câu chưa có trong tệp thì giữ tiếng Việt. Form gửi về CRM vẫn bằng tiếng Việt cho nhân viên đọc. Địa chỉ: /en/..., /ko/...
+const LANGS = [['vi', 'Tiếng Việt', 'vi-VN'], ['en', 'English', 'en-GB'], ['ko', '한국어', 'ko-KR'], ['zh', '中文', 'zh-CN'], ['ja', '日本語', 'ja-JP'], ['ru', 'Русский', 'ru-RU']]
+const TR = LIVE && typeof WORDS === 'object' ? WORDS : null, LANG = TR ? document.documentElement.lang.slice(0, 2) : 'vi', LOCALE = LANGS.find(l => l[0] === LANG)[2]
+const RULES = TR ? TR.patterns.map(([a, b]) => [new RegExp(a), b]) : [], ATTR = ['aria-label', 'placeholder', 'alt']
+const w = s => { if (!TR || !s) return s; const k = s.trim(); if (!k) return s
+  const p = Object.hasOwn(TR.words, k) ? null : RULES.find(([r]) => r.test(k))
+  return s.replace(k, () => p ? k.replace(p[0], (...m) => p[1].replace(/\$(\d)/g, (_, n) => w(m[n]))) : TR.words[k] ?? k) }
+const put = n => { if (n.nodeType === 3) { const t = w(n.data); if (t !== n.data) n.data = t } else if (n.nodeType === 1) for (const a of ATTR) { const v = n.getAttribute(a), t = w(v); if (t !== v) n.setAttribute(a, t) } }
+const translate = root => { put(root); const all = document.createTreeWalker(root, 5); while (all.nextNode()) put(all.currentNode) }
+const NAME = 'Nha Khoa Quốc Tế APEC', BRAND = w(NAME)
 const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches
 // Thông tin chung lấy từ website APEC cũ; điền ở Cấu hình của CRM thì trang dùng theo CRM.
 const C = { phone: '076 546 8899', address: '14 Nguyễn Hữu Thọ, phường Hòa Cường, Đà Nẵng', hours: '7:30 đến 17:30, tất cả các ngày', email: 'nhakhoaquocteapec@gmail.com', company: 'Công ty TNHH Thành Long Holdings', tax_code: '', bookable: [], days_ahead: 14, chat: null, policy: null }
@@ -32,9 +44,13 @@ const NET = [['facebook', 'Facebook', 'https://www.facebook.com/nhakhoaapec/'], 
 const ZALO = 'https://zalo.me/0765468899'
 const X = typeof CONTENT === 'object' ? CONTENT : {}, list = k => Array.isArray(X[k]) ? X[k].filter(Boolean) : []
 const tel = () => C.phone.replace(/[^\d+]/g, '')
-const mapUrl = () => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${BRAND} ${C.address}`)
-const path = h => '/' + (h === 'trang-chu' ? '' : h.replace(/^dv-/, 'dich-vu/').replace(/^bv-/, 'kien-thuc/'))
-const here = () => (LIVE ? location.pathname.replace(/^\/|\/$/g, '').replace(/^dich-vu\//, 'dv-').replace(/^kien-thuc\//, 'bv-') : location.hash.slice(1)) || 'trang-chu'
+const mapUrl = () => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${NAME} ${C.address}`)
+// Địa chỉ một trang ở mỗi ngôn ngữ: /dich-vu/implant, /en/services/dental-implants, /ko/services/dental-implants (en-links.js).
+const pathOf = (h, lang) => { const p = h === 'trang-chu' ? '' : h.replace(/^dv-/, 'dich-vu/').replace(/^bv-/, 'kien-thuc/'); return lang === 'vi' ? '/' + p : `/${lang}` + (p && '/' + (LINKS[p] || p)) }
+const path = h => pathOf(h, LANG)
+const here = () => { if (!LIVE) return location.hash.slice(1) || 'trang-chu'
+  let p = location.pathname.replace(/^\/|\/$/g, ''); if (TR) { p = p.slice(3); p = Object.keys(LINKS).find(k => LINKS[k] === p) || p }
+  return p.replace(/^dich-vu\//, 'dv-').replace(/^kien-thuc\//, 'bv-') || 'trang-chu' }
 
 const book = (t = 'Đặt lịch hẹn', c = '', id = '') => `<button type="button" class="btn ${c}" data-dialog="${id}">${t}${ic('go')}</button>`
 const more = (h, t = 'Xem tất cả') => `<a class="link" href="#${h}">${t}${ic('go')}</a>`
@@ -48,16 +64,17 @@ const crumb = (...a) => `<nav class="crumb" aria-label="Đường dẫn"><a href
 const sub = (c, h, p = '', photo = 'phong') => `<section class="sub"><img src="${P[photo]}" alt=""><div class="w">${crumb([c])}<h1>${h}</h1>${p ? `<p class="lead">${p}</p>` : ''}</div></section>`
 
 const F = { name: '', phone: '', service: '', day: '', time: '', note: '', ok: '' }
+const PHONE = /^((0|\+84)\d{9}|\+(?!84)[1-9]\d{7,14})$/, digits = v => v.replace(/[\s.()-]/g, '').replace(/^00/, '+')
 const newKey = () => self.crypto?.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(16).slice(2)
 let opened = Date.now(), key = newKey()
-const days = () => [...Array(C.days_ahead)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i + 1); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, `${['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`] })
+const days = () => [...Array(C.days_ahead)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() + i + 1); return [`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, `${['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}`, TR && d.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })] })
 const WISH = ['Buổi sáng', 'Buổi chiều'].map(t => `<option value="${t}">${t}</option>`).join('')
 const opt = (v, t, k) => `<option value="${v}"${F[k] === v ? ' selected' : ''}>${t}</option>`
 const form = (title, text, p = 'f') => `<div class="form" data-form><h2>${title}</h2><p>${text}</p><form novalidate>
   <div class="fld"><label for="${p}-name">Họ và tên</label><input id="${p}-name" data-k="name" autocomplete="name" maxlength="120" value="${esc(F.name)}"><p class="err" data-e="name" role="alert"></p></div>
   <div class="fld"><label for="${p}-phone">Số điện thoại</label><input id="${p}-phone" data-k="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(F.phone)}"><p class="err" data-e="phone" role="alert"></p></div>
   <div class="fld full"><label for="${p}-service">Dịch vụ</label><select id="${p}-service" data-k="service"><option value="">Khám và tư vấn, chưa rõ dịch vụ</option>${SERVICES.map(s => opt(s.id, s.name, 'service')).join('')}${opt('khac', 'Tư vấn dịch vụ khác', 'service')}</select></div>
-  <div class="fld"><label for="${p}-day">Ngày đến khám</label><select id="${p}-day" data-k="day"><option value="">Chọn ngày</option>${days().map(([v, t]) => opt(v, t, 'day')).join('')}</select></div>
+  <div class="fld"><label for="${p}-day">Ngày đến khám</label><select id="${p}-day" data-k="day"><option value="">Chọn ngày</option>${days().map(([v, t, own]) => opt(v, own || t, 'day')).join('')}</select></div>
   <div class="fld"><label for="${p}-time">Giờ đến khám</label><select id="${p}-time" data-k="time"><option value="">Chọn buổi mong muốn</option>${WISH}</select><p class="err" data-e="time" role="alert"></p></div>
   <div class="fld full"><label for="${p}-note">Ghi chú (không bắt buộc)</label><textarea id="${p}-note" data-k="note" rows="2" maxlength="500">${esc(F.note)}</textarea></div>
   <div class="hp" aria-hidden="true"><label for="${p}-web">Website</label><input id="${p}-web" name="website" tabindex="-1" autocomplete="off"></div>
@@ -104,8 +121,10 @@ const VIDEO = X.video?.file ? X.video : null
 const watch = (n, c, t) => `<button type="button" class="${c}" ${VIDEO ? 'data-video' : `data-tour="${n}"`}${t ? ` aria-label="${VIDEO ? 'Xem video giới thiệu' : 'Xem ảnh phòng khám'}"` : ''}>`
 const MOMENTS = list('moments').filter(m => m.photo)
 const moments = () => MOMENTS.length ? `<section class="sec"><div class="w">${head('Khách hàng tại APEC', 'Hình ảnh thực tế tại phòng khám.')}<div class="g3">${MOMENTS.map(m => `<figure class="mo"><img src="${esc(m.photo)}" alt="${esc(m.text || 'Khách hàng tại APEC')}" loading="lazy">${m.text ? `<figcaption>${esc(m.text)}</figcaption>` : ''}</figure>`).join('')}</div></div></section>` : ''
+// Ảnh tài trợ: chỉ tên tệp, hoặc { photo, focus } khi cần giữ một phần riêng của ảnh.
+const shotOf = p => typeof p === 'string' ? { photo: p } : p, keep = p => shotOf(p).focus ? ` style="object-position:${esc(shotOf(p).focus)}"` : ''
 const sponsors = () => { const a = list('sponsors').filter(o => o.name && o.photos?.length)
-  return a.length ? `<section class="sec" id="tai-tro"><div class="w">${head('Đồng hành cùng cộng đồng', 'Những chương trình APEC góp mặt và tài trợ.')}${a.map(o => `<div class="spon"><img class="big" src="${esc(o.photos[0])}" alt="${esc(o.name)}" loading="lazy"><div class="inf"><span>${esc(o.role || 'Tài trợ')}</span><h3>${esc(o.name)}</h3><p>${esc(o.text || '')}</p>${o.date ? `<small>${esc(o.date)}</small>` : ''}</div>${o.photos.length > 1 ? `<div class="ths">${o.photos.map((p, i) => `<button type="button" data-shot="${esc(p)}" aria-label="Ảnh ${i + 1}, ${esc(o.name)}" aria-pressed="${!i}"><img src="${esc(p)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>`).join('')}</div></section>` : '' }
+  return a.length ? `<section class="sec" id="tai-tro"><div class="w">${head('Đồng hành cùng cộng đồng', 'Những chương trình APEC góp mặt và tài trợ.')}${a.map(o => `<div class="spon"><img class="big" src="${esc(shotOf(o.photos[0]).photo)}"${keep(o.photos[0])} alt="${esc(o.name)}" loading="lazy"><div class="inf"><span>${esc(o.role || 'Tài trợ')}</span><h3>${esc(o.name)}</h3><p>${esc(o.text || '')}</p>${o.date ? `<small>${esc(o.date)}</small>` : ''}</div>${o.photos.length > 1 ? `<div class="ths">${o.photos.map((p, i) => `<button type="button" data-shot="${esc(shotOf(p).photo)}" data-keep="${esc(shotOf(p).focus || '')}" aria-label="Ảnh ${i + 1}, ${esc(o.name)}" aria-pressed="${!i}"><img src="${esc(shotOf(p).photo)}"${keep(p)} alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>`).join('')}</div></section>` : '' }
 const RESULTS = list('results').filter(r => r.before && r.after), SAID = list('feedback').filter(q => q.text)
 const results = (n, link = true) => RESULTS.length ? `<section class="sec"><div class="w">${head('Kết quả thực tế', 'Kéo thanh ở giữa để xem trước và sau điều trị.', link ? more('cam-nhan') : '')}<div class="g3">${RESULTS.slice(0, n).map(compare).join('')}</div><p class="fine">Kết quả khác nhau tùy tình trạng răng miệng của mỗi người.</p></div></section>` : ''
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.500l6.500-.9z"/></svg>'
@@ -137,7 +156,7 @@ document.addEventListener('animationend', e => { if (e.animationName === 'fill' 
 const work = () => { const p = $('pr'); if (!p || STILL) return
   new IntersectionObserver(x => { const v = x[x.length - 1].isIntersecting; p.classList.toggle('run', v); if (v) p.classList.remove('wait') }, { threshold: .25 }).observe(p) }
 const tech = (all = true) => `<section class="ap${all ? '' : ' top0'}" aria-label="Công nghệ tại APEC"><img class="wall" src="${P.sanh}" alt="" loading="lazy">
-  <div class="w aph"><div>${all ? '' : crumb(['Công nghệ'])}<p class="no">( <b id="an">01</b> / 0${TECH.length} )</p><${all ? 'h2' : 'h1'}>Công nghệ <b>tại APEC</b></${all ? 'h2' : 'h1'}><p>Vuốt qua lại hoặc bấm vào một công nghệ để xem.</p></div>
+  <div class="w aph"><div>${all ? '' : crumb(['Công nghệ'])}<p class="no">( <b id="an">01</b> / 0${TECH.length} )</p><${all ? 'h2' : 'h1'}>${TR ? 'Công nghệ tại APEC' : 'Công nghệ <b>tại APEC</b>'}</${all ? 'h2' : 'h1'}><p>Vuốt qua lại hoặc bấm vào một công nghệ để xem.</p></div>
     <div class="arr"><button type="button" class="sq" data-app="-1" aria-label="Công nghệ trước">${ic('prev')}</button><button type="button" class="sq" data-app="+1" aria-label="Công nghệ kế tiếp">${ic('next')}</button>${all ? '<a class="gl" href="#cong-nghe">Xem trang công nghệ</a>' : ''}</div></div>
   <div class="deck" id="sw" tabindex="0" role="group" aria-label="${TECH.length} công nghệ, dùng phím mũi tên để chuyển">${TECH.map(([n, o, d], i) => `<article data-card="${i}" aria-label="${n}"><p class="nm"><i class="c${i}">${ic(APPS[i][3])}</i><span>${APPS[i][2]}</span></p>
     <div class="cdv"><img src="${MACHINES[i]}" alt="${n}" style="object-position:${APPS[i][4]} 50%" loading="lazy" draggable="false"><span class="tag2">Xuất xứ <b>${o}</b></span>
@@ -187,7 +206,7 @@ const VIEW = {
     ${results(3)}${moments()}${tech()}${said(3)}${sponsors()}${booking()}${care()}${faq()}`,
   'tong-quat': () => group('Nha khoa tổng quát', 'Khám, phòng ngừa và điều trị bệnh lý răng miệng.', GEN, 'ghe'),
   'tham-my': () => group('Nha khoa thẩm mỹ', 'Phục hình, chỉnh nha và cải thiện thẩm mỹ nụ cười.', AES, 'sanh'),
-  'gioi-thieu': () => sub('Giới thiệu', 'Chăm sóc tận tâm, kiến tạo nụ cười', `${BRAND} ở ${esc(C.address)}, chăm sóc sức khỏe răng miệng, phục hình và thẩm mỹ nha khoa.`, 'sanh') + about().replace(/<a class="btn"[\s\S]*?<\/a>/, '') +
+  'gioi-thieu': () => sub('Giới thiệu', 'Chăm sóc tận tâm, kiến tạo nụ cười', `${NAME} ở ${esc(C.address)}, chăm sóc sức khỏe răng miệng, phục hình và thẩm mỹ nha khoa.`, 'sanh') + about().replace(/<a class="btn"[\s\S]*?<\/a>/, '') +
     `<section class="sec"><div class="w g2"><div class="tile"><h3>Tầm nhìn</h3><p>Trở thành địa chỉ nha khoa đáng tin cậy tại Đà Nẵng nhờ chất lượng chuyên môn, sự minh bạch và trải nghiệm chăm sóc chu đáo.</p></div><div class="tile"><h3>Sứ mệnh</h3><p>Đồng hành cùng khách hàng bảo vệ sức khỏe răng miệng, cải thiện ăn nhai và gìn giữ nụ cười tự tin.</p></div></div></section>
     <section class="sec"><div class="w">${head('Giá trị cốt lõi', 'Nền tảng phục vụ tại APEC.')}<div class="g4">${VALUES.map(([t, d], i) => `<div class="tile">${ic(['tooth', 'heart', 'check', 'screen'][i])}<h3>${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
     <section class="sec"><div class="w">${head('Đội ngũ bác sĩ', 'Người trực tiếp khám và đồng hành cùng bạn.')}${doctors()}</div></section>
@@ -197,10 +216,14 @@ const VIEW = {
   'cam-nhan': () => sub('Cảm nhận', 'Cảm nhận khách hàng', RESULTS.length || SAID.length || MOMENTS.length ? 'Hình ảnh và chia sẻ của khách tại APEC.' : 'APEC đang xin phép khách hàng để đăng cảm nhận và hình ảnh điều trị. Trong lúc chờ, mời bạn xem các chia sẻ trên Facebook.', 'cho') + results(99, false) + moments() + said(99, false) + (RESULTS.length || SAID.length || MOMENTS.length ? '' : `<section class="sec"><div class="w"><a class="btn" href="${NET[0][2]}" target="_blank" rel="noopener">Xem Facebook của APEC${ic('go')}</a></div></section>`) + booking(),
   'kien-thuc': () => sub('Kiến thức', 'Kiến thức nha khoa', 'Các vấn đề răng miệng thường gặp và cách chăm sóc.', 'tong-quat') +
     `<section class="sec"><div class="w"><div class="tools"><div class="tabs" id="atabs" role="group" aria-label="Chủ đề">${['Tất cả', ...new Set(POSTS.map(a => a.group))].map((g, i) => `<button type="button" data-g="${i ? g : ''}" aria-pressed="${!i}">${g}</button>`).join('')}</div><label class="sr" for="find">Tìm bài viết</label><input id="find" type="search" placeholder="Tìm bài viết"></div><div class="g3" id="alist"></div></div></section>`,
+  'quy-trinh': () => sub('Quy trình thăm khám', 'Quy trình thăm khám tại APEC', 'Năm bước rõ ràng, bạn luôn biết mình đang ở đâu và sẽ làm gì tiếp theo.', 'tu-van') + `<section class="sec"><div class="w narrow">${order(VISIT)}</div></section>${booking()}`,
+  'bao-hanh': () => sub('Chính sách bảo hành', 'Chính sách bảo hành', 'Mỗi dịch vụ có cách bảo hành và theo dõi riêng sau điều trị.', 'sanh') + `<section class="sec"><div class="w"><div class="g3">${SERVICES.filter(s => s.policy).map(s => `<a class="tile go2" href="#dv-${s.id}">${ic('shield')}<h3>${s.name}</h3><p>${s.policy}</p></a>`).join('')}</div><div class="hint"><h3>Nên hỏi trước khi điều trị</h3><p>Thời hạn và điều kiện bảo hành tùy vật liệu và tình trạng răng. Bác sĩ sẽ giải thích cụ thể cho trường hợp của bạn trước khi bắt đầu.</p></div></div></section>${booking()}`,
+  'vo-trung': () => sub('Tiêu chuẩn vô trùng', 'Tiêu chuẩn vô trùng', 'Dụng cụ qua bốn bước: khử khuẩn, rửa siêu âm, đóng gói và hấp tiệt trùng.', 'phong') + `<section class="ap vt" aria-label="Quy trình vô trùng">${flow()}</section>${booking()}`,
   'chinh-sach': () => sub('Chính sách', C.policy?.title || 'Chính sách dữ liệu cá nhân', '', 'cho') + `<section class="sec"><div class="w read">${(C.policy?.text || 'Nội dung chính sách hiện khi website chạy thật.').split('\n').filter(t => t.trim()).map(t => `<p>${esc(t)}</p>`).join('')}</div></section>`,
   'lien-he': () => sub('Liên hệ', 'Chủ động chăm sóc nụ cười của bạn', 'Để lại thông tin hoặc liên hệ trực tiếp để được APEC hỗ trợ.', 'sanh') +
     `<section class="sec"><div class="w g4">${[['pin', 'Địa chỉ', `<a href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`], ['phone', 'Điện thoại', `<a href="tel:${tel()}">${esc(C.phone)}</a>`], ['clock', 'Giờ mở cửa', esc(C.hours)], ['mail', 'Email', `<a href="mailto:${esc(C.email)}">${esc(C.email)}</a>`]].map(([i, t, d]) => `<div class="tile">${ic(i)}<h3>${t}</h3><p>${d}</p></div>`).join('')}</div></section>${booking()}${faq()}`,
 }
+const VISIT = [['Đặt lịch hẹn', 'Để lại thông tin, APEC sẽ gọi lại để xác nhận giờ hẹn.'], ['Khám răng và nướu', 'Kiểm tra kẽ răng, túi nướu, chụp phim khi cần.'], ['Tư vấn 1:1 cùng bác sĩ', 'Bác sĩ giải thích các lựa chọn, thời gian và chi phí'], ['Điều trị', 'Bạn quyết định rồi mới bắt đầu điều trị'], ['Theo dõi sau điều trị', 'Hướng dẫn chăm sóc tại nhà và nhắc lịch tái khám định kỳ.']].map(([t, d]) => [t, d.replace(/\.?$/, '.')])
 const detail = s => { F.service = s.id; return `<section class="sub"><img src="${P[s.id]}" alt=""><div class="w">${crumb(['Dịch vụ', 'dich-vu'], [s.name])}<h1>${s.name}</h1><p class="lead">${s.text}</p>${s.time ? `<dl class="fact"><div><dt>Thời gian dự kiến</dt><dd>${s.time}</dd></div><div><dt>Chính sách</dt><dd>${s.policy}</dd></div></dl>` : ''}${book('Đặt lịch dịch vụ này', '', s.id)}</div></section>
   <section class="sec"><div class="w dg"><div>${s.steps ? `<h2>Trường hợp phù hợp</h2>${checks(s.fit)}<h2>Quy trình tại APEC</h2>${order(s.steps)}<div class="hint"><h3>Lưu ý từ bác sĩ</h3><p>${s.note}</p></div>` : `<h2>Trước khi điều trị</h2>${checks(['Bác sĩ khám và chụp phim khi cần', 'Bác sĩ giải thích các lựa chọn, thời gian và chi phí', 'Bạn quyết định rồi mới bắt đầu điều trị'])}`}</div><div class="paper">${form('Đăng ký tư vấn', 'Bác sĩ sẽ khám trực tiếp và tư vấn phương án phù hợp.')}</div></div></section>
   <section class="sec"><div class="w">${head('Dịch vụ khác', '', more('dich-vu'))}<div class="g3">${SERVICES.filter(x => x.steps && x !== s).slice(0, 3).map(x => card(x)).join('')}</div></div></section>` }
@@ -218,6 +241,21 @@ const item = id => `<a href="#dv-${id}">${S(id).name}</a>`
 const CARED = RESULTS.length || SAID.length || MOMENTS.length
 const PAGES = [['trang-chu', 'Trang chủ'], ['dich-vu', 'Dịch vụ', [...AES, ...GEN].map(item).join('')], ['gioi-thieu', 'Giới thiệu'], ['cong-nghe', 'Công nghệ'], ...(CARED ? [['cam-nhan', 'Cảm nhận']] : []), ['kien-thuc', 'Kiến thức'], ['lien-he', 'Liên hệ']]
 const net = () => NET.map(([i, t, h]) => `<a href="${h}" target="_blank" rel="noopener" aria-label="${t}">${ic(i)}</a>`).join('')
+const ABOUT = 'Nha Khoa Quốc Tế APEC là địa chỉ chăm sóc và thẩm mỹ răng miệng uy tín tại Đà Nẵng với quy trình thăm khám bài bản, chăm sóc hậu phẫu chu đáo và chính sách bảo hành minh bạch. Khách hàng đến với APEC luôn được bác sĩ chuyên khoa trực tiếp thăm khám, tư vấn rõ ràng trước khi điều trị cùng chi phí hợp lý.'
+const MAP = `https://www.google.com/maps?q=${encodeURIComponent('Nha Khoa Quốc Tế APEC, 14 Nguyễn Hữu Thọ, Đà Nẵng')}&z=17&hl=${LANG === 'zh' ? 'zh-CN' : LANG}&output=embed`
+// Nút chọn ngôn ngữ: hàng cờ trên máy tính, một cờ mở ra danh sách trên điện thoại. Cờ vẽ bằng SVG vì Windows không có hình cờ.
+const star = (x, y, r, t = 0) => `<path transform="translate(${x} ${y}) rotate(${t}) scale(${r})" d="M0-1L.588.809-.951-.309H.951L-.588.809z"/>`
+const FLAG = { vi: `<path fill="#da251d" d="M0 0h30v20H0z"/><g fill="#ff0">${star(15, 10.4, 6)}</g>`,
+  en: `<path fill="#fff" d="M0 0h30v20H0z"/><path stroke="#b22234" stroke-width="1.540" d="M0 .77h30M0 3.850h30M0 6.920h30M0 10h30M0 13.080h30M0 16.150h30M0 19.230h30"/><path fill="#3c3b6e" d="M0 0h13v10.770H0z"/><g fill="#fff">${[1.8, 4.2, 6.6, 9].map((y, j) => [0, 1, 2, 3, 4].map(i => `<circle cx="${1.5 + i * 2.4 + (j % 2 ? .3 : 0)}" cy="${y}" r=".55"/>`).join('')).join('')}</g>`,
+  ko: `<path fill="#fff" d="M0 0h30v20H0z"/><g transform="rotate(33.700 15 10)"><path fill="#cd2e3a" d="M10 10a5 5 0 0 1 10 0z"/><path fill="#0047a0" d="M10 10a5 5 0 0 0 10 0z"/><circle cx="12.500" cy="10" r="2.500" fill="#cd2e3a"/><circle cx="17.500" cy="10" r="2.500" fill="#0047a0"/></g><g stroke="#000" stroke-width=".8">${[[5.7, 3.8, -56, ''], [24.3, 16.2, -56, '1'], [24.3, 3.8, 56, '02'], [5.7, 16.2, 56, '1']].map(([x, y, a, cut]) => `<path transform="translate(${x} ${y}) rotate(${a})" d="${[-1.2, 0, 1.2].map((v, i) => cut.includes(i) ? `M-2 ${v}h1.700M.3 ${v}H2` : `M-2 ${v}h4`).join('')}"/>`).join('')}</g>`,
+  zh: `<path fill="#ee1c25" d="M0 0h30v20H0z"/><g fill="#ff0">${star(5, 5, 3)}${star(10, 2, 1, 23)}${star(12, 4, 1, 46)}${star(12, 7, 1)}${star(10, 9, 1, 20)}</g>`,
+  ja: '<path fill="#fff" d="M0 0h30v20H0z"/><circle cx="15" cy="10" r="6" fill="#bc002d"/>',
+  ru: '<path fill="#fff" d="M0 0h30v7H0z"/><path fill="#0039a6" d="M0 6.670h30v6.670H0z"/><path fill="#d52b1e" d="M0 13.330h30V20H0z"/>' }
+const flag = l => `<svg class="fg" viewBox="0 0 30 20" aria-hidden="true">${FLAG[l]}</svg>`
+const langs = () => { if (!LIVE) return
+  const all = named => LANGS.map(([l, t]) => `<a href="${pathOf(here(), l)}" hreflang="${l}" lang="${l}"${named ? '' : ` title="${t}" aria-label="${t}"`}${l === LANG ? ' aria-current="true"' : ''}>${flag(l)}${named ? `<span>${t}</span>` : ''}</a>`).join('')
+  for (const box of document.querySelectorAll('.lang')) box.innerHTML = all()
+  document.querySelector('.lg').innerHTML = `<summary aria-label="${LANGS.find(l => l[0] === LANG)[1]}, Language">${flag(LANG)}</summary><div>${all(true)}</div>` }
 const frame = () => {
   $('addr').innerHTML = `${ic('pin')}<a href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`
   $('ct').innerHTML = `<a href="tel:${tel()}">${esc(C.phone)}</a><a href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`
@@ -226,18 +264,28 @@ const frame = () => {
   $('mnav').innerHTML = PAGES.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')
   $('find0').innerHTML = `${ic('search')}<span class="sr">Tìm bài viết</span>`
   document.querySelector('.top .btn').innerHTML = `Đặt lịch hẹn${ic('go')}`
-  const col = (t, a) => `<div><h2>${t}</h2><ul>${a.map(x => `<li>${x}</li>`).join('')}</ul></div>`
-  $('bottom').innerHTML = `<footer class="foot"><div class="w"><div>${document.querySelector('.logo').outerHTML}<p>Kiến tạo nụ cười, nâng tầm chất lượng cuộc sống.</p><p class="net">${net()}</p></div>
-    ${col('Trang', PAGES.map(([h, t]) => `<a href="#${h}">${t}</a>`))}${col('Dịch vụ', SERVICES.filter(s => s.steps).map(s => item(s.id)))}
-    ${col('Liên hệ', [`<a href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`, `<a href="tel:${tel()}">${esc(C.phone)}</a>`, `<a href="mailto:${esc(C.email)}">${esc(C.email)}</a>`, esc(C.hours)])}
-    <div class="end"><span>© 2026 ${BRAND}. Đơn vị vận hành: ${esc(C.company)}${C.tax_code ? `, mã số ${esc(C.tax_code)}` : ''}${X.licence ? `. Giấy phép hoạt động: ${esc(X.licence)}` : ''}</span><a href="#chinh-sach">Chính sách dữ liệu cá nhân</a></div></div></footer>
+  const quick = [['gioi-thieu', 'Giới thiệu APEC'], ['dich-vu', 'Dịch vụ nha khoa'], ['cong-nghe', 'Công nghệ hiện đại'], ['cam-nhan', 'Cảm nhận khách hàng'], ['kien-thuc', 'Kiến thức nha khoa'], ['lien-he', 'Liên hệ – Đặt lịch']]
+  // CRM chưa điền địa chỉ, giờ mở cửa thì cuối trang dùng cách ghi đầy đủ này.
+  const full = t => ({ '14 Nguyễn Hữu Thọ, phường Hòa Cường, Đà Nẵng': 'Số nhà 14, đường Nguyễn Hữu Thọ, Phường Hòa Cường, TP. Đà Nẵng, Việt Nam', '7:30 đến 17:30, tất cả các ngày': 'T2 – CN: 7h30 – 17h30' })[t] || t
+  const legal = [['quy-trinh', 'Quy trình thăm khám'], ['bao-hanh', 'Chính sách bảo hành'], ['vo-trung', 'Tiêu chuẩn vô trùng'], ['chinh-sach', 'Chính sách bảo mật']]
+  const out = (h, t, c) => `<a class="${c}" href="${h}" target="_blank" rel="noopener">${t}</a>`
+  $('bottom').innerHTML = `<footer class="foot"><div class="w cols"><div class="who"><a class="brand" href="#trang-chu"><img src="logo.png" width="52" height="49" alt=""><span><small>Nha Khoa Quốc Tế</small>APEC</span></a>
+      <h2>${NAME}</h2><p class="co">${esc(C.company)}</p>
+      <ul><li>${ic('phone')}<a href="tel:${tel()}"><b>${esc(C.phone)}</b></a></li><li>${ic('mail')}<a href="mailto:${esc(C.email)}">${esc(C.email)}</a></li><li>${ic('pin')}<a href="${mapUrl()}" target="_blank" rel="noopener">${esc(full(C.address))}</a></li><li>${ic('globe')}<a href="#trang-chu">apecdental.com</a></li><li>${ic('clock')}<span>${esc(full(C.hours))}</span></li></ul>
+      <p class="soc">${NET.slice(0, 2).map(([i, t, h]) => `<a class="${i}" href="${h}" target="_blank" rel="noopener" aria-label="${t}">${ic(i)}</a>`).join('')}${out(ZALO, 'Zalo', 'zalo')}${NET.slice(2).map(([i, t, h]) => `<a class="${i}" href="${h}" target="_blank" rel="noopener" aria-label="${t}">${ic(i)}</a>`).join('')}</p></div>
+    <div><h2 class="hd2">Về nha khoa APEC</h2><p>${ABOUT}</p><h3>Danh mục nhanh</h3><ul class="quick">${quick.map(([h, t]) => `<li><a href="#${h}">${t}</a></li>`).join('')}</ul></div>
+    <div><h2 class="hd2">Bản đồ chỉ đường</h2><div class="map"><iframe src="${MAP}" title="Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div><a class="route" href="${mapUrl()}" target="_blank" rel="noopener"><span>Mở chỉ đường trên Google Maps</span>${ic('out')}</a></div>
+    <div><h2 class="hd2">Kết nối &amp; nhận ưu đãi</h2><div class="fan"><i><img src="logo.png" width="42" height="39" alt=""></i><p><b>${NAME}</b><span>14 Nguyễn Hữu Thọ · Đà Nẵng</span></p>${out(NET[0][2], ic('facebook') + '<span>Theo dõi Trang</span>', 'fb')}${out(ZALO, 'Zalo', 'za')}</div>
+      <form class="news" id="news" novalidate><label class="sr" for="n-contact">Số điện thoại hoặc email</label><input id="n-contact" name="contact" maxlength="200" autocomplete="tel" placeholder="Nhập SĐT hoặc email nhận ưu đãi..." aria-describedby="n-err"><div class="hp" aria-hidden="true"><label for="n-web">Website</label><input id="n-web" name="website" tabindex="-1" autocomplete="off"></div>
+      <p class="err" id="n-err" role="alert"></p><button type="submit">${ic('send')}<span>Đăng ký nhận tin</span></button><p class="agree"><span>Khi đăng ký, bạn đồng ý để APEC lưu liên hệ này và gửi tin ưu đãi. Bạn có thể ngừng nhận bất cứ lúc nào.</span> <a href="#chinh-sach">Chính sách bảo mật</a></p></form></div></div>
+    <div class="end"><div class="w"><ul>${legal.map(([h, t]) => `<li><a href="#${h}">${t}</a></li>`).join('')}</ul><p>Copyright © 2026 <b>${NAME}</b> · <span>${esc(C.company)}</span>${C.tax_code ? ` · <span>Mã số thuế</span> ${esc(C.tax_code)}` : ''}${X.licence ? ` · <span>Giấy phép hoạt động</span> ${esc(X.licence)}` : ''}</p></div></div></footer>
     <div class="fl"><a href="tel:${tel()}" class="ph">${ic('phone')}<span>Gọi</span></a>${C.chat ? `<button type="button" data-chat>${ic('chat')}<span>Chat</span></button>` : `<a href="${ZALO}" target="_blank" rel="noopener">${ic('chat')}<span>Zalo</span></a>`}<button type="button" class="hot" data-dialog>${ic('cal')}<span>Đặt lịch</span></button></div>
     <dialog id="dlg" aria-label="Đặt lịch hẹn"><button type="button" class="x" data-close aria-label="Đóng">×</button><div id="dform"></div></dialog><dialog id="tour" class="tourbox" aria-label="Tham quan phòng khám"></dialog>`
 }
 let timer
 const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(timer); timer = setTimeout(() => { $('toast').hidden = true }, 3500) }
 const articles = () => { const g = document.querySelector('#atabs [aria-pressed=true]').dataset.g, q = $('find').value.trim().toLowerCase()
-  $('alist').innerHTML = POSTS.filter(a => (!g || a.group === g) && `${a.title} ${a.summary}`.toLowerCase().includes(q)).map(post).join('') || '<p>Không tìm thấy bài viết phù hợp.</p>'; links($('alist')) }
+  $('alist').innerHTML = POSTS.filter(a => (!g || a.group === g) && `${w(a.title)} ${w(a.summary)}`.toLowerCase().includes(q)).map(post).join('') || '<p>Không tìm thấy bài viết phù hợp.</p>'; links($('alist')) }
 // Mỗi liên kết giữ tên trang trong data-h; có máy chủ thì hiện địa chỉ thật (/dich-vu/implant).
 const links = root => { for (const a of root.querySelectorAll('a[href^="#"]')) { const h = a.getAttribute('href').slice(1); if (h === 'view') continue; a.dataset.h = h; if (LIVE) a.setAttribute('href', path(h)) } }
 // Trang chủ: đầu trang trong suốt nằm trên ảnh, cuộn xuống thì thành nền trắng.
@@ -245,7 +293,8 @@ const shade = () => document.body.classList.toggle('clear', document.body.classL
 addEventListener('scroll', shade, { passive: true })
 const route = first => { if (first !== true) F.service = ''
   const h = here(), s = h.startsWith('dv-') && byId(h.slice(3)), b = h.startsWith('bv-') && POSTS.find(x => x.id === h.slice(3)), k = VIEW[h] ? h : b ? 'kien-thuc' : 'trang-chu'
-  $('view').innerHTML = s ? detail(s) : b ? reading(b) : VIEW[k](); links($('view'))
+  $('view').innerHTML = s ? detail(s) : b ? reading(b) : VIEW[k](); links($('view')); if (TR) translate($('view'))
+  langs()
   for (const a of document.querySelectorAll('#nav>div>a')) a.toggleAttribute('aria-current', a.dataset.h === (s || ['tong-quat', 'tham-my'].includes(k) ? 'dich-vu' : k))
   document.body.classList.toggle('home', k === 'trang-chu' && !s); shade()
   document.querySelector('.menu').open = false
@@ -273,6 +322,7 @@ const times = async () => {
   } catch { if (n === asked) fill(wish) } }
 
 document.addEventListener('click', e => {
+  const lg = document.querySelector('.lg'); if (lg?.open && !e.target.closest('.lg')) lg.open = false
   const on = q => e.target.closest(q)
   const sl = on('[data-slide]'); if (sl) slide(sl.dataset.slide === 'next' ? at + 1 : +sl.dataset.slide)
   const st = on('[data-step]'); if (st) return step(+st.dataset.step)
@@ -282,7 +332,7 @@ document.addEventListener('click', e => {
   if (on('#hp')) { rest = !rest; slide(at) }
   const tr = on('[data-tour]'); if (tr) visit(+tr.dataset.tour)
   if (on('[data-video]')) { $('tour').innerHTML = `<button type="button" class="x" data-close aria-label="Đóng">×</button><video src="${esc(VIDEO.file)}" poster="${esc(VIDEO.poster || '')}" controls autoplay muted playsinline></video>`; $('tour').showModal() }
-  const sh = on('[data-shot]'); if (sh) { sh.closest('.spon').querySelector('.big').src = sh.dataset.shot; for (const b of sh.parentNode.children) b.setAttribute('aria-pressed', b === sh) }
+  const sh = on('[data-shot]'); if (sh) { const g = sh.closest('.spon').querySelector('.big'); g.src = sh.dataset.shot; g.style.objectPosition = sh.dataset.keep; for (const b of sh.parentNode.children) b.setAttribute('aria-pressed', b === sh) }
   const dl = on('[data-dialog]'); if (dl) { F.service = dl.dataset.dialog || (here().startsWith('dv-') ? here().slice(3) : ''); $('dform').innerHTML = form('Đặt lịch hẹn', 'Chọn dịch vụ và ngày để xem giờ còn trống.', 'd'); links($('dform')); times(); $('dlg').showModal() }
   if (on('[data-close]') || e.target.tagName === 'DIALOG') e.target.closest('dialog').close()
   if (on('[data-chat]')) { if (self.SpaWebchat) SpaWebchat.open(); else toast('Khung chat chưa sẵn sàng, vui lòng gọi điện.') }
@@ -293,21 +343,36 @@ document.addEventListener('input', e => { const t = e.target
   if (t.id === 'find') articles()
   if (t.closest('.ba')) t.parentNode.style.setProperty('--x', t.value + '%') })
 const thanks = (box, booked) => {
-  const s = byId(F.service), when = booked ? new Date(booked).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', weekday: 'long', day: 'numeric', month: 'numeric' }) : [days().find(d => d[0] === F.day)?.[1], F.time.includes('T') ? '' : F.time].filter(Boolean).join(', ')
-  box.innerHTML = `<div class="ok" role="status" tabindex="-1">${ic('check')}<h3>${booked ? 'Đã giữ giờ hẹn cho bạn' : 'Đã nhận yêu cầu của bạn'}</h3><p>${esc(F.name.trim())}, ${s ? s.name : 'khám và tư vấn'}${when ? ', ' + when : ''}.</p><p>APEC sẽ gọi lại để xác nhận.</p>${LIVE ? '' : '<p class="fine">Đây là bản xem trước: thông tin chưa được gửi hay lưu lại.</p>'}</div>`
+  const s = byId(F.service), when = booked ? new Date(booked).toLocaleString(LOCALE, { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', weekday: 'long', day: 'numeric', month: 'numeric' }) : [(d => d && (d[2] || d[1]))(days().find(d => d[0] === F.day)), F.time.includes('T') ? '' : w(F.time)].filter(Boolean).join(', ')
+  box.innerHTML = `<div class="ok" role="status" tabindex="-1">${ic('check')}<h3>${booked ? 'Đã giữ giờ hẹn cho bạn' : 'Đã nhận yêu cầu của bạn'}</h3><p>${esc(F.name.trim())}, ${w(s ? s.name : 'khám và tư vấn')}${when ? ', ' + when : ''}.</p><p>APEC sẽ gọi lại để xác nhận.</p>${LIVE ? '' : '<p class="fine">Đây là bản xem trước: thông tin chưa được gửi hay lưu lại.</p>'}</div>`
   box.firstChild.focus(); for (const k in F) F[k] = ''; key = newKey(); opened = Date.now() }
+// Đăng ký nhận tin ở cuối trang: số điện thoại hoặc email vào thẳng CRM, bộ phận chăm sóc nhận thông báo.
+let newsKey = newKey()
+const news = async f => { const v = f.contact.value.trim(), b = f.querySelector('button'), err = t => { $('n-err').textContent = t; f.contact.setAttribute('aria-invalid', !!t); if (t) f.contact.focus() }
+  if (b.disabled) return
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && !PHONE.test(digits(v))) return err('Nhập số điện thoại hoặc email đúng')
+  err('')
+  const done = () => { f.innerHTML = `<p class="got" role="status" tabindex="-1">${ic('check')}<span>${LIVE ? 'Đã đăng ký. Cảm ơn bạn đã quan tâm đến APEC.' : 'Đây là bản xem trước: thông tin chưa được gửi hay lưu lại.'}</span></p>`; f.firstChild.focus() }
+  if (!LIVE) return done()
+  b.disabled = true
+  try {
+    const r = await fetch(`${API}/subscribe`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ submission_key: newsKey, language: LANG, contact: v, website: f.website.value || null, elapsed_seconds: Math.round((Date.now() - opened) / 1000), page: location.pathname }) })
+    if (r.ok) return done()
+    err(r.status === 429 ? 'Bạn đã gửi nhiều lần, vui lòng chờ ít phút.' : r.status === 422 || r.status === 400 ? 'Nhập số điện thoại hoặc email đúng' : 'Chưa gửi được, vui lòng thử lại hoặc gọi điện.')
+  } catch { err('Mất kết nối, thông tin vẫn còn trên trang. Vui lòng thử lại.') } finally { b.disabled = false } }
 document.addEventListener('submit', async e => { e.preventDefault()
+  if (e.target.id === 'news') return news(e.target)
   const box = e.target.closest('[data-form]'), btn = box.querySelector('[type=submit]')
   if (btn.disabled) return
   const say = bad => { for (const k of ['name', 'phone', 'time', 'ok']) { box.querySelector(`[data-e=${k}]`).textContent = bad[k] || ''; box.querySelector(`[data-k=${k}]`).setAttribute('aria-invalid', !!bad[k]) }
     const x = Object.keys(bad).find(k => bad[k]); if (x) box.querySelector(`[data-k=${x}]`).focus(); return !!x }
-  if (say({ name: F.name.trim().length > 1 ? '' : 'Nhập họ và tên', phone: /^((0|\+84)\d{9}|\+(?!84)[1-9]\d{7,14})$/.test(F.phone.replace(/[\s.()-]/g, '').replace(/^00/, '+')) ? '' : 'Nhập số điện thoại 10 chữ số', ok: F.ok ? '' : 'Cần bạn đồng ý để APEC liên hệ lại' })) return
+  if (say({ name: F.name.trim().length > 1 ? '' : 'Nhập họ và tên', phone: PHONE.test(digits(F.phone)) ? '' : 'Nhập số điện thoại 10 chữ số', ok: F.ok ? '' : 'Cần bạn đồng ý để APEC liên hệ lại' })) return
   if (!LIVE) return thanks(box)
   const slot = F.time.includes('T') ? F.time : null, q = new URLSearchParams(location.search), label = btn.innerHTML
   btn.disabled = true; btn.textContent = 'Đang gửi…'
   try {
     const r = await fetch(`${API}/requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      submission_key: key, language: 'vi', full_name: F.name, phone: F.phone, consent: true, service: F.service || null, interest: byId(F.service)?.name || null, start_at: slot,
+      submission_key: key, language: LANG, full_name: F.name, phone: F.phone, consent: true, service: F.service || null, interest: byId(F.service)?.name || null, start_at: slot,
       wish: slot ? null : [days().find(d => d[0] === F.day)?.[1], F.time].filter(Boolean).join(', ') || null, message: F.note || null, website: box.querySelector('[name=website]').value || null,
       elapsed_seconds: Math.round((Date.now() - opened) / 1000), page: location.pathname, utm_source: q.get('utm_source'), utm_campaign: q.get('utm_campaign') }) })
     const j = await r.json()
@@ -319,10 +384,18 @@ document.addEventListener('submit', async e => { e.preventDefault()
   } catch { toast('Mất kết nối, thông tin vẫn còn trên trang. Vui lòng thử lại.') } finally { btn.disabled = false; if (btn.isConnected) btn.innerHTML = label } })
 const start = async () => {
   if (LIVE) try {
-    const j = await (await fetch(API + '/info', { signal: AbortSignal.timeout(4000) })).json()
+    const j = await (await fetch(`${API}/info?lang=${LANG}`, { signal: AbortSignal.timeout(4000) })).json()
     for (const k in C) if (j[k]) C[k] = j[k]
-    if (C.chat) { const c = document.createElement('script'); c.src = '/api/v1/public/webchat/widget.js'; c.dataset.widget = C.chat; c.dataset.launcher = 'none'; document.body.append(c) }
+    if (C.chat) { const c = document.createElement('script'); c.src = '/api/v1/public/webchat/widget.js'; c.dataset.widget = C.chat; c.dataset.launcher = 'none'; if (TR) c.dataset.lang = 'en'; document.body.append(c) }
   } catch { /* trang vẫn dùng được với thông tin có sẵn */ }
+  if (TR) C.phone = C.phone.replace(/^0/, '+84 ')
   frame(); links(document.body); route(true) }
+if (TR) {
+  // Chữ ngôn ngữ khác ghi kèm trong noi-dung.js: { role: "Chỉnh nha", role_en: "Orthodontics", role_ko: "교정" }
+  for (const o of [X.offer || {}, ...['hero', 'doctors', 'results', 'feedback', 'moments', 'sponsors'].flatMap(list)]) for (const k in o) if (typeof o[`${k}_${LANG}`] === 'string') TR.words[String(o[k]).trim()] = o[`${k}_${LANG}`]
+  translate(document.body)
+  new MutationObserver(all => { for (const m of all) if (m.type === 'childList') m.addedNodes.forEach(translate); else put(m.target) })
+    .observe(document.body, { subtree: true, childList: true, characterData: true, attributeFilter: ATTR })
+}
 start()
 }

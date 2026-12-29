@@ -26,6 +26,28 @@ The information is used to contact you, advise you and book your visit. Offers a
 Only authorised staff of {name} can see this information.
 To see or correct your information, or to ask us to stop using it, please contact the clinic.
 This text was prepared by the system and does not replace the official policy issued by {name}."""
+POLICY_ABROAD = {  # the clinics' own websites also have these editions
+    "ko": ("개인정보 처리방침", """이 페이지에서 양식을 보내시면 {name}은(는) 성함, 전화번호, 이메일, 국가, 관심 있는 진료 항목과 작성하신 내용을 저장합니다.
+이 정보는 상담 연락과 예약을 위해 사용됩니다. 혜택 소식은 수신에 동의하신 경우에만 보내 드리며, 언제든지 수신을 중단하실 수 있습니다.
+{name}의 권한이 있는 직원만 이 정보를 볼 수 있습니다.
+본인 정보를 열람·수정하거나 이용 중단을 요청하시려면 병원으로 연락해 주세요.
+이 안내문은 시스템이 작성한 것으로, {name}이(가) 발표하는 공식 방침을 대신하지 않습니다."""),
+    "zh": ("隐私政策", """您在本页面提交表单后，{name} 会保存您的姓名、电话号码、电子邮箱、国家、感兴趣的项目以及您填写的内容。
+这些信息用于与您联系、提供咨询和安排预约。只有在您选择接收时，我们才会发送优惠信息，您可以随时停止接收。
+只有 {name} 的授权员工可以查看这些信息。
+如需查看、更正您的信息，或要求停止使用，请联系诊所。
+本文由系统生成，不能代替 {name} 发布的正式政策。"""),
+    "ja": ("プライバシーポリシー", """このページのフォームを送信されると、{name} はお名前、電話番号、メールアドレス、国、ご希望の診療内容およびご入力内容を保存します。
+これらの情報は、ご相談のご連絡とご予約のために使用します。お得な情報は、受信を希望された方にのみお送りし、いつでも停止できます。
+この情報を閲覧できるのは、{name} の権限を持つスタッフのみです。
+ご自身の情報の確認・訂正、または利用停止をご希望の場合は、クリニックまでご連絡ください。
+この文章はシステムが作成したもので、{name} が定める正式なポリシーに代わるものではありません。"""),
+    "ru": ("Политика конфиденциальности", """Когда вы отправляете форму на этой странице, {name} сохраняет ваше имя, номер телефона, email, страну, интересующую услугу и текст вашего сообщения.
+Эти данные нужны, чтобы связаться с вами, проконсультировать и записать на приём. Рассылка об акциях приходит, только если вы на неё согласились; отказаться от неё можно в любое время.
+Эти данные видят только уполномоченные сотрудники {name}.
+Чтобы посмотреть или исправить свои данные либо попросить прекратить их использование, свяжитесь с клиникой.
+Этот текст подготовлен системой и не заменяет официальную политику {name}."""),
+}
 LANGUAGE_NAMES = {"vi": "Tiếng Việt", "en": "English", "ko": "한국어", "ja": "日本語", "zh": "中文"}
 COUNTRIES = [("VN", "Việt Nam (+84)"), ("US", "United States (+1)"), ("KR", "대한민국 (+82)"), ("JP", "日本 (+81)"),
              ("CN", "中国 (+86)"), ("TW", "台灣 (+886)"), ("HK", "香港 (+852)"), ("AU", "Australia (+61)"), ("GB", "United Kingdom (+44)"),
@@ -90,7 +112,7 @@ def _chat(session: Session, organization_id: str, prefix: str) -> str:
     return f'<script src="{html.escape(prefix)}/public/webchat/widget.js" data-widget="{html.escape(key)}" async></script>' if key else ""
 
 
-def policy(session: Session, org: Organization, lang: str, name: str) -> tuple[str, str]:
+def policy(session: Session, org: Organization, lang: str, name: str, *, abroad: bool = False) -> tuple[str, str]:
     """Title and text of the policy approved in Marketing > Nội dung (channel "Chính sách"). Without one, only what the system
     really does with the form's data: a wording for the law is the spa's lawyer's to write, not this program's."""
     item = next((c for wanted in (lang, "vi") for c in session.execute(select(SiteArticle).where(
@@ -98,6 +120,9 @@ def policy(session: Session, org: Organization, lang: str, name: str) -> tuple[s
         SiteArticle.channel == POLICY_CHANNEL).order_by(SiteArticle.published_at.desc())).scalars()), None)
     if item:
         return item.published_title, item.published_body
+    if lang in POLICY_ABROAD and abroad:
+        title, text = POLICY_ABROAD[lang]
+        return title, text.format(name=name)
     wanted = lang if lang == "en" else "vi"
     return FOOTER[wanted][0], {"vi": DEFAULT_POLICY, "en": DEFAULT_POLICY_EN}[wanted].format(name=name)
 

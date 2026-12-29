@@ -16,7 +16,13 @@ from spa.models import Branch
 
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$|^24:00$")
 DAYS = ("Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật")
-DAYS_EN = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+DAYS_ABROAD = {  # and the word for "closed"
+    "en": (("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), "closed"),
+    "ko": (("월", "화", "수", "목", "금", "토", "일"), "휴무"),
+    "zh": (("周一", "周二", "周三", "周四", "周五", "周六", "周日"), "休息"),
+    "ja": (("月", "火", "水", "木", "金", "土", "日"), "休診"),
+    "ru": (("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"), "выходной"),
+}
 
 
 def clean(raw: dict | None) -> str | None:
@@ -56,11 +62,11 @@ def is_open(branch: Branch, start: datetime, end: datetime | None = None) -> boo
 
 
 def describe(branch: Branch, lang: str = "vi") -> str | None:
-    """"Thứ 2 - Thứ 7: 08:00–20:00; Chủ nhật: nghỉ", for the chat, the public pages and reports. In English for visitors."""
+    """"Thứ 2 - Thứ 7: 08:00–20:00; Chủ nhật: nghỉ", for the chat, the public pages and reports. In the visitor's language on the websites."""
     hours = parse(branch)
     if hours is None:
         return None
-    days, closed = (DAYS_EN, "closed") if lang == "en" else (DAYS, "nghỉ")
+    days, closed = DAYS_ABROAD.get(lang, (DAYS, "nghỉ"))
     texts = [", ".join(f"{a}–{b}" for a, b in hours[str(d)]) or closed for d in range(7)]
     parts, start = [], 0
     for day in range(1, 8):

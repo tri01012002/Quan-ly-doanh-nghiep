@@ -24,6 +24,7 @@ from spa.services.customer_app import system_context
 
 MAX_UPCOMING = 2  # visits one phone number may hold through the website; more go to the front desk as a request
 DAYS_AHEAD = 14
+SPOKEN = {"en": "Anh", "ko": "Hàn", "zh": "Trung", "ja": "Nhật", "ru": "Nga"}  # the websites' editions
 WEEK = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 # Service on the website -> its code, or else its name, in the CRM's price list. Not found: request only.
 DENTAL = {
@@ -86,7 +87,7 @@ def info(session: Session, name: str, lang: str = "vi") -> dict:
         ChannelAccount.branch_id == branch.id, ChannelAccount.channel == "webchat", ChannelAccount.is_active.is_(True))
         .order_by(ChannelAccount.created_at)).scalars().first()
     org = session.get(Organization, branch.organization_id)
-    title, text = site.policy(session, org, lang, config(name)["name_en" if lang == "en" else "name"])
+    title, text = site.policy(session, org, lang, config(name)["name" if lang == "vi" else "name_en"], abroad=True)
     return {
         "address": branch.address, "phone": branch.phone, "email": branch.email, "hours": hours.describe(branch, lang),
         "company": company.name if company else None, "tax_code": company.tax_code if company else None,
@@ -139,8 +140,8 @@ def request(session: Session, name: str, *, ip: str | None, service: str | None,
     wanted = start_at.astimezone(timeutil.zone(branch.timezone)).strftime("%H:%M %d/%m/%Y") if start_at else wish
     form.pop("branch_id", None)  # always this website's own branch
     message = "\n".join(p for p in (f"Muốn đến: {wanted}" if wanted else None, (form.pop("message", None) or "").strip()) if p)
-    if form.get("language") == "en":  # whoever calls back knows which language to start in
-        message = "\n".join(p for p in ("Khách dùng website tiếng Anh, nên liên hệ bằng tiếng Anh", message) if p)
+    if spoken := SPOKEN.get(form.get("language") or ""):  # whoever calls back knows which language to start in
+        message = "\n".join(p for p in (f"Khách dùng website tiếng {spoken}, nên liên hệ bằng tiếng {spoken}", message) if p)
     form["country"] = form.get("country") or customers.country_of(form.get("phone"))
     lead = web_leads.submit(session, branch.organization_id, ip=ip, branch_id=branch.id, message=message or None, **form)
     received = {"received": True, "booked": False}
@@ -160,8 +161,22 @@ def request(session: Session, name: str, *, ip: str | None, service: str | None,
         booking, _ = bookings.create_booking(
             session, system_context(branch.organization_id), branch_id=branch.id, customer_id=lead.customer_id,
             service_id=offer.id, start_at=start_at, channel="website", idempotency_key=key,
-            note="Khách tự đặt trên website, chưa gọi xác nhận" + (" (website tiếng Anh)" if lead.language == "en" else ""))
+            note="Khách tự đặt trên website, chưa gọi xác nhận" + (f" (website tiếng {spoken})" if spoken else ""))
     except DomainError as exc:
         session.rollback()
         raise Conflict("This time is no longer free", code="slot_taken") from exc
     return {"received": True, "booked": True, "start_at": booking.start_at}
+
+
+def subscribe(session: Session, name: str, *, ip: str | None, contact: str, language: str | None, **form) -> dict:
+    """The offers box at the foot of the page: one phone number or email. The answer never tells whether it is known."""
+    branch, contact = branch_of(session, name), contact.strip()
+    spoken = SPOKEN.get(language or "")
+    message = "Đăng ký nhận tin ưu đãi ở cuối trang website" + (f" (website tiếng {spoken})" if spoken else "")
+    common = {**form, "ip": ip, "branch_id": branch.id, "language": language, "interest": "Đăng ký nhận tin ưu đãi", "consent": True}
+    if "@" in contact:
+        web_leads.subscribe_email(session, branch.organization_id, email=contact, message=message, **common)
+    else:
+        web_leads.submit(session, branch.organization_id, full_name="Khách đăng ký nhận tin", phone=contact,
+                         country=customers.country_of(contact), message=message, marketing_consent=True, **common)
+    return {"received": True}

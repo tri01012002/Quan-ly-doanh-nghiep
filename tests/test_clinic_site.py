@@ -164,7 +164,6 @@ def test_apec_has_its_own_site_on_the_same_crm(site, monkeypatch):
         for photo in set(re.findall(r'"(photos/[\w-]+\.jpg)"', re.sub(r"^\s*//.*$", "", (folder / "app.js").read_text("utf-8") + (folder / "noi-dung.js").read_text("utf-8"), flags=re.M))):
             if "khach-" not in photo:  # customers' photos are not in the repository
                 assert http.get(f"/{photo}").status_code == 200, photo
-        assert http.get("/en").status_code == 404
         start = http.get(f"{SITE}/slots", params={"service": "tong-quat", "day": "2026-12-15"}).json()["slots"][0]["start_at"]
         sent = http.post(f"{SITE}/requests", json={**FORM, "submission_key": "apec-key-0001", "start_at": start})
         assert sent.status_code == 201 and sent.json()["booked"]
@@ -287,3 +286,89 @@ def test_an_english_visitor_books_and_the_desk_reads_vietnamese(site):
     assert "tiếng Anh" in w.session.execute(select(Booking)).scalars().one().note
     assert _send(w, "site-key-vi01", phone="0903777111").status_code == 201
     assert "tiếng Anh" not in (w.session.execute(select(WebLead).where(WebLead.phone == "0903777111")).scalars().one().message or "")
+
+
+ABROAD = {"en": "en", "ko": "ko", "zh": "zh-Hans", "ja": "ja", "ru": "ru"}
+
+
+def _edition(lang: str) -> dict:
+    text = (SITES_DIR / "apec-v2" / f"{lang}.js").read_text("utf-8")
+    return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+
+def test_apec_has_every_page_in_six_languages(site, monkeypatch):
+    monkeypatch.setattr(settings, "WEBSITE_URL", "https://apec.example")
+    with TestClient(create_website("apec", "v2")) as http:
+        urls = [u.removeprefix("https://apec.example") for u in re.findall("<loc>(.*?)</loc>", http.get("/sitemap.xml").text)]
+        assert len(urls) == len(set(urls))
+        for lang, code in ABROAD.items():
+            mine = [u for u in urls if u == f"/{lang}" or u.startswith(f"/{lang}/")]
+            assert len(mine) * 6 == len(urls)
+            for url in mine:
+                page = http.get(url)
+                assert page.status_code == 200 and f'<html lang="{code}" data-live>' in page.text, url
+                assert not VIETNAMESE.search(page.text[page.text.index("<main"):page.text.index("</main>")]), url
+                assert f'<script src="{lang}.js?' in page.text and page.text.count("hreflang=") == 7, url
+            assert http.get(f"/{lang}/khong-co").status_code == 404 and http.get(f"/{lang}.js").status_code == 200
+        home = http.get("/")
+        assert "https://www.google.com" in home.headers["content-security-policy"] and '<html lang="vi" data-live>' in home.text
+        assert not re.search(r'src="(en|ko|zh|ja|ru)\.js', home.text)  # Vietnamese visitors do not download translations
+
+
+def test_apec_has_no_sentence_without_its_five_translations():
+    posts, wanted = (SITES_DIR / "shared" / "posts.js").read_text("utf-8"), set()
+    for post in json.loads(posts[posts.index("["):posts.rindex("]") + 1]):
+        wanted |= {post["group"], post["title"], post["summary"], *(h for h, _ in post["body"]), *(p for _, ps in post["body"] for p in ps)}
+    for file in ("shared/data.js", "apec-v2/app.js", "apec-v2/index.html"):
+        text = re.sub(r"^\s*//.*$|/\*.*?\*/", "", (SITES_DIR / file).read_text("utf-8"), flags=re.M)
+        if file == "shared/data.js":
+            text = text.split("const ARTICLES")[0] + text[text.index("const FAQ"):]
+        for part in re.findall(r"'([^'\n]*)'", text) + re.findall(r">([^<>`\n]*)<", text):
+            wanted |= {p.strip().replace("&amp;", "&") for p in re.split(r"[<>`]|\$\{[^}]*\}", part) if VIETNAMESE.search(p) and "${" not in p}
+    wanted -= {"Chủ nhật", "Tiếng Việt", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"}
+    first = _edition("en")
+    for lang in ABROAD:
+        words, patterns = _edition(lang)["words"], _edition(lang)["patterns"]
+        assert not {w for w in wanted if w not in words and not any(re.search(p, w) or w in p for p, _ in patterns)}, lang
+        assert words.keys() == first["words"].keys() and [p for p, _ in patterns] == [p for p, _ in first["patterns"]], lang
+        assert not [v for v in (*words.values(), *(v for _, v in patterns)) if not v or VIETNAMESE.search(v)], lang
+
+
+def test_visitors_of_each_language_get_their_details_and_the_desk_reads_vietnamese(site):
+    w = site
+    for lang, day in {"ko": "월", "zh": "周一", "ja": "月", "ru": "Пн"}.items():
+        info = w.http.get(f"{SITE}/info", params={"lang": lang}).json()
+        assert info["hours"].startswith(day) and not VIETNAMESE.search(info["policy"]["title"] + info["policy"]["text"])
+    assert w.http.get(f"{SITE}/info", params={"lang": "xx"}).status_code == 422
+    sent = _send(w, "site-key-ko01", language="ko", phone="+82 10 1234 5678", full_name="김민수", start_at=_slots(w)[0]["start_at"])
+    assert sent.status_code == 201 and sent.json()["booked"]
+    lead = w.session.execute(select(WebLead)).scalars().one()
+    assert lead.language == "ko" and lead.message.startswith("Khách dùng website tiếng Hàn, nên liên hệ bằng tiếng Hàn")
+    assert "website tiếng Hàn" in w.session.execute(select(Booking)).scalars().one().note
+
+
+def test_offers_box_takes_a_phone_or_an_email(site):
+    w = site
+
+    def join(key, contact, **over):
+        return w.http.post(f"{SITE}/subscribe", json={"submission_key": key, "contact": contact, "language": "vi", "elapsed_seconds": 20, **over})
+
+    people = _count(w, Customer)
+    assert join("news-key-01", "0903 555 666").json() == join("news-key-01", "0903 555 666").json() == {"received": True}
+    customer = w.session.execute(select(Customer).where(Customer.phone == "0903555666")).scalars().one()
+    assert customer.marketing_consent and _count(w, Customer) == people + 1
+    w.ctx_for("manager")
+    told = _count(w, StaffNotification)
+    # An email is kept and staff are told, but it is not a customer; the same address again adds nothing.
+    assert join("news-key-02", "Lan@example.com", language="ru").status_code == join("news-key-03", "Lan@example.com").status_code == 201
+    lead = w.session.execute(select(WebLead).where(WebLead.email == "Lan@example.com")).scalars().one()
+    assert lead.customer_id is None and lead.language == "ru" and "Lan@example.com" in lead.message and "tiếng Nga" in lead.message
+    assert _count(w, Customer) == people + 1 and _count(w, StaffNotification) == told + 1
+    listed = web_leads.listing(w.session, w.owner)
+    assert any("Lan@example.com" in (i["message"] or "") for i in listed["items"])
+    assert join("news-key-04", "không phải").status_code == join("news-key-05", "a@b").status_code == 422
+    assert join("news-key-06", "bot@example.com", website="x").status_code == 201
+    spam = w.session.execute(select(WebLead).where(WebLead.email == "bot@example.com")).scalars().one()
+    assert spam.status == "spam"
+    web_leads.not_spam(w.session, w.owner, spam.id)
+    assert spam.status == "accepted" and _count(w, Customer) == people + 1
