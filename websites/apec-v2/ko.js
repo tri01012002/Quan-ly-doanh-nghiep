@@ -546,6 +546,7 @@ const WORDS = {
   "Khi đăng ký, bạn đồng ý để APEC lưu liên hệ này và gửi tin ưu đãi. Bạn có thể ngừng nhận bất cứ lúc nào.": "신청하시면 APEC이 이 연락처를 저장하고 혜택 소식을 보내는 데 동의하시는 것입니다. 언제든지 수신을 중단할 수 있습니다.",
   "Mã số thuế": "세금 코드",
   "Giấy phép hoạt động": "운영 허가",
+  "Chỉ đường": "길 찾기",
   "Gọi": "전화",
   "Đặt lịch": "예약",
   "APEC sẽ gọi lại để xác nhận.": "APEC에서 전화드려 확정합니다.",

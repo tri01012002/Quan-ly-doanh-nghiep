@@ -546,6 +546,7 @@ const WORDS = {
   "Khi đăng ký, bạn đồng ý để APEC lưu liên hệ này và gửi tin ưu đãi. Bạn có thể ngừng nhận bất cứ lúc nào.": "By signing up you agree that APEC may keep this contact and send you offers. You can stop them at any time.",
   "Mã số thuế": "Tax code",
   "Giấy phép hoạt động": "Operating licence",
+  "Chỉ đường": "Directions",
   "Gọi": "Call",
   "Đặt lịch": "Book",
   "APEC sẽ gọi lại để xác nhận.": "APEC will call you back to confirm.",

@@ -19,7 +19,7 @@ const ICON = {
   tooth: 'M7 3C4 3 3 6 4 9.5c.7 2.5 1.5 3.5 2 7C6.3 19 7 21 8.3 21c1.9 0 1.3-6 3.7-6s1.8 6 3.7 6c1.3 0 2-2 2.3-4.5.5-3.5 1.3-4.5 2-7C21 6 20 3 17 3c-2 0-3 1.2-5 1.2S9 3 7 3z', screen: 'M3 4h18v12H3zM8 21h8M12 16v5M7 11l3-3 2 2 4-4',
   photo: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.5 9.500v.1',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c5 5.500 5 12.500 0 18-5-5.500-5-12.500 0-18z', out: 'M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9', send: 'M21 3L3 10l7 3 3 7zM21 3L10 13',
-  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', chat: 'M4 4h16v12H10l-6 5z', prev: 'M14 6l-6 6 6 6', next: 'M10 6l6 6-6 6', plus: 'M12 5v14M5 12h14', mail: 'M3 5h18v14H3zM3 7l9 6 9-6', both: 'M9 6l-6 6 6 6M15 6l6 6-6 6',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', chat: 'M4 4h16v12H10l-6 5z', whatsapp: 'M3.500 20.500l1.300-4.400A8.700 8.700 0 1 1 8 19.300zM9 7.800c-1.500 1-.8 3.200 1.200 5.200s4.200 2.700 5.200 1.200l-2-1.500-1 .8c-1-.4-1.900-1.300-2.300-2.300l.8-1z', messenger: 'M12 3c5.200 0 9 3.700 9 8.500S17.200 20 12 20c-1 0-2-.1-2.900-.4L6 21.500v-3.200a8.300 8.300 0 0 1-3-6.800C3 6.700 6.800 3 12 3zM7.500 13.500l3-3.500 3 2.500 3-3', prev: 'M14 6l-6 6 6 6', next: 'M10 6l6 6-6 6', plus: 'M12 5v14M5 12h14', mail: 'M3 5h18v14H3zM3 7l9 6 9-6', both: 'M9 6l-6 6 6 6M15 6l6 6-6 6',
   facebook: 'M14 22v-8h3l.5-4H14V7.5c0-1.2.4-2 2-2h1.8V2.2C17.4 2.1 16.4 2 15.2 2 12.6 2 11 3.6 11 6.9V10H8v4h3v8', tiktok: 'M14 3v11.5a4 4 0 1 1-4-4M14 3c.3 3 2.200 5 5 5.200', youtube: 'M3 6h18v12H3zM10 9.500l5 2.500-5 2.500z' }
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -243,7 +243,7 @@ const PAGES = [['trang-chu', 'Trang chủ'], ['dich-vu', 'Dịch vụ', [...AES,
 const net = () => NET.map(([i, t, h]) => `<a href="${h}" target="_blank" rel="noopener" aria-label="${t}">${ic(i)}</a>`).join('')
 const ABOUT = 'Nha Khoa Quốc Tế APEC là địa chỉ chăm sóc và thẩm mỹ răng miệng uy tín tại Đà Nẵng với quy trình thăm khám bài bản, chăm sóc hậu phẫu chu đáo và chính sách bảo hành minh bạch. Khách hàng đến với APEC luôn được bác sĩ chuyên khoa trực tiếp thăm khám, tư vấn rõ ràng trước khi điều trị cùng chi phí hợp lý.'
 const MAP = `https://www.google.com/maps?q=${encodeURIComponent('Nha Khoa Quốc Tế APEC, 14 Nguyễn Hữu Thọ, Đà Nẵng')}&z=17&hl=${LANG === 'zh' ? 'zh-CN' : LANG}&output=embed`
-// Nút chọn ngôn ngữ: hàng cờ trên máy tính, một cờ mở ra danh sách trên điện thoại. Cờ vẽ bằng SVG vì Windows không có hình cờ.
+// Nút chọn ngôn ngữ: chỉ hiện cờ của ngôn ngữ đang xem, đưa chuột vào (hoặc chạm) thì mở danh sách. Cờ vẽ bằng SVG vì Windows không có hình cờ.
 const star = (x, y, r, t = 0) => `<path transform="translate(${x} ${y}) rotate(${t}) scale(${r})" d="M0-1L.588.809-.951-.309H.951L-.588.809z"/>`
 const FLAG = { vi: `<path fill="#da251d" d="M0 0h30v20H0z"/><g fill="#ff0">${star(15, 10.4, 6)}</g>`,
   en: `<path fill="#fff" d="M0 0h30v20H0z"/><path stroke="#b22234" stroke-width="1.540" d="M0 .77h30M0 3.850h30M0 6.920h30M0 10h30M0 13.080h30M0 16.150h30M0 19.230h30"/><path fill="#3c3b6e" d="M0 0h13v10.770H0z"/><g fill="#fff">${[1.8, 4.2, 6.6, 9].map((y, j) => [0, 1, 2, 3, 4].map(i => `<circle cx="${1.5 + i * 2.4 + (j % 2 ? .3 : 0)}" cy="${y}" r=".55"/>`).join('')).join('')}</g>`,
@@ -253,12 +253,17 @@ const FLAG = { vi: `<path fill="#da251d" d="M0 0h30v20H0z"/><g fill="#ff0">${sta
   ru: '<path fill="#fff" d="M0 0h30v7H0z"/><path fill="#0039a6" d="M0 6.670h30v6.670H0z"/><path fill="#d52b1e" d="M0 13.330h30V20H0z"/>' }
 const flag = l => `<svg class="fg" viewBox="0 0 30 20" aria-hidden="true">${FLAG[l]}</svg>`
 const langs = () => { if (!LIVE) return
-  const all = named => LANGS.map(([l, t]) => `<a href="${pathOf(here(), l)}" hreflang="${l}" lang="${l}"${named ? '' : ` title="${t}" aria-label="${t}"`}${l === LANG ? ' aria-current="true"' : ''}>${flag(l)}${named ? `<span>${t}</span>` : ''}</a>`).join('')
-  for (const box of document.querySelectorAll('.lang')) box.innerHTML = all()
-  document.querySelector('.lg').innerHTML = `<summary aria-label="${LANGS.find(l => l[0] === LANG)[1]}, Language">${flag(LANG)}</summary><div>${all(true)}</div>` }
+  const lg = document.querySelector('.lg'), all = LANGS.map(([l, t]) => `<a href="${pathOf(here(), l)}" hreflang="${l}" lang="${l}"${l === LANG ? ' aria-current="true"' : ''}>${flag(l)}<span>${t}</span></a>`).join('')
+  lg.innerHTML = `<summary aria-label="${LANGS.find(l => l[0] === LANG)[1]}, Language">${flag(LANG)}</summary><div>${all}</div>`; lg.open = false
+  // Chuột: đưa vào là mở, đưa ra là đóng. Chạm và bàn phím: bấm để mở như thường.
+  lg.onpointerenter = e => { if (e.pointerType === 'mouse') lg.open = true }; lg.onpointerleave = e => { if (e.pointerType === 'mouse') lg.open = false }
+  lg.onclick = e => { if (e.pointerType === 'mouse' && e.target.closest('summary')) e.preventDefault() }
+  lg.onkeydown = e => { if (e.key === 'Escape' && lg.open) { lg.open = false; lg.firstChild.focus() } } }
+// Các nút liên lạc nổi: cột tròn bên phải trên máy tính, thanh dưới cùng trên điện thoại (nút có class far chỉ hiện trên máy tính).
+const touch = (c, h, icon, t) => `<a class="${c}" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${icon}<span>${t}</span></a>`
 const frame = () => {
   $('addr').innerHTML = `${ic('pin')}<a href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`
-  $('ct').innerHTML = `<a href="tel:${tel()}">${esc(C.phone)}</a><a href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`
+  $('ct').innerHTML = `<a href="tel:${tel()}">${esc(C.phone)}</a><a class="ad" href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`
   $('hours').innerHTML = `${ic('clock')}${esc(C.hours)}`; $('social').innerHTML = net()
   $('nav').innerHTML = PAGES.map(([h, t, d]) => `<div><a href="#${h}">${t}</a>${d ? `<div class="dd">${d}</div>` : ''}</div>`).join('')
   $('mnav').innerHTML = PAGES.map(([h, t]) => `<a href="#${h}">${t}</a>`).join('')
@@ -279,7 +284,7 @@ const frame = () => {
       <form class="news" id="news" novalidate><label class="sr" for="n-contact">Số điện thoại hoặc email</label><input id="n-contact" name="contact" maxlength="200" autocomplete="tel" placeholder="Nhập SĐT hoặc email nhận ưu đãi..." aria-describedby="n-err"><div class="hp" aria-hidden="true"><label for="n-web">Website</label><input id="n-web" name="website" tabindex="-1" autocomplete="off"></div>
       <p class="err" id="n-err" role="alert"></p><button type="submit">${ic('send')}<span>Đăng ký nhận tin</span></button><p class="agree"><span>Khi đăng ký, bạn đồng ý để APEC lưu liên hệ này và gửi tin ưu đãi. Bạn có thể ngừng nhận bất cứ lúc nào.</span> <a href="#chinh-sach">Chính sách bảo mật</a></p></form></div></div>
     <div class="end"><div class="w"><ul>${legal.map(([h, t]) => `<li><a href="#${h}">${t}</a></li>`).join('')}</ul><p>Copyright © 2026 <b>${NAME}</b> · <span>${esc(C.company)}</span>${C.tax_code ? ` · <span>Mã số thuế</span> ${esc(C.tax_code)}` : ''}${X.licence ? ` · <span>Giấy phép hoạt động</span> ${esc(X.licence)}` : ''}</p></div></div></footer>
-    <div class="fl"><a href="tel:${tel()}" class="ph">${ic('phone')}<span>Gọi</span></a>${C.chat ? `<button type="button" data-chat>${ic('chat')}<span>Chat</span></button>` : `<a href="${ZALO}" target="_blank" rel="noopener">${ic('chat')}<span>Zalo</span></a>`}<button type="button" class="hot" data-dialog>${ic('cal')}<span>Đặt lịch</span></button></div>
+    <nav class="fl" aria-label="Liên hệ">${touch('messenger', 'https://m.me/nhakhoaapec', ic('messenger'), 'Messenger')}${touch('zalo', ZALO, '<b>Zalo</b>', 'Zalo')}${touch('wa', 'https://wa.me/' + tel().replace(/^\+|^0/, m => m === '0' ? '84' : ''), ic('whatsapp'), 'WhatsApp')}${C.chat ? `<button type="button" data-chat>${ic('chat')}<span>Chat</span></button>` : ''}${touch('ph', `tel:${tel()}`, ic('phone'), 'Gọi')}${touch('far', `mailto:${esc(C.email)}`, ic('mail'), 'Email')}${touch('far', mapUrl(), ic('pin'), 'Chỉ đường')}<button type="button" class="hot" data-dialog>${ic('cal')}<span>Đặt lịch</span></button></nav>
     <dialog id="dlg" aria-label="Đặt lịch hẹn"><button type="button" class="x" data-close aria-label="Đóng">×</button><div id="dform"></div></dialog><dialog id="tour" class="tourbox" aria-label="Tham quan phòng khám"></dialog>`
 }
 let timer
