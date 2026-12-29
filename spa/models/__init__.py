@@ -110,6 +110,7 @@ from spa.models.operations import (
     Ticket,
     TicketEvent,
     WebLead,
+    WebPostLike,
 )
 from spa.models.package import ServicePackage, ServicePackageItem
 
@@ -172,6 +173,7 @@ __all__ = [
     "Ticket",
     "TicketEvent",
     "WebLead",
+    "WebPostLike",
     "AccountingConnection",
     "InvoiceSendAttempt",
     "LedgerRecord",

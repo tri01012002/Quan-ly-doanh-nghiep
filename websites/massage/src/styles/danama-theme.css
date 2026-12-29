@@ -1,0 +1,603 @@
+/* Danama Botanical Spa — Deep Forest Green, Warm Alabaster & Blush Mauve harmony. */
+:root {
+  --dn-cocoa-950: #1b3d2e;
+  --dn-cocoa-900: #234d3a;
+  --dn-cocoa-800: #2f5e49;
+  --dn-cocoa-600: #486b59;
+  --dn-cocoa-500: #658170;
+  --dn-cocoa-300: #b5c7bc;
+  --dn-clay-200: #e6d5d3;
+  --dn-clay-300: #d7c2c0;
+  --dn-clay-400: #c2a39f;
+  --dn-clay-500: #976b68;
+  --dn-clay-600: #84615e;
+  --dn-clay-700: #6f4f4c;
+  --dn-ivory: #f4f1ed;
+  --dn-linen: #eae5df;
+  --dn-stone: #d6cec8;
+  --dn-taupe: #b8afa7;
+  --dn-muted: #7a726b;
+  --dn-umber: #5c554e;
+  --dn-paper: #faf8f5;
+  --dn-sand: #b59472;
+  --dn-blush: #e8d6d4;
+  --dn-blush-light: #f2e4e2;
+  --dn-cream: #efece7;
+
+  /* Gradient Harmony */
+  --dn-harmony: linear-gradient(135deg, var(--dn-cocoa-950) 0%, var(--dn-cocoa-800) 50%, var(--dn-clay-300) 100%);
+  --dn-clay-cta: linear-gradient(135deg, var(--dn-clay-500) 0%, var(--dn-clay-700) 100%);
+  --dn-clay-cta-hover: linear-gradient(135deg, var(--dn-clay-700) 0%, var(--dn-cocoa-950) 100%);
+  --dn-blush-cta: linear-gradient(135deg, var(--dn-blush) 0%, var(--dn-clay-300) 100%);
+  --dn-blush-cta-hover: linear-gradient(135deg, var(--dn-blush-light) 0%, var(--dn-clay-200) 100%);
+
+  --pd-reference-cream: var(--dn-ivory);
+  --pd-reference-paper: var(--dn-paper);
+  --pd-reference-ink: var(--dn-cocoa-950);
+  --pd-reference-cocoa: var(--dn-cocoa-950);
+  --pd-reference-orange: var(--dn-clay-500);
+  --pd-reference-gold: var(--dn-sand);
+}
+
+body,
+body:has(.pd-home),
+body:has(.pd-page),
+.pd-locale-main {
+  background: var(--dn-ivory) !important;
+  color: var(--dn-cocoa-950) !important;
+}
+
+/* Map every extracted CSS custom property across Home & Inner Pages */
+.pd-home,
+.pd-page {
+  --pd-bg: var(--dn-ivory);
+  --pd-bg-soft: var(--dn-linen);
+  --pd-card: var(--dn-paper);
+  --pd-cream: var(--dn-cream);
+  --pd-ink: var(--dn-cocoa-950);
+  --pd-brown: var(--dn-cocoa-950);
+  --pd-brown-soft: var(--dn-cocoa-800);
+  --pd-muted: var(--dn-umber);
+  --pd-dim: var(--dn-muted);
+  --pd-gold: var(--dn-sand);
+  --pd-gold-soft: var(--dn-clay-200);
+  --pd-orange: var(--dn-clay-500);
+  --pd-orange-dark: var(--dn-clay-700);
+  --pd-line: var(--dn-stone);
+  --pd-line-strong: var(--dn-taupe);
+
+  --bg: var(--dn-ivory);
+  --bg2: var(--dn-linen);
+  --card: var(--dn-paper);
+  --cream: var(--dn-cream);
+  --ink: var(--dn-cocoa-950);
+  --brown: var(--dn-cocoa-950);
+  --brown2: var(--dn-cocoa-800);
+  --muted: var(--dn-umber);
+  --dim: var(--dn-muted);
+  --gold: var(--dn-sand);
+  --gold2: var(--dn-clay-200);
+  --orange: var(--dn-clay-500);
+  --orange-d: var(--dn-clay-700);
+  --accent: var(--dn-clay-500);
+  --line: var(--dn-stone);
+  --line2: var(--dn-taupe);
+  --shadow: 0 22px 48px -34px rgba(27, 61, 46, 0.24);
+}
+
+/* ---------- Header Topbar ---------- */
+.pd-reference-topbar {
+  background-color: var(--dn-cocoa-950) !important;
+  border-bottom: 1px solid rgba(215, 194, 192, 0.2);
+}
+body:has(.pd-about-page) .pd-reference-topbar,
+body:has(.pd-home) .pd-reference-topbar {
+  background-color: rgba(27, 61, 46, 0.72) !important;
+  backdrop-filter: blur(12px);
+}
+
+/* ---------- Editorial Typography ---------- */
+.pd-home :where(h1, h2, h3, h4),
+.pd-page :where(h1, h2, h3, h4) {
+  color: var(--dn-cocoa-950);
+}
+
+.pd-home .kicker,
+.pd-page .kicker {
+  color: var(--dn-clay-600);
+  letter-spacing: 0.24em;
+}
+.pd-home .kicker::before,
+.pd-home .kicker::after,
+.pd-page .kicker::before,
+.pd-page .kicker::after {
+  background: linear-gradient(90deg, transparent, rgba(151, 107, 104, 0.72), transparent);
+}
+
+/* ---------- Buttons: Cocoa & Clay ---------- */
+.pd-home .btn,
+.pd-page .btn {
+  background: var(--dn-cocoa-950);
+  color: var(--dn-ivory);
+  box-shadow: 0 12px 26px -14px rgba(27, 61, 46, 0.52);
+}
+.pd-home .btn:hover,
+.pd-page .btn:hover {
+  background: var(--dn-cocoa-900);
+  box-shadow: 0 16px 32px -14px rgba(27, 61, 46, 0.68);
+}
+
+/* Primary Clay CTA on light ivory/linen surfaces */
+.pd-home .btn-orange,
+.pd-page .btn-orange {
+  background: var(--dn-clay-cta) !important;
+  color: var(--dn-ivory) !important;
+  font-weight: 600;
+  border: 1px solid rgba(111, 79, 76, 0.35);
+  box-shadow: 0 12px 26px -12px rgba(111, 79, 76, 0.48);
+}
+.pd-home .btn-orange:hover,
+.pd-page .btn-orange:hover {
+  background: var(--dn-clay-cta-hover) !important;
+  color: var(--dn-paper) !important;
+  box-shadow: 0 16px 30px -12px rgba(111, 79, 76, 0.58);
+}
+.pd-home .btn-orange .ico,
+.pd-page .btn-orange .ico {
+  color: var(--dn-ivory) !important;
+}
+
+/* On dark Cocoa surfaces (Hero, About Hero, Dark CTA Band) -> Soft Blush Clay pill with Deep Cocoa ink */
+.pd-home .hero-d .btn-orange,
+.pd-home .hero-m .btn-orange,
+.pd-page .ab-hero .btn-orange,
+.pd-page .tc-band .btn-orange,
+.pd-home .sec-dark .btn-orange,
+.pd-page .sec-dark .btn-orange,
+.pd-page .nb-book .btn-orange {
+  background: var(--dn-blush-cta) !important;
+  color: var(--dn-cocoa-950) !important;
+  font-weight: 700;
+  border: 1px solid rgba(215, 194, 192, 0.6);
+  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.38);
+}
+.pd-home .hero-d .btn-orange:hover,
+.pd-home .hero-m .btn-orange:hover,
+.pd-page .ab-hero .btn-orange:hover,
+.pd-page .tc-band .btn-orange:hover,
+.pd-home .sec-dark .btn-orange:hover,
+.pd-page .sec-dark .btn-orange:hover,
+.pd-page .nb-book .btn-orange:hover {
+  background: var(--dn-blush-cta-hover) !important;
+  color: var(--dn-cocoa-950) !important;
+}
+.pd-home .hero-d .btn-orange .ico,
+.pd-home .hero-m .btn-orange .ico,
+.pd-page .ab-hero .btn-orange .ico,
+.pd-page .tc-band .btn-orange .ico,
+.pd-page .nb-book .btn-orange .ico {
+  color: var(--dn-cocoa-950) !important;
+}
+
+.pd-home .btn-line,
+.pd-page .btn-line {
+  background: transparent;
+  color: var(--dn-cocoa-950);
+  box-shadow: inset 0 0 0 1.5px var(--dn-cocoa-950);
+}
+.pd-home .btn-line:hover,
+.pd-page .btn-line:hover {
+  background: var(--dn-cocoa-950);
+  color: var(--dn-ivory);
+}
+
+.pd-home .btn-ghost,
+.pd-page .btn-ghost {
+  background: rgba(215, 194, 192, 0.14);
+  color: var(--dn-ivory);
+  box-shadow: inset 0 0 0 1.25px rgba(215, 194, 192, 0.72);
+}
+.pd-home .btn-ghost:hover,
+.pd-page .btn-ghost:hover {
+  background: var(--dn-clay-200);
+  color: var(--dn-cocoa-950);
+}
+
+/* ---------- Home Hero: Deep Cocoa Veil with Subtle Clay Glow ---------- */
+.pd-home .hero-d,
+.pd-home .hero-m {
+  background: var(--dn-cocoa-950);
+}
+.pd-home .slide-bg::after {
+  background: linear-gradient(
+    96deg,
+    rgba(27, 61, 46, 0.9) 0%,
+    rgba(35, 77, 58, 0.64) 44%,
+    rgba(111, 79, 76, 0.18) 100%
+  ) !important;
+}
+.pd-home .slide-in h1,
+.pd-home .slide-in h2 {
+  color: var(--dn-paper);
+}
+.pd-home .slide-in p {
+  color: rgba(244, 241, 237, 0.9);
+}
+.pd-home .slide-usp .ico,
+.pd-page .slide-usp .ico {
+  color: var(--dn-clay-200) !important;
+}
+.pd-home .dots button[aria-selected="true"],
+.pd-home .dots .is-on,
+.pd-home .slide-dots .is-active {
+  background: var(--dn-clay-400) !important;
+}
+.pd-home .arrow {
+  border-color: rgba(215, 194, 192, 0.5);
+  background: rgba(27, 61, 46, 0.55);
+  color: var(--dn-ivory);
+}
+.pd-home .arrow:hover {
+  background: var(--dn-clay-200);
+  color: var(--dn-cocoa-950);
+}
+
+/* ---------- Ticker Ribbon & Alternating Editorial Sections ---------- */
+.pd-home .ribbon,
+.pd-page .ribbon {
+  background: var(--dn-cocoa-950) !important;
+  border-top: 1px solid rgba(215, 194, 192, 0.22);
+  border-bottom: 1px solid rgba(215, 194, 192, 0.18);
+  color: var(--dn-ivory);
+}
+.pd-home .ribbon .ico,
+.pd-page .ribbon .ico,
+.pd-home .ribbon svg,
+.pd-page .ribbon svg {
+  color: var(--dn-clay-200) !important;
+  stroke: var(--dn-clay-200) !important;
+}
+
+.pd-home .flow > .sec,
+.pd-page .flow > .sec {
+  background-color: var(--dn-ivory) !important;
+}
+.pd-home .flow > .sec.sec-alt,
+.pd-page .flow > .sec.sec-alt {
+  background-color: var(--dn-linen) !important;
+}
+.pd-home .flow > .sec.sec-dark,
+.pd-page .flow > .sec.sec-dark,
+.pd-home .sec-dark,
+.pd-page .sec-dark,
+.pd-page .ab-hero {
+  background-color: var(--dn-cocoa-950) !important;
+  background-image:
+    radial-gradient(circle at 14% 22%, rgba(215, 194, 192, 0.14), transparent 44%),
+    radial-gradient(circle at 86% 78%, rgba(151, 107, 104, 0.16), transparent 44%),
+    url("/images/pd-pages/hoa-van-song-toi.svg") !important;
+  background-size: auto, auto, 56px 56px !important;
+  color: var(--dn-ivory) !important;
+}
+.pd-home .sec-dark .head h2,
+.pd-page .sec-dark .head h2,
+.pd-home .sec-dark .sub-head h3,
+.pd-page .sec-dark .sub-head h3,
+.pd-page.pd-about-page .ab-hero-txt h1 {
+  color: var(--dn-paper) !important;
+}
+.pd-home .sec-dark .kicker,
+.pd-page .sec-dark .kicker,
+.pd-page.pd-about-page .ab-hero-txt .kicker {
+  color: var(--dn-clay-200) !important;
+}
+.pd-home .sec-dark .head p,
+.pd-page .sec-dark .head p,
+.pd-page.pd-about-page .ab-hero-copy > p {
+  color: rgba(244, 241, 237, 0.86) !important;
+}
+.pd-home .sec-dark :is(h1, h2, h3, h4),
+.pd-page .sec-dark :is(h1, h2, h3, h4) {
+  color: var(--dn-ivory) !important;
+}
+.pd-home .sec-dark .why p,
+.pd-page .sec-dark .why p {
+  color: rgba(215, 194, 192, 0.82);
+}
+.pd-home .sec-dark .why-ic,
+.pd-page .sec-dark .why-ic {
+  color: var(--dn-clay-200);
+  box-shadow: inset 0 0 0 1px rgba(215, 194, 192, 0.5);
+}
+
+/* ---------- Inner Page Heroes & CTA Bands ---------- */
+.pd-page .tc-hero {
+  background:
+    url("/images/pd-pages/truc-canh.svg") no-repeat right -40px bottom -30px / 340px auto,
+    linear-gradient(180deg, #ede7e2 0%, var(--dn-ivory) 100%) !important;
+}
+.pd-page .tc-hero h1,
+.pd-page .public-page-h1-accent {
+  color: var(--dn-cocoa-950) !important;
+}
+.pd-page .tc-band {
+  background:
+    radial-gradient(circle at 86% 24%, rgba(215, 194, 192, 0.22), transparent 46%),
+    url("/images/pd-pages/hoa-van-song-toi.svg") 0 0 / 56px,
+    var(--dn-cocoa-950) !important;
+  border: 1px solid rgba(215, 194, 192, 0.26);
+  color: var(--dn-ivory) !important;
+  box-shadow: 0 30px 60px -40px rgba(27, 61, 46, 0.82) !important;
+}
+.pd-page .tc-band h2 {
+  color: var(--dn-paper) !important;
+}
+.pd-page .tc-band p {
+  color: rgba(244, 241, 237, 0.86) !important;
+}
+.pd-page .tc-band .kicker {
+  color: var(--dn-clay-200) !important;
+}
+
+/* Gradient Harmony Accent Bar Utility */
+.dn-harmony-bar {
+  height: 3px;
+  background: var(--dn-harmony);
+}
+
+/* ---------- Luxury Card Polish ---------- */
+.pd-home .card,
+.pd-page .card,
+.pd-page .mn-item,
+.pd-page .nb-card,
+.pd-page .ab-br-c,
+.pd-page .ct-br {
+  background: var(--dn-paper);
+  border-color: var(--dn-stone);
+  border-radius: 22px;
+  box-shadow: 0 18px 42px -32px rgba(27, 61, 46, 0.3);
+}
+.pd-home .card:hover,
+.pd-page .card:hover,
+.pd-page .mn-item:hover,
+.pd-page .nb-card:hover {
+  border-color: var(--dn-clay-400);
+  box-shadow: 0 26px 54px -32px rgba(27, 61, 46, 0.42);
+}
+.pd-home .card h3 a:hover,
+.pd-page .card h3 a:hover,
+.pd-page .mn-t h3 a:hover,
+.pd-page .nb-card h3 a:hover {
+  color: var(--dn-clay-600);
+}
+
+/* Active filter chips & radio duration selectors */
+.pd-home .tabs button[aria-selected="true"],
+.pd-home .tabs button.is-active,
+.pd-page .chips-f button[aria-pressed="true"],
+.pd-home .durs .dur[aria-pressed="true"],
+.pd-home .durs .dur.is-on {
+  background: var(--dn-cocoa-950) !important;
+  border-color: var(--dn-cocoa-950) !important;
+  color: var(--dn-ivory) !important;
+  box-shadow: 0 10px 22px -12px rgba(27, 61, 46, 0.5) !important;
+}
+.pd-page .mn-opt[aria-checked="true"],
+.pd-page .dt-opt.is-selected,
+.pd-page .dt-opt[aria-checked="true"] {
+  border-color: var(--dn-clay-600) !important;
+  background: #f3eae8 !important;
+  box-shadow: inset 0 0 0 1px var(--dn-clay-600);
+}
+.pd-page .mn-opt[aria-checked="true"] b,
+.pd-page .dt-opt.is-selected em {
+  color: var(--dn-clay-700) !important;
+}
+.pd-page .mn-no,
+.pd-page .mn-gi,
+.pd-page .ab-why-ic,
+.pd-page .nb-path-ic {
+  background: #efe6e4 !important;
+  color: var(--dn-clay-700) !important;
+}
+
+/* Price list & About arched hero frames */
+.pd-page.price-list-page .tc-hero-img {
+  aspect-ratio: auto !important;
+  height: 393px !important;
+  border-radius: 140px 140px 24px 24px !important;
+  overflow: hidden;
+  border: 1.5px solid rgba(151, 107, 104, 0.45);
+}
+@media (max-width: 900px) {
+  .pd-page.price-list-page .tc-hero-img {
+    height: auto !important;
+    aspect-ratio: 4/3 !important;
+  }
+}
+.pd-page.pd-about-page .ab-hero-img {
+  border: 2px solid rgba(215, 194, 192, 0.45);
+}
+.pd-page .ab-vow blockquote {
+  background: rgba(244, 241, 237, 0.06);
+  border-color: rgba(215, 194, 192, 0.32);
+}
+.pd-page .ab-vow-k {
+  color: var(--dn-clay-200) !important;
+}
+.pd-page.pd-about-page .ab-vow blockquote p:not(.ab-vow-k) {
+  color: rgba(244, 241, 237, 0.88) !important;
+}
+
+/* Home consultation / booking section dark Cocoa panel */
+.pd-home .book-side,
+.pd-home .sec-book,
+.pd-home .book-box .book-side {
+  background: linear-gradient(155deg, var(--dn-cocoa-900) 0%, var(--dn-cocoa-950) 100%) !important;
+  color: var(--dn-ivory) !important;
+}
+.pd-home .book-facts .ico {
+  color: var(--dn-clay-200) !important;
+}
+
+/* FAQ & Accordion */
+.pd-home .faq details[open],
+.pd-page .faq details[open] {
+  border-color: var(--dn-clay-500);
+}
+
+/* ---------- Floating Contact Dock (Cocoa Glass + Clay Toggle) ---------- */
+.pd-dock .pd-dock-list {
+  background: rgba(27, 61, 46, 0.9) !important;
+  border: 1px solid rgba(215, 194, 192, 0.28) !important;
+  backdrop-filter: blur(12px);
+}
+.pd-dock .pd-dock-toggle {
+  background: var(--dn-paper) !important;
+  color: var(--dn-cocoa-950) !important;
+  border: 1px solid var(--dn-clay-300) !important;
+  box-shadow: 0 12px 28px -10px rgba(27, 61, 46, 0.38) !important;
+}
+.pd-dock .pd-dock-toggle:hover {
+  background: var(--dn-clay-200) !important;
+  color: var(--dn-cocoa-950) !important;
+}
+
+/* ---------- Rich CMS Prose ---------- */
+.pd-prose h2 {
+  color: var(--dn-cocoa-950);
+}
+.pd-prose h3 {
+  color: var(--dn-cocoa-800);
+}
+.pd-prose p,
+.pd-prose ul,
+.pd-prose ol {
+  color: var(--dn-umber);
+}
+.pd-prose a {
+  color: var(--dn-clay-600);
+}
+.pd-prose figure {
+  border-color: var(--dn-stone);
+  background: var(--dn-paper);
+}
+.pd-prose figcaption {
+  color: var(--dn-muted);
+}
+
+/* ---------- Editorial Home Section Headers (.sec-head / .eyebrow) ---------- */
+.pd-home .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--f-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--dn-clay-600);
+}
+.pd-home .sec-head {
+  text-align: center;
+  max-width: 760px;
+  margin: 0 auto 38px;
+}
+.pd-home .sec-head .eyebrow {
+  justify-content: center;
+}
+.pd-home .sec-head .eyebrow::before,
+.pd-home .sec-head .eyebrow::after {
+  content: "";
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+.pd-home .sec-head h2 {
+  margin-top: 10px;
+  font-family: var(--f-disp);
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--dn-cocoa-950);
+}
+.pd-home .sec-head .sub {
+  margin-top: 12px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--dn-umber);
+}
+.pd-home .sec-dark .sec-head .eyebrow {
+  color: var(--dn-clay-200);
+}
+.pd-home .sec-dark .sec-head h2 {
+  color: var(--dn-paper);
+}
+.pd-home .sec-dark .sec-head .sub {
+  color: rgba(244, 241, 237, 0.82);
+}
+
+/* ---------- Continuous Seamless Marquee Strip ---------- */
+.dn-marquee {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+.dn-marquee-mask {
+  width: 100%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 5%,
+    #000 95%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 5%,
+    #000 95%,
+    transparent 100%
+  );
+}
+.dn-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: dn-marquee-scroll 38s linear infinite;
+}
+.dn-marquee:hover .dn-marquee-track {
+  animation-play-state: paused;
+}
+.dn-marquee-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2.25rem;
+  padding-right: 2.25rem;
+}
+@keyframes dn-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* ---------- Single Branch Centered Layout ---------- */
+.pd-home .branch-carousel-track:has(> :only-child),
+.pd-page .ct-branches:has(> :only-child),
+.pd-page .ab-br:has(> :only-child) {
+  grid-template-columns: minmax(0, 780px);
+  justify-content: center;
+}
+
+/* ---------- Focus Accessibility ---------- */
+.pd-home :where(:focus-visible),
+.pd-page :where(:focus-visible) {
+  outline: 2px solid var(--dn-clay-500);
+  outline-offset: 3px;
+}

@@ -96,6 +96,17 @@ class WebLead(Base):
     )
 
 
+class WebPostLike(Base):
+    """One visitor found one article of the massage website helpful. ``visitor`` is a hash of a random cookie."""
+
+    __tablename__ = "web_post_likes"
+
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id"), primary_key=True)
+    slug: Mapped[str] = mapped_column(String(160), primary_key=True)
+    visitor: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=timeutil.now)
+
+
 class ChannelMetric(Base):
     """Reach, visits and cost of one source in one month, typed in from the platform's own report (Facebook Ads,
     TikTok, Google). Leads, bookings and revenue are never typed in: they come from the CRM."""

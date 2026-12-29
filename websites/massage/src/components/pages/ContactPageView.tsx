@@ -1,0 +1,234 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { BookingTriggerButton } from "@/components/booking/BookingTriggerButton";
+import { ConsultationForm } from "@/components/booking/ConsultationForm";
+import { ChannelBadgeIcon, Icon } from "@/components/ui/Icon";
+import {
+  FOOTER_QR_CARDS,
+  SITE_EMAIL,
+  SITE_COMPANY_NAME,
+  SITE_SLOGAN,
+  getBranches,
+  getContactChannels,
+} from "@/data/site-config";
+import { buildPublicHref, viEn } from "@/lib/i18n";
+import type { LangCode } from "@/types/spa";
+
+export function ContactPageView({ lang }: { lang: LangCode }) {
+  const branches = getBranches(lang);
+  const channels = getContactChannels(lang);
+
+  return (
+    <div className="pd-page tc pd-contact">
+      <header className="tc-hero">
+        <div className="wrap tc-hero-in tc-hero-full">
+          <div className="tc-hero-txt">
+            <nav aria-label={viEn(lang, "Liên hệ", "Contact")} className="crumbs">
+              <ol>
+                <li>
+                  <Link href={buildPublicHref(lang, "")}>
+                    {viEn(lang, "Trang chủ", "Home")}
+                  </Link>
+                </li>
+                <li aria-current="page">{viEn(lang, "Liên hệ", "Contact")}</li>
+              </ol>
+            </nav>
+            <p className="kicker kicker-l">{SITE_COMPANY_NAME}</p>
+            <h1 className="public-page-h1-accent">
+              {viEn(lang, "Liên Hệ & Chỉ Đường Danama Spa", "Contact & Visit Danama Spa Da Nang")}
+            </h1>
+            <p className="tc-lead">{SITE_SLOGAN}</p>
+            <p className="tc-lead">
+              {viEn(
+                lang,
+                "Tọa lạc tại 274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng. Liên hệ trực tiếp qua Hotline/Zalo 0935 668 313 hoặc đặt lịch trực tuyến nhanh chóng.",
+                "Located at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang. Reach our reception via Hotline/Zalo 0935 668 313 or reserve online."
+              )}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div className="flow">
+        {/* Two Branches + Google Maps */}
+        <section className="sec">
+          <div className="wrap ct-branches">
+            {branches.map((branch) => (
+              <article key={branch.id} className="ct-br rv-up">
+                <div className="ct-map">
+                  <iframe
+                    src={branch.mapEmbedUrl}
+                    title={branch.title}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    allowFullScreen
+                  />
+                </div>
+                <div className="ct-br-b">
+                  <span className="branch-no inline-block rounded-full bg-[var(--dn-linen)] px-3 py-1 text-xs font-bold tracking-wider text-[color:var(--dn-cocoa-800)]">
+                    {branch.branchLabel}
+                  </span>
+                  <h2 className="mt-2 font-serif text-2xl font-semibold text-[color:var(--dn-cocoa-950)]">
+                    {branch.title}
+                  </h2>
+                  <ul className="mt-3 space-y-2 text-sm text-[color:var(--dn-umber)]">
+                    <li className="flex items-start gap-2.5">
+                      <Icon name="pin" className="mt-0.5 text-[color:var(--dn-clay-600)]" />
+                      <span>{branch.address}</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <Icon name="clock" className="mt-0.5 text-[color:var(--dn-clay-600)]" />
+                      <span>{branch.hours}</span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <Icon name="phone" className="mt-0.5 text-[color:var(--dn-clay-600)]" />
+                      <a href={branch.telHref} className="font-semibold text-[color:var(--dn-cocoa-950)] hover:text-[color:var(--dn-clay-600)]">
+                        {branch.hotline}
+                      </a>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <Icon name="star" className="mt-0.5 text-[color:var(--dn-clay-600)]" />
+                      <span>
+                        <strong>{branch.ratingText}★</strong> ({branch.reviewCountText})
+                      </span>
+                    </li>
+                  </ul>
+
+                  <div className="branch-cta mt-5 flex flex-wrap gap-2.5 pt-4 border-t border-[var(--dn-stone)]">
+                    <BookingTriggerButton className="btn btn-orange btn-sm">
+                      <Icon name="calendar" />
+                      <span>{viEn(lang, "Đặt lịch cơ sở này", "Book This Branch")}</span>
+                    </BookingTriggerButton>
+                    <a
+                      href={branch.mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-line btn-sm"
+                    >
+                      <Icon name="pin" />
+                      <span>{viEn(lang, "Mở Google Maps", "Open Google Maps")}</span>
+                    </a>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {/* Direct Messaging Channels */}
+        <section className="sec sec-alt">
+          <div className="wrap">
+            <div className="head">
+              <p className="kicker">{viEn(lang, "Kênh hỗ trợ 24/7", "Instant Messaging")}</p>
+              <h2>{viEn(lang, "Nhắn tin trực tiếp cho lễ tân", "Message Our Front Desk")}</h2>
+              <p>
+                {viEn(
+                  lang,
+                  `Email hỗ trợ: ${SITE_EMAIL} · Hoặc chọn ứng dụng nhắn tin thuận tiện nhất bên dưới.`,
+                  `Support email: ${SITE_EMAIL} · Or pick your preferred chat app below.`
+                )}
+              </p>
+            </div>
+
+            <div className="ct-ch grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {channels.map((ch) => {
+                const isInternal = ch.href.startsWith("/") || ch.href.startsWith("#");
+                return (
+                  <a
+                    key={ch.key}
+                    href={ch.href}
+                    target={isInternal || ch.href.startsWith("tel:") ? undefined : "_blank"}
+                    rel={isInternal || ch.href.startsWith("tel:") ? undefined : "noopener noreferrer"}
+                    className="ct-ch-i flex items-center gap-4 rounded-2xl border border-[var(--dn-stone)] bg-[var(--dn-paper)] p-4 transition hover:-translate-y-0.5 hover:border-[var(--dn-clay-600)] hover:shadow-md"
+                  >
+                    <ChannelBadgeIcon channel={ch.key} size={46} />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[color:var(--dn-cocoa-950)]">{ch.label}</div>
+                      <div className="truncate text-sm text-[color:var(--dn-umber)]">{ch.subtitle}</div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+
+            {/* QR Codes Anchor */}
+            <div id="qr-codes" className="mt-10 scroll-mt-32">
+              <h3 className="mb-4 text-center font-serif text-2xl font-semibold text-[color:var(--dn-cocoa-950)]">
+                {viEn(lang, "Quét mã QR kết nối nhanh", "Scan QR Codes to Connect")}
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {FOOTER_QR_CARDS.map((qr) => {
+                  const isExternal = qr.href.startsWith("http");
+                  return (
+                    <a
+                      key={qr.label}
+                      href={qr.href}
+                      target={isExternal ? "_blank" : undefined}
+                      rel={isExternal ? "noopener noreferrer" : undefined}
+                      className="flex flex-col items-center rounded-2xl border border-[var(--dn-stone)] bg-[var(--dn-paper)] p-5 text-center transition hover:border-[var(--dn-clay-600)]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={qr.imageUrl}
+                        alt={qr.label}
+                        loading="lazy"
+                        className="h-40 w-40 rounded-xl border border-[var(--dn-stone)] object-contain bg-white p-1.5"
+                      />
+                      <span className="mt-3 text-sm font-semibold text-[color:var(--dn-cocoa-950)]">
+                        {qr.label}
+                      </span>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Consultation Form */}
+        <section className="sec">
+          <div className="wrap">
+            <div className="ct-message">
+              <aside className="ct-message-visual">
+                <div className="ct-message-copy">
+                  <p className="kicker kicker-l">
+                    {viEn(lang, "Yêu cầu gọi lại", "Callback & Inquiry")}
+                  </p>
+                  <h2>
+                    {viEn(
+                      lang,
+                      "Gửi yêu cầu tư vấn hoặc đặt đoàn",
+                      "Send an Inquiry or Group Request"
+                    )}
+                  </h2>
+                  <p>
+                    {viEn(
+                      lang,
+                      "Đặt phòng đôi, phòng gia đình 4–5 giường hoặc cần sắp xếp xe đón tận khách sạn tại Đà Nẵng — lễ tân sẽ liên hệ ngay.",
+                      "Booking a couple's suite, family room (4–5 beds), or hotel pickup in Da Nang? Leave your details and our team will reach right out."
+                    )}
+                  </p>
+                </div>
+                <figure className="ct-message-photo mt-4 overflow-hidden rounded-2xl">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/pdspa-home/dat-lich-960.webp"
+                    alt="Danama Spa Reception"
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                </figure>
+              </aside>
+
+              <div className="ct-message-form">
+                <ConsultationForm lang={lang} />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

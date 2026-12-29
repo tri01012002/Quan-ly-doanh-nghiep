@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-160 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
+161 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
 
 Quy ước: khóa chính `id` là UUID; `organization_id` tách dữ liệu từng doanh nghiệp; `branch_id` là cơ sở; tiền là số nguyên đồng (`*_vnd`); thời điểm lưu giờ UTC. `*` = bắt buộc, `→` = khóa ngoại.
 
@@ -747,6 +747,12 @@ Acceptance and handover paperwork: a defect, a change request, something handed 
 A form sent from the website, kept as sent. ``submission_key`` makes pressing Send twice one lead.
 
 `id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id` varchar(36) → branches, `submission_key`* varchar(80), `status`* varchar(16), `customer_id` varchar(36) → customers, `full_name`* varchar(200), `phone`* varchar(32), `email` varchar(254), `country` varchar(2), `language`* varchar(5), `interest` varchar(200), `message` text, `source`* varchar(32), `campaign` varchar(120), `page` varchar(300), `spam_reason` varchar(64), `created_at`* datetime
+
+### web_post_likes
+
+One visitor found one article of the massage website helpful. ``visitor`` is a hash of a random cookie.
+
+`organization_id`* varchar(36) → organizations, `slug`* varchar(160), `visitor`* varchar(64), `created_at`* datetime
 
 ## org
 

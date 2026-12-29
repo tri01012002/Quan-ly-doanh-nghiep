@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js & Cloudflare OpenNext build output
+.next/
+.open-next/
+.wrangler/
+out/
+build/
+
+# Environment variables
+.env
+.env*.local
+.dev.vars
+
+# REA reverse-engineering artifacts cache
+.rea/
+
+# OS & logs
+.DS_Store
+*.log
+npm-debug.log*
+tsconfig.tsbuildinfo

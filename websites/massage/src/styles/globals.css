@@ -1,0 +1,114 @@
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Dancing+Script:wght@500;600&display=swap");
+@import "tailwindcss";
+@import "./reference.css";
+@import "./home.css";
+@import "./pages.css";
+@import "./danama-theme.css";
+
+:root {
+  --accent-strong: var(--dn-cocoa-950);
+  --f-disp: "Cormorant Garamond", Georgia, serif;
+  --f-body: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --f-script: "Dancing Script", cursive;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--f-body);
+}
+
+body {
+  background-color: var(--dn-ivory);
+  color: var(--dn-cocoa-950);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Crisp SVG flag badges (extracted from danamaspa.vn) */
+.fi {
+  position: relative;
+  display: inline-block;
+  width: 1.333333em;
+  line-height: 1em;
+  background-size: cover;
+  background-position: 50%;
+  background-repeat: no-repeat;
+}
+.fi::before {
+  content: "\00a0";
+}
+.fi.fis {
+  width: 1em;
+}
+.fi-vn { background-image: url("/flags/vn.svg"); }
+.fi-us { background-image: url("/flags/us.svg"); }
+.fi-kr { background-image: url("/flags/kr.svg"); }
+.fi-cn { background-image: url("/flags/cn.svg"); }
+.fi-jp { background-image: url("/flags/jp.svg"); }
+.fi-ru { background-image: url("/flags/ru.svg"); }
+
+/* Rich CMS prose inside service detail & news detail pages */
+.pd-prose h2 {
+  font-family: var(--f-disp);
+  font-size: clamp(1.5rem, 2.4vw, 2.05rem);
+  font-weight: 700;
+  color: var(--dn-cocoa-950);
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+  line-height: 1.25;
+}
+.pd-prose h3 {
+  font-family: var(--f-body);
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--dn-cocoa-800);
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+.pd-prose p {
+  margin-bottom: 1rem;
+  line-height: 1.78;
+  color: var(--dn-umber);
+}
+.pd-prose ul,
+.pd-prose ol {
+  margin: 0.75rem 0 1.25rem 1.35rem;
+  list-style: disc;
+  color: var(--dn-umber);
+}
+.pd-prose li {
+  margin-bottom: 0.45rem;
+  line-height: 1.7;
+}
+.pd-prose figure {
+  margin: 1.5rem 0;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--dn-stone);
+  background: var(--dn-paper);
+}
+.pd-prose figure img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.pd-prose figcaption {
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+  color: var(--dn-muted);
+  text-align: center;
+}
+.pd-prose a {
+  color: var(--dn-clay-600);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pd-prose iframe {
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 9 / 16;
+  border-radius: 18px;
+  margin: 1.25rem auto;
+  display: block;
+  border: 0;
+}

@@ -21,6 +21,7 @@ from spa.models import Booking, Branch, ChannelAccount, Company, Organization, S
 from spa.ratelimit import MissCounter
 from spa.services import bookings, business_models, customers, hours, site, web_leads
 from spa.services.customer_app import system_context
+from spa.services.massage_menu import OPTIONS
 
 MAX_UPCOMING = 2  # visits one phone number may hold through the website; more go to the front desk as a request
 DAYS_AHEAD = 14
@@ -42,6 +43,10 @@ SITES = {
     "apec": {
         "name": "Nha Khoa Quốc Tế APEC", "name_en": "APEC International Dental Clinic", "branch": "APEC", "phone": "076 546 8899",
         "address": "14 Nguyễn Hữu Thọ, phường Hòa Cường, Đà Nẵng", "services": DENTAL,
+    },
+    "massage": {  # its own pages and server: websites/massage, spa/massage_website.py
+        "name": "Danama Spa & Massage", "name_en": "Danama Spa & Massage", "branch": "Danama", "phone": "0935 668 313",
+        "address": "274 đường 2/9, Đà Nẵng", "services": {str(k): (o.code, o.name) for k, o in OPTIONS.items()},
     },
 }
 lookups = MissCounter("clinic_site_slots", limit=150)

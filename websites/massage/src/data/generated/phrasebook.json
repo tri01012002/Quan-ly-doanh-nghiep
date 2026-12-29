@@ -1,0 +1,1943 @@
+{
+  "Need advice before your visit?": {
+    "vi": "Cần tư vấn trước khi ghé?",
+    "ko": "방문 전 상담이 필요하신가요?",
+    "zh": "來店前想先諮詢嗎？",
+    "ja": "ご来店前に相談したいことはありますか？",
+    "ru": "Хотите проконсультироваться перед визитом?"
+  },
+  "Leave your name and phone number. Danama Spa reception will call or message you on your preferred app with treatment advice during opening hours.": {
+    "vi": "Để lại tên và số điện thoại. Lễ tân Danama Spa sẽ gọi hoặc nhắn qua ứng dụng bạn chọn để tư vấn liệu trình trong giờ mở cửa.",
+    "ko": "성함과 전화번호를 남겨 주세요. Danama Spa 프런트에서 영업시간 중 전화 또는 원하시는 앱으로 연락드려 시술을 안내해 드립니다.",
+    "zh": "留下姓名與電話號碼，Danama Spa 櫃檯會於營業時間內致電或透過您選擇的通訊軟體，為您介紹合適療程。",
+    "ja": "お名前と電話番号をお知らせください。営業時間内にDanama Spaの受付から、お電話またはご希望のアプリで施術をご案内します。",
+    "ru": "Оставьте имя и номер телефона — администратор Danama Spa позвонит или напишет вам в удобном приложении и поможет подобрать процедуру в часы работы."
+  },
+  "Leave your contact details": {
+    "vi": "Để lại thông tin liên hệ",
+    "ko": "연락처를 남겨 주세요",
+    "zh": "留下聯絡方式",
+    "ja": "連絡先をお知らせください",
+    "ru": "Оставьте свои контакты"
+  },
+  "Just {n} seconds · No account needed": {
+    "vi": "Chỉ mất {n} giây · Không cần đăng ký",
+    "ko": "단 {n}초면 완료 · 가입 불필요",
+    "zh": "只需 {n} 秒 · 無需註冊",
+    "ja": "約 {n} 秒 · 登録不要",
+    "ru": "Всего {n} секунд · регистрация не нужна"
+  },
+  "Full name": {
+    "vi": "Họ tên",
+    "ko": "성함",
+    "zh": "姓名",
+    "ja": "お名前",
+    "ru": "Имя и фамилия"
+  },
+  "Your name": {
+    "vi": "Tên của bạn",
+    "ko": "성함을 입력해 주세요",
+    "zh": "請輸入姓名",
+    "ja": "お名前を入力してください",
+    "ru": "Введите ваше имя"
+  },
+  "Phone number": {
+    "vi": "Số điện thoại",
+    "ko": "전화번호",
+    "zh": "電話號碼",
+    "ja": "電話番号",
+    "ru": "Номер телефона"
+  },
+  "Country code": {
+    "vi": "Mã quốc gia",
+    "ko": "국가 번호",
+    "zh": "國碼",
+    "ja": "国番号",
+    "ru": "Код страны"
+  },
+  "Contact me via": {
+    "vi": "Liên hệ tôi qua",
+    "ko": "연락 방법",
+    "zh": "希望聯絡方式",
+    "ja": "ご希望の連絡方法",
+    "ru": "Связаться со мной через"
+  },
+  "Call": {
+    "vi": "Gọi điện",
+    "en": "Call",
+    "ko": "전화",
+    "zh": "電話",
+    "ja": "電話",
+    "ru": "Звонок"
+  },
+  "Preferred branch": {
+    "vi": "Cơ sở quan tâm",
+    "ko": "희망 지점",
+    "zh": "感興趣的分店",
+    "ja": "ご希望の店舗",
+    "ru": "Предпочтительный филиал"
+  },
+  "Branch {n}": {
+    "vi": "Cơ sở {n}",
+    "en": "Branch {n}",
+    "ko": "{n} 지점",
+    "zh": "第 {n} 間分店",
+    "ja": "{n}店舗目",
+    "ru": "Филиал {n}"
+  },
+  "Branch {n}C": {
+    "vi": "Cơ sở {n}C",
+    "ko": "{n}C 지점",
+    "zh": "{n}C 分店",
+    "ja": "{n}C店",
+    "ru": "Филиал {n}C"
+  },
+  "Not sure yet": {
+    "vi": "Chưa chọn",
+    "ko": "아직 정하지 않았어요",
+    "zh": "尚未決定",
+    "ja": "まだ決めていません",
+    "ru": "Пока не решил(а)"
+  },
+  "Message": {
+    "vi": "Lời nhắn",
+    "ko": "메시지",
+    "zh": "留言",
+    "ja": "メッセージ",
+    "ru": "Сообщение"
+  },
+  "Example: {n} guests, interested in a foot massage around {n} PM.": {
+    "vi": "Ví dụ: {n} người, muốn massage chân khoảng {n} giờ tối.",
+    "ko": "예: {n}명이 오후 {n}시쯤 발 마사지를 받고 싶어요.",
+    "zh": "例如：{n} 位客人，想在晚上 {n} 點左右做足部按摩。",
+    "ja": "例：{n}名で、午後 {n} 時ごろに足のマッサージを希望。",
+    "ru": "Например: нас {n}, хотим массаж стоп примерно в {n} вечера."
+  },
+  "Send details": {
+    "vi": "Gửi thông tin",
+    "ko": "정보 보내기",
+    "zh": "送出資料",
+    "ja": "情報を送信",
+    "ru": "Отправить данные"
+  },
+  "Sending…": {
+    "vi": "Đang gửi…",
+    "ko": "전송 중…",
+    "zh": "傳送中…",
+    "ja": "送信中…",
+    "ru": "Отправка…"
+  },
+  "Your information will only be used so Danama Spa can contact you about your request.": {
+    "vi": "Thông tin chỉ được dùng để Danama Spa liên hệ tư vấn cho bạn.",
+    "ko": "남겨 주신 정보는 Danama Spa가 상담을 위해 연락드리는 용도로만 사용됩니다.",
+    "zh": "您的資料僅供 Danama Spa 就此諮詢與您聯絡。",
+    "ja": "お預かりした情報は、Danama Spaからのご相談への連絡にのみ使用します。",
+    "ru": "Danama Spa использует ваши данные только для связи по вашему запросу."
+  },
+  "Your request has been received. Danama Spa will be in touch soon.": {
+    "vi": "Danama Spa đã nhận được yêu cầu và sẽ sớm liên hệ với bạn.",
+    "ko": "요청이 접수되었습니다. Danama Spa에서 곧 연락드리겠습니다.",
+    "zh": "已收到您的需求，Danama Spa 將盡快與您聯絡。",
+    "ja": "お問い合わせを受け付けました。Danama Spaよりまもなくご連絡します。",
+    "ru": "Запрос получен. Danama Spa скоро свяжется с вами."
+  },
+  "We couldn’t send your request. Please try again.": {
+    "vi": "Chưa gửi được yêu cầu. Vui lòng thử lại.",
+    "ko": "요청을 보내지 못했습니다. 다시 시도해 주세요.",
+    "zh": "目前無法送出，請再試一次。",
+    "ja": "送信できませんでした。もう一度お試しください。",
+    "ru": "Не удалось отправить запрос. Попробуйте ещё раз."
+  },
+  "Please enter your name.": {
+    "vi": "Vui lòng nhập họ tên.",
+    "ko": "성함을 입력해 주세요.",
+    "zh": "請輸入姓名。",
+    "ja": "お名前を入力してください。",
+    "ru": "Введите имя."
+  },
+  "Please enter a valid phone number.": {
+    "vi": "Vui lòng nhập số điện thoại hợp lệ.",
+    "ko": "올바른 전화번호를 입력해 주세요.",
+    "zh": "請輸入有效的電話號碼。",
+    "ja": "有効な電話番号を入力してください。",
+    "ru": "Введите корректный номер телефона."
+  },
+  "Prices include tips · Pay at the spa": {
+    "vi": "Giá đã gồm tip · Thanh toán tại spa",
+    "ko": "팁 포함 가격 · 결제는 스파에서",
+    "zh": "價格已含小費 · 到店付款",
+    "ja": "料金にはチップ込み · お支払いはスパで",
+    "ru": "Чаевые включены · оплата в спа"
+  },
+  "Free pickup for treatments from {n} minutes": {
+    "vi": "Đưa đón miễn phí cho liệu trình từ {n} phút",
+    "ko": "{n}분 이상 코스 이용 시 무료 픽업",
+    "zh": "療程滿 {n} 分鐘可享免費接送",
+    "ja": "{n}分以上の施術は無料送迎をご利用いただけます",
+    "ru": "Бесплатный трансфер при процедурах от {n} минут"
+  },
+  "A few useful details before you book visit Danama Spa.": {
+    "vi": "Một vài thông tin hữu ích trước khi bạn đặt lịch tại Danama Spa.",
+    "ko": "Danama Spa 방문을 예약하기 전에 알아두면 좋은 정보를 확인해 보세요.",
+    "zh": "預約造訪 Danama Spa 前，先看看這些實用資訊。",
+    "ja": "Danama Spaへのご予約前に、ぜひご確認ください。",
+    "ru": "Полезная информация перед посещением Danama Spa."
+  },
+  "A private space to unwind": {
+    "vi": "Không gian riêng tư để nghỉ ngơi",
+    "ko": "편안히 쉴 수 있는 프라이빗한 공간",
+    "zh": "自在放鬆的私密空間",
+    "ja": "ゆったり過ごせるプライベート空間",
+    "ru": "Уединённое пространство для отдыха"
+  },
+  "A restorative pause by the sea": {
+    "vi": "Thư giãn trọn vẹn giữa lòng phố biển",
+    "ko": "바닷가 도시에서 누리는 온전한 휴식",
+    "zh": "在海濱城市享受一段身心舒緩時光",
+    "ja": "海辺の街で、心ほどけるひとときを",
+    "ru": "Время для полноценного отдыха у моря"
+  },
+  "A varied treatment menu": {
+    "vi": "Nhiều liệu trình",
+    "ko": "다양한 트리트먼트 메뉴",
+    "zh": "多元療程選擇",
+    "ja": "豊富なトリートメントメニュー",
+    "ru": "Разнообразие процедур"
+  },
+  "All": {
+    "vi": "Tất cả",
+    "ko": "전체",
+    "zh": "全部",
+    "ja": "すべて",
+    "ru": "Все"
+  },
+  "All articles": {
+    "vi": "Xem tất cả bài viết",
+    "ko": "모든 글 보기",
+    "zh": "查看所有文章",
+    "ja": "すべての記事を見る",
+    "ru": "Все статьи"
+  },
+  "All treatments": {
+    "vi": "Tất cả dịch vụ",
+    "ko": "모든 트리트먼트",
+    "zh": "所有療程",
+    "ja": "すべての施術",
+    "ru": "Все процедуры"
+  },
+  "An Asian-inspired spa in Da Nang, with massage and body-care treatments for a slower, more comfortable day.": {
+    "vi": "Không gian thư giãn mang cảm hứng Á Đông, với nhiều lựa chọn massage và chăm sóc cơ thể tại Đà Nẵng.",
+    "ko": "다낭에서 동양적인 분위기의 스파와 마사지·바디 케어를 즐기며 여유로운 하루를 보내세요.",
+    "zh": "在峴港感受東方風格的舒適空間，享受按摩與身體護理，讓旅程步調更從容。",
+    "ja": "東洋の趣を感じるダナンのスパで、マッサージやボディケアを。ゆったりと心地よい一日をお過ごしください。",
+    "ru": "Проведите спокойный день в спа в восточном стиле в Дананге, выбрав массаж и уход за телом."
+  },
+  "An Asian-inspired spa space": {
+    "vi": "Không gian spa phong cách Á Đông",
+    "ko": "동양적인 분위기의 스파 공간",
+    "zh": "東方風格的水療空間",
+    "ja": "東洋の趣を感じるスパ空間",
+    "ru": "Спа-пространство в восточном стиле"
+  },
+  "Articles are being updated.": {
+    "vi": "Các bài viết đang được cập nhật.",
+    "ko": "새로운 글을 준비하고 있습니다.",
+    "zh": "文章正在更新中。",
+    "ja": "記事を準備しています。",
+    "ru": "Статьи скоро появятся."
+  },
+  "Ask the front desk about luggage storage during your visit.": {
+    "vi": "Hỏi lễ tân về tiện ích giữ hành lý khi bạn ghé spa.",
+    "ko": "방문 중 짐 보관이 필요하시면 프런트 데스크에 문의해 주세요.",
+    "zh": "造訪期間如需寄放行李，請洽詢櫃檯。",
+    "ja": "ご来店中のお荷物預かりについては、フロントにお尋ねください。",
+    "ru": "Уточните на стойке регистрации, можно ли оставить багаж во время визита."
+  },
+  "Book a visit": {
+    "vi": "Đặt lịch",
+    "ko": "방문 예약",
+    "zh": "預約到訪",
+    "ja": "来店を予約",
+    "ru": "Записаться"
+  },
+  "Book now": {
+    "vi": "Đặt lịch ngay",
+    "ko": "지금 예약",
+    "zh": "立即預約",
+    "ja": "今すぐ予約",
+    "ru": "Записаться"
+  },
+  "Book online": {
+    "vi": "Đặt lịch trực tuyến",
+    "ko": "온라인 예약",
+    "zh": "線上預約",
+    "ja": "オンライン予約",
+    "ru": "Онлайн-запись"
+  },
+  "Book this package": {
+    "vi": "Đặt combo này",
+    "ko": "이 패키지 예약",
+    "zh": "預約此套組",
+    "ja": "このパッケージを予約",
+    "ru": "Записаться на этот комплекс"
+  },
+  "Booking": {
+    "vi": "Đặt lịch",
+    "ko": "예약",
+    "zh": "預約",
+    "ja": "予約",
+    "ru": "Запись"
+  },
+  "Located at 274 2 Thang 9 Street, Da Nang.": {
+    "vi": "Tọa lạc tại 274 Đường 2 Tháng 9, Đà Nẵng.",
+    "ko": "두 지점 모두 응우옌반토아이 거리에 있습니다.",
+    "zh": "兩間分店都位於 2 Thang 9 街。",
+    "ja": "2店舗ともグエン・ヴァン・トアイ通りにあります。",
+    "ru": "Оба филиала находятся на улице Нгуен Ван Тхоай."
+  },
+  "Browse the Danama Spa menu": {
+    "vi": "Lật xem menu Danama Spa",
+    "ko": "Danama Spa 메뉴 둘러보기",
+    "zh": "瀏覽 Danama Spa 菜單",
+    "ja": "Danama Spaのメニューを見る",
+    "ru": "Открыть меню Danama Spa"
+  },
+  "By duration": {
+    "vi": "Theo thời lượng",
+    "ko": "시간별",
+    "zh": "依時長",
+    "ja": "時間で選ぶ",
+    "ru": "По длительности"
+  },
+  "Call us": {
+    "vi": "Gọi cho chúng tôi",
+    "ko": "전화 문의",
+    "zh": "致電洽詢",
+    "ja": "お電話でのお問い合わせ",
+    "ru": "Позвоните нам"
+  },
+  "Choose a duration and see the current price in our website catalogue.": {
+    "vi": "Chọn thời lượng phù hợp, xem giá đang áp dụng trên website.",
+    "ko": "원하는 시간을 선택하고 웹사이트에서 현재 가격을 확인해 주세요.",
+    "zh": "選擇合適時長，並於網站查看目前價格。",
+    "ja": "ご希望の時間を選び、現在の料金はウェブサイトでご確認ください。",
+    "ru": "Выберите длительность и уточните актуальную стоимость на сайте."
+  },
+  "Choose a menu page": {
+    "vi": "Chọn trang menu",
+    "ko": "메뉴 페이지 선택",
+    "zh": "選擇菜單頁面",
+    "ja": "メニューページを選択",
+    "ru": "Выбрать страницу меню"
+  },
+  "Choose a treatment and duration that fit your schedule.": {
+    "vi": "Chọn liệu trình và thời lượng phù hợp với lịch trình của bạn.",
+    "ko": "일정에 맞는 트리트먼트와 시간을 선택해 보세요.",
+    "zh": "選擇符合行程的療程與時長。",
+    "ja": "ご予定に合わせて施術と時間をお選びください。",
+    "ru": "Выберите процедуру и длительность с учётом вашего расписания."
+  },
+  "Choose a treatment and duration that suit your visit.": {
+    "vi": "Chọn dịch vụ và thời lượng phù hợp.",
+    "ko": "방문 일정에 맞는 트리트먼트와 시간을 선택하세요.",
+    "zh": "選擇適合此次造訪的療程與時長。",
+    "ja": "ご来店に合わせて施術と時間をお選びください。",
+    "ru": "Выберите процедуру и длительность для вашего визита."
+  },
+  "Choose a treatment and see current prices on our website.": {
+    "vi": "Chọn liệu trình và xem giá đang áp dụng trên website.",
+    "ko": "트리트먼트를 선택하고 웹사이트에서 현재 가격을 확인해 주세요.",
+    "zh": "選擇療程，並於網站查看目前價格。",
+    "ja": "施術を選び、現在の料金はウェブサイトでご確認ください。",
+    "ru": "Выберите процедуру и уточните актуальные цены на сайте."
+  },
+  "Choose banner slide": {
+    "vi": "Chọn ảnh banner",
+    "ko": "배너 슬라이드 선택",
+    "zh": "選擇橫幅圖片",
+    "ja": "バナー画像を選択",
+    "ru": "Выбрать слайд баннера"
+  },
+  "Choose duration": {
+    "vi": "Chọn thời lượng",
+    "ko": "시간 선택",
+    "zh": "選擇時長",
+    "ja": "時間を選択",
+    "ru": "Выбрать длительность"
+  },
+  "Close menu": {
+    "vi": "Đóng menu",
+    "ko": "메뉴 닫기",
+    "zh": "關閉菜單",
+    "ja": "メニューを閉じる",
+    "ru": "Закрыть меню"
+  },
+  "Collapse contacts": {
+    "vi": "Thu gọn liên hệ",
+    "ko": "연락처 접기",
+    "zh": "收合聯絡方式",
+    "ja": "連絡先を閉じる",
+    "ru": "Свернуть контакты"
+  },
+  "Combines scalp care with a relaxing body treatment.": {
+    "vi": "Kết hợp chăm sóc da đầu và thư giãn toàn thân.",
+    "ko": "두피 케어와 편안한 바디 트리트먼트를 함께 경험하세요.",
+    "zh": "結合頭皮護理與全身放鬆療程。",
+    "ja": "頭皮ケアと全身のリラクゼーションを組み合わせたコースです。",
+    "ru": "Сочетание ухода за кожей головы и расслабляющей процедуры для тела."
+  },
+  "Contact": {
+    "vi": "Liên hệ",
+    "ko": "문의",
+    "zh": "聯絡",
+    "ja": "お問い合わせ",
+    "ru": "Контакты"
+  },
+  "Contact Danama Spa": {
+    "vi": "Liên hệ Danama Spa",
+    "ko": "Danama Spa 문의",
+    "zh": "聯絡 Danama Spa",
+    "ja": "Danama Spaへのお問い合わせ",
+    "ru": "Связаться с Danama Spa"
+  },
+  "Contact the branch to confirm pickup availability before booking.": {
+    "vi": "Liên hệ cơ sở để xác nhận điều kiện đưa đón trước khi đặt.",
+    "ko": "예약 전에 픽업 가능 여부를 지점에 문의해 주세요.",
+    "zh": "預約前請先聯絡分店確認接送服務是否適用。",
+    "ja": "ご予約前に、送迎の可否を店舗へご確認ください。",
+    "ru": "Перед записью уточните в филиале, доступен ли трансфер."
+  },
+  "Contact us": {
+    "vi": "Liên hệ với chúng tôi",
+    "ko": "문의하기",
+    "zh": "聯絡我們",
+    "ja": "お問い合わせ",
+    "ru": "Связаться с нами"
+  },
+  "Cover": {
+    "vi": "Bìa",
+    "ko": "표지",
+    "zh": "封面",
+    "ja": "表紙",
+    "ru": "Обложка"
+  },
+  "Current price": {
+    "vi": "Giá hiện hành",
+    "ko": "현재 가격",
+    "zh": "目前價格",
+    "ja": "現在の料金",
+    "ru": "Актуальная цена"
+  },
+  "Current printed menu · English edition · check the website for current prices": {
+    "vi": "Menu in hiện tại bằng tiếng Anh · vui lòng đối chiếu giá trên website",
+    "ko": "인쇄 메뉴는 영어판입니다 · 최신 가격은 웹사이트에서 확인해 주세요",
+    "zh": "紙本菜單目前為英文版 · 最新價格請以網站為準",
+    "ja": "印刷メニューは英語版です · 最新料金はウェブサイトでご確認ください",
+    "ru": "Печатное меню доступно на английском языке · актуальные цены смотрите на сайте"
+  },
+  "Details": {
+    "vi": "Chi tiết",
+    "ko": "상세 정보",
+    "zh": "詳細資訊",
+    "ja": "詳細",
+    "ru": "Подробнее"
+  },
+  "Explore massage and spa treatments at Danama Spa in Da Nang.": {
+    "vi": "Khám phá các liệu trình massage và spa tại Danama Spa Đà Nẵng.",
+    "ko": "다낭 Danama Spa에서 마사지와 스파 트리트먼트를 만나보세요.",
+    "zh": "探索 Danama Spa 峴港店的按摩與水療療程。",
+    "ja": "ダナンのDanama Spaで、マッサージやスパの施術をお楽しみください。",
+    "ru": "Откройте для себя массаж и спа-процедуры в Danama Spa в Дананге."
+  },
+  "Explore treatments": {
+    "vi": "Xem dịch vụ",
+    "ko": "트리트먼트 보기",
+    "zh": "探索療程",
+    "ja": "施術を見る",
+    "ru": "Процедуры"
+  },
+  "Facial care": {
+    "vi": "Chăm sóc da mặt",
+    "ko": "페이셜 케어",
+    "zh": "臉部護理",
+    "ja": "フェイシャルケア",
+    "ru": "Уход за лицом"
+  },
+  "Family": {
+    "vi": "Gia đình",
+    "ko": "가족",
+    "zh": "家庭",
+    "ja": "ファミリー",
+    "ru": "Семья"
+  },
+  "Family care": {
+    "vi": "Chăm sóc mẹ & bé",
+    "ko": "가족 케어",
+    "zh": "親子照護",
+    "ja": "ファミリーケア",
+    "ru": "Уход для всей семьи"
+  },
+  "Filter packages": {
+    "vi": "Lọc combo",
+    "ko": "패키지 필터",
+    "zh": "篩選套組",
+    "ja": "パッケージを絞り込む",
+    "ru": "Фильтр комплексов"
+  },
+  "Filter services": {
+    "vi": "Lọc dịch vụ",
+    "ko": "서비스 필터",
+    "zh": "篩選服務",
+    "ja": "サービスを絞り込む",
+    "ru": "Фильтр услуг"
+  },
+  "Fit page to screen": {
+    "vi": "Vừa trang với màn hình",
+    "ko": "페이지를 화면에 맞춤",
+    "zh": "頁面符合螢幕大小",
+    "ja": "ページを画面に合わせる",
+    "ru": "Подогнать страницу под экран"
+  },
+  "Fit to screen": {
+    "vi": "Thu nhỏ vừa màn hình",
+    "ko": "화면에 맞추기",
+    "zh": "符合螢幕",
+    "ja": "画面に合わせる",
+    "ru": "По размеру экрана"
+  },
+  "Foot care": {
+    "vi": "Chăm sóc chân",
+    "ko": "풋 케어",
+    "zh": "足部護理",
+    "ja": "フットケア",
+    "ru": "Уход за ногами"
+  },
+  "Foot care area": {
+    "vi": "Khu chăm sóc chân",
+    "ko": "풋 케어 공간",
+    "zh": "足部護理區",
+    "ja": "フットケアエリア",
+    "ru": "Зона ухода за ногами"
+  },
+  "Frequently asked questions": {
+    "vi": "Câu hỏi thường gặp",
+    "ko": "자주 묻는 질문",
+    "zh": "常見問題",
+    "ja": "よくあるご質問",
+    "ru": "Частые вопросы"
+  },
+  "From": {
+    "vi": "Từ",
+    "ko": "부터",
+    "zh": "起",
+    "ja": "から",
+    "ru": "От"
+  },
+  "From our Da Nang branches": {
+    "vi": "Từ các cơ sở tại Đà Nẵng",
+    "ko": "다낭 지점에서",
+    "zh": "來自峴港分店",
+    "ja": "ダナンの店舗より",
+    "ru": "Из филиалов в Дананге"
+  },
+  "Full package": {
+    "vi": "Trọn gói",
+    "ko": "전체 패키지",
+    "zh": "完整套組",
+    "ja": "フルパッケージ",
+    "ru": "Полный комплекс"
+  },
+  "Full price list": {
+    "vi": "Bảng giá đầy đủ",
+    "ko": "전체 가격표",
+    "zh": "完整價目表",
+    "ja": "料金一覧",
+    "ru": "Полный прайс-лист"
+  },
+  "Full treatment": {
+    "vi": "Trọn gói",
+    "ko": "전체 트리트먼트",
+    "zh": "完整療程",
+    "ja": "フルコース",
+    "ru": "Полная процедура"
+  },
+  "Go to": {
+    "vi": "Đến",
+    "ko": "이동",
+    "zh": "前往",
+    "ja": "移動",
+    "ru": "Перейти к"
+  },
+  "Hair wash": {
+    "vi": "Gội đầu",
+    "ko": "헤어 워시",
+    "zh": "洗髮",
+    "ja": "ヘアウォッシュ",
+    "ru": "Мытьё волос"
+  },
+  "Information for international guests": {
+    "vi": "Thông tin cho khách quốc tế",
+    "ko": "해외 고객 안내",
+    "zh": "國際旅客資訊",
+    "ja": "海外からのお客様へ",
+    "ru": "Информация для иностранных гостей"
+  },
+  "Inside Danama Spa": {
+    "vi": "Không gian & trải nghiệm",
+    "ko": "Danama Spa 공간",
+    "zh": "Danama Spa 空間",
+    "ja": "Danama Spaの空間",
+    "ru": "Внутри Danama Spa"
+  },
+  "Introducing Danama Spa": {
+    "vi": "Giới thiệu Danama Spa",
+    "ko": "Danama Spa 소개",
+    "zh": "Danama Spa 簡介",
+    "ja": "Danama Spaのご紹介",
+    "ru": "Знакомство с Danama Spa"
+  },
+  "Luggage storage": {
+    "vi": "Giữ hành lý",
+    "ko": "짐 보관",
+    "zh": "行李寄放",
+    "ja": "手荷物預かり",
+    "ru": "Хранение багажа"
+  },
+  "Massage": {
+    "vi": "Massage",
+    "ko": "마사지",
+    "zh": "按摩",
+    "ja": "マッサージ",
+    "ru": "Массаж"
+  },
+  "Massage and spa treatments": {
+    "vi": "Nhiều lựa chọn massage & spa",
+    "ko": "마사지 및 스파 트리트먼트",
+    "zh": "按摩與水療療程",
+    "ja": "マッサージとスパトリートメント",
+    "ru": "Массаж и спа-процедуры"
+  },
+  "Menu cover": {
+    "vi": "Bìa menu",
+    "ko": "메뉴 표지",
+    "zh": "菜單封面",
+    "ja": "メニュー表紙",
+    "ru": "Обложка меню"
+  },
+  "Menu pages follow the selected language · check the website for current prices": {
+    "vi": "Menu được biên tập theo ngôn ngữ đang chọn · vui lòng đối chiếu giá trên website",
+    "ko": "메뉴는 선택한 언어로 표시됩니다 · 최신 가격은 웹사이트에서 확인해 주세요",
+    "zh": "菜單依所選語言顯示 · 最新價格請以網站為準",
+    "ja": "メニューは選択中の言語で表示されます · 最新料金はウェブサイトでご確認ください",
+    "ru": "Меню отображается на выбранном языке · актуальные цены смотрите на сайте"
+  },
+  "More information will be available soon.": {
+    "vi": "Thông tin sẽ được cập nhật sớm.",
+    "ko": "관련 정보를 곧 업데이트하겠습니다.",
+    "zh": "相關資訊即將更新。",
+    "ja": "詳細情報は近日中に掲載します。",
+    "ru": "Информация скоро появится."
+  },
+  "Next": {
+    "vi": "Tiếp theo",
+    "ko": "다음",
+    "zh": "下一個",
+    "ja": "次へ",
+    "ru": "Далее"
+  },
+  "Next page": {
+    "vi": "Trang sau",
+    "ko": "다음 페이지",
+    "zh": "下一頁",
+    "ja": "次のページ",
+    "ru": "Следующая страница"
+  },
+  "Next slide": {
+    "vi": "Ảnh tiếp theo",
+    "ko": "다음 슬라이드",
+    "zh": "下一張",
+    "ja": "次のスライド",
+    "ru": "Следующий слайд"
+  },
+  "Next spread": {
+    "vi": "Lật trang sau",
+    "ko": "다음 펼침면",
+    "zh": "下一個跨頁",
+    "ja": "次の見開き",
+    "ru": "Следующий разворот"
+  },
+  "Next treatments": {
+    "vi": "Xem dịch vụ tiếp theo",
+    "ko": "다음 트리트먼트 보기",
+    "zh": "查看下一項療程",
+    "ja": "次の施術を見る",
+    "ru": "Следующие процедуры"
+  },
+  "On the website": {
+    "vi": "Trên website",
+    "ko": "웹사이트에서",
+    "zh": "請至網站查看",
+    "ja": "ウェブサイトに掲載",
+    "ru": "На сайте"
+  },
+  "Online booking": {
+    "vi": "Đặt lịch trực tuyến",
+    "ko": "온라인 예약",
+    "zh": "線上預約",
+    "ja": "オンライン予約",
+    "ru": "Онлайн-запись"
+  },
+  "Open contacts": {
+    "vi": "Mở liên hệ",
+    "ko": "연락처 열기",
+    "zh": "開啟聯絡方式",
+    "ja": "連絡先を開く",
+    "ru": "Открыть контакты"
+  },
+  "Open daily": {
+    "vi": "Mở cửa mỗi ngày",
+    "ko": "매일 영업",
+    "zh": "每日營業",
+    "ja": "毎日営業",
+    "ru": "Открыто ежедневно"
+  },
+  "Open review source": {
+    "vi": "Mở nguồn đánh giá",
+    "ko": "리뷰 원문 보기",
+    "zh": "開啟評論來源",
+    "ja": "口コミ元を開く",
+    "ru": "Открыть источник отзывов"
+  },
+  "Our locations": {
+    "vi": "Hệ thống Danama Spa",
+    "ko": "Danama Spa 지점",
+    "zh": "Danama Spa 門市據點",
+    "ja": "Danama Spaの店舗",
+    "ru": "Наши филиалы"
+  },
+  "Our story": {
+    "vi": "Tìm hiểu thêm",
+    "ko": "브랜드 이야기",
+    "zh": "品牌故事",
+    "ja": "私たちについて",
+    "ru": "О нас"
+  },
+  "Package": {
+    "vi": "Combo",
+    "ko": "패키지",
+    "zh": "套組",
+    "ja": "パッケージ",
+    "ru": "Комплекс"
+  },
+  "Packages — swipe to see more": {
+    "vi": "Danh sách combo — vuốt ngang để xem thêm",
+    "ko": "패키지 목록 — 좌우로 밀어 더 보기",
+    "zh": "套組列表 — 左右滑動查看更多",
+    "ja": "パッケージ一覧 — スワイプして続きを見る",
+    "ru": "Комплексы — листайте, чтобы увидеть больше"
+  },
+  "Pages": {
+    "vi": "Trang",
+    "ko": "페이지",
+    "zh": "頁",
+    "ja": "ページ",
+    "ru": "Страницы"
+  },
+  "Danama Complete Relaxation Package": {
+    "vi": "Combo Thư giãn toàn diện Danama",
+    "ko": "다나마 토털 릴랙세이션 패키지",
+    "zh": "Danama 全身舒緩套組",
+    "ja": "Danama 全身リラクゼーションパッケージ",
+    "ru": "Комплекс полного расслабления Danama"
+  },
+  "Danama Spa & Massage Da Nang": {
+    "vi": "Danama Spa & Massage Đà Nẵng",
+    "ko": "다낭 Danama Spa & Massage",
+    "zh": "峴港 Danama Spa & Massage",
+    "ja": "ダナン Danama Spa & Massage",
+    "ru": "Danama Spa & Massage в Дананге"
+  },
+  "Danama Spa in Da Nang": {
+    "vi": "Danama Spa tại Đà Nẵng",
+    "ko": "다낭 Danama Spa",
+    "zh": "峴港 Danama Spa",
+    "ja": "ダナンのDanama Spa",
+    "ru": "Danama Spa в Дананге"
+  },
+  "Danama Spa banner": {
+    "vi": "Banner Danama Spa",
+    "ko": "Danama Spa 배너",
+    "zh": "Danama Spa 橫幅",
+    "ja": "Danama Spaのバナー",
+    "ru": "Баннер Danama Spa"
+  },
+  "Danama Spa menu": {
+    "vi": "Menu Danama Spa",
+    "ko": "Danama Spa 메뉴",
+    "zh": "Danama Spa 菜單",
+    "ja": "Danama Spaのメニュー",
+    "ru": "Меню Danama Spa"
+  },
+  "Danama Spa printed menu, use arrow keys to turn pages": {
+    "vi": "Menu in Danama Spa, dùng phím mũi tên để lật trang",
+    "ko": "Danama Spa 인쇄 메뉴입니다. 화살표 키로 페이지를 넘기세요",
+    "zh": "Danama Spa 紙本菜單，使用方向鍵翻頁",
+    "ja": "Danama Spaの印刷メニューです。矢印キーでページをめくれます",
+    "ru": "Печатное меню Danama Spa. Перелистывайте стрелками на клавиатуре"
+  },
+  "Previous page": {
+    "vi": "Trang trước",
+    "ko": "이전 페이지",
+    "zh": "上一頁",
+    "ja": "前のページ",
+    "ru": "Предыдущая страница"
+  },
+  "Previous slide": {
+    "vi": "Ảnh trước",
+    "ko": "이전 슬라이드",
+    "zh": "上一張",
+    "ja": "前のスライド",
+    "ru": "Предыдущий слайд"
+  },
+  "Previous spread": {
+    "vi": "Lật trang trước",
+    "ko": "이전 펼침면",
+    "zh": "上一個跨頁",
+    "ja": "前の見開き",
+    "ru": "Предыдущий разворот"
+  },
+  "Previous treatments": {
+    "vi": "Xem dịch vụ trước",
+    "ko": "이전 트리트먼트 보기",
+    "zh": "查看上一項療程",
+    "ja": "前の施術を見る",
+    "ru": "Предыдущие процедуры"
+  },
+  "Quick contact": {
+    "vi": "Liên hệ nhanh",
+    "ko": "빠른 문의",
+    "zh": "快速聯絡",
+    "ja": "クイック連絡",
+    "ru": "Быстрая связь"
+  },
+  "Read the Danama Spa menu": {
+    "vi": "Đọc menu Danama Spa",
+    "ko": "Danama Spa 메뉴 읽기",
+    "zh": "閱讀 Danama Spa 菜單",
+    "ja": "Danama Spaのメニューを読む",
+    "ru": "Читать меню Danama Spa"
+  },
+  "Read full screen": {
+    "vi": "Đọc toàn màn hình",
+    "ko": "전체 화면으로 보기",
+    "zh": "全螢幕閱讀",
+    "ja": "全画面で読む",
+    "ru": "Читать на весь экран"
+  },
+  "Read reviews": {
+    "vi": "Đọc đánh giá",
+    "ko": "리뷰 보기",
+    "zh": "閱讀評價",
+    "ja": "口コミを見る",
+    "ru": "Читать отзывы"
+  },
+  "Read original review": {
+    "vi": "Đọc nguồn đánh giá",
+    "ko": "원문 리뷰 보기",
+    "zh": "查看原始評論",
+    "ja": "口コミ原文を見る",
+    "ru": "Читать оригинал отзыва"
+  },
+  "Reception": {
+    "vi": "Quầy lễ tân",
+    "ko": "리셉션",
+    "zh": "接待櫃檯",
+    "ja": "受付",
+    "ru": "Стойка регистрации"
+  },
+  "Relaxation area": {
+    "vi": "Khu vực thư giãn",
+    "ko": "휴식 공간",
+    "zh": "休憩區",
+    "ja": "リラクゼーションエリア",
+    "ru": "Зона отдыха"
+  },
+  "Reviews open directly on the original platform.": {
+    "vi": "Đánh giá sẽ mở trực tiếp trên nền tảng gốc.",
+    "ko": "리뷰를 원래 게시된 플랫폼에서 확인할 수 있습니다.",
+    "zh": "評價會直接在原始平台開啟。",
+    "ja": "口コミは掲載元のプラットフォームでご覧いただけます。",
+    "ru": "Отзывы открываются на исходной площадке."
+  },
+  "Sauna": {
+    "vi": "Xông hơi",
+    "ko": "사우나",
+    "zh": "桑拿",
+    "ja": "サウナ",
+    "ru": "Сауна"
+  },
+  "Sauna & Body Recovery Package": {
+    "vi": "Combo Xông hơi & Phục hồi cơ thể",
+    "ko": "사우나 & 바디 회복 패키지",
+    "zh": "桑拿與身體舒緩套組",
+    "ja": "サウナ＆ボディリカバリーパッケージ",
+    "ru": "Комплекс «Сауна и восстановление тела»"
+  },
+  "Scalp Care & Body Relaxation Package": {
+    "vi": "Combo Gội đầu thư giãn toàn thân",
+    "ko": "두피 케어 & 바디 릴랙세이션 패키지",
+    "zh": "頭皮護理與全身放鬆套組",
+    "ja": "スカルプケア＆ボディリラクゼーションパッケージ",
+    "ru": "Комплекс ухода за кожей головы и расслабления тела"
+  },
+  "Scalp care": {
+    "vi": "Gội đầu dưỡng sinh",
+    "ko": "두피 케어",
+    "zh": "頭皮護理",
+    "ja": "頭皮ケア",
+    "ru": "Уход за кожей головы"
+  },
+  "See current website prices by treatment and duration.": {
+    "vi": "Xem giá hiện hành theo dịch vụ và thời lượng trên website.",
+    "ko": "트리트먼트와 시간별 최신 가격은 웹사이트에서 확인해 주세요.",
+    "zh": "請至網站查看各療程與時長的目前價格。",
+    "ja": "施術と時間ごとの最新料金はウェブサイトでご確認ください。",
+    "ru": "Актуальные цены по процедурам и длительности смотрите на сайте."
+  },
+  "Send a booking request through the online form.": {
+    "vi": "Gửi yêu cầu trực tiếp qua biểu mẫu đặt lịch.",
+    "ko": "온라인 양식으로 예약을 요청해 주세요.",
+    "zh": "請透過線上表單提交預約需求。",
+    "ja": "オンラインフォームからご予約リクエストをお送りください。",
+    "ru": "Оставьте заявку на запись через онлайн-форму."
+  },
+  "Spa packages": {
+    "vi": "Ưu đãi trọn gói",
+    "ko": "스파 패키지",
+    "zh": "水療套組",
+    "ja": "スパパッケージ",
+    "ru": "Спа-комплексы"
+  },
+  "Spa packages for a longer reset": {
+    "vi": "Combo spa thư giãn tiết kiệm",
+    "ko": "여유로운 휴식을 위한 스파 패키지",
+    "zh": "享受完整放鬆時光的水療套組",
+    "ja": "ゆったり整えるスパパッケージ",
+    "ru": "Спа-комплексы для полноценного отдыха"
+  },
+  "Take a little time for yourself": {
+    "vi": "Dành một chút thời gian cho bản thân",
+    "ko": "나를 위한 작은 여유를 가져보세요",
+    "zh": "留一點時間，好好照顧自己",
+    "ja": "自分のための時間を少しだけ",
+    "ru": "Найдите немного времени для себя"
+  },
+  "The current printed menu is in English. Please use the website for current service prices.": {
+    "vi": "Menu in hiện tại bằng tiếng Anh; vui lòng đối chiếu giá dịch vụ đang hiển thị trên website.",
+    "ko": "현재 인쇄 메뉴는 영어로 제공됩니다. 최신 서비스 가격은 웹사이트에서 확인해 주세요.",
+    "zh": "目前紙本菜單為英文版，服務最新價格請以網站為準。",
+    "ja": "現在の印刷メニューは英語版です。最新の料金はウェブサイトでご確認ください。",
+    "ru": "Печатное меню сейчас доступно на английском. Актуальные цены смотрите на сайте."
+  },
+  "The Danama Spa experience": {
+    "vi": "Trải nghiệm tại Danama Spa",
+    "ko": "Danama Spa 경험",
+    "zh": "Danama Spa 體驗",
+    "ja": "Danama Spaでのひととき",
+    "ru": "Впечатления от Danama Spa"
+  },
+  "Thoughtful care": {
+    "vi": "Chăm sóc chu đáo",
+    "ko": "세심한 케어",
+    "zh": "貼心呵護",
+    "ja": "きめ細やかなケア",
+    "ru": "Внимательная забота"
+  },
+  "Thoughtful care in every detail": {
+    "vi": "Chăm chút trong từng trải nghiệm",
+    "ko": "모든 순간에 세심한 배려를 더합니다",
+    "zh": "每個細節都用心照料",
+    "ja": "細部まで心を込めたおもてなし",
+    "ru": "Внимание к каждой детали"
+  },
+  "Treatment": {
+    "vi": "Liệu trình",
+    "ko": "트리트먼트",
+    "zh": "療程",
+    "ja": "施術",
+    "ru": "Процедура"
+  },
+  "Treatments — swipe to see more": {
+    "vi": "Danh sách dịch vụ — vuốt ngang để xem thêm",
+    "ko": "트리트먼트 목록 — 좌우로 밀어 더 보기",
+    "zh": "療程列表 — 左右滑動查看更多",
+    "ja": "施術一覧 — スワイプして続きを見る",
+    "ru": "Процедуры — листайте, чтобы увидеть больше"
+  },
+  "Two Da Nang branches": {
+    "vi": "Hai cơ sở tại Đà Nẵng",
+    "ko": "다낭 지점 두 곳",
+    "zh": "峴港兩間分店",
+    "ja": "ダナンに2店舗",
+    "ru": "Два филиала в Дананге"
+  },
+  "Two branches close to My Khe Beach. Find a treatment that fits your time in Da Nang.": {
+    "vi": "274 Đường 2 Tháng 9, Đà Nẵng. Ghé Danama Spa để thư giãn theo cách của riêng bạn.",
+    "ko": "미케 해변 가까운 응우옌반토아이 거리에 두 지점이 있습니다. 다낭 일정에 맞는 트리트먼트를 만나보세요.",
+    "zh": "兩間分店位於靠近美溪海灘的 2 Thang 9 街。依照您在峴港的行程，選擇合適的療程。",
+    "ja": "ミーケービーチ近くのグエン・ヴァン・トアイ通りに2店舗。ダナンでのご予定に合う施術をお選びください。",
+    "ru": "Два филиала на улице Нгуен Ван Тхоай рядом с пляжем Микхе. Выберите процедуру, подходящую к вашему расписанию в Дананге."
+  },
+  "Two Da Nang branches close to My Khe Beach.": {
+    "vi": "274 Đường 2 Tháng 9, Đà Nẵng.",
+    "ko": "미케 해변 가까운 곳에 다낭 지점 두 곳이 있습니다.",
+    "zh": "兩間分店都在美溪海灘附近。",
+    "ja": "ミーケービーチ近くにダナンの2店舗があります。",
+    "ru": "Два филиала в Дананге рядом с пляжем Микхе."
+  },
+  "274 2 Thang 9 Street, Da Nang": {
+    "vi": "274 Đường 2 Tháng 9, Đà Nẵng",
+    "ko": "응우옌반토아이 거리에 있는 두 지점",
+    "zh": "位於 2 Thang 9 街的兩間分店",
+    "ja": "グエン・ヴァン・トアイ通りにある2店舗",
+    "ru": "Два филиала на улице Нгуен Ван Тхоай"
+  },
+  "View details": {
+    "vi": "Xem chi tiết",
+    "ko": "자세히 보기",
+    "zh": "查看詳情",
+    "ja": "詳細を見る",
+    "ru": "Подробнее"
+  },
+  "View original review": {
+    "vi": "Đọc nguồn đánh giá",
+    "ko": "원문 리뷰 보기",
+    "zh": "查看原始評論",
+    "ja": "口コミ原文を見る",
+    "ru": "Читать оригинал отзыва"
+  },
+  "View the treatment and current website price.": {
+    "vi": "Xem liệu trình và giá hiện hành trên website.",
+    "ko": "트리트먼트와 현재 가격을 웹사이트에서 확인해 주세요.",
+    "zh": "請至網站查看療程與目前價格。",
+    "ja": "施術と現在の料金はウェブサイトでご確認ください。",
+    "ru": "Процедура и актуальная цена указаны на сайте."
+  },
+  "View treatment details and available durations.": {
+    "vi": "Xem chi tiết liệu trình và lựa chọn thời lượng.",
+    "ko": "트리트먼트 상세 정보와 이용 가능한 시간을 확인해 보세요.",
+    "zh": "查看療程詳情與可選時長。",
+    "ja": "施術の詳細と選べる時間をご確認ください。",
+    "ru": "Подробнее о процедуре и доступной длительности."
+  },
+  "View treatment steps and the current website price.": {
+    "vi": "Xem các bước liệu trình và giá hiện hành trên website.",
+    "ko": "트리트먼트 단계와 현재 가격을 웹사이트에서 확인해 주세요.",
+    "zh": "請至網站查看療程步驟與目前價格。",
+    "ja": "施術の流れと現在の料金はウェブサイトでご確認ください。",
+    "ru": "Этапы процедуры и актуальная цена указаны на сайте."
+  },
+  "View website prices": {
+    "vi": "Xem bảng giá trên website",
+    "ko": "웹사이트 가격 보기",
+    "zh": "查看網站價目",
+    "ja": "ウェブサイトで料金を見る",
+    "ru": "Цены на сайте"
+  },
+  "Visit us": {
+    "vi": "Ghé thăm chúng tôi",
+    "ko": "방문하기",
+    "zh": "歡迎造訪",
+    "ja": "ご来店ください",
+    "ru": "Посетите нас"
+  },
+  "Watch video": {
+    "vi": "Xem video",
+    "ko": "영상 보기",
+    "zh": "觀看影片",
+    "ja": "動画を見る",
+    "ru": "Смотреть видео"
+  },
+  "We are here to help": {
+    "vi": "Chúng tôi luôn sẵn sàng",
+    "ko": "언제든 도와드리겠습니다",
+    "zh": "我們隨時為您服務",
+    "ja": "いつでもお手伝いいたします",
+    "ru": "Мы всегда готовы помочь"
+  },
+  "What guests say about Danama Spa": {
+    "vi": "Khách hàng nói gì về Danama Spa",
+    "ko": "Danama Spa에 대한 고객 후기",
+    "zh": "顧客如何評價 Danama Spa",
+    "ja": "Danama Spaをご利用いただいたお客様の声",
+    "ru": "Что гости говорят о Danama Spa"
+  },
+  "Why visit Danama Spa": {
+    "vi": "Vì sao nên chọn Danama Spa",
+    "ko": "Danama Spa를 선택해야 하는 이유",
+    "zh": "選擇 Danama Spa 的理由",
+    "ja": "Danama Spaが選ばれる理由",
+    "ru": "Почему выбирают Danama Spa"
+  },
+  "Would you like to visit Danama Spa?": {
+    "vi": "Bạn muốn ghé Danama Spa?",
+    "ko": "Danama Spa 방문을 계획하고 계신가요?",
+    "zh": "想造訪 Danama Spa 嗎？",
+    "ja": "Danama Spaへのご来店はいかがですか？",
+    "ru": "Хотите посетить Danama Spa?"
+  },
+  "Xem tất cả bài viết": {
+    "vi": "Xem tất cả bài viết",
+    "ko": "모든 글 보기",
+    "zh": "查看所有文章",
+    "ja": "すべての記事を見る",
+    "ru": "Все статьи"
+  },
+  "Current printed menu is in English. Please use website for current service prices.": {
+    "vi": "Menu in hiện tại bằng tiếng Anh; vui lòng đối chiếu giá dịch vụ trên website.",
+    "ko": "현재 인쇄 메뉴는 영어로 제공됩니다. 최신 서비스 가격은 웹사이트에서 확인해 주세요.",
+    "zh": "目前紙本菜單為英文版，服務最新價格請以網站為準。",
+    "ja": "現在の印刷メニューは英語版です。最新の料金はウェブサイトでご確認ください。",
+    "ru": "Печатное меню сейчас доступно на английском. Актуальные цены смотрите на сайте."
+  },
+  "0 VND": {
+    "vi": "0đ",
+    "en": "0 VND",
+    "ko": "0 VND",
+    "zh": "0 VND",
+    "ja": "0 VND",
+    "ru": "0 VND"
+  },
+  "A few useful details before you book a visit to Danama Spa.": {
+    "vi": "Một vài thông tin hữu ích trước khi bạn đặt lịch tại Danama Spa.",
+    "en": "A few helpful details before you book your visit to Danama Spa.",
+    "ko": "Danama Spa 방문 예약 전 알아두면 좋은 정보를 확인해 보세요.",
+    "zh": "預約造訪 Danama Spa 前，先看看這些實用資訊。",
+    "ja": "Danama Spaへのご予約前に、ぜひご確認ください。",
+    "ru": "Полезная информация перед посещением Danama Spa."
+  },
+  "Address": {
+    "vi": "Địa chỉ",
+    "en": "Address",
+    "ko": "주소",
+    "zh": "地址",
+    "ja": "住所",
+    "ru": "Адрес"
+  },
+  "Both are on 2 Thang 9 Street.": {
+    "vi": "Tọa lạc tại 274 Đường 2 Tháng 9, Đà Nẵng.",
+    "en": "Located at 274 2 Thang 9 Street, Da Nang.",
+    "ko": "두 지점 모두 응우옌반토아이 거리에 있습니다.",
+    "zh": "兩間分店都位於 2 Thang 9 街。",
+    "ja": "2店舗ともグエン・ヴァン・トアイ通りにあります。",
+    "ru": "Оба филиала находятся на улице Нгуен Ван Тхоай."
+  },
+  "Choose a duration and see the current price from our website catalogue.": {
+    "vi": "Chọn thời lượng phù hợp, xem giá đang áp dụng trên website.",
+    "en": "Choose a duration and check the current price on our website.",
+    "ko": "원하는 시간을 선택하고 웹사이트에서 현재 가격을 확인해 주세요.",
+    "zh": "選擇合適時長，並於網站查看目前價格。",
+    "ja": "ご希望の時間を選び、現在の料金はウェブサイトでご確認ください。",
+    "ru": "Выберите длительность и уточните актуальную стоимость на сайте."
+  },
+  "Choose a treatment that fits your visit and view prices by duration.": {
+    "vi": "Chọn dịch vụ và thời lượng phù hợp với chuyến ghé thăm của bạn.",
+    "en": "Choose a treatment and duration that suit your visit.",
+    "ko": "방문 일정에 맞는 트리트먼트와 시간을 선택하세요.",
+    "zh": "選擇適合此次造訪的療程與時長。",
+    "ja": "ご来店に合わせて施術と時間をお選びください。",
+    "ru": "Выберите процедуру и длительность для вашего визита."
+  },
+  "Clear pricing": {
+    "vi": "Giá rõ ràng",
+    "en": "Transparent pricing",
+    "ko": "명확한 가격 안내",
+    "zh": "價格清楚透明",
+    "ja": "わかりやすい料金",
+    "ru": "Понятные цены"
+  },
+  "Clear treatment information, a varied menu, and two convenient Da Nang locations.": {
+    "vi": "Thông tin rõ ràng, nhiều liệu trình và hai địa điểm thuận tiện tại Đà Nẵng.",
+    "en": "Clear treatment information, a thoughtful menu, and two convenient Da Nang locations.",
+    "ko": "명확한 트리트먼트 정보, 다양한 메뉴, 편리한 다낭 지점 두 곳을 만나보세요.",
+    "zh": "療程資訊清楚、選擇多元，並有兩間便利的峴港分店。",
+    "ja": "施術内容がわかりやすく、メニューも豊富。ダナン市内に便利な2店舗があります。",
+    "ru": "Понятная информация о процедурах, продуманное меню и два удобных филиала в Дананге."
+  },
+  "Click to select your preferred services": {
+    "vi": "Nhấn để chọn dịch vụ bạn quan tâm",
+    "en": "Select the services you are interested in",
+    "ko": "관심 있는 서비스를 선택해 주세요",
+    "zh": "點選您感興趣的服務",
+    "ja": "ご希望のサービスを選択してください",
+    "ru": "Выберите интересующие вас услуги"
+  },
+  "Da Nang branches": {
+    "vi": "Cơ sở tại Đà Nẵng",
+    "en": "Da Nang branches",
+    "ko": "다낭 지점",
+    "zh": "峴港分店",
+    "ja": "ダナンの店舗",
+    "ru": "Филиалы в Дананге"
+  },
+  "Daily": {
+    "vi": "Mỗi ngày",
+    "en": "Daily",
+    "ko": "매일",
+    "zh": "每日",
+    "ja": "毎日",
+    "ru": "Ежедневно"
+  },
+  "Decrease quantity": {
+    "vi": "Giảm số lượng",
+    "en": "Decrease quantity",
+    "ko": "수량 줄이기",
+    "zh": "減少數量",
+    "ja": "数量を減らす",
+    "ru": "Уменьшить количество"
+  },
+  "Directions": {
+    "vi": "Chỉ đường",
+    "en": "Get directions",
+    "ko": "길찾기",
+    "zh": "前往路線",
+    "ja": "道順を見る",
+    "ru": "Как добраться"
+  },
+  "Featured": {
+    "vi": "Bài nổi bật",
+    "en": "Featured",
+    "ko": "추천",
+    "zh": "精選",
+    "ja": "注目記事",
+    "ru": "Рекомендуем"
+  },
+  "Featured treatments": {
+    "vi": "Dịch vụ nổi bật",
+    "en": "Featured treatments",
+    "ko": "추천 트리트먼트",
+    "zh": "精選療程",
+    "ja": "おすすめの施術",
+    "ru": "Популярные процедуры"
+  },
+  "Flexible booking": {
+    "vi": "Đặt lịch linh hoạt",
+    "en": "Flexible booking",
+    "ko": "편리한 예약",
+    "zh": "彈性預約",
+    "ja": "柔軟な予約",
+    "ru": "Удобная запись"
+  },
+  "Guest feedback": {
+    "vi": "Khách hàng nói gì",
+    "en": "Guest feedback",
+    "ko": "고객 후기",
+    "zh": "顧客回饋",
+    "ja": "お客様の声",
+    "ru": "Отзывы гостей"
+  },
+  "Hotline": {
+    "vi": "Hotline",
+    "en": "Hotline",
+    "ko": "대표 번호",
+    "zh": "服務專線",
+    "ja": "お問い合わせ",
+    "ru": "Горячая линия"
+  },
+  "Increase quantity": {
+    "vi": "Tăng số lượng",
+    "en": "Increase quantity",
+    "ko": "수량 늘리기",
+    "zh": "增加數量",
+    "ja": "数量を増やす",
+    "ru": "Увеличить количество"
+  },
+  "Leave your details and the Danama Spa team will follow up to confirm your request.": {
+    "vi": "Để lại thông tin, đội ngũ Danama Spa sẽ liên hệ để xác nhận yêu cầu của bạn.",
+    "en": "Leave your details and the Danama Spa team will contact you to confirm your request.",
+    "ko": "정보를 남겨 주시면 Danama Spa 팀이 연락드려 요청 사항을 확인하겠습니다.",
+    "zh": "請留下您的資料，Danama Spa 團隊將與您聯繫並確認需求。",
+    "ja": "ご連絡先をご入力ください。Danama Spaのスタッフがご希望を確認するためご連絡します。",
+    "ru": "Оставьте свои данные, и команда Danama Spa свяжется с вами, чтобы подтвердить запрос."
+  },
+  "Make room to unwind": {
+    "vi": "Dành thời gian cho bản thân",
+    "en": "Make time to unwind",
+    "ko": "여유로운 휴식의 시간을 가져보세요",
+    "zh": "留一段時間，好好放鬆",
+    "ja": "くつろぎの時間をお過ごしください",
+    "ru": "Позвольте себе отдохнуть"
+  },
+  "Massage and spa treatments at Danama Spa": {
+    "vi": "Các liệu trình massage và spa tại Danama Spa",
+    "en": "Massage and spa treatments at Danama Spa",
+    "ko": "Danama Spa의 마사지 및 스파 트리트먼트",
+    "zh": "Danama Spa 按摩與水療療程",
+    "ja": "Danama Spaのマッサージとスパ施術",
+    "ru": "Массаж и спа-процедуры в Danama Spa"
+  },
+  "Next packages": {
+    "vi": "Xem combo tiếp",
+    "en": "Next packages",
+    "ko": "다음 패키지 보기",
+    "zh": "查看下一組套裝",
+    "ja": "次のパッケージを見る",
+    "ru": "Следующие комплексы"
+  },
+  "No matching services found.": {
+    "vi": "Không tìm thấy dịch vụ phù hợp.",
+    "en": "No matching services found.",
+    "ko": "일치하는 서비스를 찾을 수 없습니다.",
+    "zh": "找不到符合條件的服務。",
+    "ja": "該当するサービスが見つかりません。",
+    "ru": "Подходящие услуги не найдены."
+  },
+  "No pricing options available.": {
+    "vi": "Dịch vụ chưa có mức giá.",
+    "en": "No pricing options are available.",
+    "ko": "선택 가능한 가격 옵션이 없습니다.",
+    "zh": "目前沒有可選價格。",
+    "ja": "料金の選択肢はありません。",
+    "ru": "Варианты цен пока недоступны."
+  },
+  "On website": {
+    "vi": "Trên website",
+    "en": "On our website",
+    "ko": "웹사이트에서 확인",
+    "zh": "請至網站查看",
+    "ja": "ウェブサイトに掲載",
+    "ru": "На сайте"
+  },
+  "Opening hours": {
+    "vi": "Giờ mở cửa",
+    "en": "Opening hours",
+    "ko": "영업시간",
+    "zh": "營業時間",
+    "ja": "営業時間",
+    "ru": "Часы работы"
+  },
+  "Page": {
+    "vi": "Trang",
+    "en": "Page",
+    "ko": "페이지",
+    "zh": "頁",
+    "ja": "ページ",
+    "ru": "Страница"
+  },
+  "Danama Spa & Massage in Da Nang": {
+    "vi": "Danama Spa & Massage Đà Nẵng",
+    "en": "Danama Spa & Massage in Da Nang",
+    "ko": "다낭 Danama Spa & Massage",
+    "zh": "峴港 Danama Spa & Massage",
+    "ja": "ダナンのDanama Spa & Massage",
+    "ru": "Danama Spa & Massage в Дананге"
+  },
+  "Danama Spa branches in Da Nang": {
+    "vi": "Các cơ sở Danama Spa tại Đà Nẵng",
+    "en": "Danama Spa branches in Da Nang",
+    "ko": "다낭 Danama Spa 지점",
+    "zh": "峴港 Danama Spa 分店",
+    "ja": "ダナンのDanama Spa店舗",
+    "ru": "Филиалы Danama Spa в Дананге"
+  },
+  "Danama Spa highlights": {
+    "vi": "Điểm nổi bật tại Danama Spa",
+    "en": "Danama Spa highlights",
+    "ko": "Danama Spa의 특별함",
+    "zh": "Danama Spa 特色",
+    "ja": "Danama Spaの魅力",
+    "ru": "Преимущества Danama Spa"
+  },
+  "Danama Spa in the press": {
+    "vi": "Danama Spa trên báo chí",
+    "en": "Danama Spa in the press",
+    "ko": "언론에 소개된 Danama Spa",
+    "zh": "媒體報導 Danama Spa",
+    "ja": "メディアで紹介されたDanama Spa",
+    "ru": "Danama Spa в прессе"
+  },
+  "Danama Spa interior": {
+    "vi": "Không gian Danama Spa",
+    "en": "Danama Spa interior",
+    "ko": "Danama Spa 내부 공간",
+    "zh": "Danama Spa 店內空間",
+    "ja": "Danama Spaの店内",
+    "ru": "Интерьер Danama Spa"
+  },
+  "Danama Spa journal": {
+    "vi": "Cẩm nang Danama Spa",
+    "en": "Danama Spa journal",
+    "ko": "Danama Spa 저널",
+    "zh": "Danama Spa 專欄",
+    "ja": "Danama Spaジャーナル",
+    "ru": "Журнал Danama Spa"
+  },
+  "Danama Spa reception": {
+    "vi": "Sảnh Danama Spa",
+    "en": "Danama Spa reception",
+    "ko": "Danama Spa 리셉션",
+    "zh": "Danama Spa 接待區",
+    "ja": "Danama Spaの受付",
+    "ru": "Ресепшен Danama Spa"
+  },
+  "Danama Spa spaces": {
+    "vi": "Không gian Danama Spa",
+    "en": "Danama Spa spaces",
+    "ko": "Danama Spa 공간",
+    "zh": "Danama Spa 空間",
+    "ja": "Danama Spaの空間",
+    "ru": "Пространства Danama Spa"
+  },
+  "Pickup support": {
+    "vi": "Hỗ trợ đưa đón",
+    "en": "Pickup support",
+    "ko": "픽업 지원",
+    "zh": "接送服務",
+    "ja": "送迎サポート",
+    "ru": "Трансфер"
+  },
+  "Plan your spa visit": {
+    "vi": "Lên kế hoạch cho buổi spa",
+    "en": "Plan your spa visit",
+    "ko": "스파 방문을 예약해 보세요",
+    "zh": "安排您的水療行程",
+    "ja": "スパのご利用を計画する",
+    "ru": "Запланируйте визит в спа"
+  },
+  "Planning your visit?": {
+    "vi": "Bạn cần tư vấn trước khi ghé?",
+    "en": "Planning a visit?",
+    "ko": "방문 전 궁금한 점이 있으신가요?",
+    "zh": "正在安排到訪嗎？",
+    "ja": "ご来店前に確認したいことはありますか？",
+    "ru": "Планируете визит?"
+  },
+  "Pre-select the services you are interested in so the team can prepare more accurate guidance.": {
+    "vi": "Chọn trước các dịch vụ bạn quan tâm để đội ngũ tư vấn phù hợp hơn.",
+    "en": "Choose the services you are interested in so our team can prepare helpful recommendations.",
+    "ko": "관심 있는 서비스를 미리 선택해 주시면 더 알맞은 안내를 준비해 드립니다.",
+    "zh": "先選擇感興趣的服務，讓團隊能為您準備更合適的建議。",
+    "ja": "ご希望のサービスを事前にお選びいただくと、より適切にご案内できます。",
+    "ru": "Выберите интересующие услуги заранее, чтобы команда подготовила рекомендации."
+  },
+  "Press": {
+    "vi": "Báo chí",
+    "en": "Press",
+    "ko": "언론",
+    "zh": "媒體報導",
+    "ja": "メディア",
+    "ru": "Пресса"
+  },
+  "Previous": {
+    "vi": "Trước",
+    "en": "Previous",
+    "ko": "이전",
+    "zh": "上一個",
+    "ja": "前へ",
+    "ru": "Назад"
+  },
+  "Previous packages": {
+    "vi": "Xem combo trước",
+    "en": "Previous packages",
+    "ko": "이전 패키지 보기",
+    "zh": "查看上一組套裝",
+    "ja": "前のパッケージを見る",
+    "ru": "Предыдущие комплексы"
+  },
+  "Printed menu": {
+    "vi": "Menu in",
+    "en": "Printed menu",
+    "ko": "인쇄 메뉴",
+    "zh": "紙本菜單",
+    "ja": "印刷メニュー",
+    "ru": "Печатное меню"
+  },
+  "Priority support for schedule confirmation, service matching, and treatment guidance.": {
+    "vi": "Ưu tiên xác nhận lịch, chọn dịch vụ và tư vấn liệu trình phù hợp.",
+    "en": "Priority help with appointment confirmation, treatment selection, and guidance.",
+    "ko": "예약 확인, 트리트먼트 선택, 이용 안내를 우선 지원해 드립니다.",
+    "zh": "優先協助確認預約、挑選服務與療程諮詢。",
+    "ja": "ご予約の確認、施術選び、内容のご相談を優先してサポートします。",
+    "ru": "Поможем подтвердить запись, подобрать процедуру и сориентируем по услугам."
+  },
+  "Private concierge": {
+    "vi": "Tư vấn riêng",
+    "en": "Personal assistance",
+    "ko": "전담 상담",
+    "zh": "專屬諮詢",
+    "ja": "専任コンシェルジュ",
+    "ru": "Персональная консультация"
+  },
+  "Private room": {
+    "vi": "Phòng riêng",
+    "en": "Private room",
+    "ko": "프라이빗 룸",
+    "zh": "私人包廂",
+    "ja": "プライベートルーム",
+    "ru": "Отдельная комната"
+  },
+  "Private treatment room": {
+    "vi": "Phòng trị liệu riêng",
+    "en": "Private treatment room",
+    "ko": "프라이빗 트리트먼트 룸",
+    "zh": "私人療程室",
+    "ja": "プライベート施術室",
+    "ru": "Отдельный кабинет для процедур"
+  },
+  "Read article": {
+    "vi": "Đọc bài viết",
+    "en": "Read article",
+    "ko": "글 읽기",
+    "zh": "閱讀文章",
+    "ja": "記事を読む",
+    "ru": "Читать статью"
+  },
+  "Remove": {
+    "vi": "Bỏ chọn",
+    "en": "Remove",
+    "ko": "삭제",
+    "zh": "移除",
+    "ja": "削除",
+    "ru": "Убрать"
+  },
+  "Response": {
+    "vi": "Phản hồi",
+    "en": "Response",
+    "ko": "응답",
+    "zh": "回覆",
+    "ja": "返信",
+    "ru": "Ответ"
+  },
+  "Reviews open directly on their original platform.": {
+    "vi": "Đánh giá sẽ mở trực tiếp trên nền tảng gốc.",
+    "en": "Reviews open on their original platform.",
+    "ko": "리뷰는 원래 게시된 플랫폼에서 확인할 수 있습니다.",
+    "zh": "評價會直接在原始平台開啟。",
+    "ja": "口コミは掲載元のプラットフォームでご覧いただけます。",
+    "ru": "Отзывы открываются на исходной площадке."
+  },
+  "Rooms": {
+    "vi": "Phòng",
+    "en": "Rooms",
+    "ko": "룸",
+    "zh": "房型",
+    "ja": "お部屋",
+    "ru": "Кабинеты"
+  },
+  "Same day": {
+    "vi": "Trong ngày",
+    "en": "Same day",
+    "ko": "당일",
+    "zh": "當日",
+    "ja": "当日中",
+    "ru": "В тот же день"
+  },
+  "Search services...": {
+    "vi": "Tìm dịch vụ...",
+    "en": "Search services...",
+    "ko": "서비스 검색...",
+    "zh": "搜尋服務...",
+    "ja": "サービスを検索...",
+    "ru": "Поиск услуг..."
+  },
+  "Send a quick consultation request": {
+    "vi": "Gửi yêu cầu tư vấn nhanh",
+    "en": "Request a quick consultation",
+    "ko": "빠른 상담 요청",
+    "zh": "快速諮詢",
+    "ja": "簡単な相談を申し込む",
+    "ru": "Запросить консультацию"
+  },
+  "Share your basic details and the services you are interested in. Danama Spa will follow up to confirm your needs, timing, and preferred branch.": {
+    "vi": "Điền thông tin cơ bản và chọn dịch vụ bạn quan tâm. Đội ngũ Danama Spa sẽ liên hệ để xác nhận nhu cầu, thời gian và cơ sở phù hợp.",
+    "en": "Tell us a little about yourself and the services you are interested in. Danama Spa will contact you to confirm your needs, preferred time, and branch.",
+    "ko": "기본 정보와 관심 있는 서비스를 남겨 주세요. Danama Spa 팀이 필요 사항, 희망 시간, 지점을 확인하기 위해 연락드리겠습니다.",
+    "zh": "請提供基本資料並選擇感興趣的服務。Danama Spa 團隊將聯絡您確認需求、時間與分店。",
+    "ja": "基本情報とご希望のサービスをご入力ください。Danama Spaのスタッフがご要望、ご希望の時間、店舗を確認するためご連絡します。",
+    "ru": "Укажите основные данные и интересующие услуги. Команда Danama Spa свяжется с вами, чтобы уточнить пожелания, время и филиал."
+  },
+  "Slide": {
+    "vi": "Ảnh",
+    "en": "Slide",
+    "ko": "슬라이드",
+    "zh": "張",
+    "ja": "スライド",
+    "ru": "Слайд"
+  },
+  "Spa and massage tips in Da Nang": {
+    "vi": "Cẩm nang spa và massage tại Đà Nẵng",
+    "en": "Spa and massage tips in Da Nang",
+    "ko": "다낭 스파 및 마사지 가이드",
+    "zh": "峴港水療與按摩指南",
+    "ja": "ダナンのスパ・マッサージガイド",
+    "ru": "Советы о спа и массаже в Дананге"
+  },
+  "Spa interior": {
+    "vi": "Không gian spa",
+    "en": "Spa interior",
+    "ko": "스파 내부",
+    "zh": "水療空間",
+    "ja": "スパの内観",
+    "ru": "Интерьер спа"
+  },
+  "Swipe to turn · open a page to read": {
+    "vi": "Vuốt để lật · chạm vào trang để đọc",
+    "en": "Swipe to turn · tap a page to read",
+    "ko": "밀어서 넘기고 페이지를 눌러 읽어 보세요",
+    "zh": "滑動翻頁 · 點選頁面閱讀",
+    "ja": "スワイプしてめくる · ページをタップして読む",
+    "ru": "Листайте страницы · нажмите, чтобы прочитать"
+  },
+  "Swipe to turn · tap or press Z to zoom": {
+    "vi": "Vuốt để lật · chạm hoặc nhấn Z để phóng to",
+    "en": "Swipe to turn · tap or press Z to zoom",
+    "ko": "밀어서 넘기세요 · 화면을 누르거나 Z 키를 눌러 확대",
+    "zh": "滑動翻頁 · 點選或按 Z 放大",
+    "ja": "スワイプでめくる · タップまたはZキーで拡大",
+    "ru": "Листайте страницы · нажмите или клавишу Z для увеличения"
+  },
+  "Treatment menu": {
+    "vi": "Danh mục dịch vụ",
+    "en": "Treatment menu",
+    "ko": "트리트먼트 메뉴",
+    "zh": "療程目錄",
+    "ja": "施術メニュー",
+    "ru": "Меню процедур"
+  },
+  "Two branches near the beach": {
+    "vi": "Hai cơ sở gần biển",
+    "en": "Two branches near the beach",
+    "ko": "해변 근처의 두 지점",
+    "zh": "海灘附近的兩間分店",
+    "ja": "ビーチ近くの2店舗",
+    "ru": "Два филиала рядом с пляжем"
+  },
+  "274 2 Thang 9 Street, Da Nang, close to My Khe Beach. Find a treatment that fits your time in Da Nang.": {
+    "vi": "274 Đường 2 Tháng 9, Đà Nẵng. Chọn liệu trình phù hợp với lịch trình tại Đà Nẵng.",
+    "en": "Located at 274 2 Thang 9 Street, Da Nang. Choose a treatment that fits your time in Da Nang.",
+    "ko": "미케 해변 가까운 응우옌반토아이 거리에 지점 두 곳이 있습니다. 다낭 일정에 맞는 트리트먼트를 선택해 보세요.",
+    "zh": "兩間分店位於美溪海灘附近的 2 Thang 9 街，您可依峴港行程選擇合適療程。",
+    "ja": "ミーケービーチ近くのグエン・ヴァン・トアイ通りに2店舗。ダナンでのご予定に合う施術をお選びください。",
+    "ru": "Два филиала на улице Нгуен Ван Тхоай рядом с пляжем Микхе. Выберите процедуру под своё расписание в Дананге."
+  },
+  "View Danama Spa on": {
+    "vi": "Xem hồ sơ Danama Spa trên",
+    "en": "View Danama Spa on",
+    "ko": "Danama Spa 보기",
+    "zh": "查看 Danama Spa",
+    "ja": "Danama Spaを見る",
+    "ru": "Danama Spa на"
+  },
+  "View map": {
+    "vi": "Xem bản đồ",
+    "en": "View map",
+    "ko": "지도 보기",
+    "zh": "查看地圖",
+    "ja": "地図を見る",
+    "ru": "Посмотреть на карте"
+  },
+  "View prices": {
+    "vi": "Xem giá",
+    "en": "View prices",
+    "ko": "가격 보기",
+    "zh": "查看價格",
+    "ja": "料金を見る",
+    "ru": "Посмотреть цены"
+  },
+  "View spa photo": {
+    "vi": "Xem ảnh không gian spa",
+    "en": "View spa photo",
+    "ko": "스파 사진 보기",
+    "zh": "查看水療空間照片",
+    "ja": "スパの写真を見る",
+    "ru": "Фото спа"
+  },
+  "View treatment": {
+    "vi": "Xem liệu trình",
+    "en": "View treatment",
+    "ko": "트리트먼트 보기",
+    "zh": "查看療程",
+    "ja": "施術を見る",
+    "ru": "Посмотреть процедуру"
+  },
+  "Private rooms for 2–5 guests · a 5-minute walk from My Khe Beach": {
+    "vi": "Phòng riêng 2–5 giường · cách biển Mỹ Khê 5 phút đi bộ",
+    "en": "Private rooms for 2–5 guests · a 5-minute walk from My Khe Beach",
+    "ko": "2~5인용 프라이빗 룸 · 미케 비치에서 도보 5분",
+    "zh": "2–5 人獨立包廂 · 距美溪海灘步行 5 分鐘",
+    "ja": "2〜5名用の個室 · ミーケービーチから徒歩5分",
+    "ru": "Отдельные кабинеты на 2–5 мест · 5 минут пешком от пляжа Мике"
+  },
+  "Welcome to Danama Spa": {
+    "vi": "Chào mừng đến với Danama Spa",
+    "en": "Welcome to Danama Spa",
+    "ko": "Danama Spa에 오신 것을 환영합니다",
+    "zh": "歡迎來到 Danama Spa",
+    "ja": "Danama Spaへようこそ",
+    "ru": "Добро пожаловать в Danama Spa"
+  },
+  "Wellness guide": {
+    "vi": "Cẩm nang chăm sóc sức khỏe",
+    "en": "Wellness guide",
+    "ko": "웰니스 가이드",
+    "zh": "健康指南",
+    "ja": "ウェルネスガイド",
+    "ru": "Гид по здоровью и уходу"
+  },
+  "Zoom in": {
+    "vi": "Phóng to",
+    "en": "Zoom in",
+    "ko": "확대",
+    "zh": "放大",
+    "ja": "拡大",
+    "ru": "Увеличить"
+  },
+  "Zoom in on menu page": {
+    "vi": "Phóng to trang menu",
+    "en": "Zoom in on menu page",
+    "ko": "메뉴 페이지 확대",
+    "zh": "放大菜單頁面",
+    "ja": "メニューページを拡大",
+    "ru": "Увеличить страницу меню"
+  },
+  "min": {
+    "vi": "phút",
+    "en": "min",
+    "ko": "분",
+    "zh": "分鐘",
+    "ja": "分",
+    "ru": "мин"
+  },
+  "tip included": {
+    "vi": "đã gồm tip",
+    "en": "tips included",
+    "ko": "팁 포함",
+    "zh": "已含小費",
+    "ja": "チップ込み",
+    "ru": "чаевые включены"
+  },
+  "Aroma Massage": {
+    "vi": "Massage Aroma",
+    "en": "Aroma Massage",
+    "ko": "아로마 마사지",
+    "zh": "香氛按摩",
+    "ja": "アロママッサージ",
+    "ru": "Аромамассаж"
+  },
+  "Danama Signature Body Treatment": {
+    "vi": "Trị liệu toàn thân kiểu Danama",
+    "en": "Danama Signature Body Treatment",
+    "ko": "다나마 시그니처 전신 트리트먼트",
+    "zh": "Danama 招牌全身療程",
+    "ja": "Danamaシグネチャーボディトリートメント",
+    "ru": "Фирменный массаж всего тела Danama"
+  },
+  "Four-Hand Massage": {
+    "vi": "Liệu pháp 4 tay",
+    "en": "Four-Hand Massage",
+    "ko": "포핸드 마사지",
+    "zh": "四手按摩",
+    "ja": "フォーハンドマッサージ",
+    "ru": "Массаж в четыре руки"
+  },
+  "Traditional Thai Massage": {
+    "vi": "Massage Thái truyền thống",
+    "en": "Traditional Thai Massage",
+    "ko": "전통 타이 마사지",
+    "zh": "傳統泰式按摩",
+    "ja": "タイ古式マッサージ",
+    "ru": "Традиционный тайский массаж"
+  },
+  "Japanese Shiatsu Massage": {
+    "vi": "Massage Shiatsu Nhật Bản",
+    "en": "Japanese Shiatsu Massage",
+    "ko": "일본식 지압 마사지",
+    "zh": "日式指壓按摩",
+    "ja": "指圧マッサージ",
+    "ru": "Японский массаж шиацу"
+  },
+  "Scalp Care Ritual": {
+    "vi": "Gội đầu dưỡng sinh",
+    "en": "Scalp Care Ritual",
+    "ko": "두피 케어 리추얼",
+    "zh": "頭皮養護儀式",
+    "ja": "スカルプケアリチュアル",
+    "ru": "Ритуал ухода за кожей головы"
+  },
+  "Unwind with aromatic oils in a calm private setting.": {
+    "vi": "Thư giãn với tinh dầu trong không gian riêng tư.",
+    "en": "Unwind with aromatic oils in a calm, private setting.",
+    "ko": "차분하고 프라이빗한 공간에서 아로마 오일과 함께 편안히 쉬어 보세요.",
+    "zh": "在安靜私密的空間中，享受精油帶來的放鬆時光。",
+    "ja": "落ち着いたプライベート空間で、アロマオイルとともにおくつろぎください。",
+    "ru": "Расслабьтесь с ароматическими маслами в спокойной уединённой обстановке."
+  },
+  "A signature full-body massage treatment at Danama Spa.": {
+    "vi": "Liệu trình massage toàn thân đặc trưng tại Danama Spa.",
+    "en": "Danama Spa's signature full-body massage treatment.",
+    "ko": "Danama Spa만의 시그니처 전신 마사지 트리트먼트입니다.",
+    "zh": "Danama Spa 招牌全身按摩療程。",
+    "ja": "Danama Spaならではの全身マッサージです。",
+    "ru": "Фирменный массаж всего тела от Danama Spa."
+  },
+  "A synchronized massage performed by two therapists.": {
+    "vi": "Trải nghiệm massage đồng bộ với hai kỹ thuật viên.",
+    "en": "A synchronized massage performed by two therapists.",
+    "ko": "두 명의 테라피스트가 호흡을 맞춰 진행하는 마사지입니다.",
+    "zh": "由兩位按摩師同步進行的按摩體驗。",
+    "ja": "2名のセラピストが息を合わせて行うマッサージです。",
+    "ru": "Синхронный массаж, который выполняют два специалиста."
+  },
+  "Combines assisted stretches with focused pressure techniques.": {
+    "vi": "Kết hợp các động tác kéo giãn và ấn huyệt.",
+    "en": "Combines assisted stretching with focused pressure techniques.",
+    "ko": "보조 스트레칭과 집중 압박 기법을 함께 진행합니다.",
+    "zh": "結合輔助伸展與重點按壓手法。",
+    "ja": "ストレッチとポイントを押さえた圧迫技法を組み合わせます。",
+    "ru": "Сочетает растяжку с точечными техниками надавливания."
+  },
+  "Inspired by traditional Japanese Shiatsu techniques.": {
+    "vi": "Liệu trình lấy cảm hứng từ kỹ thuật Shiatsu Nhật Bản.",
+    "en": "Inspired by traditional Japanese Shiatsu techniques.",
+    "ko": "일본 전통 시아쓰 기법에서 영감을 받은 트리트먼트입니다.",
+    "zh": "療程靈感來自日本傳統指壓手法。",
+    "ja": "日本の伝統的な指圧技法に着想を得た施術です。",
+    "ru": "Процедура основана на традиционных японских техниках шиацу."
+  },
+  "A relaxing treatment for your hair and scalp.": {
+    "vi": "Thư giãn với liệu trình chăm sóc tóc và da đầu.",
+    "en": "A relaxing treatment for your hair and scalp.",
+    "ko": "모발과 두피를 편안하게 관리하는 트리트먼트입니다.",
+    "zh": "讓頭髮與頭皮一同放鬆的護理療程。",
+    "ja": "髪と頭皮をいたわりながら、ゆったり過ごせる施術です。",
+    "ru": "Расслабляющая процедура для волос и кожи головы."
+  },
+  "Read": {
+    "vi": "Đọc rõ",
+    "en": "Read",
+    "ko": "읽기",
+    "zh": "閱讀",
+    "ja": "読む",
+    "ru": "Читать"
+  },
+  "BRANCH {n}": {
+    "vi": "CƠ SỞ {n}",
+    "en": "BRANCH {n}",
+    "ko": "{n} 지점",
+    "zh": "第 {n} 間分店",
+    "ja": "{n}店舗",
+    "ru": "ФИЛИАЛ {n}"
+  },
+  "Working hours": {
+    "vi": "Giờ làm việc",
+    "en": "Working hours",
+    "ko": "운영 시간",
+    "zh": "營業時間",
+    "ja": "営業時間",
+    "ru": "Часы работы"
+  },
+  "Branch 1": {
+    "vi": "Chi nhánh 1",
+    "en": "Branch {n}",
+    "ko": "{n} 지점",
+    "zh": "第 {n} 間分店",
+    "ja": "{n}店舗目",
+    "ru": "Филиал {n}"
+  },
+  "Branch 2": {
+    "vi": "Chi nhánh 2",
+    "en": "Branch {n}",
+    "ko": "{n} 지점",
+    "zh": "第 {n} 間分店",
+    "ja": "{n}店舗目",
+    "ru": "Филиал {n}"
+  },
+  "Policy Information": {
+    "vi": "Thông tin chính sách",
+    "en": "Policies",
+    "ko": "정책 안내",
+    "zh": "政策資訊",
+    "ja": "各種ポリシー",
+    "ru": "Информация о правилах"
+  },
+  "Privacy Policy": {
+    "vi": "Chính sách bảo mật",
+    "en": "Privacy policy",
+    "ko": "개인정보 처리방침",
+    "zh": "隱私權政策",
+    "ja": "プライバシーポリシー",
+    "ru": "Политика конфиденциальности"
+  },
+  "Terms of Service": {
+    "vi": "Điều khoản dịch vụ",
+    "en": "Terms of service",
+    "ko": "서비스 이용약관",
+    "zh": "服務條款",
+    "ja": "利用規約",
+    "ru": "Условия использования"
+  },
+  "Booking & Refund Policy": {
+    "vi": "Chính sách đặt lịch & hoàn tiền",
+    "en": "Booking and refund policy",
+    "ko": "예약 및 환불 정책",
+    "zh": "預約與退款政策",
+    "ja": "予約・返金ポリシー",
+    "ru": "Правила записи и возврата средств"
+  },
+  "Member Benefits": {
+    "vi": "Quyền lợi thành viên",
+    "en": "Member benefits",
+    "ko": "회원 혜택",
+    "zh": "會員權益",
+    "ja": "会員特典",
+    "ru": "Преимущества для участников"
+  },
+  "Privacy": {
+    "vi": "Quyền riêng tư",
+    "en": "Privacy",
+    "ko": "개인정보 보호",
+    "zh": "隱私權",
+    "ja": "プライバシー",
+    "ru": "Конфиденциальность"
+  },
+  "Cookies": {
+    "vi": "Cookies",
+    "en": "Cookies",
+    "ko": "쿠키",
+    "zh": "Cookie",
+    "ja": "Cookie",
+    "ru": "Файлы cookie"
+  },
+  "Accessibility": {
+    "vi": "Khả năng truy cập",
+    "en": "Accessibility",
+    "ko": "접근성",
+    "zh": "無障礙資訊",
+    "ja": "アクセシビリティ",
+    "ru": "Доступность"
+  },
+  "Find us in Da Nang": {
+    "vi": "Tìm trên bản đồ",
+    "en": "Find us in Da Nang",
+    "ko": "다낭에서 찾아오시는 길",
+    "zh": "在峴港找到我們",
+    "ja": "ダナンの店舗はこちら",
+    "ru": "Как нас найти в Дананге"
+  },
+  "Registered & Verified Business": {
+    "vi": "Doanh nghiệp đã đăng ký",
+    "en": "Registered and verified business",
+    "ko": "등록 및 인증된 사업자",
+    "zh": "已登記並驗證的企業",
+    "ja": "登録・認証済み事業者",
+    "ru": "Зарегистрированная и подтверждённая компания"
+  },
+  "Secure Content Monitoring": {
+    "vi": "Bảo vệ nội dung số",
+    "en": "Content protection",
+    "ko": "콘텐츠 보호",
+    "zh": "內容保護",
+    "ja": "コンテンツ保護",
+    "ru": "Защита контента"
+  }
+}

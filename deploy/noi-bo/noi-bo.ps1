@@ -3,10 +3,11 @@
 #   powershell -ExecutionPolicy Bypass -File .\noi-bo.ps1 them -Ten "Lan, Hồng" -VaiTro telesale   tạo tài khoản
 #   powershell -ExecutionPolicy Bypass -File .\noi-bo.ps1 saoluu                                   sao lưu ngay
 #   powershell -ExecutionPolicy Bypass -File .\noi-bo.ps1 chuyen                                   chuyển mọi người từ bản dùng thử sang đây
+#   powershell -ExecutionPolicy Bypass -File .\noi-bo.ps1 dichvu                                   thêm dịch vụ của website massage vào bảng giá
 #   powershell -ExecutionPolicy Bypass -File .\noi-bo.ps1 info | stop                              xem địa chỉ | tắt (dữ liệu vẫn giữ)
 # Không có lệnh xóa dữ liệu.
 param(
-    [ValidateSet('start', 'them', 'saoluu', 'chuyen', 'info', 'stop')][string]$Action = 'start',
+    [ValidateSet('start', 'them', 'saoluu', 'chuyen', 'dichvu', 'info', 'stop')][string]$Action = 'start',
     [string]$Ten = '',
     [ValidateSet('telesale', 'receptionist', 'technician', 'doctor', 'assistant', 'marketing')][string]$VaiTro = 'telesale',
     [string]$CoSo = 'Danama'
@@ -39,7 +40,7 @@ if (-not (Test-Path $EnvFile)) {
     New-Item -ItemType Directory -Force $backup | Out-Null
     $settings = @("SECRET_KEY=$(New-Key)", "DATA_ENCRYPTION_KEYS=$(New-Key)", "BACKUP_ENCRYPTION_KEY=$(New-Key)",
         "POSTGRES_PASSWORD=$((New-Key).Replace('=', ''))", 'SPA_DOMAIN=noi-bo', 'ALLOWED_ORIGINS=[]', 'LLM_PROVIDER=none',
-        'NOI_BO_PORT=8020', 'WEB_PORT=8021', 'WEB_APEC_PORT=8022', "BACKUP_HOST_DIR=$($backup.Replace('\', '/'))")
+        'NOI_BO_PORT=8020', 'WEB_PORT=8021', 'WEB_APEC_PORT=8022', 'WEB_MASSAGE_PORT=8017', "BACKUP_HOST_DIR=$($backup.Replace('\', '/'))")
     [IO.File]::WriteAllLines($EnvFile, [string[]]$settings, (New-Object Text.UTF8Encoding $false))
 }
 function Get-Port([string]$Name, [string]$Default) {   # máy cài trước khi có website thì chưa có dòng WEB_PORT
@@ -49,10 +50,18 @@ function Get-Port([string]$Name, [string]$Default) {   # máy cài trước khi 
 $port = Get-Port 'NOI_BO_PORT' '8020'
 $web = Get-Port 'WEB_PORT' '8021'
 $apec = Get-Port 'WEB_APEC_PORT' '8022'
+$massage = Get-Port 'WEB_MASSAGE_PORT' '8017'
 $compose = @('compose', '-p', 'danama-that', '--env-file', $EnvFile, '-f', 'docker-compose.prod.yml', '-f', 'deploy/noi-bo/docker-compose.noi-bo.yml')
 
 if ($Action -eq 'stop') { & docker @compose stop; exit $LASTEXITCODE }
 if ($Action -eq 'saoluu') { & docker @compose exec -T backup python scripts/backup.py; exit $LASTEXITCODE }
+if ($Action -eq 'dichvu') {
+    & docker @compose exec -T api python scripts/massage_menu.py
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+    if ((Read-Host 'Thêm các dịch vụ chưa có vào bảng giá, theo giá trên website? Dịch vụ đã có giữ nguyên. Gõ CO').Trim() -ne 'CO') { Write-Host 'Chưa thêm gì.'; exit 0 }
+    & docker @compose exec -T api python scripts/massage_menu.py --add
+    exit $LASTEXITCODE
+}
 if ($Action -in 'start', 'chuyen') {
     & docker @compose up -d --build --wait --wait-timeout 300
     if ($LASTEXITCODE -ne 0) { & docker @compose logs --tail 40 api; Write-Host 'Không bật được, xem lỗi ở trên.'; exit 1 }
@@ -112,5 +121,6 @@ $ip = (Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-
 Write-Host "CRM dùng thật : http://${ip}:$port  (máy tính và điện thoại cùng Wi-Fi)"
 Write-Host "Website Danama: http://${ip}:$web"
 Write-Host "Website APEC  : http://${ip}:$apec"
+Write-Host "Website massage: http://${ip}:$massage"
 Write-Host "Sao lưu       : 02:00 mỗi đêm, vào $(((Get-Content $EnvFile) -match '^BACKUP_HOST_DIR=')[0].Split('=')[1])"
 Write-Host "Khóa sao lưu  : dòng BACKUP_ENCRYPTION_KEY trong $EnvFile. Chép vào nơi an toàn khác máy này: mất khóa là không khôi phục được."

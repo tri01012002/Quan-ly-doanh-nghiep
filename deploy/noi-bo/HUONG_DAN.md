@@ -66,6 +66,18 @@ Tệp dữ liệu giả không mã hóa và có cả những khách mọi ngư�
 
 Chạy ngay, không cần khóa. Muốn AI viết lời và nhận xét: chủ nhập khóa Claude ở **Cấu hình → Trợ lý AI**. AI tự gọi điện cần tên miền HTTPS và tổng đài, bản nội bộ chưa gọi được. Chi tiết: [docs/TRO_LY_AI.md](../../docs/TRO_LY_AI.md).
 
+## Website massage
+
+Chạy cùng hệ thống ở `http://<IP>:8017`. Đổi cổng: dòng `WEB_MASSAGE_PORT` trong `deploy\noi-bo\.env`. Khách vào cơ sở **Danama**, cơ sở này phải bật mảng Massage.
+
+Đưa dịch vụ massage vào bảng giá để khách đặt được giờ trống (hỏi lại trước khi thêm, dịch vụ đã có giữ nguyên):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\noi-bo.ps1 dichvu
+```
+
+Sau đó chọn dịch vụ cho từng kỹ thuật viên ở **Nhân viên** và xếp ca. Chưa làm thì website vẫn nhận yêu cầu, lễ tân gọi lại. Chi tiết: [websites/massage/README.md](../../websites/massage/README.md).
+
 ## Lệnh khác
 
 `saoluu`: sao lưu ngay. `info`: xem địa chỉ. `stop`: tắt, dữ liệu vẫn giữ. Không có lệnh xóa dữ liệu.

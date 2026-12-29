@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-581 thao tác trên 489 đường dẫn.
+582 thao tác trên 490 đường dẫn.
 
 - Địa chỉ gốc: `https://<tên miền>/api/v1`. Dữ liệu vào và ra là JSON (UTF-8), thời gian ISO 8601 có múi giờ, tiền là số nguyên đồng.
 - Đăng nhập: `POST /api/v1/auth/login` trả `access_token`; các lệnh sau gửi `Authorization: Bearer <token>`. Tài khoản bật hai lớp phải gọi thêm `POST /api/v1/auth/login/code`.
@@ -72,6 +72,7 @@
 | POST | `/api/v1/app/me/close` | 🔒 | Withdraw consent and close the app account. |  |
 | POST | `/api/v1/app/me/logout-all` | 🔒 | Logout All |  |
 | GET | `/api/v1/app/me/packages` | 🔒 | My Packages |  |
+| GET | `/api/v1/app/me/treatments` | 🔒 | Own treatment plans: steps, progress, payments, follow-up visits. Needs the health-information consent. |  |
 | POST | `/api/v1/app/signup` | 🔒 | With the token from the code check: confirm the name and agree to the terms. | gửi: `full_name`*, `consent`*, `health_consent` |
 | GET | `/api/v1/app/spa/{organization_id}` |  | Spa Info |  |
 | GET | `/api/v1/app/spa/{organization_id}/catalog` |  | Spa Catalog |  |
