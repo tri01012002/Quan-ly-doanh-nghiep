@@ -1,0 +1,75 @@
+# App khách hàng APEC, bản xem trước (spa/patient_app.py, websites/apec-app): http://<địa chỉ máy>:8013
+#   docker compose -f deploy/app-apec/docker-compose.yml up -d --build
+#
+# Tách hẳn khỏi CRM thật: dự án Docker riêng, mạng riêng, dữ liệu mẫu trong ổ riêng, khóa ký riêng tự tạo ở lần chạy đầu.
+# Trò chuyện bằng giọng nói cần HTTPS (trình duyệt chỉ mở micro ở đó): dịch vụ app-https chạy cùng app ở cổng 8014 với chứng chỉ
+# tự ký, nên trình duyệt cảnh báo ở lần mở đầu. Địa chỉ máy ghi trong deploy/app-apec/.env: APP_APEC_HOST=<địa chỉ máy>.
+# Mã đăng nhập hiện ngay trên màn hình (ENVIRONMENT=development), nên KHÔNG được trỏ DATABASE_URL vào dữ liệu thật.
+# Làm lại dữ liệu mẫu từ đầu: docker compose -f deploy/app-apec/docker-compose.yml down -v, rồi up lại.
+name: apec-app
+
+services:
+  app: &app
+    build: ../..
+    image: apec-app
+    restart: unless-stopped
+    environment: &env
+      ENVIRONMENT: development
+      DATABASE_URL: sqlite:////app/storage/apec-app.db
+      TZ: Asia/Ho_Chi_Minh
+      # Docker trên Windows đưa mọi người dùng về một địa chỉ chung, nên giới hạn lấy mã theo địa chỉ phải rộng.
+      OTP_MAX_PER_IP_HOUR: "500"
+      # Trò chuyện tự do qua Claude (spa/services/app_chat.py). Để trống: trợ lý trả lời theo câu soạn sẵn.
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      APP_CHAT_MODEL: "${APP_CHAT_MODEL:-claude-opus-5-6}"
+      APP_CHAT_PER_DAY: "${APP_CHAT_PER_DAY:-500}"
+      APP_SECURE_PORT: "${APP_APEC_HTTPS_PORT:-8014}"
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        [ -s storage/khoa ] || python -c "import secrets; print(secrets.token_urlsafe(48))" > storage/khoa
+        export SECRET_KEY="$$(cat storage/khoa)"
+        python -m alembic upgrade head && exec uvicorn spa.patient_app:app --host 0.0.0.0 --port 8003 --no-server-header
+    ports:
+      - "${APP_APEC_PORT:-8013}:8003"
+    volumes:
+      - data:/app/storage
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8003/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 90s
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  app-https:
+    <<: *app
+    depends_on:
+      app: { condition: service_healthy }
+    environment:
+      <<: *env
+      APP_HOST: "${APP_APEC_HOST:-localhost}"
+    command:
+      - sh
+      - -c
+      - |
+        umask 077
+        export SECRET_KEY="$$(cat storage/khoa)"
+        python scripts/self_signed_cert.py storage/https.pem "$$APP_HOST" localhost && \
+        exec uvicorn spa.patient_app:app --host 0.0.0.0 --port 8003 --no-server-header --ssl-certfile storage/https.pem
+    ports:
+      - "${APP_APEC_HTTPS_PORT:-8014}:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import ssl, urllib.request as u; u.urlopen('https://127.0.0.1:8003/health', timeout=4, context=ssl._create_unverified_context())"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+
+volumes:
+  data:

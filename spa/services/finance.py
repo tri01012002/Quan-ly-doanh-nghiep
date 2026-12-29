@@ -985,6 +985,11 @@ def set_installments(session: Session, ctx: TenantContext, plan_id: str, rows: l
     return created
 
 
+def plans_data(session: Session, plans: list[TreatmentPlan], today: date) -> dict[str, dict]:
+    """Lines, installments and figures of plans the caller already checked the reader may see (the customers' app)."""
+    return _plans_for(session, plans, today)
+
+
 def plan_out(session: Session, plan: TreatmentPlan, data: dict) -> dict:
     services = {s.id: s.name for s in session.execute(select(Service).where(
         Service.id.in_({i.service_id for i in data["items"]}))).scalars()} if data["items"] else {}

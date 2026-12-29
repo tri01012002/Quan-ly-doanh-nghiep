@@ -1,0 +1,11 @@
+{
+  "name": "APEC Dental", "short_name": "APEC Dental", "description": "Đặt lịch và theo dõi điều trị tại Nha Khoa Quốc Tế APEC",
+  "id": "/", "start_url": "/", "scope": "/", "display": "standalone", "orientation": "portrait", "lang": "vi",
+  "background_color": "#eef2f6", "theme_color": "#eef2f6",
+  "icons": [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [{"name": "Đặt lịch", "url": "/#/dich-vu"}, {"name": "Hỏi trợ lý", "url": "/#/bot"}, {"name": "Phác đồ", "url": "/#/phac-do"}]
+}

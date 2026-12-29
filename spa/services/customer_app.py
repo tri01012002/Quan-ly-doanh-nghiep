@@ -14,7 +14,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
@@ -29,12 +29,15 @@ from spa.models import (
     CustomerOtp,
     Employee,
     Organization,
+    Payment,
+    RecordFollowUp,
     Service,
+    TreatmentPlan,
 )
 from spa.models.booking import ACTIVE_STATUSES
 from spa.models.customer_app import CONSENT_VERSION
 from spa.security import issue_token
-from spa.services import bookings, customers, packages, permissions, sms
+from spa.services import bookings, customers, finance, packages, permissions, sms
 from spa.tenancy import TenantContext
 
 SIGNUP_MINUTES = 15
@@ -295,6 +298,51 @@ def my_packages(session: Session, me: AppCustomer) -> list[dict]:
     rows = packages.sessions_left(session, ctx, me.customer.id)
     return [{k: r[k] for k in ("plan_id", "package_id", "title", "is_package", "service_id", "service_name", "total", "left",
                                "expires_on", "expired")} for r in rows]
+
+
+def my_treatments(session: Session, me: AppCustomer) -> dict:
+    """The customer's own treatment plans (phác đồ): steps, what is done, what is paid, follow-up visits due.
+
+    Health information: only with their separate consent. Staff notes, discounts and drafts never sent to them are left
+    out; sold packages are in ``my_packages``."""
+    if me.account.health_consent_at is None:
+        raise Forbidden("Allow the use of your health information first", code="health_consent_required")
+    plans = session.execute(select(TreatmentPlan).where(
+        TreatmentPlan.organization_id == me.organization_id, TreatmentPlan.customer_id == me.customer.id,
+        TreatmentPlan.package_id.is_(None),
+        or_(TreatmentPlan.status.in_(("accepted", "completed")),
+            and_(TreatmentPlan.status == "draft", TreatmentPlan.sent_at.is_not(None))))
+        .order_by(TreatmentPlan.created_at.desc()).limit(30)).scalars().all()
+    zones = dict(session.execute(select(Branch.id, Branch.timezone).where(Branch.id.in_({p.branch_id for p in plans}))).all())
+    paid: dict[str, list[dict]] = {}
+    for p in session.execute(select(Payment).where(Payment.plan_id.in_([p.id for p in plans]), Payment.voided_at.is_(None))
+                             .order_by(Payment.received_at.desc())).scalars():
+        paid.setdefault(p.plan_id, []).append({"receipt_no": p.receipt_no, "at": p.received_at, "method": p.method,
+                                               "amount_vnd": p.amount_vnd * (1 if p.kind == "payment" else -1)})
+    out = []
+    for plan in plans:
+        today = timeutil.local_today(zones[plan.branch_id])
+        data = finance.plans_data(session, [plan], today)[plan.id]
+        full = finance.plan_out(session, plan, data)
+        started = {i.id: i.started_at is not None for i in data["items"]}
+        steps = [{"id": i["id"], "name": i["description"] or i["service_name"], "service_name": i["service_name"],
+                  "tooth": i["tooth"], "quantity": i["quantity"], "amount_vnd": i["amount_vnd"], "done_at": i["done_at"],
+                  "staff_name": i["employee_name"] if i["status"] == "done" else None,
+                  "status": "done" if i["status"] == "done" else "doing" if started[i["id"]] else "next"}
+                 for i in full["items"] if i["status"] != "cancelled"]
+        quote = plan.status == "draft"
+        out.append({
+            "id": plan.id, "title": plan.title, "doctor_name": full["doctor_name"], "status": "quote" if quote else plan.status,
+            "started_at": plan.accepted_at, "valid_until": plan.valid_until if quote else None,
+            "expired": bool(quote and plan.valid_until and plan.valid_until < today), "steps": steps,
+            "installments": [{k: i[k] for k in ("due_day", "amount_vnd", "note")} for i in full["installments"]],
+            "payments": paid.get(plan.id, []),
+            **{k: full[k] for k in ("value_vnd", "paid_vnd", "remaining_vnd", "overdue_vnd", "next_due")},
+        })
+    visits = session.execute(select(RecordFollowUp.due_on).where(
+        RecordFollowUp.customer_id == me.customer.id, RecordFollowUp.status.in_(("scheduled", "reminded")))
+        .order_by(RecordFollowUp.due_on).limit(5)).scalars().all()
+    return {"plans": out, "follow_ups": [{"due_on": d} for d in visits]}
 
 
 def _branch(session: Session, me: AppCustomer, branch_id: str) -> Branch:

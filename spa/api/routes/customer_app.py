@@ -156,6 +156,12 @@ def my_packages(session: SessionDep, me: MeDep) -> list[dict]:
     return customer_app.my_packages(session, me)
 
 
+@router.get("/app/me/treatments")
+def my_treatments(session: SessionDep, me: MeDep) -> dict:
+    """Own treatment plans: steps, progress, payments, follow-up visits. Needs the health-information consent."""
+    return customer_app.my_treatments(session, me)
+
+
 @router.get("/app/me/availability")
 def availability(branch_id: str, service_id: str, day: date, session: SessionDep, me: MeDep) -> list[dict]:
     return customer_app.availability(session, me, branch_id=branch_id, service_id=service_id, day=day)
