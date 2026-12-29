@@ -1,0 +1,3 @@
+*.sh text eol=lf
+deploy/pi/Caddyfile text eol=lf
+deploy/pi/*.yml text eol=lf

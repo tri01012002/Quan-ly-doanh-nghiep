@@ -1,0 +1,80 @@
+# Raspberry Pi đứng sau Cloudflare Tunnel. Tunnel lo HTTPS và chuyển mọi tên miền về http://caddy:80; không mở cổng nào ra Internet.
+{
+	auto_https off
+}
+
+(chan) {
+	header -Server
+	encode zstd gzip
+}
+
+# CRM cho nhân viên
+http://{$SPA_DOMAIN} {
+	import chan
+	# Bộ dò Wi-Fi và máy chấm công chỉ nói chuyện trong phòng khám, không qua Internet.
+	@noi_bo path /iclock/* /api/v1/wifi-scanner/*
+	handle @noi_bo {
+		respond 404
+	}
+	@api path /api/* /f/* /l/* /tra-cuu/* /site /site/* /health
+	handle @api {
+		reverse_proxy api:8000
+	}
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+		header Cache-Control "no-cache"
+		header /assets/* >Cache-Control "public, max-age=31536000, immutable"
+		header {
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options "nosniff"
+			X-Frame-Options "DENY"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"
+		}
+	}
+}
+
+# Hai website: máy chủ riêng, không vào được CRM
+(web) {
+	import chan
+	request_body {
+		max_size 1MB
+	}
+	@versioned {
+		path *.css *.js
+		query v=*
+	}
+	header @versioned >Cache-Control "public, max-age=31536000, immutable"
+	@media path /photos/* /video/* /shared/brand/* /logo.png /og.jpg
+	header @media >Cache-Control "public, max-age=86400"
+	header >Strict-Transport-Security "max-age=31536000"
+}
+http://{$DANAMA_DOMAIN} {
+	import web
+	reverse_proxy website:8001
+}
+http://{$APEC_DOMAIN} {
+	import web
+	reverse_proxy website-apec:8001
+}
+http://www.{$DANAMA_DOMAIN} {
+	redir https://{$DANAMA_DOMAIN}{uri} permanent
+}
+http://www.{$APEC_DOMAIN} {
+	redir https://{$APEC_DOMAIN}{uri} permanent
+}
+:80 {
+	respond 404
+}
+
+# Chỉ mở ở 127.0.0.1:8010 của Pi: cho bộ dò Wi-Fi và để kiểm tra máy.
+:81 {
+	@ok path /api/v1/wifi-scanner/* /health
+	handle @ok {
+		reverse_proxy api:8000
+	}
+	respond 404
+}

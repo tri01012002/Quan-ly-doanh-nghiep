@@ -1,0 +1,57 @@
+# Raspberry Pi 5, đặt chồng lên docker-compose.prod.yml. Không gọi trực tiếp: dùng deploy/pi/danama.sh.
+# Cấu hình nằm ở .env ngoài cùng thư mục mã (danama.sh cai-dat tạo ra), dữ liệu ở các ổ danama_*.
+services:
+  caddy:
+    build: !override
+      context: .
+      dockerfile: deploy/pi/web.Dockerfile
+    ports: !override
+      - "127.0.0.1:${PI_PORT:-8010}:81"
+    environment: !override
+      SPA_DOMAIN: ${SPA_DOMAIN}
+      DANAMA_DOMAIN: ${WEBSITE_DOMAIN:-danama.invalid}
+      APEC_DOMAIN: ${APEC_DOMAIN:-apec.invalid}
+    depends_on: !override [api, website, website-apec]
+    logging: &log
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+  api:
+    environment:
+      ATTENDANCE_GRACE_MINUTES: "1"
+      CLIENT_IP_HEADER: CF-Connecting-IP   # Cloudflare luôn ghi đè tiêu đề này, người dùng không giả được
+    logging: *log
+  jobs:
+    logging: *log
+  backup:
+    logging: *log
+  postgres:
+    logging: *log
+  website:
+    environment:
+      WEBSITE_DESIGN: v2
+      CLIENT_IP_HEADER: CF-Connecting-IP
+    logging: *log
+  website-apec:
+    extends:
+      file: docker-compose.prod.yml
+      service: website
+    environment:
+      WEBSITE: apec
+      WEBSITE_DESIGN: v2
+      WEBSITE_URL: ${APEC_DOMAIN:+https://${APEC_DOMAIN}}
+      CLIENT_IP_HEADER: CF-Connecting-IP
+    logging: *log
+  # Đường ra Internet. Chỉ chạy sau lệnh "danama.sh mo-internet".
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_TAG:-latest}
+    profiles: [internet]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks: [app]
+    depends_on: [caddy]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *log

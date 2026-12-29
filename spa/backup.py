@@ -236,6 +236,12 @@ def decrypt_to(backup: Path, target: Path, key: str | None = None) -> str:
     return "pgdump" if backup.name.endswith(".pgdump.enc") else "sqlite"
 
 
+def _only_newer_setting(stderr: str) -> bool:
+    """pg_dump 17 (this image) writes SET transaction_timeout, which a PostgreSQL 16 server does not know. It changes
+    nothing in the data, and the row counts are compared afterwards; any other error still fails the check."""
+    return stderr.count("ERROR:") == 1 and 'unrecognized configuration parameter "transaction_timeout"' in stderr
+
+
 def check_restore(backup: str | Path | None = None, *, key: str | None = None, scratch_url: str | None = None) -> CheckResult:
     """Restore into a temporary place and check it: integrity, migration version, row counts vs the manifest."""
     path = Path(backup) if backup else latest()
@@ -268,7 +274,7 @@ def check_restore(backup: str | Path | None = None, *, key: str | None = None, s
                 return CheckResult(False, [*lines, "FAIL RESTORE_CHECK_DATABASE_URL must not be the live database"])
             result = subprocess.run(["pg_restore", "--clean", "--if-exists", "--no-owner", f"--dbname={_pg_url(target)}", str(raw)],
                                     capture_output=True, text=True)
-            if result.returncode != 0:
+            if result.returncode != 0 and not _only_newer_setting(result.stderr):
                 return CheckResult(False, [*lines, "FAIL pg_restore: " + result.stderr.strip()[-500:]])
             lines.append("ok   pg_restore into the scratch database")
             restored = _counts(target)
