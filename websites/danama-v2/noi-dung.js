@@ -10,18 +10,22 @@
 // Ảnh và lời của khách chỉ đăng khi khách đã đồng ý bằng văn bản.
 const CONTENT = {
 
-  // Băng chuyền lớn ở đầu trang chủ, chạy theo đúng thứ tự bên dưới. Nên để 3 đến 5 ảnh.
+  // Băng chuyền lớn ở đầu trang chủ, chạy theo đúng thứ tự bên dưới. Nên để tối đa 8 ảnh. Ảnh dau-trang-* là ảnh minh họa miễn phí từ Unsplash.
   //   photo: ảnh ngang từ 1600x1000, người hoặc nụ cười nằm bên phải (chữ nằm bên trái).
   //   title, text: tiêu đề và lời giới thiệu. service: mã dịch vụ, nút Đặt lịch sẽ chọn sẵn dịch vụ đó.
-  //   color: "xanh" hoặc "hong". focus: phần ảnh cần giữ khi bị cắt, "50% 50%" là chính giữa.
+  //   color: màu hoa sen, "xanh" hoặc "hong" (nền luôn xanh lá). focus: phần ảnh cần giữ khi bị cắt, "50% 50%" là chính giữa.
   // Ưu đãi: thêm offer. Có thời hạn thì thêm until (ngày/tháng/năm): hết ngày đó ảnh tự ẩn, ghi sai ngày thì ảnh cũng không hiện.
   // Không có until thì ưu đãi hiện mãi cho tới khi xóa dòng đó. Ví dụ:
   //   { photo: "photos/uu-dai-1.jpg", title: "Tên chương trình", text: "Điều kiện áp dụng", offer: "Mức ưu đãi", until: "31/01/2027", service: "tay-trang", color: "hong" },
   banners: [
-    { photo: "photos/tong-quat.jpg", title: "Thăm khám và cạo vôi răng", title_en: "Dental exam and scaling", offer: "Miễn phí", offer_en: "Free of charge", text: "Bác sĩ kiểm tra răng miệng, làm sạch vôi răng và tư vấn trực tiếp cho bạn.", text_en: "The dentist checks your teeth and gums, removes tartar and advises you in person.", service: "tong-quat", color: "hong", focus: "60% 50%" },
-    { photo: "photos/kq-rang-su.jpg", title: "Chăm sóc tận tâm, kiến tạo nụ cười", text: "Một nụ cười khỏe đẹp bắt đầu từ sự thấu hiểu, chăm sóc đúng cách và lựa chọn phương pháp điều trị phù hợp.", color: "xanh", focus: "40% 30%" },
-    { photo: "photos/kq-nieng-rang.jpg", title: "Bắt đầu hành trình niềng răng", title_en: "Start your orthodontic journey", service: "nieng-rang", color: "hong", focus: "50% 45%" },
+    { photo: "photos/dau-trang-tham-kham.jpg", title: "Thăm khám và cạo vôi răng", title_en: "Dental exam and scaling", offer: "Miễn phí", offer_en: "Free of charge", text: "Bác sĩ kiểm tra răng miệng, làm sạch vôi răng và tư vấn trực tiếp cho bạn.", text_en: "The dentist checks your teeth and gums, removes tartar and advises you in person.", service: "tong-quat", color: "hong", focus: "50% 40%" },
+    { photo: "photos/kq-nieng-rang.jpg", title: "Bắt đầu hành trình niềng răng", title_en: "Start your orthodontic journey", service: "nieng-rang", color: "xanh", focus: "50% 45%" },
+    { photo: "photos/dau-trang-cham-soc.jpg", title: "Chăm sóc tận tâm, kiến tạo nụ cười", text: "Một nụ cười khỏe đẹp bắt đầu từ sự thấu hiểu, chăm sóc đúng cách và lựa chọn phương pháp điều trị phù hợp.", color: "hong", focus: "50% 35%" },
     { photo: "photos/tay-trang.jpg", title: "Làm sáng nụ cười của bạn", title_en: "Brighten your smile", service: "tay-trang", color: "xanh", focus: "50% 40%" },
+    { photo: "photos/dau-trang-nieng-rang.jpg", title: "Bắt đầu hành trình niềng răng", title_en: "Start your orthodontic journey", service: "nieng-rang", color: "hong", focus: "50% 35%" },
+    { photo: "photos/tong-quat.jpg", title: "Thăm khám và cạo vôi răng", title_en: "Dental exam and scaling", offer: "Miễn phí", offer_en: "Free of charge", text: "Bác sĩ kiểm tra răng miệng, làm sạch vôi răng và tư vấn trực tiếp cho bạn.", text_en: "The dentist checks your teeth and gums, removes tartar and advises you in person.", service: "tong-quat", color: "xanh", focus: "60% 50%" },
+    { photo: "photos/dau-trang-tay-trang.jpg", title: "Làm sáng nụ cười của bạn", title_en: "Brighten your smile", service: "tay-trang", color: "hong", focus: "50% 35%" },
+    { photo: "photos/kq-rang-su.jpg", title: "Chăm sóc tận tâm, kiến tạo nụ cười", text: "Một nụ cười khỏe đẹp bắt đầu từ sự thấu hiểu, chăm sóc đúng cách và lựa chọn phương pháp điều trị phù hợp.", color: "xanh", focus: "40% 30%" },
   ],
 
   // Các lần tài trợ cuộc thi và hoạt động cộng đồng, mới nhất để trên cùng. Lần đầu tiên hiện lớn như bìa tạp chí, các lần sau nằm bên phải; khách bấm vào thì đổi chỗ.

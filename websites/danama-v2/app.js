@@ -127,8 +127,45 @@ const group = (t, d, ids) => sub(t, t, d, book()) + `<section class="sec flat"><
 const lastDay = s => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(s).trim()), d = m && new Date(Date.UTC(m[3], m[2] - 1, m[1])); return d && d.getUTCDate() === +m[1] && d.getUTCMonth() === m[2] - 1 ? d : null }
 const running = b => { if (!b?.photo || !b.title) return false; if (!b.until) return true
   const d = lastDay(b.until); return !!d && Date.now() < d.getTime() + 17 * 36e5 } // hết ngày theo giờ Việt Nam
+// Hoa sen nét vàng sau chữ của băng chuyền. Mỗi cánh vẽ riêng, gốc ở 0,0, để khép lại rồi nở ra: [góc nghiêng của cánh, viền, nét trong].
+const PETALS = [
+  [-10, 'M-8 -34C-54 -72 -58 -124 -40 -180C-32 -152 16 -122 10 -34Z', 'M-28 -158C-22 -128 -12 -100 -6 -78'],
+  [13, 'M0 -34C-14 -92 -2 -150 32 -180C40 -166 80 -130 46 -34Z', 'M32 -180C16 -152 34 -132 60 -116M22 -92C26 -108 24 -120 20 -132'],
+  [-40, 'M-18 -26C-74 -44 -112 -88 -96 -136C-78 -132 -26 -112 -2 -36Z', 'M-84 -118C-66 -98 -46 -82 -34 -66'],
+  [38, 'M16 -14C34 -58 40 -126 126 -170C106 -140 152 -66 30 -8Z', 'M108 -146C106 -108 82 -70 58 -46'],
+  [-56, 'M-12 -10C-60 -6 -112 -36 -154 -118C-116 -98 -42 -108 -4 -26Z', 'M-122 -92C-96 -76 -72 -56 -54 -40'],
+  null,
+  [-44, 'M-2 -2C-46 0 -84 -32 -114 -104C-84 -86 -14 -84 4 -8Z', 'M-78 -70C-64 -44 -40 -26 -18 -18M-60 -62C-46 -48 -34 -36 -24 -30'],
+  [26, 'M2 -2C-18 -46 6 -96 60 -124C58 -110 92 -44 8 0Z', 'M48 -96C50 -66 34 -40 18 -22M34 -84C32 -66 26 -50 18 -38'],
+  [-86, 'M-4 0C-50 -46 -108 -50 -198 -52C-156 -32 -146 32 -92 32C-54 32 -24 18 -4 0Z', 'M-150 -26C-112 -26 -76 -16 -46 -4M-112 -14C-92 -10 -76 -4 -64 2'],
+  [84, 'M8 2C38 -44 100 -62 146 -50C160 -46 176 -52 194 -50C160 -24 132 36 12 10Z', 'M150 -32C112 -34 76 -22 44 -8M116 -18C98 -16 80 -10 66 -4'],
+  [-106, 'M2 2C-38 -10 -92 -2 -128 44C-112 40 -44 66 6 10Z', 'M-98 34C-70 22 -44 16 -22 14'],
+  [62, 'M2 4C16 -22 40 -46 78 -48C72 -38 78 34 18 38C4 32 -2 18 2 4Z', 'M62 -30C58 -6 44 12 26 20M50 -18C46 -6 38 4 30 10']]
+const seeds = a => a.map(([x, y, r]) => `<ellipse class="hat" cx="${x}" cy="${y}" rx="${r}" ry="${r * .68}"/>`).join('')
+const HEART = `<g class="nhuy"><path class="cp" d="M-42 -92C-40 -70 -28 -50 -8 -40C14 -46 24 -66 24 -88Z"/><ellipse class="cp" cx="-9" cy="-92" rx="34" ry="16"/>${seeds([[-28, -93, 4.4], [-16, -99, 4], [-15, -88, 4.6], [-2, -95, 4.4], [2, -85, 4.2], [11, -95, 3.8]])}</g>`
+const bloom = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${PETALS.map((q, i) => q ? `<g class="pt" style="--c:${R(-q[0] * .86)}deg;--k:${i}"><g class="br"><path class="cp" pathLength="1" d="${q[1]}"/><path class="cn" pathLength="1" d="${q[2]}"/></g></g>` : HEART).join('')}</g>`
+const R = n => Math.round(n * 10) / 10
+// Viền kín mềm đi qua giữa các điểm, dùng cho lá
+const soft = p => { const m = (a, b) => `${R((a[0] + b[0]) / 2)} ${R((a[1] + b[1]) / 2)}`; return `M${m(p[p.length - 1], p[0])}` + p.map((a, i) => `Q${a[0]} ${a[1]} ${m(a, p[(i + 1) % p.length])}`).join('') + 'Z' }
+const stem = d => `<path class="cu" d="${d}"/><path class="cs" d="${d}"/>`
+const LEAF1 = `<g class="la1"><path class="la" d="${soft([[14, 640], [8, 616], [34, 604], [58, 584], [104, 572], [156, 566], [206, 572], [244, 568], [262, 590], [250, 606], [226, 618], [206, 646], [170, 664], [128, 656], [92, 672], [52, 662], [34, 668]])}"/><path class="gan" d="M150 632C128 622 84 614 40 624M150 632C124 612 96 598 66 600M96 604C90 598 86 594 84 588M150 632C140 606 128 590 112 582M150 632C152 606 158 592 170 580M154 604C160 596 164 588 164 578M150 632C172 608 200 594 240 588M194 600C202 594 206 588 208 582M150 632C178 624 202 616 222 610M150 632C122 632 92 640 66 654M104 640C94 638 82 638 72 640M150 632C146 644 140 652 130 656M150 632C164 642 176 648 188 648"/></g>`
+const LEAF2 = `<g class="la2"><path class="la" d="${soft([[222, 640], [232, 618], [264, 612], [290, 604], [326, 610], [362, 604], [398, 614], [428, 612], [446, 630], [476, 640], [470, 658], [436, 660], [410, 676], [364, 676], [330, 666], [286, 670], [246, 662]])}"/><path class="gan" d="M346 652C318 640 286 634 250 638M296 638C286 632 280 628 276 622M346 652C326 630 308 620 288 616M346 652C340 634 334 624 326 618M346 652C352 634 362 622 374 616M356 630C356 624 354 618 352 614M346 652C372 632 396 624 422 624M390 630C400 632 412 632 424 634M346 652C378 644 412 642 448 648M346 652C320 652 296 654 272 656M346 652C366 658 388 664 404 666"/></g>`
+const POD = `<g class="dai"><path class="cu" d="M66 528C76 556 96 580 124 612"/><path class="cs" d="M66 528C76 556 96 580 124 612"/><g transform="translate(58 508) rotate(-14)"><path class="cp" d="M-31 -6C-32 14 -16 26 2 26C20 26 33 14 32 -6Z"/><path class="cp" d="${soft([[-34, -6], [-28, -18], [-14, -19], [0, -24], [14, -19], [28, -18], [35, -6], [26, 4], [14, 6], [0, 11], [-14, 6], [-28, 5]])}"/>${seeds([[-20, -9, 4.6], [-8, -14, 4.2], [6, -14, 4.4], [19, -9, 4.4], [-12, -2, 4.8], [2, -4, 4.8], [14, 0, 4.4]])}</g></g>`
+const NUB = `<g class="nu"><path class="cu" d="M452 556C444 584 430 600 414 626"/><path class="cs" d="M452 556C444 584 430 600 414 626"/><g transform="translate(453 560) rotate(16)"><path class="cp" d="M-2 0C-24 -14 -20 -44 2 -70C4 -60 26 -30 8 -2Z"/><path class="cp" d="M-2 0C-20 -12 -20 -32 -10 -46C-2 -34 8 -20 4 0Z"/><path class="cp" d="M4 0C2 -16 8 -32 18 -40C22 -24 20 -8 8 0Z"/></g></g>`
+// Bốn kiểu nền, mỗi ảnh một kiểu theo thứ tự: lụa viền chỉ vàng, nắng sớm, sóng nước vàng, lụa mềm
+const wave = (y, a, l, p) => { const q = Array.from({ length: 9 }, (_, i) => [i * 100 - 100, y + Math.sin(i * l + p) * a + Math.sin(i * l * .47 + p * 2) * a * .5]); return `M${q[0][0]} ${R(q[0][1])}` + q.slice(1, -1).map((c, i) => `Q${c[0]} ${R(c[1])} ${(c[0] + q[i + 2][0]) / 2} ${R((c[1] + q[i + 2][1]) / 2)}`).join('') }
+const silk = id => `<svg viewBox="0 0 600 680" preserveAspectRatio="none"><defs><linearGradient id="${id}n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fa08d"/><stop offset=".16" stop-color="#3b6a54"/><stop offset="1" stop-color="#1b3d2e"/></linearGradient></defs><g transform="rotate(-24 300 340) translate(-60 -90) scale(1.25)">${[-60, 60, 175, 300, 430, 560].map((y, i) => `<path class="fold" style="--k:${i};fill:url(#${id}n)" d="${wave(y, 34, .85, i * 1.3)}V${y + 260}H-100Z"/>`).join('')}</g></svg>`
+const water = () => `<svg viewBox="0 0 600 680" preserveAspectRatio="none"><g class="lines">${Array.from({ length: 26 }, (_, i) => `<path style="opacity:${(.16 + .3 * Math.abs(Math.sin(i * .33))).toFixed(2)}" d="${wave(i * 29 - 40, 26 + i * .8, .72, i * .16)}"/>`).join('')}</g></svg>`
+const GROUND = [id => `<div class="nen vien">${silk(id)}<b class="quang"></b></div>`, () => '<div class="nen"><b class="quang"></b><b class="tia"></b></div>', () => `<div class="nen">${water()}</div>`, id => `<div class="nen">${silk(id)}</div>`]
+const lotus = (id, i) => `<div class="lot" aria-hidden="true"><i></i><i></i>${GROUND[i % 4](id)}<svg class="sen" viewBox="0 0 540 680" preserveAspectRatio="xMinYMax meet"><defs>
+  <radialGradient id="${id}g" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="190"><stop offset=".08" class="g3"/><stop offset=".5" class="g2"/><stop offset=".95" class="g1"/></radialGradient>
+  <linearGradient id="${id}v" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c9"/><stop offset=".45" stop-color="#d9b56f"/><stop offset=".7" stop-color="#f7e2ac"/><stop offset="1" stop-color="#b98f4a"/></linearGradient>
+  <radialGradient id="${id}l" cx=".56" cy=".55" r=".62"><stop offset="0" stop-color="#f0d28c"/><stop offset=".5" stop-color="#cda256"/><stop offset="1" stop-color="#a67c3c"/></radialGradient>
+  <linearGradient id="${id}s"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <mask id="${id}a" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="150" y="420" width="380" height="230"><use href="#${id}f"/></mask></defs>
+  <g style="--g:url(#${id}g);--v:url(#${id}v);--l:url(#${id}l)">${POD}${NUB}<g class="hoa">${stem('M326 592C336 616 334 640 322 660')}<g id="${id}f">${bloom(326, 588, .74)}</g><g mask="url(#${id}a)"><path class="gl" fill="url(#${id}s)" d="M340 420h70l-90 240h-70Z"/></g></g>${LEAF1}${LEAF2}<g class="bui">${[[262, 520, 2.2], [300, 486, 1.6], [338, 500, 2.4], [372, 478, 1.7], [402, 526, 2], [228, 552, 1.5]].map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" style="--k:${i}"/>`).join('')}</g></g></svg></div>`
 const slide = (b, i) => { const s = byId(b.service), h = i ? 'h2' : 'h1', d = b.until && lastDay(b.until)
-  return `<div class="sl${b.color === 'hong' ? ' pk' : ''}${i ? '' : ' on'}"${i ? ' inert' : ''}><img src="${esc(b.photo)}" alt=""${b.focus ? ` style="object-position:${esc(b.focus)}"` : ''}><div class="w"><div class="tx">
+  return `<div class="sl${b.color === 'hong' ? ' pk' : ''}${i ? '' : ' on'}"${i ? ' inert' : ''}><img ${i ? 'data-src' : 'src'}="${esc(b.photo)}" alt=""${b.focus ? ` style="object-position:${esc(b.focus)}"` : ''}>${lotus('lo' + i, i)}<div class="w"><div class="tx">
   <p class="eye">${s ? s.name : 'Vững trong chuyên môn, mềm trong chăm sóc'}</p><${h}>${esc(b.title)}</${h}>${b.offer ? `<p class="of">${esc(b.offer)}</p>` : ''}<p>${esc(b.text || s?.text || '')}</p>${d ? `<p class="til">Ưu đãi đến ${d.toLocaleDateString(EN ? 'en-GB' : 'vi-VN', { timeZone: 'UTC', day: 'numeric', month: EN ? 'long' : 'numeric', year: 'numeric' })}</p>` : ''}
   <div class="do"><button type="button" class="btn light" data-dialog="${s ? s.id : ''}"><span>Đặt lịch hẹn</span>${TWO}</button>${s ? `<a class="link" href="#dv-${s.id}">Tìm hiểu dịch vụ ${ic('go')}</a>` : ''}</div></div></div></div>` }
 const PAUSE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'
@@ -200,9 +237,12 @@ const setFilm = () => { watch.disconnect(); const v = $('film'), b = $('fbtn'); 
 // Băng chuyền cứ 5 giây trượt sang ảnh kế tiếp; dừng khi bấm nút dừng, khi dùng bàn phím trong băng chuyền, hoặc khi máy tắt hiệu ứng động.
 const EVERY = 5000, GLIDE = { duration: 700, easing: 'cubic-bezier(.4,0,.2,1)' }
 let rest = STILL, since = Date.now()
+// Chỉ tải ảnh đang xem và hai ảnh kề bên, để đầu trang mở nhanh
+const near = i => { const a = document.querySelectorAll('#ban .sl>img'); for (const k of [i, i + 1, i - 1]) { const m = a[(k + a.length) % a.length]; if (m?.dataset.src) { m.src = m.dataset.src; delete m.dataset.src } } }
 const turn = (n, to) => { const b = $('ban'); if (!b) return
   const a = [...b.querySelectorAll('.sl')], was = a.findIndex(x => x.classList.contains('on')), i = to ?? (was + n + a.length) % a.length
   since = Date.now(); if (i === was) return
+  near(i)
   const way = to === undefined ? n : i > was ? 1 : -1
   for (const x of a) for (const m of x.getAnimations()) m.cancel()
   a.forEach((x, k) => { x.classList.toggle('on', k === i); x.inert = k !== i })
@@ -211,6 +251,7 @@ const turn = (n, to) => { const b = $('ban'); if (!b) return
   a[was].animate([{ visibility: 'visible', transform: 'none' }, { visibility: 'visible', transform: `translateX(${-100 * way}%)` }], GLIDE)
   a[i].animate([{ transform: `translateX(${100 * way}%)` }, { transform: 'none' }], GLIDE) }
 const setBan = () => { since = Date.now(); const p = $('bpause'); if (!p) return
+  near([...document.querySelectorAll('#ban .sl')].findIndex(x => x.classList.contains('on'))); $('ban').classList.toggle('rest', rest)
   p.innerHTML = rest ? ic('play') : PAUSE; p.setAttribute('aria-label', rest ? 'Tự chuyển ảnh' : 'Dừng chuyển ảnh') }
 setInterval(() => { const b = $('ban'); if (!b || !$('bpause') || rest || document.hidden || $('dlg')?.open || b.querySelector(':focus-visible')) { since = Date.now(); return } if (Date.now() - since >= EVERY) turn(1) }, 100)
 let from = null
