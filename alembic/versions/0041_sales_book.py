@@ -21,7 +21,7 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     with op.batch_alter_table('customers', schema=None) as batch_op:
         batch_op.add_column(sa.Column('address', sa.String(length=300), nullable=True))
-    with op.batch_alter_table('treatment_plans', schema=None) as batch_op:
+    with op.batch_alter_table('treatment_plans', schema=None, recreate='never') as batch_op:
         batch_op.add_column(sa.Column('assistant_employee_id', sa.String(length=36), nullable=True))
         batch_op.add_column(sa.Column('sales_by_stage', sa.Boolean(), server_default=sa.false(), nullable=False))
     op.create_table('sales_entries',

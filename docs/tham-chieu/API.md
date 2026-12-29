@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-574 thao tác trên 482 đường dẫn.
+581 thao tác trên 489 đường dẫn.
 
 - Địa chỉ gốc: `https://<tên miền>/api/v1`. Dữ liệu vào và ra là JSON (UTF-8), thời gian ISO 8601 có múi giờ, tiền là số nguyên đồng.
 - Đăng nhập: `POST /api/v1/auth/login` trả `access_token`; các lệnh sau gửi `Authorization: Bearer <token>`. Tài khoản bật hai lớp phải gọi thêm `POST /api/v1/auth/login/code`.
@@ -1002,6 +1002,18 @@
 | PUT | `/api/v1/week-requests/mine` | 🔒 | Save Week Request | gửi: `week`*, `off`*, `half`, `note` |
 | POST | `/api/v1/week-requests/{request_id}/approve` | 🔒 | Approve Week | gửi: `note` |
 | POST | `/api/v1/week-requests/{request_id}/reject` | 🔒 | Reject Week | gửi: `note` |
+
+## wifi-attendance
+
+| Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
+|---|---|---|---|---|
+| POST | `/api/v1/wifi-attendance/approve` | 🔒 | Approve | gửi: `ids`* |
+| POST | `/api/v1/wifi-attendance/days/{day_id}` | 🔒 | Decide | gửi: `action`*, `check_in`, `check_out`, `note` |
+| GET | `/api/v1/wifi-attendance/me` | 🔒 | Mine |  |
+| PUT | `/api/v1/wifi-attendance/me/days/{day}` | 🔒 | Explain | gửi: `check_in`*, `check_out`*, `reason`* |
+| DELETE | `/api/v1/wifi-attendance/me/phone/{branch_id}` | 🔒 | Unlink |  |
+| POST | `/api/v1/wifi-attendance/me/start` | 🔒 | Start | gửi: `branch_id`*, `purpose`*, `consent` |
+| GET | `/api/v1/wifi-attendance/staff` | 🔒 | Staff | tham số: `branch_id`*, `day`* |
 
 ## work
 

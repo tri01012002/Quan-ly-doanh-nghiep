@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-157 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
+160 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
 
 Quy ước: khóa chính `id` là UUID; `organization_id` tách dữ liệu từng doanh nghiệp; `branch_id` là cơ sở; tiền là số nguyên đồng (`*_vnd`); thời điểm lưu giờ UTC. `*` = bắt buộc, `→` = khóa ngoại.
 
@@ -909,6 +909,26 @@ The days off and half days an employee asks for in one week; every other day of 
 How many workdays (công) make a full month in a branch, entered by its manager for that month.
 
 `branch_id`* varchar(36) → branches, `month`* varchar(7), `organization_id`* varchar(36) → organizations, `workdays`* integer, `updated_by_user_id` varchar(36) → users, `updated_at`* datetime
+
+## wifi
+
+### wifi_days
+
+One employee's day by Wi-Fi, at whichever branch they were.
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `employee_id`* varchar(36) → employees, `day`* date, `first_seen_at` datetime, `last_seen_at` datetime, `gap_minutes`* integer, `other_phone`* boolean, `status`* varchar(16), `asked_in_at` datetime, `asked_out_at` datetime, `reason` varchar(300), `half`* boolean, `attendance_id` varchar(36) → attendance, `decided_by_user_id` varchar(36) → users, `decided_at` datetime, `decision_note` varchar(300)
+
+### wifi_phones
+
+An employee's phone at one branch. Its Wi-Fi address stays on the scanner: this system never receives it.
+
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `branch_id`* varchar(36) → branches, `employee_id`* varchar(36) → employees, `consent_at`* datetime, `last_seen_at` datetime
+
+### wifi_sites
+
+The program on the office computer that looks for registered phones on the branch's Wi-Fi.
+
+`branch_id`* varchar(36) → branches, `organization_id`* varchar(36) → organizations, `key_hash`* varchar(64), `url`* varchar(200), `is_active`* boolean, `last_seen_at` datetime, `created_at`* datetime
 
 ## workspace
 

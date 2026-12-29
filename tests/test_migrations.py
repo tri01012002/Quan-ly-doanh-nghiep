@@ -52,3 +52,30 @@ def test_migrations_build_the_full_schema_from_empty(tmp_path):
         missing = {c.name for c in table.columns} - columns
         assert not missing, (table.name, missing)
     engine.dispose()
+
+
+def _row(conn: sqlite3.Connection, table: str, **given) -> None:
+    """One row with every required column filled in."""
+    values = dict(given)
+    for _, name, kind, required, default, _ in conn.execute(f"PRAGMA table_info({table})").fetchall():
+        if name not in values and required and default is None:
+            values[name] = 1 if any(k in kind for k in ("INT", "BOOL", "NUM")) else "2026-12-01 09:00:00"
+    conn.execute(f"INSERT INTO {table} ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})", list(values.values()))
+
+
+def test_sales_book_arrives_on_a_database_already_in_use(tmp_path):
+    """0041 on SQLite with plans in it: the table other rows point at must not be rebuilt."""
+    db = tmp_path / "used.db"
+    _alembic(db, "upgrade", "0040")
+    with sqlite3.connect(db) as conn:
+        conn.execute("PRAGMA ignore_check_constraints=ON")
+        _row(conn, "organizations", id="org")
+        _row(conn, "branches", id="branch", organization_id="org")
+        _row(conn, "treatment_plans", id="plan", organization_id="org", branch_id="branch", status="accepted",
+             accepted_at="2026-12-01 09:00:00")
+        _row(conn, "treatment_plan_items", id="item", plan_id="plan", status="planned",
+             unit_price_vnd=500_000, quantity=2, discount_vnd=100_000)
+    _alembic(db, "upgrade", "head")
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT id, sales_by_stage FROM treatment_plans").fetchall() == [("plan", 0)]
+        assert conn.execute("SELECT plan_id, item_id, kind, amount_vnd FROM sales_entries").fetchall() == [("plan", "item", "sale", 900_000)]
