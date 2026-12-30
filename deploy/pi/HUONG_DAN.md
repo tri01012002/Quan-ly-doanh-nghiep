@@ -1,6 +1,6 @@
 # Đưa hệ thống lên Raspberry Pi 5
 
-CRM, website Danama và website APEC chạy trên một Pi đặt tại phòng khám, ra Internet qua Cloudflare Tunnel (có HTTPS, không mở cổng modem). Máy Windows cũ vẫn chạy bình thường cho đến ngày chuyển (mục 8).
+CRM, website Danama, website APEC và website massage chạy trên một Pi đặt tại phòng khám, ra Internet qua Cloudflare Tunnel (có HTTPS, không mở cổng modem). Máy Windows cũ vẫn chạy bình thường cho đến ngày chuyển (mục 8).
 
 App khách hàng APEC **chưa** nằm trong bộ này: app còn chạy dữ liệu mẫu và chưa có dịch vụ gửi SMS.
 
@@ -78,6 +78,9 @@ Thêm các Public hostname, **tất cả** đều là loại `HTTP`, địa ch�
 | `crm.tenmien.vn` | CRM |
 | `tenmien.vn`, `www.tenmien.vn` | Website Danama |
 | tên miền APEC, có và không có `www` | Website APEC |
+| tên miền massage, có và không có `www` | Website massage |
+
+**Website massage chỉ mở ra Internet sau khi thay lời khen, huy hiệu và các mục "(Demo)" bằng thông tin thật** ([danh sách](../../websites/massage/README.md)). Chưa thay thì để trống tên miền massage lúc cài.
 
 Trong **SSL/TLS > Edge Certificates** của từng tên miền, bật **Always Use HTTPS**.
 
@@ -101,7 +104,7 @@ Chọn lúc phòng khám nghỉ. Trước đó mọi người phải đổi mậ
 **Quay lại máy cũ** (khi chưa nhập gì trên Pi): `sudo danama dong-internet`, rồi trên Windows:
 
 ```powershell
-docker start danama-that-api-1 danama-that-jobs-1 danama-that-website-1 danama-that-website-apec-1 danama-that-caddy-1
+docker start danama-that-api-1 danama-that-jobs-1 danama-that-website-1 danama-that-website-apec-1 danama-that-massage-crm-1 danama-that-massage-1 danama-that-caddy-1
 Enable-ScheduledTask -TaskName 'Danama cham cong Wi-Fi'; Start-ScheduledTask -TaskName 'Danama cham cong Wi-Fi'
 ```
 
@@ -119,4 +122,4 @@ Không để hai bên cùng nhận dữ liệu: khách và lịch hẹn sẽ b�
 
 **Khi Internet của phòng khám mất, CRM và website cũng không mở được**, kể cả trong phòng khám.
 
-Dữ liệu qua Tunnel được Cloudflare giải mã rồi mã hóa lại trên máy chủ của họ, có thể ở nước ngoài. Cần được chủ phòng khám đồng ý, và nêu trong chính sách dữ liệu cá nhân của hai website.
+Dữ liệu qua Tunnel được Cloudflare giải mã rồi mã hóa lại trên máy chủ của họ, có thể ở nước ngoài. Cần được chủ phòng khám đồng ý, và nêu trong chính sách dữ liệu cá nhân của các website.

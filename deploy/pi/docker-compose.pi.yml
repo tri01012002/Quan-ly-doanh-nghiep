@@ -11,7 +11,8 @@ services:
       SPA_DOMAIN: ${SPA_DOMAIN}
       DANAMA_DOMAIN: ${WEBSITE_DOMAIN:-danama.invalid}
       APEC_DOMAIN: ${APEC_DOMAIN:-apec.invalid}
-    depends_on: !override [api, website, website-apec]
+      MASSAGE_DOMAIN: ${MASSAGE_DOMAIN:-massage.invalid}
+    depends_on: !override [api, website, website-apec, massage]
     logging: &log
       driver: json-file
       options: { max-size: 10m, max-file: "5" }
@@ -40,6 +41,22 @@ services:
       WEBSITE_DESIGN: v2
       WEBSITE_URL: ${APEC_DOMAIN:+https://${APEC_DOMAIN}}
       CLIENT_IP_HEADER: CF-Connecting-IP
+    logging: *log
+  massage-crm:   # phần CRM của website massage, chỉ website massage gọi tới. Địa chỉ khách nằm ở X-Forwarded-For do Caddy ghi
+    extends:
+      file: docker-compose.prod.yml
+      service: website
+    command: ["uvicorn", "spa.massage_website:app", "--host", "0.0.0.0", "--port", "8004", "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]
+    logging: *log
+  massage:   # website Danama Spa & Massage (websites/massage)
+    build: websites/massage
+    restart: unless-stopped
+    environment:
+      DANAMA_BACKEND_URL: http://massage-crm:8004
+    networks: [app]
+    depends_on: [massage-crm]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     logging: *log
   # Đường ra Internet. Chỉ chạy sau lệnh "danama.sh mo-internet".
   cloudflared:

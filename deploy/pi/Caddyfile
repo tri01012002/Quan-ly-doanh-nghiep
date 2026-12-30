@@ -37,7 +37,7 @@ http://{$SPA_DOMAIN} {
 	}
 }
 
-# Hai website: máy chủ riêng, không vào được CRM
+# Các website: máy chủ riêng, không vào được CRM
 (web) {
 	import chan
 	request_body {
@@ -60,11 +60,21 @@ http://{$APEC_DOMAIN} {
 	import web
 	reverse_proxy website-apec:8001
 }
+http://{$MASSAGE_DOMAIN} {
+	import web
+	reverse_proxy massage:3000 {
+		# Địa chỉ thật của khách, để giới hạn số lần gửi form theo từng người
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+	}
+}
 http://www.{$DANAMA_DOMAIN} {
 	redir https://{$DANAMA_DOMAIN}{uri} permanent
 }
 http://www.{$APEC_DOMAIN} {
 	redir https://{$APEC_DOMAIN}{uri} permanent
+}
+http://www.{$MASSAGE_DOMAIN} {
+	redir https://{$MASSAGE_DOMAIN}{uri} permanent
 }
 :80 {
 	respond 404

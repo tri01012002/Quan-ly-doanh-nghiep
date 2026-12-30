@@ -48,7 +48,7 @@ hoi_cau_hinh() {
     dat BACKUP_HOST_DIR "$SAOLUU"
   fi
   local ten hoi gia
-  for ten in "SPA_DOMAIN|Tên miền CRM cho nhân viên (vd crm.tenmien.vn)" "WEBSITE_DOMAIN|Tên miền website Danama (Enter nếu chưa có)" "APEC_DOMAIN|Tên miền website APEC (Enter nếu chưa có)"; do
+  for ten in "SPA_DOMAIN|Tên miền CRM cho nhân viên (vd crm.tenmien.vn)" "WEBSITE_DOMAIN|Tên miền website Danama (Enter nếu chưa có)" "APEC_DOMAIN|Tên miền website APEC (Enter nếu chưa có)" "MASSAGE_DOMAIN|Tên miền website massage (Enter nếu chưa có)"; do
     hoi=${ten#*|}; ten=${ten%%|*}
     [ -z "$(lay "$ten")" ] || continue
     while :; do
@@ -124,7 +124,7 @@ nap_du_lieu() {
     cp -p "$ENVF" "$ENVF.truoc-$(date +%Y%m%d-%H%M%S)"   # bản sao lưu trên cần đúng khóa cũ
   fi
   noi "Nạp dữ liệu"
-  dc --profile internet stop api jobs backup website website-apec cloudflared caddy >/dev/null 2>&1 || true
+  dc --profile internet stop api jobs backup website website-apec massage massage-crm cloudflared caddy >/dev/null 2>&1 || true
   sql "set client_min_messages=warning; drop schema public cascade; create schema public"
   dc exec -T postgres pg_restore -U spa -d spa --no-owner --no-acl --exit-on-error --single-transaction < "$tu/spa.dump"
   dem | tr -d '\r' > "$GOC/dem-moi.txt"
@@ -207,8 +207,9 @@ $con"
   systemctl start danama-sao-luu-ngoai.service || loi "Chưa chép được bản sao lưu ra ngoài."
   systemctl enable -q --now danama-sao-luu-ngoai.timer
   dat COMPOSE_PROFILES internet; dc up -d
-  local ten i; for ten in $(lay SPA_DOMAIN) $(lay WEBSITE_DOMAIN) $(lay APEC_DOMAIN); do
-    for i in $(seq 20); do if curl -fsS -m 10 "https://$ten/health" >/dev/null 2>&1; then echo "Mở được https://$ten"; continue 2; fi; sleep 3; done
+  local ten i; for ten in $(lay SPA_DOMAIN) $(lay WEBSITE_DOMAIN) $(lay APEC_DOMAIN) $(lay MASSAGE_DOMAIN); do
+    local thu=health; [ "$ten" != "$(lay MASSAGE_DOMAIN)" ] || thu=api/health
+    for i in $(seq 20); do if curl -fsS -m 10 "https://$ten/$thu" >/dev/null 2>&1; then echo "Mở được https://$ten"; continue 2; fi; sleep 3; done
     echo "CHƯA mở được https://$ten: xem lại tên miền trong Cloudflare (mục 6)."
   done
 }
