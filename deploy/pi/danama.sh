@@ -77,6 +77,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/rclone copy $SAOLUU $NGOAI:Danama-sao-luu
+ExecStartPost=/bin/sh -c 'date "+%%H:%%M %%d/%%m/%%Y" > $GOC/chep-ra-ngoai.txt'
 UNIT
   cat > /etc/systemd/system/danama-sao-luu-ngoai.timer <<UNIT
 [Unit]
@@ -96,7 +97,7 @@ cai_ma() {
   [ "$nguon" != "$APP" ] || return 0
   if [ -d "$APP" ]; then
     noi "Sao lưu trước khi cập nhật"
-    dc exec -T backup python scripts/backup.py || loi "Không sao lưu được nên chưa cập nhật gì."
+    dc exec -T backup python scripts/backup.py < /dev/null || loi "Không sao lưu được nên chưa cập nhật gì."
     rm -rf "$GOC/app.truoc"; mv "$APP" "$GOC/app.truoc"
   fi
   cp -r "$nguon" "$APP"; ln -sfn "$ENVF" "$APP/.env"; cp "$APP"/bo-do/*.py "$BODO/"
@@ -120,7 +121,7 @@ nap_du_lieu() {
   if [ "$co" = t ] && [ "$(sql 'select count(*) from organizations')" != 0 ]; then
     echo "Máy này ĐÃ CÓ dữ liệu. Nạp vào sẽ THAY TOÀN BỘ dữ liệu đang có trên Pi (có sao lưu trước)."
     read -rp "Gõ THAY để làm: " i; [ "$i" = THAY ] || loi "Chưa làm gì."
-    dc run --rm -T backup python scripts/backup.py || loi "Không sao lưu được nên dừng lại."
+    dc run --rm -T backup python scripts/backup.py < /dev/null || loi "Không sao lưu được nên dừng lại."
     cp -p "$ENVF" "$ENVF.truoc-$(date +%Y%m%d-%H%M%S)"   # bản sao lưu trên cần đúng khóa cũ
   fi
   noi "Nạp dữ liệu"
@@ -216,14 +217,15 @@ dong_internet() { dat COMPOSE_PROFILES ""; dc --profile internet rm -sf cloudfla
 
 thu_khoi_phuc() {
   sql "drop database if exists spa_check with (force)" 2>/dev/null; sql "create database spa_check"
-  dc exec -T -e RESTORE_CHECK_DATABASE_URL="postgresql+psycopg://spa:$(lay POSTGRES_PASSWORD)@postgres:5432/spa_check" backup python scripts/restore_check.py && local ok=1 || local ok=0
+  dc exec -T -e RESTORE_CHECK_DATABASE_URL="postgresql+psycopg://spa:$(lay POSTGRES_PASSWORD)@postgres:5432/spa_check" backup python scripts/restore_check.py < /dev/null && local ok=1 || local ok=0
   sql "drop database if exists spa_check with (force)"; [ $ok = 1 ]
 }
 trang_thai() {
   dc ps --format 'table {{.Service}}\t{{.Status}}'
   printf 'Bộ dò Wi-Fi: '; systemctl is-active danama-bo-do 2>/dev/null || true
   printf 'Sao lưu mới nhất: '; ls -t "$SAOLUU"/spa-*.enc 2>/dev/null | head -1 | xargs -r basename
-  printf 'Chép ra ngoài: '; systemctl show danama-sao-luu-ngoai.service -p Result,ExecMainExitTimestamp --value 2>/dev/null | paste -sd' ' || true
+  if systemctl is-failed -q danama-sao-luu-ngoai.service; then echo "CẢNH BÁO: lần chép bản sao lưu ra ngoài gần nhất bị LỖI. Xem: journalctl -u danama-sao-luu-ngoai -n 20"; fi
+  echo "Chép ra ngoài lần cuối: $(cat "$GOC/chep-ra-ngoai.txt" 2>/dev/null || echo 'CHƯA chép lần nào')"
   df -h / | awk 'NR==2{print "Ổ còn trống: "$4" / "$2}'; free -h | awk 'NR==2{print "Bộ nhớ còn: "$7" / "$2}'
   if command -v vcgencmd >/dev/null; then vcgencmd measure_temp; [ "$(vcgencmd get_throttled)" = throttled=0x0 ] || echo "CẢNH BÁO: nguồn yếu hoặc quá nóng ($(vcgencmd get_throttled))"; fi
 }
@@ -231,7 +233,7 @@ trang_thai() {
 [ "${DANAMA_THU:-}" = 1 ] || [ "$(id -u)" = 0 ] || loi "Chạy với sudo."
 case ${1:-} in
   cai-dat) cai_dat;; nap-du-lieu) nap_du_lieu "${2:-}";; bo-do) bo_do;; mo-internet) mo_internet;; dong-internet) dong_internet;;
-  sao-luu) dc exec -T backup python scripts/backup.py;; thu-khoi-phuc) thu_khoi_phuc;; trang-thai) trang_thai;;
+  sao-luu) dc exec -T backup python scripts/backup.py < /dev/null;; thu-khoi-phuc) thu_khoi_phuc;; trang-thai) trang_thai;;
   _dung-len) dung_len;; _mat-khau) mat_khau_chung;;   # cho bài thử
   *) sed -n '2,8p' "$(readlink -f "$0")"; exit 1;;
 esac

@@ -4,6 +4,8 @@ CRM, website Danama và website APEC chạy trên một Pi đặt tại phòng k
 
 App khách hàng APEC **chưa** nằm trong bộ này: app còn chạy dữ liệu mẫu và chưa có dịch vụ gửi SMS.
 
+Website massage (cổng 8017) cũng **chưa** nằm trong bộ này. Ngày chuyển, nó dừng cùng CRM cũ.
+
 ## 1. Chuẩn bị
 
 - Raspberry Pi 5 8GB, nguồn chính hãng 27W, quạt tản nhiệt, **dây LAN** vào cùng mạng với Wi-Fi nhân viên dùng.
@@ -102,6 +104,7 @@ Chọn lúc phòng khám nghỉ. Trước đó mọi người phải đổi mậ
 
 ```powershell
 docker start danama-that-api-1 danama-that-jobs-1 danama-that-website-1 danama-that-website-apec-1 danama-that-caddy-1
+docker start danama-that-massage-crm-1 danama-that-massage-1   # nếu máy có website massage
 Enable-ScheduledTask -TaskName 'Danama cham cong Wi-Fi'; Start-ScheduledTask -TaskName 'Danama cham cong Wi-Fi'
 ```
 

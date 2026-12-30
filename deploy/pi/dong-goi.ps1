@@ -17,7 +17,7 @@ if ($Viec -eq 'ma') {
     if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
     New-Item -ItemType Directory -Force "$dir\websites", "$dir\web", "$dir\deploy", "$dir\bo-do" | Out-Null
     # Mã đã lưu trong git, website và giao diện từ bản đang chạy: việc đang làm dở trong thư mục dự án không lẫn vào.
-    git archive HEAD spa scripts alembic alembic.ini pyproject.toml requirements.txt Dockerfile .dockerignore docker-compose.prod.yml deploy/pi -o "$Ra\x.tar"; Test-Last 'lấy mã từ git'
+    git archive HEAD spa scripts alembic alembic.ini pyproject.toml requirements.txt Dockerfile .dockerignore docker-compose.prod.yml deploy/pi websites/apec-app -o "$Ra\x.tar"; Test-Last 'lấy mã từ git'
     tar -xf "$Ra\x.tar" -C $dir; Test-Last 'mở mã'; Remove-Item "$Ra\x.tar"
     foreach ($x in 'danama', 'danama-v2', 'shared') { docker cp -q "$P-website-1:/app/websites/$x" "$dir\websites\$x"; Test-Last "chép website $x" }
     docker cp -q "$P-website-apec-1:/app/websites/apec-v2" "$dir\websites\apec-v2"; Test-Last 'chép website APEC'
@@ -36,12 +36,15 @@ if ($Viec -eq 'ma') {
 }
 
 if ($Viec -eq 'chuyenhan') {
-    Write-Host 'CRM và hai website trên máy này sẽ DỪNG để không ai nhập thêm. Dữ liệu ở đây vẫn giữ nguyên.'
+    Write-Host 'CRM và các website trên máy này sẽ DỪNG để không ai nhập thêm. Dữ liệu ở đây vẫn giữ nguyên.'
     if ((Read-Host 'Gõ CHUYEN để làm').Trim() -ne 'CHUYEN') { Write-Host 'Chưa làm gì.'; exit 1 }
     docker exec "$P-backup-1" python scripts/backup.py; Test-Last 'sao lưu, nên chưa dừng gì'
     if (Get-ScheduledTask -TaskName 'Danama cham cong Wi-Fi' -ErrorAction SilentlyContinue) {
         Stop-ScheduledTask -TaskName 'Danama cham cong Wi-Fi'; Disable-ScheduledTask -TaskName 'Danama cham cong Wi-Fi' | Out-Null }
-    docker stop "$P-caddy-1" "$P-website-1" "$P-website-apec-1" "$P-jobs-1" "$P-api-1" | Out-Null; Test-Last 'dừng CRM'
+    # Cả website massage: để nó chạy thì khách vẫn đặt lịch vào CRM cũ. Máy chưa có website massage thì bỏ qua.
+    $co = @(docker ps --format '{{.Names}}')
+    $dung = @('caddy', 'website', 'website-apec', 'massage', 'massage-crm', 'jobs', 'api' | ForEach-Object { "$P-$_-1" } | Where-Object { $co -contains $_ })
+    if ($dung.Count) { docker stop $dung | Out-Null; Test-Last 'dừng CRM' }
 }
 $name = "du-lieu-$Luc"; $dir = Join-Path $Ra $name
 New-Item -ItemType Directory -Force $dir | Out-Null
