@@ -71,28 +71,30 @@ const days = () => [...Array(C.days_ahead)].map((_, i) => { const d = new Date()
 const WISH = ['Buổi sáng', 'Buổi chiều'].map(t => `<option value="${t}">${t}</option>`).join('')
 const opt = (v, t, k) => `<option value="${v}"${F[k] === v ? ' selected' : ''}>${t}</option>`
 const form = (title, text, p = 'f') => `<div class="form" data-form><h2>${title}</h2><p>${text}</p><form novalidate>
-  <div class="fld"><label for="${p}-name">Họ và tên</label><input id="${p}-name" data-k="name" autocomplete="name" maxlength="120" value="${esc(F.name)}"><p class="err" data-e="name" role="alert"></p></div>
-  <div class="fld"><label for="${p}-phone">Số điện thoại</label><input id="${p}-phone" data-k="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(F.phone)}"><p class="err" data-e="phone" role="alert"></p></div>
+  <div class="fld"><label for="${p}-name">Họ và tên <i class="rq" aria-hidden="true">*</i></label><input id="${p}-name" data-k="name" aria-required="true" autocomplete="name" maxlength="120" value="${esc(F.name)}"><p class="err" data-e="name" role="alert"></p></div>
+  <div class="fld"><label for="${p}-phone">Số điện thoại <i class="rq" aria-hidden="true">*</i></label><input id="${p}-phone" data-k="phone" aria-required="true" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${esc(F.phone)}"><p class="err" data-e="phone" role="alert"></p></div>
   <div class="fld full"><label for="${p}-service">Dịch vụ</label><select id="${p}-service" data-k="service"><option value="">Khám và tư vấn, chưa rõ dịch vụ</option>${SERVICES.map(s => opt(s.id, s.name, 'service')).join('')}${opt('khac', 'Tư vấn dịch vụ khác', 'service')}</select></div>
   <div class="fld"><label for="${p}-day">Ngày đến khám</label><select id="${p}-day" data-k="day"><option value="">Chọn ngày</option>${days().map(([v, t, own]) => opt(v, own || t, 'day')).join('')}</select></div>
   <div class="fld"><label for="${p}-time">Giờ đến khám</label><select id="${p}-time" data-k="time"><option value="">Chọn buổi mong muốn</option>${WISH}</select><p class="err" data-e="time" role="alert"></p></div>
   <div class="fld full"><label for="${p}-note">Ghi chú (không bắt buộc)</label><textarea id="${p}-note" data-k="note" rows="2" maxlength="500">${esc(F.note)}</textarea></div>
   <div class="hp" aria-hidden="true"><label for="${p}-web">Website</label><input id="${p}-web" name="website" tabindex="-1" autocomplete="off"></div>
-  <div class="full"><label class="check"><input type="checkbox" id="${p}-ok" data-k="ok"${F.ok ? ' checked' : ''}><span>Tôi đồng ý để APEC lưu thông tin này để liên hệ, theo <a href="#chinh-sach">chính sách dữ liệu</a>.</span></label><p class="err" data-e="ok" role="alert"></p></div>
+  <div class="full"><label class="check"><input type="checkbox" id="${p}-ok" data-k="ok"${F.ok ? ' checked' : ''}><span>Tôi đồng ý để APEC lưu thông tin này để liên hệ, theo <a href="#chinh-sach">chính sách dữ liệu</a>. <i class="rq" aria-hidden="true">*</i></span></label><p class="err" data-e="ok" role="alert"></p></div>
   <div class="full send"><button class="btn" type="submit">Gửi yêu cầu đặt lịch${ic('go')}</button><p class="fine">APEC sẽ gọi lại để xác nhận giờ hẹn.</p></div></form></div>`
 const booking = () => `<section class="sec" id="dat-lich"><div class="w"><div class="bk"><img src="${P['tu-van']}" alt="Bác sĩ APEC tư vấn cho khách" loading="lazy">${form('Đặt lịch hẹn', 'Để lại thông tin, đội ngũ APEC sẽ liên hệ lại với bạn.')}</div></div></section>`
 
 // ------------------------------------------------------------ trang chủ
 const SLIDES = list('hero').filter(h => h.photo)
 let at = 0, rest = STILL, since = Date.now()
-// Khung kính ở giữa: cùng một ảnh đặt hai lớp trùng nhau, lớp dưới mờ, lớp trên nét và chỉ hiện trong khung.
-const shots = c => `<div class="${c}">${SLIDES.map((h, i) => `<picture class="${i ? '' : 'on'}">${h.tall ? `<source media="(max-width:820px)" srcset="${esc(h.tall)}">` : ''}<img src="${esc(h.photo)}" alt=""></picture>`).join('')}</div>`
+// Khung kính ở giữa: lớp dưới là ảnh nền mờ, lớp trên là ảnh nét chỉ hiện trong khung. Có lens thì khung dùng ảnh cắt riêng (tỉ lệ 1:1,17) cho rõ;
+// không có thì dùng luôn phần giữa của ảnh nền. Ảnh chỉ tải khi sắp tới lượt.
+const shots = c => `<div class="${c}">${SLIDES.map((h, i) => `<picture class="${i ? '' : 'on'}${c === 'clr' && h.lens ? ' k' : ''}">${h.tall ? `<source media="(max-width:820px)" data-srcset="${esc(h.tall)}">` : ''}<img data-src="${esc(c === 'clr' && h.lens || h.photo)}" alt=""></picture>`).join('')}</div>`
+const fetchShot = i => document.querySelectorAll('#stage picture').forEach((p, n) => { if (n % SLIDES.length === i % SLIDES.length) for (const x of p.children) for (const k of ['srcset', 'src']) if (x.dataset[k]) { x[k] = x.dataset[k]; delete x.dataset[k] } })
 const hero = () => `<section class="hero" aria-label="Giới thiệu">${SLIDES.length ? `<div class="stage" id="stage">${shots('dim')}${shots('clr')}</div>` : ''}
   <div class="w"><i class="lens"></i><h1><span>Kiến tạo <em>nụ cười</em></span> <span>Nâng tầm <em>cuộc sống</em></span></h1>
   <div class="mid"><button type="button" class="pill" data-dialog>${ic('cal')}Đặt lịch hẹn</button><p>Thăm khám kỹ, tư vấn rõ ràng và chọn phương án phù hợp với tình trạng răng miệng của bạn.</p></div>
   <div class="low">${watch(0, 'tour')}<i>${ic(VIDEO ? 'play' : 'photo')}</i>${VIDEO ? 'Xem video' : 'Tham quan phòng khám'}</button>
   ${SLIDES.length > 1 ? `<div class="dots" role="group" aria-label="Chuyển ảnh">${SLIDES.map((h, i) => `<button type="button" class="th" data-slide="${i}" aria-label="Ảnh ${i + 1}: ${esc(h.title || '')}"><i></i></button>`).join('')}<button type="button" class="ps" id="hp"></button><span id="ht"></span></div>` : ''}</div></div></section>`
-const slide = n => { if (!$('stage')) return; at = (n + SLIDES.length) % SLIDES.length; since = Date.now()
+const slide = n => { if (!$('stage')) return; at = (n + SLIDES.length) % SLIDES.length; since = Date.now(); fetchShot(at); fetchShot(at + 1)
   ;document.querySelectorAll('#stage picture').forEach((x, i) => x.classList.toggle('on', i % SLIDES.length === at)); if (!$('hp')) return
   document.querySelectorAll('.th').forEach((x, i) => { x.removeAttribute('aria-current'); x.offsetWidth; x.toggleAttribute('aria-current', i === at) })
   document.querySelector('.dots').classList.toggle('held', rest); $('ht').textContent = SLIDES[at].title || ''

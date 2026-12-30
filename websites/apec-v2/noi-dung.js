@@ -9,14 +9,20 @@
 const CONTENT = {
 
   // Ảnh băng chuyền ở đầu trang chủ, chạy theo đúng thứ tự, mỗi ảnh 5 giây.
-  //   photo: ảnh ngang 2000x1250, phần chính (nụ cười, bảng tên) nằm đúng giữa vì khung kính nét ở giữa màn hình.
+  //   photo: ảnh nền ngang 1600x1000, hiện mờ phía sau.
+  //   lens: ảnh nét trong khung kính ở giữa, 920x1076. Bỏ trống thì khung lấy phần giữa của ảnh nền.
+  //   Ảnh dau-6 đến dau-9 lấy từ Pexels (dùng miễn phí cho thương mại): 4270940, 4269493, 5355906, 4269681.
   //   tall: ảnh dọc 900x1300 cho điện thoại, phần chính ở khoảng một phần ba phía trên.
   hero: [
-    { photo: "photos/dau-1.jpg", tall: "photos/dau-1-doc.jpg", title: "Khám tổng quát" },
-    { photo: "photos/dau-2.jpg", tall: "photos/dau-2-doc.jpg", title: "Tư vấn trực tiếp 1:1" },
-    { photo: "photos/dau-3.jpg", tall: "photos/dau-3-doc.jpg", title: "Tẩy trắng răng" },
-    { photo: "photos/dau-4.jpg", tall: "photos/dau-4-doc.jpg", title: "Sảnh đón khách" },
-    { photo: "photos/dau-5.jpg", tall: "photos/dau-5-doc.jpg", title: "CT Cone Beam OSSTEM" },
+    { photo: "photos/dau-1.jpg", lens: "photos/dau-1-khung.jpg", tall: "photos/dau-1-doc.jpg", title: "Khám tổng quát" },
+    { photo: "photos/dau-2.jpg", lens: "photos/dau-2-khung.jpg", tall: "photos/dau-2-doc.jpg", title: "Tư vấn trực tiếp 1:1" },
+    { photo: "photos/dau-6.jpg", lens: "photos/dau-6-khung.jpg", tall: "photos/dau-6-doc.jpg", title: "Khám và điều trị", title_en: "Examination and treatment", title_ko: "검진과 치료", title_zh: "检查与治疗", title_ja: "検診と治療", title_ru: "Осмотр и лечение" },
+    { photo: "photos/dau-3.jpg", lens: "photos/dau-3-khung.jpg", tall: "photos/dau-3-doc.jpg", title: "Tẩy trắng răng" },
+    { photo: "photos/dau-7.jpg", lens: "photos/dau-7-khung.jpg", tall: "photos/dau-7-doc.jpg", title: "Dụng cụ nha khoa", title_en: "Dental instruments", title_ko: "치과 기구", title_zh: "牙科器械", title_ja: "歯科器具", title_ru: "Стоматологические инструменты" },
+    { photo: "photos/dau-4.jpg", lens: "photos/dau-4-khung.jpg", tall: "photos/dau-4-doc.jpg", title: "Sảnh đón khách" },
+    { photo: "photos/dau-8.jpg", lens: "photos/dau-8-khung.jpg", tall: "photos/dau-8-doc.jpg", title: "Kiểm tra răng miệng", title_en: "Dental check", title_ko: "구강 검사", title_zh: "口腔检查", title_ja: "お口のチェック", title_ru: "Проверка полости рта" },
+    { photo: "photos/dau-5.jpg", lens: "photos/dau-5-khung.jpg", tall: "photos/dau-5-doc.jpg", title: "CT Cone Beam OSSTEM" },
+    { photo: "photos/dau-9.jpg", lens: "photos/dau-9-khung.jpg", tall: "photos/dau-9-doc.jpg", title: "Giải thích trên mô hình răng", title_en: "Explained on a tooth model", title_ko: "치아 모형으로 설명", title_zh: "用牙齿模型讲解", title_ja: "歯の模型でご説明", title_ru: "Объяснение на модели зубов" },
   ],
 
   // Chương trình ưu đãi. Để null thì ô đó giới thiệu buổi tư vấn 1:1. Hết ngày until thì ưu đãi tự ẩn. Ví dụ:
