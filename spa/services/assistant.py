@@ -25,6 +25,7 @@ from spa.errors import DomainError, Forbidden, InvalidRequest, TooManyRequests
 from spa.models import AssistantQuery, Booking, Branch, CallGuide, DiscountRequest, Employee, Expense, KpiTarget, RefundRequest, Service, Shift
 from spa.services import (ai_config, assistant_documents, assistant_howto, bookings, care, dashboard, hours, inventory, kpi, knowledge, leave,
                           permissions)
+from spa.services.catalog import price_text
 from spa.services.textsearch import fold, rank, tokens
 from spa.tenancy import TenantContext
 
@@ -446,7 +447,7 @@ def _documents(session: Session, ctx: TenantContext, question: str) -> Answer | 
             sources.append(_source(f"Kịch bản đã duyệt · {g.title}", "care?view=guides"))
     if {"gia", "phi"} & set(re.findall(r"[a-z]+", fold(question))):
         for s in [s for s in knowledge.search_services(session, ctx.organization_id, question, 5) if set(tokens(s.name)) & words]:
-            rows.append({"label": s.name, "value": f"{_money(s.price_vnd)} · {s.duration_minutes} phút"})
+            rows.append({"label": s.name, "value": f"{price_text(s) if s.price_varies else _money(s.price_vnd)} · {s.duration_minutes} phút"})
         if rows:
             text = "Giá theo danh mục dịch vụ đang áp dụng:"
             sources.insert(0, _source("Danh mục dịch vụ"))

@@ -162,7 +162,7 @@ function ServiceRow({ service, left, badge }) {
       <div className="min-w-0 flex-1">
         <p className="font-semibold leading-snug text-stone-900">{service.name}</p>
         <p className="mt-0.5 flex items-center gap-1 text-xs text-stone-500"><Icon d={I.clock} className="h-3.5 w-3.5" /> {minutes(service.duration_minutes)}</p>
-        <p className="mt-1 flex items-center gap-2 text-sm font-bold text-teal-700">{vnd(service.price_vnd)}
+        <p className="mt-1 flex items-center gap-2 text-sm font-bold text-teal-700">{(service.price_varies ? 'Giá theo tư vấn' : vnd(service.price_vnd))}
           {badge && <span className="rounded-full bg-stone-900 px-2 py-0.5 text-[11px] font-bold text-white">{badge}</span>}</p>
         {left && <p className="mt-1 inline-block rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700">Bạn còn {left.left} buổi trong gói</p>}
       </div>
@@ -379,7 +379,7 @@ function ServiceScreen({ service, catalog, packages, me, onBook, autoBook }) {
           </div>
           <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-stone-200/70">
             <p className="text-xs text-stone-500">Giá lẻ</p>
-            <p className="mt-1 font-bold text-teal-700">{vnd(service.price_vnd)}</p>
+            <p className="mt-1 font-bold text-teal-700">{(service.price_varies ? 'Giá theo tư vấn' : vnd(service.price_vnd))}</p>
           </div>
         </div>
         {left && (
@@ -405,7 +405,7 @@ function ServiceScreen({ service, catalog, packages, me, onBook, autoBook }) {
       <BottomBar>
         <div className="min-w-0">
           <p className="text-xs text-stone-500">{left ? 'Dùng buổi trong gói' : 'Giá dịch vụ'}</p>
-          <p className="text-lg font-bold text-stone-900">{left ? `Còn ${left.left} buổi` : vnd(service.price_vnd)}</p>
+          <p className="text-lg font-bold text-stone-900">{left ? `Còn ${left.left} buổi` : (service.price_varies ? 'Giá theo tư vấn' : vnd(service.price_vnd))}</p>
         </div>
         <button type="button" onClick={book} className="ml-auto flex-1 rounded-2xl bg-teal-700 py-4 font-semibold text-white shadow-lg shadow-teal-700/20 active:scale-[.99]">
           Đặt lịch ngay

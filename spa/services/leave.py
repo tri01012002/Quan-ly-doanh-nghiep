@@ -48,7 +48,7 @@ from spa.models import (
 )
 from spa.models.booking import ACTIVE_STATUSES
 from spa.models.hr import LEAVE_TYPES
-from spa.services import notifications, permissions
+from spa.services import booking_team, notifications, permissions
 from spa.tenancy import TenantContext, load_branch
 
 MAX_DAYS = 60
@@ -395,7 +395,7 @@ def approve(session: Session, ctx: TenantContext, request_id: str, *, note: str 
 
     booked = [
         b for b in session.execute(
-            select(Booking).where(Booking.employee_id == employee.id, Booking.status.in_(ACTIVE_STATUSES),
+            select(Booking).where(booking_team.working([employee.id]), Booking.status.in_(ACTIVE_STATUSES),
                                   Booking.start_at < end, Booking.end_at > start).order_by(Booking.start_at)
         ).scalars()
         if not (b.status == "held" and b.hold_expires_at and b.hold_expires_at <= now)

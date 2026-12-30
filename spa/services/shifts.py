@@ -11,7 +11,7 @@ from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Attendance, Booking, Customer, Employee, Service, Shift
 from spa.models.booking import ACTIVE_STATUSES
-from spa.services import leave, permissions
+from spa.services import booking_team, leave, permissions
 from spa.tenancy import TenantContext, load_branch
 
 MAX_SHIFT_HOURS = 16
@@ -90,7 +90,7 @@ def cancel_shift(session: Session, ctx: TenantContext, shift_id: str) -> Shift:
         raise Conflict("Someone already checked in for this shift", code="shift_already_attended")
     bookings = session.execute(
         select(Booking.id).where(
-            Booking.employee_id == shift.employee_id,
+            booking_team.working([shift.employee_id]),
             Booking.status.in_(ACTIVE_STATUSES),
             Booking.start_at < shift.end_at,
             Booking.end_at > shift.start_at,
@@ -167,7 +167,7 @@ def week_of(session: Session, ctx: TenantContext, *, start_day: date, days: int 
         Shift.employee_id == employee.id, Shift.status == "planned", Shift.start_at < end, Shift.end_at > start,
     ).order_by(Shift.start_at)).scalars().all()
     booking_rows = session.execute(select(Booking).where(
-        Booking.employee_id == employee.id, Booking.start_at >= start, Booking.start_at < end,
+        booking_team.working([employee.id]), Booking.start_at >= start, Booking.start_at < end,
         Booking.status.in_((*ACTIVE_STATUSES, "completed", "no_show")),
     ).order_by(Booking.start_at)).scalars().all()
     services = dict(session.execute(select(Service.id, Service.name).where(
@@ -188,7 +188,8 @@ def week_of(session: Session, ctx: TenantContext, *, start_day: date, days: int 
             "shifts": [{"id": s.id, "start_at": s.start_at, "end_at": s.end_at, "note": s.note} for s in day_shifts],
             "bookings": [{"id": b.id, "start_at": b.start_at, "end_at": b.end_at, "status": b.status,
                           "service_name": services.get(b.service_id), "customer_name": customers.get(b.customer_id),
-                          "note": b.note, "channel": b.channel, "accepted_at": b.accepted_at}
+                          "note": b.note, "channel": b.channel, "accepted_at": b.accepted_at,
+                          "helping": b.employee_id != employee.id}
                          for b in day_bookings],
             "shift_minutes": sum(int((s.end_at - s.start_at).total_seconds() // 60) for s in day_shifts),
             "booked_minutes": sum(int((b.end_at - b.start_at).total_seconds() // 60) for b in day_bookings

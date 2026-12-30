@@ -207,6 +207,23 @@ export default function DayGrid({ data, day, tz, rates, showCancelled, selectedI
                   </button>
                 )
               })}
+              {visible.filter((b) => b.employee_id !== employee.id && b.team?.some((p) => p.id === employee.id)).map((b) => {
+                // The same visit in the column of whoever helps with it: to look at, not to drag.
+                const s = minutesInDay(b.start_at, day, tz)
+                const e = minutesInDay(b.end_at, day, tz)
+                const lead = data.employees.find((x) => x.id === b.employee_id)?.full_name
+                const role = b.team.find((p) => p.id === employee.id).role === 'assistant' ? 'Phụ tá' : 'Cùng làm'
+                return (
+                  <button key={`team-${b.id}`} type="button" onClick={(ev) => { ev.stopPropagation(); onSelect(b.id) }}
+                          className={`absolute left-1 right-1 overflow-hidden rounded-md border border-dashed border-slate-400 bg-slate-50 px-1.5 py-1 text-left text-[11px] leading-tight text-slate-700 ${b.status === 'cancelled' ? 'z-0 opacity-70' : 'z-[1]'} ${selectedId === b.id ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}`}
+                          style={{ top: y(s), height: Math.max(18, y(e) - y(s)) }}
+                          aria-label={`${hhmm(s)} ${b.customer_name}, ${b.service_name}, ${role}${lead ? ` với ${lead}` : ''}`}>
+                    <div className="font-semibold">{hhmm(s)}–{hhmm(e)} · {role}</div>
+                    <div className="truncate font-medium">{b.customer_name}</div>
+                    {lead && <div className="truncate opacity-80">Làm chính: {lead}</div>}
+                  </button>
+                )
+              })}
               {drag?.employeeId === employee.id && (
                 <div
                   className={`pointer-events-none absolute left-1 right-1 z-[3] rounded-md border-2 border-dashed px-1.5 py-1 text-[11px] font-semibold ${drag.problem ? 'border-rose-500 bg-rose-50/90 text-rose-700' : 'border-emerald-600 bg-emerald-50/90 text-emerald-800'}`}

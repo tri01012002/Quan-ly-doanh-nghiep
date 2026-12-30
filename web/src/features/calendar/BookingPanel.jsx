@@ -6,10 +6,13 @@ import { fmtDateTime, fmtTime, vnd } from '../../lib/time.js'
 import { Badge, Button, ErrorBanner, inputClass } from '../../components/ui.jsx'
 import { Phone } from '../../components/guard.jsx'
 import { BookingStaff } from './BookingStaff.jsx'
+import { PriceInput } from './NewBookingDialog.jsx'
 
 export default function BookingPanel({ booking: b, tz, me, branchId, onClose, onChanged, onReschedule }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [pricing, setPricing] = useState(undefined) // undefined: closed; null: open and empty
+  useEffect(() => setPricing(undefined), [b.id])
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const status = BOOKING_STATUS[b.status] || { label: b.status }
@@ -48,7 +51,7 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
   const line = sessions.find((s) => !s.expired)
   const packageLine = usePackage && b.status === 'checked_in' ? line : null
   const openAmount = (mode) => {
-    setAmount(paid.toLocaleString('vi-VN'))
+    setAmount(b.price_varies && !paid && mode === 'complete' ? '' : paid.toLocaleString('vi-VN'))
     setAssistant(b.assistant_employee_id || '')
     setCare(b.sales_employee_id || '')
     setPaying(mode)
@@ -63,7 +66,7 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
     if (paying === 'complete' && packageLine) {
       ok = await act('complete', { plan_item_id: packageLine.next_item_id, ...people })
     } else if (paying === 'complete') {
-      ok = await act('complete', { ...(amountValue === b.price_vnd ? {} : { charged_vnd: amountValue }), ...people })
+      ok = await act('complete', { ...(amountValue === b.price_vnd && !b.price_varies ? {} : { charged_vnd: amountValue }), ...people })
     } else {
       ok = amountValue === paid || await act('charged', { charged_vnd: amountValue })
       if (ok && peopleChanged) ok = await act('people', people)
@@ -125,7 +128,10 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
           {b.customer_timezone && fmtDateTime(b.start_at, b.customer_timezone) !== fmtDateTime(b.start_at, tz) && (
             <Row label="Giờ của khách">{fmtDateTime(b.start_at, b.customer_timezone)} ({b.customer_timezone.split('/').pop().replace('_', ' ')})</Row>
           )}
-          <Row label="Giá">{vnd(b.price_vnd)}</Row>
+          <Row label="Giá">{b.price_varies && !b.price_vnd ? <span className="text-amber-700">Chưa nhập</span> : vnd(b.price_vnd)}
+            {b.price_varies && open && can(me, 'bookings.add') && pricing === undefined && (
+              <button type="button" className="ml-2 font-medium text-indigo-700 underline" onClick={() => setPricing(b.price_vnd || null)}>{b.price_vnd ? 'Sửa giá' : 'Nhập giá'}</button>
+            )}</Row>
           {b.status === 'completed' && (
             <Row label="Thành tiền">
               <span className="font-medium">{vnd(paid)}</span>
@@ -134,10 +140,25 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
           )}
           {b.customer_phone && <Row label="Điện thoại"><Phone id={b.customer_id} phone={b.customer_phone} /></Row>}
           <Row label="Nguồn">{CHANNELS[b.channel]?.label || b.channel}</Row>
-          {!seesStaff && b.assistant_employee_id && <Row label="Phụ tá">{staffName(b.assistant_employee_id)}</Row>}
+          {[['performer', 'Cùng làm'], ['assistant', 'Phụ tá']].map(([role, label]) => {
+            const people = (b.team || []).filter((p) => p.role === role)
+            return people.length > 0 && <Row key={role} label={label}>{people.map((p) => p.full_name).join(', ')}</Row>
+          })}
           {!seesStaff && b.sales_employee_id && <Row label="Tư vấn">{staffName(b.sales_employee_id)}</Row>}
           {b.note && <Row label="Ghi chú">{b.note}</Row>}
         </dl>
+        {pricing !== undefined && open && (
+          <div className="space-y-2 rounded-lg bg-slate-50 p-3">
+            <div className="text-sm font-medium text-slate-700">Giá cho lần này</div>
+            <PriceInput value={pricing} onChange={setPricing} autoFocus />
+            {b.price_note && <p className="text-xs text-slate-500">Tham khảo: {b.price_note}</p>}
+            <div className="flex gap-2">
+              <Button variant="primary" disabled={busy || pricing == null}
+                      onClick={async () => { if (await act('price', { price_vnd: pricing })) setPricing(undefined) }}>Lưu giá</Button>
+              <Button variant="ghost" onClick={() => setPricing(undefined)}>Thôi</Button>
+            </div>
+          </div>
+        )}
         {seesStaff && !['cancelled', 'expired', 'no_show'].includes(b.status) && (
           <BookingStaff booking={b} staff={staff} canEdit={charger && !paying} onChanged={onChanged} />
         )}
@@ -270,6 +291,7 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
                   </div>
                 )}
                 {h.reason && <div className="italic">Lý do: {h.reason}</div>}
+                {h.price_vnd != null && <div>Giá: {vnd(h.price_vnd)}</div>}
                 {h.charged_vnd != null && <div>Thành tiền: {vnd(h.charged_vnd)}</div>}
               </li>
             ))}

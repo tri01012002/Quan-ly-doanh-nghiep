@@ -209,7 +209,7 @@ def view_data(session: Session, row: LandingPage) -> dict:
         "slug": row.slug, "title": row.title, "brand": row.brand or (company.brand if company else None) or organization.name,
         "theme": row.theme, "intro": row.intro, "body": row.body,
         "services": [{"id": s.id, "name": s.name, "description": s.description, "minutes": s.duration_minutes,
-                      "price_vnd": s.price_vnd if row.show_prices else None} for s in (found[i] for i in ids if i in found)],
+                      "price_vnd": s.price_vnd if row.show_prices and not s.price_varies else None} for s in (found[i] for i in ids if i in found)],
         "team": team,
         "places": [{"name": b.name, "address": b.address, "phone": b.phone, "email": b.email, "hours": hours.describe(b)} for b in places],
         "company": {"name": company.name, "tax_code": company.tax_code, "address": company.address, "phone": company.phone,

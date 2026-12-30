@@ -67,7 +67,7 @@ export default function ServicesSection({ me, branch }) {
                 <Td className="whitespace-nowrap text-right">
                   {s.duration_minutes} phút{s.buffer_minutes > 0 && <span className="text-slate-400"> +{s.buffer_minutes}</span>}
                 </Td>
-                <Td className="whitespace-nowrap text-right font-medium">{vnd(s.price_vnd)}</Td>
+                <Td className="whitespace-nowrap text-right font-medium">{s.price_varies ? <span className="text-slate-600">Nhập khi đặt{s.price_note && <span className="block max-w-56 whitespace-normal text-xs font-normal text-slate-500">{s.price_note}</span>}</span> : vnd(s.price_vnd)}</Td>
                 <Td>
                   <div className="flex flex-wrap gap-1">
                     {s.resource_types.map((t) => (
@@ -105,6 +105,8 @@ function ServiceDialog({ me, service, knownTypes, onClose, onSaved }) {
     duration_minutes: service?.duration_minutes ?? 60,
     buffer_minutes: service?.buffer_minutes ?? 10,
     price_vnd: service?.price_vnd ?? 0,
+    price_varies: service?.price_varies ?? false,
+    price_note: service?.price_note || '',
     resource_types: service?.resource_types || [],
     is_active: service?.is_active ?? true,
     vat_rate: service?.vat_rate || '',
@@ -125,11 +127,13 @@ function ServiceDialog({ me, service, knownTypes, onClose, onSaved }) {
       description: form.description.trim() || null,
       duration_minutes: toInt(form.duration_minutes),
       buffer_minutes: toInt(form.buffer_minutes) ?? 0,
-      price_vnd: toInt(form.price_vnd) ?? 0,
+      price_vnd: form.price_varies ? 0 : toInt(form.price_vnd) ?? 0,
+      price_varies: form.price_varies,
+      price_note: form.price_note.trim() || null,
       resource_types: form.resource_types,
       vat_rate: form.vat_rate || null,
     }
-    if (!mayPrice) { delete body.price_vnd; delete body.vat_rate }
+    if (!mayPrice) { delete body.price_vnd; delete body.price_varies; delete body.price_note; delete body.vat_rate }
     if (service) {
       const all = { ...body, is_active: form.is_active }
       const changed = Object.fromEntries(Object.entries(all).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(service[k] ?? null)))
@@ -166,7 +170,7 @@ function ServiceDialog({ me, service, knownTypes, onClose, onSaved }) {
           </select>
         </Field>
         <Field label="Giá (đồng)" hint={vnd(toInt(form.price_vnd))}>
-          <input className={inputClass} type="number" min="0" step="10000" value={form.price_vnd} onChange={set('price_vnd')} disabled={!mayPrice} title={mayPrice ? undefined : 'Cần quyền sửa giá bán'} />
+          <input className={inputClass} type="number" min="0" step="10000" value={form.price_vnd} onChange={set('price_vnd')} disabled={!mayPrice || form.price_varies} title={mayPrice ? undefined : 'Cần quyền sửa giá bán'} />
         </Field>
         <Field label="Thời lượng (phút)">
           <input className={inputClass} type="number" min="5" max="600" step="5" value={form.duration_minutes} onChange={set('duration_minutes')} />
@@ -180,6 +184,17 @@ function ServiceDialog({ me, service, knownTypes, onClose, onSaved }) {
             {Object.entries(VAT_RATES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
+      </div>
+      <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+        <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+          <input type="checkbox" checked={form.price_varies} disabled={!mayPrice} onChange={(e) => setForm((f) => ({ ...f, price_varies: e.target.checked }))} />
+          Giá không cố định: lễ tân nhập giá mỗi lần đặt lịch
+        </label>
+        {form.price_varies && (
+          <Field label="Mức giá tham khảo" hint="Chỉ nhân viên thấy khi nhập giá">
+            <input className={inputClass} maxLength={200} value={form.price_note} disabled={!mayPrice} onChange={set('price_note')} placeholder="VD: 300.000 – 500.000đ" />
+          </Field>
+        )}
       </div>
       <Field label="Mô tả" hint="AI dùng mô tả này để giới thiệu dịch vụ. Không ghi cam kết hiệu quả điều trị.">
         <textarea className={inputClass} rows={3} value={form.description} onChange={set('description')} />

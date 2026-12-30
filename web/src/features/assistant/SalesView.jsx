@@ -85,7 +85,7 @@ function Script({ row, tz, onClose, onFinish }) {
               {b.times.length > 0 && <div className="flex flex-wrap gap-2 pt-1">{b.times.map((t) => <Badge key={t.label} className="bg-white text-slate-800 ring-1 ring-slate-200">{t.label}</Badge>)}<span className="text-xs text-slate-500">còn trống cho {b.times_for}</span></div>}
             </Part>
           </div>
-          {b.prices.length > 0 && <Part title="Giá đang áp dụng">{b.prices.map((p) => <p key={p.name} className="flex justify-between gap-4"><span>{p.name}</span><span className="shrink-0 tabular-nums">{vnd(p.price_vnd)} · {p.minutes} phút</span></p>)}</Part>}
+          {b.prices.length > 0 && <Part title="Giá đang áp dụng">{b.prices.map((p) => <p key={p.name} className="flex justify-between gap-4"><span>{p.name}</span><span className="shrink-0 tabular-nums">{p.price_varies ? 'Báo sau khi khám' : vnd(p.price_vnd)} · {p.minutes} phút</span></p>)}</Part>}
           {b.objections.length > 0 && <Part title="Khi khách từ chối">{b.objections.map((o) => <details key={o.title}><summary className="cursor-pointer">{o.title}</summary><p className="mt-1 whitespace-pre-wrap pl-4 text-slate-600">{o.body}</p></details>)}</Part>}
           <p className="text-xs text-slate-500">{b.used_ai ? 'AI viết phần mở đầu và câu hỏi từ nhu cầu của khách, không nhận tên hay số điện thoại.' : 'Soạn từ hồ sơ khách và kịch bản đã duyệt.'} Không hứa kết quả điều trị với khách.</p>
         </>

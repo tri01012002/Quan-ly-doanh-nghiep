@@ -225,6 +225,8 @@ class ServiceIn(_In):
     duration_minutes: int = Field(ge=5, le=600)
     buffer_minutes: int = Field(default=0, ge=0, le=120)
     price_vnd: int = Field(default=0, ge=0)
+    price_varies: bool = Field(default=False, description="No fixed price: entered with each booking")
+    price_note: str | None = Field(default=None, max_length=200, description="Usual range, for staff only")
     vat_rate: str | None = None
     resource_types: list[str] = Field(default_factory=list, description="e.g. ['room'] or ['dental_chair']")
     commission_group: str | None = Field(default=None, max_length=64)
@@ -237,6 +239,8 @@ class ServiceUpdate(_In):
     duration_minutes: int | None = Field(default=None, ge=5, le=600)
     buffer_minutes: int | None = Field(default=None, ge=0, le=120)
     price_vnd: int | None = Field(default=None, ge=0)
+    price_varies: bool | None = None
+    price_note: str | None = Field(default=None, max_length=200)
     vat_rate: str | None = None
     is_active: bool | None = None
     resource_types: list[str] | None = None
@@ -252,6 +256,8 @@ class ServiceOut(_Out):
     duration_minutes: int
     buffer_minutes: int
     price_vnd: int
+    price_varies: bool = False
+    price_note: str | None = None
     vat_rate: str | None = None
     is_active: bool
     resource_types: list[str] = []
@@ -592,6 +598,11 @@ class AttendanceOut(_Out):
 
 
 # ---- bookings
+class HelperIn(_In):
+    employee_id: str
+    role: Literal["performer", "assistant"] = "performer"
+
+
 class BookingIn(_In):
     branch_id: str
     customer_id: str
@@ -603,6 +614,8 @@ class BookingIn(_In):
     sales_employee_id: str | None = None
     note: str | None = None
     back_to_back: bool = Field(default=False, description="Accept no cleaning time before / after this visit (front desk)")
+    helpers: list[HelperIn] = Field(default_factory=list, max_length=8, description="Who else works on it: other doctors or technicians, assistants. Needs employee_id")
+    price_vnd: int | None = Field(default=None, ge=0, description="Only for a service without a fixed price")
     idempotency_key: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
@@ -612,6 +625,10 @@ class RescheduleIn(_In):
     employee_id: str | None = None
     branch_id: str | None = None
     reason: str | None = Field(default=None, max_length=500)
+
+
+class PriceIn(_In):
+    price_vnd: int = Field(ge=0)
 
 
 class VersionIn(_In):
@@ -684,6 +701,7 @@ class RecordServiceIn(_In):
     employee_id: str  # who did it (the performer)
     service_id: str | None = None  # left out with plan_item_id: the line's service
     done_at: datetime | None = None  # left out: now
+    price_vnd: int | None = Field(default=None, ge=0)  # only for a service without a fixed price
     discount_vnd: int = Field(default=0, ge=0)
     plan_item_id: str | None = None  # the plan / quote line done in this visit (its price and discount apply)
     note: str | None = Field(default=None, max_length=2000)

@@ -34,7 +34,7 @@ from spa.models import (
     LeadSubmission, MarketingCampaign, Membership, Payment, Service, TreatmentPlan, TreatmentPlanItem, User,
 )
 from spa.models.crm import LEAD_SOURCES, LEAD_STATUSES, TIERS
-from spa.services import permissions
+from spa.services import booking_team, permissions
 from spa.services.permission_catalog import BRANCH_KINDS
 from spa.tenancy import TenantContext, works_in
 
@@ -210,8 +210,7 @@ def _served_by(employee_ids):
     live = Booking.status.notin_(("expired", "cancelled"))
     ids = sorted(employee_ids)
     return [
-        Customer.id.in_(select(Booking.customer_id).where(live, or_(
-            Booking.employee_id.in_(ids), Booking.assistant_employee_id.in_(ids)))),
+        Customer.id.in_(select(Booking.customer_id).where(live, booking_team.working(ids))),
         Customer.id.in_(select(CareRecord.customer_id).where(CareRecord.owner_employee_id.in_(ids))),
         Customer.id.in_(select(TreatmentPlan.customer_id).where(TreatmentPlan.doctor_employee_id.in_(ids))),
         Customer.id.in_(select(TreatmentPlan.customer_id).join(
@@ -407,7 +406,7 @@ def _my_work(session: Session, ctx: TenantContext, ids: list[str]) -> dict[str, 
         rows = session.execute(select(Booking.customer_id, Service.name, Booking.start_at, Booking.status)
                                .join(Service, Service.id == Booking.service_id).where(
             Booking.customer_id.in_(ids[n:n + 500]), Booking.status.notin_(("expired", "cancelled")),
-            or_(Booking.employee_id == ctx.employee_id, Booking.assistant_employee_id == ctx.employee_id),
+            booking_team.working([ctx.employee_id]),
         ).order_by(Booking.start_at)).all()
         out |= {r.customer_id: {"service": r.name, "at": r.start_at, "status": r.status} for r in rows}
     return out

@@ -23,6 +23,7 @@ from spa.ai.agent import WEEKDAYS, TurnResult, _Tools, _with_disclosure, ai_cont
 from spa.errors import DomainError
 from spa.models import Branch, Employee, Organization, Service
 from spa.services import bookings, business_models, hours, knowledge
+from spa.services.catalog import price_text
 from spa.services.customers import normalize_phone
 from spa.services.textsearch import tokens
 
@@ -263,7 +264,7 @@ class _Turn:
     # ---- small helpers
     def money(self, service: Service) -> str:
         self.tools._ground_amounts(service.price_vnd)
-        return guardrails.format_vnd(service.price_vnd)
+        return price_text(service)
 
     def line(self, service: Service) -> str:
         return f"{service.name}: {self.money(service)}, {service.duration_minutes} phút"

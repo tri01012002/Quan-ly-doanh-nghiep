@@ -125,7 +125,7 @@ def catalog(session: Session, organization_id: str) -> dict:
     ctx = system_context(organization_id)
     return {
         "services": [{"id": s.id, "name": s.name, "category": s.category, "description": s.description,
-                      "duration_minutes": s.duration_minutes, "price_vnd": s.price_vnd} for s in services],
+                      "duration_minutes": s.duration_minutes, "price_vnd": s.price_vnd, "price_varies": s.price_varies} for s in services],
         "packages": [{k: p[k] for k in ("id", "name", "description", "price_vnd", "valid_days", "items", "sessions",
                                         "list_value_vnd", "saving_vnd")}
                      for p in packages.list_packages(session, ctx)],

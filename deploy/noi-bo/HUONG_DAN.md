@@ -78,6 +78,17 @@ powershell -ExecutionPolicy Bypass -File .\noi-bo.ps1 dichvu
 
 Sau đó chọn dịch vụ cho từng kỹ thuật viên ở **Nhân viên** và xếp ca. Chưa làm thì website vẫn nhận yêu cầu, lễ tân gọi lại. Chi tiết: [websites/massage/README.md](../../websites/massage/README.md).
 
+## Dịch vụ nha khoa
+
+58 dịch vụ theo bảng giá in của APEC. Không dịch vụ nào có giá cố định (trừ khám và tư vấn miễn phí): lễ tân nhập giá khi đặt lịch, mức giá in chỉ là gợi ý. Lệnh đầu chỉ xem, lệnh sau mới thêm; dịch vụ đã có giữ nguyên:
+
+```powershell
+docker exec danama-that-api-1 python scripts/dental_menu.py
+docker exec danama-that-api-1 python scripts/dental_menu.py --add
+```
+
+Bảng giá in không ghi thời lượng nên số phút là tạm đặt: sửa ở **Cấu hình → Dịch vụ & bảng giá**.
+
 ## Lệnh khác
 
 `saoluu`: sao lưu ngay. `info`: xem địa chỉ. `stop`: tắt, dữ liệu vẫn giữ. Không có lệnh xóa dữ liệu.

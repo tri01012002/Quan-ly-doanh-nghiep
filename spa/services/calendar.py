@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.models import Booking, Customer, Employee, EmployeeSkill, Service, Shift
-from spa.services import customers as customer_records, permissions
+from spa.services import booking_team, customers as customer_records, permissions
 from spa.services.bookings import effective_status, own_bookings
 from spa.tenancy import TenantContext, load_branch
 
@@ -51,7 +51,10 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
         shift_query = shift_query.where(Shift.employee_id.in_(doing))
         employee_query = employee_query.where(Employee.id.in_(doing))
     shifts = session.execute(shift_query.order_by(Shift.start_at)).scalars().all()
-    booked_ids = {b.employee_id for b in bookings}
+    teams = booking_team.of(session, bookings)
+    booked_ids = {b.employee_id for b in bookings} | {e for people in teams.values() for e, _ in people}
+    team_names = dict(session.execute(select(Employee.id, Employee.full_name).where(
+        Employee.id.in_({e for people in teams.values() for e, _ in people}))).all())
     employees = [e for e in session.execute(employee_query.order_by(Employee.full_name)).scalars()
                  if e.department in CALENDAR_DEPARTMENTS or e.id in booked_ids]
     shown = {e.id for e in employees}
@@ -98,9 +101,12 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
                 "hold_expires_at": b.hold_expires_at,
                 "channel": b.channel,
                 "price_vnd": b.price_vnd,
+                "price_varies": services[b.service_id].price_varies,
+                "price_note": services[b.service_id].price_note,
                 "charged_vnd": b.charged_vnd,
                 "assistant_employee_id": b.assistant_employee_id,
                 "sales_employee_id": b.sales_employee_id,
+                "team": [{"id": e, "full_name": team_names.get(e, "?"), "role": role} for e, role in teams[b.id]],
                 "version": b.version,
                 "note": None if names[b.customer_id] == customer_records.HIDDEN_NAME else b.note,
                 "conversation_id": b.conversation_id,

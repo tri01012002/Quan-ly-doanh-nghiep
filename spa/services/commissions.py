@@ -1702,6 +1702,9 @@ def apply_staff(session: Session, ctx: TenantContext, booking: Booking, staff: l
             setattr(booking, column, max(zip(grouped[role], parts[role]), key=lambda p: p[1])[0][0])
     booking.updated_at = timeutil.now()
     session.flush()
+    from spa.services import bookings  # noqa: PLC0415
+
+    bookings.sync_team(session, ctx, booking)  # a visit still to come: their time is taken, or given back
     after = staff_out(session, booking)
     from spa.services import audit  # noqa: PLC0415
 

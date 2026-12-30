@@ -44,7 +44,7 @@ from spa.models import (
     User,
 )
 from spa.models.booking import ACTIVE_STATUSES, BOOKING_CHANNELS
-from spa.services import business_models, commissions, crm, hours, notifications, permissions
+from spa.services import booking_team, business_models, commissions, crm, hours, notifications, permissions
 from spa.services.catalog import required_resource_types
 from spa.tenancy import TenantContext, load_branch
 
@@ -57,6 +57,7 @@ TRANSITIONS: dict[str, set[str]] = {
     "no_show": set(),
     "expired": set(),
 }
+TEAM_DEPARTMENTS = ("doctor", "technician", "assistant")  # who can be added to a visit besides its main person
 RELEASING_STATUSES = {"cancelled", "completed", "no_show", "expired"}
 
 
@@ -158,6 +159,7 @@ class _Planner:
     customer_id: str | None = None
     exclude_booking_id: str | None = None
     back_to_back: bool = False
+    helper_ids: list[str] = field(default_factory=list)  # who else works on it: must be free too, never the main person
     shifts: dict[str, list[tuple[datetime, datetime]]] = field(init=False)
     employee_busy: dict[str, list[tuple[datetime, datetime]]] = field(init=False)
     resources_by_type: dict[str, list[Resource]] = field(init=False)
@@ -169,7 +171,7 @@ class _Planner:
         self.duration = timedelta(minutes=self.service.duration_minutes)
         self.buffer = timedelta(minutes=self.service.buffer_minutes)
         span_end = self.window_end + self.duration + self.buffer
-        employee_ids = [e.id for e in self.employees]
+        employee_ids = list({*(e.id for e in self.employees), *self.helper_ids})
         self.shifts = defaultdict(list)
         if employee_ids:
             for employee_id, s, e in self.session.execute(
@@ -216,6 +218,9 @@ class _Planner:
         end = start + self.duration
         return any(s <= start and e >= end for s, e in self.shifts.get(employee_id, []))
 
+    def busy_helpers(self, start: datetime, end: datetime) -> list[str]:
+        return [e for e in self.helper_ids if not _free(self.employee_busy.get(e, []), start, end)]
+
     def plan(self, start: datetime, employee_id: str | None = None) -> tuple[_Choice | None, str]:
         """Best assignment for a booking starting at ``start``, or (None, reason)."""
         end = start + self.duration
@@ -232,7 +237,9 @@ class _Planner:
             # A room already cleaned first, when bookings follow each other closely.
             free.sort(key=lambda r: not _free(self.uncleaned.get(r.id, []), start, end + self.buffer))
             resources[resource_type] = free[0].id
-        candidates = [e for e in self.employees if employee_id is None or e.id == employee_id]
+        if self.busy_helpers(start, block_end):
+            return None, "helper_busy"
+        candidates = [e for e in self.employees if e.id not in self.helper_ids and employee_id in (None, e.id)]
         on_shift = [e for e in candidates if self.on_shift(e.id, start)]
         if not on_shift:
             return None, "employee_not_on_shift"
@@ -293,7 +300,7 @@ def expire_stale_holds(session: Session, branch_id: str) -> None:
     session.commit()
 
 
-def _reserve(session: Session, booking: Booking, choice: _Choice) -> None:
+def _reserve(session: Session, booking: Booking, choice: _Choice, helper_ids: list[str]) -> None:
     rows = [
         BookingReservation(organization_id=booking.organization_id, booking_id=booking.id, kind="employee",
                            key=choice.employee.id, start_at=booking.start_at, end_at=booking.block_end_at),
@@ -305,7 +312,48 @@ def _reserve(session: Session, booking: Booking, choice: _Choice) -> None:
                            key=resource_id, start_at=booking.start_at, end_at=booking.block_end_at)
         for resource_id in choice.resources.values()
     ]
+    rows += [_helper_time(booking, employee_id) for employee_id in helper_ids]
     session.add_all(rows)
+
+
+def _helper_time(booking: Booking, employee_id: str) -> BookingReservation:
+    return BookingReservation(organization_id=booking.organization_id, booking_id=booking.id, kind="employee",
+                              key=employee_id, start_at=booking.start_at, end_at=booking.block_end_at)
+
+
+def _helper_conflict(session: Session, employee_ids: list[str]) -> Conflict:
+    names = ", ".join(session.execute(select(Employee.full_name).where(Employee.id.in_(employee_ids))
+                                      .order_by(Employee.full_name)).scalars())
+    return Conflict("Somebody helping on this visit is busy at this time", code="helper_busy", details={"employees": names})
+
+
+def sync_team(session: Session, ctx: TenantContext | None, booking: Booking) -> None:
+    """After the people of a visit still to come were changed: take the time of those added (refused if they are with
+    another customer then), give back the time of those removed. Does not commit."""
+    if booking.status not in ACTIVE_STATUSES:
+        return
+    session.flush()
+    _lock_branch(session, booking.branch_id)
+    now = timeutil.now()
+    rows = session.execute(select(BookingReservation).where(
+        BookingReservation.booking_id == booking.id, BookingReservation.kind == "employee")).scalars().all()
+    wanted = booking_team.ids_of(session, booking)
+    kept = {r.key for r in rows}
+    added = [e for e in wanted if e not in kept]
+    if added and booking.end_at > now:
+        busy = _busy(session, booking.organization_id, "employee", added, booking.start_at, booking.end_at, now, booking.id,
+                     visits_only=True)
+        taken = [e for e in added if not _free(busy.get(e, []), booking.start_at, booking.end_at)]
+        if taken:
+            refusal = _helper_conflict(session, taken)
+            session.rollback()
+            raise refusal
+    for row in rows:
+        if row.key != booking.employee_id and row.key not in wanted:
+            session.delete(row)
+    session.add_all([_helper_time(booking, e) for e in added])
+    if added and booking.end_at > now:
+        notifications.notify_helpers(session, booking, added, ctx.user_id if ctx else None)
 
 
 def _check_start(start: datetime, now: datetime) -> datetime:
@@ -323,6 +371,7 @@ _REASON_MESSAGES = {
     "resource_unavailable": "No free room/equipment for this service at this time",
     "employee_not_on_shift": "No qualified employee is on shift at this time",
     "employee_busy": "The employee is busy at this time",
+    "helper_busy": "Somebody helping on this visit is busy at this time",
 }
 
 
@@ -400,15 +449,16 @@ def find_slots(
 
 
 def day_hours(session: Session, ctx: TenantContext, *, branch_id: str, service_id: str, day: date,
-              customer_id: str | None = None) -> dict:
+              customer_id: str | None = None, helper_ids: list[str] | None = None) -> dict:
     """The day in one-hour boxes (8-9h, 9-10h…) for each person trained for the service, for the booking dialog.
 
     An hour in which the person already has a customer is ``booked``. In the others the visit starts as early in the
     hour as possible (on the hour, unless the shift starts later or part of the hour is gone). ``free`` is what
     ``create_booking`` takes, with ``back_to_back`` when there is no time to clean before the next or after the last
     customer: the front desk may do that, the app and the chat never offer it. Otherwise the reason is given: past,
-    off_shift, closed, no_room, customer_busy or too_short (the visit does not fit before the next customer or the end
-    of the shift).
+    off_shift, closed, no_room, customer_busy, helper_busy or too_short (the visit does not fit before the next customer
+    or the end of the shift). ``helper_ids``: who else works on it, and has to be free as well. ``team``: whom to choose
+    them from.
     """
     ctx = permissions.require(session, ctx, "bookings.add")
     branch = load_branch(session, ctx, branch_id)
@@ -420,7 +470,7 @@ def day_hours(session: Session, ctx: TenantContext, *, branch_id: str, service_i
     employees = _qualified_employees(session, ctx.organization_id, branch_id, service_id)
     day_start, day_end = timeutil.day_bounds(day, branch.timezone)
     planner, close = (_Planner(session, ctx.organization_id, branch_id, service, employees, day_start, day_end, now,
-                               customer_id, back_to_back=tight) for tight in (False, True))
+                               customer_id, back_to_back=tight, helper_ids=list(helper_ids or [])) for tight in (False, True))
     earliest = now + timedelta(minutes=settings.BOOKING_MIN_LEAD_MINUTES)
     latest = now + timedelta(days=settings.BOOKING_MAX_HORIZON_DAYS)
     step, hour = timedelta(minutes=settings.BOOKING_SLOT_STEP_MINUTES), timedelta(hours=1)
@@ -429,6 +479,19 @@ def day_hours(session: Session, ctx: TenantContext, *, branch_id: str, service_i
             Booking.employee_id.in_([e.id for e in employees]), Booking.start_at < day_end, Booking.end_at > day_start,
             or_(Booking.status == "completed", _active_reservation_filter(now)))):
         visits[employee_id].append((s, e))
+    for employee_id, s, e in session.execute(  # the visits they help with
+            select(BookingReservation.key, Booking.start_at, Booking.end_at)
+            .join(Booking, Booking.id == BookingReservation.booking_id).where(
+                BookingReservation.kind == "employee", BookingReservation.key.in_([e.id for e in employees]),
+                BookingReservation.key != Booking.employee_id, Booking.start_at < day_end, Booking.end_at > day_start,
+                _active_reservation_filter(now))):
+        visits[employee_id].append((s, e))
+    team = session.execute(select(Employee).where(
+        Employee.organization_id == ctx.organization_id, Employee.branch_id == branch_id, Employee.is_active.is_(True),
+        Employee.department.in_(TEAM_DEPARTMENTS)).order_by(Employee.full_name)).scalars().all()
+    with_shift = set(session.execute(select(Shift.employee_id).where(
+        Shift.employee_id.in_([e.id for e in team]), Shift.status == "planned", Shift.start_at < day_end,
+        Shift.end_at > day_start)).scalars())
 
     def box(employee: Employee, start: datetime) -> dict:
         end = start + hour
@@ -453,7 +516,7 @@ def day_hours(session: Session, ctx: TenantContext, *, branch_id: str, service_i
             at += step
         last = reasons[-1] if reasons else "past"
         return {"state": {"outside_opening_hours": "closed", "resource_unavailable": "no_room",
-                          "customer_busy": "customer_busy", "past": "past"}.get(last, "too_short")}
+                          "customer_busy": "customer_busy", "helper_busy": "helper_busy", "past": "past"}.get(last, "too_short")}
 
     # The hours shown: when the branch is open, else from the first to the last shift, else 8:00-20:00.
     spans = [(int(a[:2]), int(b[:2]) + (b[3:] != "00")) for a, b in (hours.parse(branch) or {}).get(str(day.weekday()), [])]
@@ -468,6 +531,7 @@ def day_hours(session: Session, ctx: TenantContext, *, branch_id: str, service_i
         "day": day, "duration_minutes": service.duration_minutes, "buffer_minutes": service.buffer_minutes,
         "employees": [{"id": e.id, "full_name": e.full_name, "on_shift": bool(planner.shifts.get(e.id)),
                        "bookings": len(visits[e.id])} for e in employees],
+        "team": [{"id": e.id, "full_name": e.full_name, "department": e.department, "on_shift": e.id in with_shift} for e in team],
         "hours": [{"hour": h, "people": {e.id: box(e, day_start + h * hour) for e in employees}}
                   for h in range(first, last_hour)],
     }
@@ -508,11 +572,15 @@ def create_booking(
     note: str | None = None,
     conversation_id: str | None = None,
     back_to_back: bool = False,
+    helpers: list[dict] | None = None,
+    price_vnd: int | None = None,
 ) -> tuple[Booking, bool]:
     """Create a booking (confirmed, or a short ``held`` reservation). Returns (booking, created).
 
     ``back_to_back``: the front desk picked this hour knowing there is no cleaning time before or after it. Visits
-    themselves never overlap."""
+    themselves never overlap. ``helpers``: [{employee_id, role}], the other doctors or technicians ("performer") and the
+    assistants ("assistant") working on it; they must be free, a shift is not asked of them.
+    ``price_vnd``: agreed with the customer, for a service without a fixed price; it can also be entered later."""
     ctx = permissions.require(session, ctx, "bookings.add")
     if channel not in BOOKING_CHANNELS:
         raise InvalidRequest(f"channel must be one of {BOOKING_CHANNELS}")
@@ -522,6 +590,8 @@ def create_booking(
     fingerprint = _fingerprint(
         branch_id=branch_id, customer_id=customer_id, service_id=service_id, start_at=start_at.isoformat(),
         employee_id=employee_id, hold=hold, channel=channel, sales_employee_id=sales_employee_id,
+        **({"helpers": sorted((h["employee_id"], h["role"]) for h in helpers)} if helpers else {}),
+        **({"price_vnd": price_vnd} if price_vnd is not None else {}),
     )
     replay = _replay(session, ctx, idempotency_key, fingerprint)
     if replay is not None:
@@ -532,6 +602,9 @@ def create_booking(
         seller = session.get(Employee, sales_employee_id)
         if seller is None or seller.organization_id != ctx.organization_id:
             raise NotFound("Sales employee not found")
+    price = _price(service, price_vnd)
+    team = booking_team.check(session, ctx.organization_id, employee_id, helpers or [])
+    team_ids = [e for e, _ in team]
     now = timeutil.now()
     start_at = _check_start(start_at, now)
 
@@ -547,13 +620,18 @@ def create_booking(
         return replay, False
 
     end_at = start_at + timedelta(minutes=service.duration_minutes)
-    planner = _Planner(session, ctx.organization_id, branch_id, service, qualified, start_at, end_at, now, customer.id)
+    planner = _Planner(session, ctx.organization_id, branch_id, service, qualified, start_at, end_at, now, customer.id,
+                       helper_ids=team_ids)
     choice, reason = planner.plan(start_at, employee_id)
     if choice is None and back_to_back and employee_id is not None and ctx.user_id is not None:
         choice, reason = _Planner(session, ctx.organization_id, branch_id, service, qualified, start_at, end_at, now,
-                                  customer.id, back_to_back=True).plan(start_at, employee_id)
+                                  customer.id, back_to_back=True, helper_ids=team_ids).plan(start_at, employee_id)
     if choice is None:
+        taken = planner.busy_helpers(start_at, end_at) if reason == "helper_busy" else []
+        refusal = _helper_conflict(session, taken) if taken else None
         session.rollback()
+        if refusal is not None:
+            raise refusal
         raise Conflict(_REASON_MESSAGES[reason], code=reason)
 
     booking = Booking(
@@ -569,7 +647,7 @@ def create_booking(
         hold_expires_at=now + timedelta(minutes=settings.BOOKING_HOLD_MINUTES) if hold else None,
         channel=channel,
         sales_employee_id=sales_employee_id,
-        price_vnd=service.price_vnd,
+        price_vnd=price,
         idempotency_key=idempotency_key,
         request_fingerprint=fingerprint,
         note=note,
@@ -583,7 +661,8 @@ def create_booking(
     session.add(booking)
     try:
         session.flush()
-        _reserve(session, booking, choice)
+        booking_team.write(session, booking, team)
+        _reserve(session, booking, choice, team_ids)
         _event(session, booking, ctx, "created", status=booking.status, employee_id=choice.employee.id,
                resources=choice.resources, channel=channel)
         from spa.services import customers as customer_records
@@ -699,6 +778,41 @@ def _check_discount(session: Session, ctx: TenantContext, price_vnd: int, charge
                     details={"max_pct": finance.FREE_DISCOUNT_PCT})
 
 
+def _price(service: Service, price_vnd: int | None) -> int:
+    """What a visit costs: the price list's, or for a service without a fixed price what the desk entered (0: not yet)."""
+    if price_vnd is None:
+        return service.price_vnd
+    if not service.price_varies:
+        raise InvalidRequest("This service has a fixed price", code="price_is_fixed")
+    _check_charged(price_vnd)
+    return price_vnd
+
+
+def set_price(session: Session, ctx: TenantContext, booking_id: str, price_vnd: int) -> Booking:
+    """Enter or correct the price of a visit still to be done, for a service without a fixed price: whoever books."""
+    ctx = permissions.require(session, ctx, "bookings.add")
+    now = timeutil.now()
+    booking = _locked_booking(session, ctx, booking_id, now)
+    service = session.get(Service, booking.service_id)
+    price = _price(service, price_vnd)
+    if booking.status not in ACTIVE_STATUSES:
+        session.commit()  # keep hold expiries done above
+        raise Conflict("The price can be changed until the service is done", code="price_locked")
+    before = booking.price_vnd
+    if price != before:
+        booking.price_vnd = price
+        booking.version += 1
+        booking.updated_at = now
+        _event(session, booking, ctx, "priced", previous=before, price_vnd=price)
+        from spa.services import audit  # noqa: PLC0415
+
+        audit.note(session, ctx.organization_id, entity_type="booking_price", entity_id=booking.id,
+                   label=f"Giá lịch hẹn · {service.name}", branch_id=booking.branch_id,
+                   changes={"price_vnd": [before, price]})
+    session.commit()
+    return booking
+
+
 _UNSET = object()
 
 
@@ -734,6 +848,8 @@ def _set_helpers(session: Session, ctx: TenantContext, booking: Booking, assista
         session.execute(delete(BookingStaff).where(BookingStaff.booking_id == booking.id, BookingStaff.role.in_(roles)))
         _event(session, booking, ctx, "people", **{k: v[1] for k, v in changed.items()},
                previous={k: v[0] for k, v in changed.items()})
+        if "assistant_employee_id" in changed:
+            sync_team(session, ctx, booking)
     return bool(changed)
 
 
@@ -758,6 +874,9 @@ def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd:
     if charged_vnd is not None:
         _check_charged(charged_vnd)
         _check_discount(session, ctx, booking.price_vnd, charged_vnd)
+    if charged_vnd is None and plan_item_id is None and not booking.price_vnd \
+            and session.get(Service, booking.service_id).price_varies:
+        raise Conflict("Enter the price of this visit first", code="price_missing")
     # The package session is checked before anything changes: the booking is not completed on a refusal.
     plan_line = _plan_item(session, ctx, booking, plan_item_id) if plan_item_id is not None else None
     commissions.ensure_month_open(session, booking)
@@ -853,7 +972,8 @@ def set_people(session: Session, ctx: TenantContext, booking_id: str, *, assista
 def record_service(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str,
                    employee_id: str, service_id: str | None = None, done_at: datetime | None = None,
                    discount_vnd: int = 0, plan_item_id: str | None = None, note: str | None = None,
-                   idempotency_key: str | None = None, staff: list[dict] | None = None) -> Booking:
+                   idempotency_key: str | None = None, staff: list[dict] | None = None,
+                   price_vnd: int | None = None) -> Booking:
     """Record a service already done, as a completed visit (Excel nghiệp vụ kế toán KT-003: the accountant
     records the service, its price and discount): permission "revenue.record". Nothing is scheduled, so no room
     or shift is checked; the time is now or earlier, in an open period. ``plan_item_id``: the line of the
@@ -863,13 +983,14 @@ def record_service(session: Session, ctx: TenantContext, *, branch_id: str, cust
     _require_revenue(session, ctx)
     return record_done(session, ctx, branch_id=branch_id, customer_id=customer_id, employee_id=employee_id,
                        service_id=service_id, done_at=done_at, discount_vnd=discount_vnd, plan_item_id=plan_item_id,
-                       note=note, idempotency_key=idempotency_key, staff=staff)
+                       note=note, idempotency_key=idempotency_key, staff=staff, price_vnd=price_vnd)
 
 
 def record_done(session: Session, ctx: TenantContext, *, branch_id: str, customer_id: str, employee_id: str,
                 service_id: str | None = None, done_at: datetime | None = None, discount_vnd: int = 0,
                 plan_item_id: str | None = None, note: str | None = None, idempotency_key: str | None = None,
-                staff: list[dict] | None = None) -> Booking:
+                staff: list[dict] | None = None,
+                price_vnd: int | None = None) -> Booking:
     """The body of ``record_service``. The caller has checked who may record this service."""
     from spa.models import TreatmentPlan, TreatmentPlanItem  # noqa: PLC0415
     from spa.services import finance, inventory, periods  # noqa: PLC0415
@@ -901,9 +1022,10 @@ def record_done(session: Session, ctx: TenantContext, *, branch_id: str, custome
     if done_at > now + timedelta(minutes=5):
         raise InvalidRequest("A service is recorded once it is done: the time cannot be later than now",
                              code="done_in_future")
-    if not 0 <= discount_vnd <= service.price_vnd:
+    price = _price(service, price_vnd) if plan_line is None else service.price_vnd
+    if not 0 <= discount_vnd <= price:
         raise InvalidRequest("The discount is between 0 and the price", code="invalid_discount")
-    _check_discount(session, ctx, service.price_vnd, service.price_vnd - discount_vnd)
+    _check_discount(session, ctx, price, price - discount_vnd)
     periods.ensure_open(session, ctx.organization_id, done_at, branch.timezone, "recorded service")
     note = (note or "").strip()[:2000] or None
     staff = [dict(s) for s in staff or []]
@@ -914,15 +1036,16 @@ def record_done(session: Session, ctx: TenantContext, *, branch_id: str, custome
     key = idempotency_key or f"record:{new_id()}"
     fingerprint = _fingerprint(kind="record", branch_id=branch.id, customer_id=customer.id, service_id=service.id,
                                employee_id=employee.id, done_at=done_at.isoformat(), discount_vnd=discount_vnd,
-                               plan_item_id=plan_item_id, staff=staff)
+                               plan_item_id=plan_item_id, staff=staff,
+                               **({"price_vnd": price_vnd} if price_vnd is not None else {}))
     replay = _replay(session, ctx, key, fingerprint)
     if replay is not None:
         return replay
     end = done_at + timedelta(minutes=service.duration_minutes)
     booking = Booking(organization_id=ctx.organization_id, branch_id=branch.id, customer_id=customer.id,
                       service_id=service.id, employee_id=employee.id, start_at=done_at, end_at=end, block_end_at=end,
-                      status="completed", channel="walk_in", price_vnd=service.price_vnd,
-                      charged_vnd=service.price_vnd - discount_vnd if discount_vnd else None,
+                      status="completed", channel="walk_in", price_vnd=price,
+                      charged_vnd=price - discount_vnd if discount_vnd else None,
                       idempotency_key=key, request_fingerprint=fingerprint, note=note, created_by_user_id=ctx.user_id,
                       accepted_at=now, created_at=now, updated_at=now)
     session.add(booking)
@@ -994,14 +1117,18 @@ def reschedule(
         if employee_id is not None and employee_id not in {e.id for e in qualified}:
             raise InvalidRequest("This employee is not qualified for the service", code="employee_not_qualified")
         end_at = start_at + timedelta(minutes=service.duration_minutes)
+        team_ids = [e for e in booking_team.ids_of(session, booking) if e != employee_id]
         planner = _Planner(session, ctx.organization_id, target_branch_id, service, qualified, start_at, end_at, now,
-                           booking.customer_id, exclude_booking_id=booking.id)
+                           booking.customer_id, exclude_booking_id=booking.id, helper_ids=team_ids)
         choice, refusal = planner.plan(start_at, employee_id)
         if choice is None and why == "assigned":  # same time, another person: as the front desk may book it
             choice, refusal = _Planner(session, ctx.organization_id, target_branch_id, service, qualified, start_at, end_at,
                                        now, booking.customer_id, exclude_booking_id=booking.id,
-                                       back_to_back=True).plan(start_at, employee_id)
+                                       back_to_back=True, helper_ids=team_ids).plan(start_at, employee_id)
         if choice is None:
+            taken = planner.busy_helpers(start_at, end_at) if refusal == "helper_busy" else []
+            if taken:
+                raise _helper_conflict(session, taken)
             raise Conflict(_REASON_MESSAGES[refusal], code=refusal)
     except (Conflict, InvalidRequest, NotFound):
         session.commit()  # keep hold expiries done above
@@ -1013,12 +1140,13 @@ def reschedule(
     booking.end_at = end_at
     booking.block_end_at = end_at + timedelta(minutes=service.buffer_minutes)
     booking.employee_id = choice.employee.id
+    booking_team.change_lead(session, booking, old["employee_id"], choice.employee.id)
     if booking.status == "held":
         booking.hold_expires_at = now + timedelta(minutes=settings.BOOKING_HOLD_MINUTES)
     booking.version += 1
     booking.updated_at = now
     session.flush()
-    _reserve(session, booking, choice)
+    _reserve(session, booking, choice, booking_team.ids_of(session, booking))
     new = {"start_at": start_at.isoformat(), "employee_id": choice.employee.id, "branch_id": target_branch_id}
     _event(session, booking, ctx, "moved_branch" if old["branch_id"] != target_branch_id else "rescheduled",
            old=old, new=new, reason=(reason or "").strip()[:500] or why or None)
@@ -1036,7 +1164,8 @@ def free_performers(session: Session, booking: Booking, service: Service) -> lis
     rooms/machines as when booking), the current performer included."""
     qualified = _qualified_employees(session, booking.organization_id, booking.branch_id, booking.service_id)
     planner = _Planner(session, booking.organization_id, booking.branch_id, service, qualified, booking.start_at,
-                       booking.end_at, timeutil.now(), booking.customer_id, exclude_booking_id=booking.id, back_to_back=True)
+                       booking.end_at, timeutil.now(), booking.customer_id, exclude_booking_id=booking.id, back_to_back=True,
+                       helper_ids=booking_team.ids_of(session, booking))
     return [e for e in qualified if planner.plan(booking.start_at, e.id)[0] is not None]
 
 
@@ -1045,7 +1174,8 @@ def free_performers(session: Session, booking: Booking, service: Service) -> lis
 
 EVENT_LABELS = {"created": "Đặt lịch", "confirmed": "Xác nhận", "cancelled": "Hủy lịch", "checked_in": "Khách đến",
                 "completed": "Hoàn thành", "no_show": "Không đến", "hold_expired": "Hết giữ chỗ",
-                "rescheduled": "Đổi giờ / người làm", "moved_branch": "Chuyển chi nhánh", "charged": "Sửa thành tiền"}
+                "rescheduled": "Đổi giờ / người làm", "moved_branch": "Chuyển chi nhánh", "charged": "Sửa thành tiền",
+                "priced": "Nhập giá"}
 
 
 def history(session: Session, ctx: TenantContext, booking_id: str) -> list[dict]:
@@ -1074,7 +1204,7 @@ def history(session: Session, ctx: TenantContext, booking_id: str) -> list[dict]
 
     return [{"type": r.event_type, "label": EVENT_LABELS.get(r.event_type, r.event_type), "at": r.created_at,
              "by": users.get(r.actor_user_id), "old": side(d.get("old")), "new": side(d.get("new")),
-             "reason": d.get("reason"), "charged_vnd": d.get("charged_vnd")} for r, d in zip(rows, details, strict=True)]
+             "reason": d.get("reason"), "charged_vnd": d.get("charged_vnd"), "price_vnd": d.get("price_vnd")} for r, d in zip(rows, details, strict=True)]
 
 
 def get_booking(session: Session, ctx: TenantContext, booking_id: str) -> Booking:
@@ -1100,9 +1230,9 @@ def own_bookings(session: Session, ctx: TenantContext):
         return reach.where(Booking.employee_id, Booking.branch_id)
     if reach.kind == "assigned":
         return and_(ctx.only(Booking.branch_id), or_(
-            reach.where(Booking.employee_id), reach.where(Booking.assistant_employee_id), Booking.created_by_user_id == ctx.user_id,
+            reach.where(Booking.employee_id), booking_team.helping(reach.where), Booking.created_by_user_id == ctx.user_id,
             Booking.customer_id.in_(select(Customer.id).where(customer_records.visible_condition(session, ctx)))))
-    return or_(reach.where(Booking.employee_id), reach.where(Booking.assistant_employee_id))
+    return or_(reach.where(Booking.employee_id), booking_team.helping(reach.where))
 
 
 def list_bookings(

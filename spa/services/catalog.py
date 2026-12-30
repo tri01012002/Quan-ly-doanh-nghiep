@@ -68,7 +68,13 @@ def _check_models(session: Session, ctx: TenantContext, *categories: str) -> Non
 
 
 # What a field of a service needs beyond "services.edit": each can be granted on its own.
-_FIELD_PERMISSIONS = {"price_vnd": "services.price", "vat_rate": "services.price", "commission_group": "services.commission"}
+PRICE_ON_ADVICE = "giá tùy tình trạng, báo sau khi khám và tư vấn"
+_FIELD_PERMISSIONS = {"price_vnd": "services.price", "price_varies": "services.price", "price_note": "services.price", "vat_rate": "services.price", "commission_group": "services.commission"}
+
+
+def price_text(service: Service) -> str:
+    """The price as said to customers."""
+    return PRICE_ON_ADVICE if service.price_varies else f"{service.price_vnd:,}".replace(",", ".") + "đ"
 
 
 def create_service(session: Session, ctx: TenantContext, *, resource_types: list[str], **fields) -> Service:
@@ -86,6 +92,8 @@ def create_service(session: Session, ctx: TenantContext, *, resource_types: list
     if fields.get("category") not in SERVICE_CATEGORIES:
         raise InvalidRequest(f"category must be one of {SERVICE_CATEGORIES}")
     _check_vat(fields)
+    if fields.get("price_varies"):
+        fields["price_vnd"] = 0
     service = Service(organization_id=ctx.organization_id, **fields)
     session.add(service)
     try:
@@ -113,6 +121,8 @@ def update_service(session: Session, ctx: TenantContext, service_id: str, *, res
     if "category" in fields and fields["category"] not in SERVICE_CATEGORIES:
         raise InvalidRequest(f"category must be one of {SERVICE_CATEGORIES}")
     _check_vat(fields)
+    if fields.get("price_varies", service.price_varies):
+        fields["price_vnd"] = 0
     fields = {k: v for k, v in fields.items() if getattr(service, k) != v}
     if resource_types is not None and sorted(set(resource_types)) == sorted(required_resource_types(session, service.id)):
         resource_types = None

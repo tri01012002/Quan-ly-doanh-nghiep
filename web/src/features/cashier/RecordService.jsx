@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { vnd } from '../../lib/time.js'
+import { servicePrice, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { BookingStaff } from '../calendar/BookingStaff.jsx'
 import { DEPARTMENTS } from '../../lib/labels.js'
@@ -24,7 +24,7 @@ export function RecordServiceDialog({ branch, customer, item = null, onClose, on
   const [services, setServices] = useState([])
   const [staff, setStaff] = useState([])
   const [loadError, setLoadError] = useState(null)
-  const [form, setForm] = useState({ service_id: item?.service_id || '', employee_id: '', done_at: nowLocal(), discount_vnd: 0, note: '' })
+  const [form, setForm] = useState({ service_id: item?.service_id || '', employee_id: '', done_at: nowLocal(), price_vnd: 0, discount_vnd: 0, note: '' })
   const [booking, setBooking] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -39,7 +39,7 @@ export function RecordServiceDialog({ branch, customer, item = null, onClose, on
   }, [branch.id])
   const set = (field, value) => setForm((f) => ({ ...f, [field]: value }))
   const service = services.find((s) => s.id === form.service_id)
-  const price = item ? item.amount_vnd : service?.price_vnd || 0
+  const price = item ? item.amount_vnd : (service?.price_varies ? form.price_vnd : service?.price_vnd) || 0
   const charged = item ? item.amount_vnd : Math.max(price - (form.discount_vnd || 0), 0)
   const performers = staff.filter((e) => e.department !== 'collaborator')
 
@@ -58,7 +58,7 @@ export function RecordServiceDialog({ branch, customer, item = null, onClose, on
         method: 'POST',
         body: {
           branch_id: branch.id, customer_id: customer.id, employee_id: form.employee_id,
-          service_id: item ? null : form.service_id, plan_item_id: item?.id || null,
+          service_id: item ? null : form.service_id, price_vnd: !item && service?.price_varies ? form.price_vnd || 0 : null, plan_item_id: item?.id || null,
           done_at: new Date(form.done_at).toISOString(), discount_vnd: item ? 0 : form.discount_vnd || 0,
           note: form.note.trim() || null, idempotency_key: key, staff: staffBody,
         },
@@ -103,10 +103,15 @@ export function RecordServiceDialog({ branch, customer, item = null, onClose, on
           <Field label="Dịch vụ">
             <select className={inputClass} value={form.service_id} onChange={(e) => set('service_id', e.target.value)}>
               <option value="">Chọn dịch vụ…</option>
-              {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {vnd(s.price_vnd)}</option>)}
+              {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {servicePrice(s)}</option>)}
             </select>
           </Field>
-          <Field label="Giảm giá" hint={service ? `Giá niêm yết ${vnd(service.price_vnd)}` : undefined}>
+          {service?.price_varies && (
+            <Field label="Giá cho lần này" hint={service.price_note ? `Tham khảo: ${service.price_note}` : undefined}>
+              <MoneyInput value={form.price_vnd} aria-label="Giá cho lần này" placeholder="0" onChange={(v) => set('price_vnd', v)} />
+            </Field>
+          )}
+          <Field label="Giảm giá" hint={service && !service.price_varies ? `Giá niêm yết ${vnd(service.price_vnd)}` : undefined}>
             <MoneyInput value={form.discount_vnd} aria-label="Giảm giá" placeholder="0" onChange={(v) => set('discount_vnd', v)} />
           </Field>
         </div>

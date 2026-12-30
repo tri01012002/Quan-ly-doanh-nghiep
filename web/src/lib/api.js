@@ -18,7 +18,8 @@ export const clearToken = () => localStorage.removeItem(TOKEN_KEY)
 export async function api(path, { method = 'GET', body, params, token: explicitToken, reason } = {}) {
   const url = new URL(`/api/v1${path}`, window.location.origin)
   for (const [key, value] of Object.entries(params || {})) {
-    if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value)
+    if (Array.isArray(value)) value.forEach((one) => url.searchParams.append(key, one))
+    else if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value)
   }
   const headers = {}
   // explicitToken: the short-lived token between the password and the 2FA code (not a session)
@@ -137,6 +138,13 @@ const MESSAGES = {
   model_not_yours: 'Bạn không làm mô hình này',
   branch_forbidden: 'Tài khoản của bạn thuộc chi nhánh khác',
   employee_busy: 'Nhân viên đã có lịch vào giờ này',
+  helper_busy: 'Người cùng làm đã có lịch khác vào giờ này',
+  price_is_fixed: 'Dịch vụ này có giá cố định trong bảng giá',
+  price_locked: 'Lịch đã xong hoặc đã hủy, không sửa giá ở đây được',
+  price_missing: 'Lịch này chưa có giá: lễ tân nhập giá trước khi hoàn thành',
+  helper_twice: 'Một người chỉ được chọn một lần trong lịch hẹn',
+  lead_required: 'Chọn người làm chính trước',
+  too_many_helpers: 'Nhiều nhất 8 người cùng làm trong một lịch hẹn',
   customer_busy: 'Khách đã có lịch khác trùng giờ',
   resource_unavailable: 'Hết phòng / máy / ghế trống vào giờ này',
   employee_not_on_shift: 'Nhân viên không có ca vào giờ này',

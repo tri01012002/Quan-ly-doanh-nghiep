@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from spa.api.deps import ContextDep, SessionDep
 from spa.models import Booking
-from spa.schemas.api import BookingIn, BookingOut, BookingPeopleIn, BookingStaffIn, CancelIn, ChargedIn, CompleteIn, RecordServiceIn, RescheduleIn, SlotOut, VersionIn
+from spa.schemas.api import BookingIn, BookingOut, BookingPeopleIn, BookingStaffIn, CancelIn, ChargedIn, CompleteIn, PriceIn, RecordServiceIn, RescheduleIn, SlotOut, VersionIn
 from spa.services import auto_invoices, bookings, commissions
 from spa.services import customers as customer_records
 
@@ -48,9 +49,12 @@ def availability(branch_id: str, service_id: str, day: date, session: SessionDep
 
 @router.get("/availability/hours")
 def availability_hours(branch_id: str, service_id: str, day: date, session: SessionDep, ctx: ContextDep,
-                       customer_id: str | None = None) -> dict:
-    """The day in one-hour boxes for each person trained for the service: free, or why not (booking dialog)."""
-    return bookings.day_hours(session, ctx, branch_id=branch_id, service_id=service_id, day=day, customer_id=customer_id)
+                       customer_id: str | None = None, helper_id: Annotated[list[str] | None, Query(max_length=8)] = None) -> dict:
+    """The day in one-hour boxes for each person trained for the service: free, or why not (booking dialog).
+
+    ``helper_id`` (repeated): who else works on it, and has to be free too."""
+    return bookings.day_hours(session, ctx, branch_id=branch_id, service_id=service_id, day=day, customer_id=customer_id,
+                              helper_ids=helper_id)
 
 
 @router.get("/bookings", response_model=list[BookingOut])
@@ -121,6 +125,12 @@ def complete(booking_id: str, session: SessionDep, ctx: ContextDep, body: Comple
 def set_people(booking_id: str, body: BookingPeopleIn, session: SessionDep, ctx: ContextDep):
     """Record the assistant and the customer care / collaborator credited on a booking (commission)."""
     return _out(bookings.set_people(session, ctx, booking_id, **body.model_dump(exclude_unset=True)))
+
+
+@router.post("/bookings/{booking_id}/price", response_model=BookingOut)
+def set_price(booking_id: str, body: PriceIn, session: SessionDep, ctx: ContextDep):
+    """Enter the price of a visit still to be done, for a service without a fixed price."""
+    return _out(bookings.set_price(session, ctx, booking_id, body.price_vnd))
 
 
 @router.post("/bookings/{booking_id}/charged", response_model=BookingOut)

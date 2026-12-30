@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-582 thao tác trên 490 đường dẫn.
+583 thao tác trên 491 đường dẫn.
 
 - Địa chỉ gốc: `https://<tên miền>/api/v1`. Dữ liệu vào và ra là JSON (UTF-8), thời gian ISO 8601 có múi giờ, tiền là số nguyên đồng.
 - Đăng nhập: `POST /api/v1/auth/login` trả `access_token`; các lệnh sau gửi `Authorization: Bearer <token>`. Tài khoản bật hai lớp phải gọi thêm `POST /api/v1/auth/login/code`.
@@ -155,15 +155,15 @@
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
 | GET | `/api/v1/availability` | 🔒 | Free start times for a service on a day, with the employees who can take each one. | tham số: `branch_id`*, `service_id`*, `day`*, `employee_id`, `customer_id`, `exclude_booking_id` |
-| GET | `/api/v1/availability/hours` | 🔒 | The day in one-hour boxes for each person trained for the service: free, or why not (booking dialog). | tham số: `branch_id`*, `service_id`*, `day`*, `customer_id` |
+| GET | `/api/v1/availability/hours` | 🔒 | The day in one-hour boxes for each person trained for the service: free, or why not (booking dialog). | tham số: `branch_id`*, `service_id`*, `day`*, `customer_id`, `helper_id` |
 
 ## bookings
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
 | GET | `/api/v1/bookings` | 🔒 | List Bookings | tham số: `branch_id`*, `start_day`*, `end_day`*, `employee_id`, `customer_id`, `status` |
-| POST | `/api/v1/bookings` | 🔒 | Book (or hold) a slot. Retrying with the same idempotency_key returns the same booking (200). | gửi: `branch_id`*, `customer_id`*, `service_id`*, `start_at`*, `employee_id`, `hold`, `channel`, `sales_employee_id`, `note`, `back_to_back`, `idempotency_key`* |
-| POST | `/api/v1/bookings/record` | 🔒 | Record a service already done (accountant, front desk: permission "revenue.record"): a completed visit with its price and discount; then PUT /bookings/{id}/staff for the people who took part. | gửi: `branch_id`*, `customer_id`*, `employee_id`*, `service_id`, `done_at`, `discount_vnd`, `plan_item_id`, `note`, `idempotency_key`, `staff` |
+| POST | `/api/v1/bookings` | 🔒 | Book (or hold) a slot. Retrying with the same idempotency_key returns the same booking (200). | gửi: `branch_id`*, `customer_id`*, `service_id`*, `start_at`*, `employee_id`, `hold`, `channel`, `sales_employee_id`, `note`, `back_to_back`, `helpers`, `price_vnd`, `idempotency_key`* |
+| POST | `/api/v1/bookings/record` | 🔒 | Record a service already done (accountant, front desk: permission "revenue.record"): a completed visit with its price and discount; then PUT /bookings/{id}/staff for the people who took part. | gửi: `branch_id`*, `customer_id`*, `employee_id`*, `service_id`, `done_at`, `price_vnd`, `discount_vnd`, `plan_item_id`, `note`, `idempotency_key`, `staff` |
 | GET | `/api/v1/bookings/{booking_id}` | 🔒 | Get Booking |  |
 | POST | `/api/v1/bookings/{booking_id}/accept` | 🔒 | Accept |  |
 | POST | `/api/v1/bookings/{booking_id}/cancel` | 🔒 | Cancel | gửi: `expected_version`, `reason` |
@@ -174,6 +174,7 @@
 | GET | `/api/v1/bookings/{booking_id}/history` | 🔒 | Every change to the booking: created, moved (time, person, branch, with the reason), cancelled… |  |
 | POST | `/api/v1/bookings/{booking_id}/no-show` | 🔒 | No Show |  |
 | POST | `/api/v1/bookings/{booking_id}/people` | 🔒 | Record the assistant and the customer care / collaborator credited on a booking (commission). | gửi: `assistant_employee_id`, `sales_employee_id` |
+| POST | `/api/v1/bookings/{booking_id}/price` | 🔒 | Enter the price of a visit still to be done, for a service without a fixed price. | gửi: `price_vnd`* |
 | POST | `/api/v1/bookings/{booking_id}/reschedule` | 🔒 | Reschedule | gửi: `expected_version`*, `start_at`*, `employee_id`, `branch_id`, `reason` |
 | GET | `/api/v1/bookings/{booking_id}/staff` | 🔒 | Who took part in the service, per role (tư vấn, thực hiện, giới thiệu, phụ tá, CTV), with each part. |  |
 | PUT | `/api/v1/bookings/{booking_id}/staff` | 🔒 | Record who took part: several people may share a role (60 / 40, or parts), one person may hold several. | gửi: `staff`* |
@@ -876,8 +877,8 @@
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
 | GET | `/api/v1/services` | 🔒 | With branch_id: only the services of the business models that branch runs. | tham số: `include_inactive`, `branch_id` |
-| POST | `/api/v1/services` | 🔒 | Create Service | gửi: `code`*, `name`*, `category`, `description`, `duration_minutes`*, `buffer_minutes`, `price_vnd`, `vat_rate`, `resource_types`, `commission_group` |
-| PATCH | `/api/v1/services/{service_id}` | 🔒 | Update Service | gửi: `name`, `category`, `description`, `duration_minutes`, `buffer_minutes`, `price_vnd`, `vat_rate`, `is_active`, `resource_types`, `commission_group` |
+| POST | `/api/v1/services` | 🔒 | Create Service | gửi: `code`*, `name`*, `category`, `description`, `duration_minutes`*, `buffer_minutes`, `price_vnd`, `price_varies`, `price_note`, `vat_rate`, `resource_types`, `commission_group` |
+| PATCH | `/api/v1/services/{service_id}` | 🔒 | Update Service | gửi: `name`, `category`, `description`, `duration_minutes`, `buffer_minutes`, `price_vnd`, `price_varies`, `price_note`, `vat_rate`, `is_active`, `resource_types`, `commission_group` |
 | PUT | `/api/v1/services/{service_id}/commission-group` | 🔒 | Put a service in a commission group (its group rates apply), or take it out (none). | gửi: `commission_group` |
 
 ## setup

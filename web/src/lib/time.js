@@ -86,4 +86,6 @@ export function relative(value) {
   return `${Math.floor(seconds / 86400)} ngày trước`
 }
 
+/** What a service costs in a list to choose from; without a fixed price the desk enters one with each booking. */
+export const servicePrice = (s) => (s.price_varies ? 'nhập giá khi đặt' : vnd(s.price_vnd))
 export const vnd = (amount) => `${Number(amount || 0).toLocaleString('vi-VN')}đ`

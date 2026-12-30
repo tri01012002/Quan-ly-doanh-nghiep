@@ -95,6 +95,9 @@ def on_booking_event(session: Session, booking: Booking, ctx: TenantContext | No
     by_customer = actor is None  # customers' app or the AI chat (no staff member behind it)
     what, body, service = _describe(session, booking)
     performer = _performer_user(session, booking.employee_id)
+    from spa.services import booking_team  # noqa: PLC0415
+
+    helpers = {_performer_user(session, e) for e in booking_team.ids_of(session, booking)} - {performer}
 
     if event_type == "created" and booking.status == "held":
         return  # a short hold while the customer decides; told on confirmation
@@ -105,6 +108,7 @@ def on_booking_event(session: Session, booking: Booking, ctx: TenantContext | No
                   f"{body} · Hệ thống tạm xếp cho {_employee_name(session, booking.employee_id)}", actor)
             body = f"{body} · Tạm xếp, trưởng hạng mục có thể đổi người"
         _send(session, booking, {performer}, "new_booking", f"Lịch mới: {what}", body, actor)
+        _send(session, booking, helpers, "new_booking", f"Bạn cùng làm: {what}", body, actor)
         return
 
     if event_type == "rescheduled":
@@ -119,6 +123,8 @@ def on_booking_event(session: Session, booking: Booking, ctx: TenantContext | No
                   ("Bạn được giao: " if assigned else "Lịch mới: ") + what, body, actor)
         else:
             _send(session, booking, {performer}, "changed", f"Lịch đổi giờ: {what}", body, actor)
+        if old.get("start_at") != new.get("start_at"):
+            _send(session, booking, helpers, "changed", f"Lịch đổi giờ: {what}", body, actor)
         if by_customer:
             leads = leads_for(session, booking.organization_id, service.category, booking.branch_id)
             if old.get("employee_id") != new.get("employee_id"):
@@ -131,7 +137,7 @@ def on_booking_event(session: Session, booking: Booking, ctx: TenantContext | No
         booking.needs_assignment = False
         reason = details.get("reason")
         text = f"{body} · Lý do: {reason}" if reason else body
-        _send(session, booking, {performer}, "cancelled", f"Lịch đã hủy: {what}", text, actor)
+        _send(session, booking, {performer} | helpers, "cancelled", f"Lịch đã hủy: {what}", text, actor)
         if by_customer:
             leads = leads_for(session, booking.organization_id, service.category, booking.branch_id)
             _send(session, booking, leads, "customer_change", f"Khách hủy lịch trên app: {what}", text, actor)
@@ -146,6 +152,11 @@ def notify(session: Session, booking: Booking, user_ids: set[str | None], kind: 
            skip: str | None = None) -> None:
     what, body, _ = _describe(session, booking)
     _send(session, booking, user_ids, kind, f"{title_prefix}{what}", body, skip)
+
+
+def notify_helpers(session: Session, booking: Booking, employee_ids: list[str], skip: str | None) -> None:
+    """Tell the people just added to a visit."""
+    notify(session, booking, {_performer_user(session, e) for e in employee_ids}, "new_booking", "Bạn cùng làm: ", skip)
 
 
 def role_users(session: Session, organization_id: str, roles: tuple[str, ...], branch_id: str | None = None) -> set[str]:

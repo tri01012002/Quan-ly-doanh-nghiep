@@ -157,7 +157,7 @@ def render(session: Session, organization_id: str, language: str, prefix: str) -
     service_html = "".join(
         f"<section class='group'><h3>{e(CATEGORY_LABELS.get(c, c)) if lang == 'vi' else ''}</h3><ul>" + "".join(
             f"<li><span class='s'>{e(s.name)}{f'<small>{e(s.description)}</small>' if s.description and lang == 'vi' else ''}</span>"
-            f"<span class='p'>{f'{s.price_vnd:,}'.replace(',', '.')} ₫<small>{s.duration_minutes} {t['minutes']}</small></span></li>"
+            f"<span class='p'>{'' if s.price_varies else f'{s.price_vnd:,}'.replace(',', '.') + ' ₫'}<small>{s.duration_minutes} {t['minutes']}</small></span></li>"
             for s in items) + "</ul></section>" for c, items in groups.items())
     articles = "".join(
         f"<article id='{e(a.code)}'><h3>{e(a.published_title or '')}</h3>" + "".join(

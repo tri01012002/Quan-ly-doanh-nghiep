@@ -1,8 +1,8 @@
-import { CUSTOMER_SOURCES, servicesByCategory } from '../../lib/labels.js'
+import { CUSTOMER_SOURCES, DEPARTMENTS, servicesByCategory } from '../../lib/labels.js'
 import { useEffect, useRef, useState } from 'react'
 
 import { api, ApiError, errorText, newIdempotencyKey } from '../../lib/api.js'
-import { addDays, fmtDay, fmtTime, todayIn, vnd } from '../../lib/time.js'
+import { addDays, fmtDay, fmtTime, servicePrice, todayIn } from '../../lib/time.js'
 import { Button, ConfirmDialog, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 
 const CHANNEL_OPTIONS = [
@@ -130,6 +130,7 @@ const CLOSED = {
   closed: ['Đóng cửa', 'Ngoài giờ mở cửa của cơ sở'],
   no_room: ['Hết phòng', 'Hết phòng / máy / ghế trống cho dịch vụ này'],
   customer_busy: ['Khách bận', 'Khách đã có lịch khác trùng giờ này'],
+  helper_busy: ['Kíp bận', 'Người cùng làm đã có lịch khác vào giờ này'],
   too_short: ['Không đủ giờ', 'Không đủ thời gian làm xong dịch vụ trước lịch sau hoặc trước khi hết ca'],
   too_far: ['Chưa mở lịch', 'Ngày quá xa, chưa mở lịch'],
 }
@@ -159,13 +160,64 @@ function HourBoxes({ boxes, value, onChange, tz }) {
   )
 }
 
+/** An amount in đồng, null while empty (0 is an answer: free). */
+export function PriceInput({ value, onChange, ...rest }) {
+  return (
+    <div className="flex items-center gap-2">
+      <input className={inputClass} inputMode="numeric" placeholder="VD: 500.000" aria-label="Giá cho lần này" {...rest}
+             value={value == null ? '' : value.toLocaleString('vi-VN')}
+             onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(0, 11); onChange(d ? Number(d) : null) }} />
+      <span className="text-slate-500">đ</span>
+    </div>
+  )
+}
+
+/** Who else works on the visit: a second doctor or technician, assistants. Their time is taken too. */
+function HelperPicker({ team, leadId, value, onChange }) {
+  const left = team.filter((e) => e.id !== leadId && !value.some((h) => h.id === e.id))
+  const add = (id) => {
+    const e = team.find((x) => x.id === id)
+    if (e) onChange([...value, { id, full_name: e.full_name, role: e.department === 'assistant' ? 'assistant' : 'performer' }])
+  }
+  const groups = ['doctor', 'assistant', 'technician'].map((d) => [d, left.filter((e) => e.department === d)]).filter(([, list]) => list.length)
+  return (
+    <div className="space-y-1.5" data-testid="helpers">
+      {value.map((h) => (
+        <div key={h.id} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm">
+          <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{h.full_name}</span>
+          <select className={`${inputClass} !w-32 !py-1`} value={h.role} aria-label={`Vai trò của ${h.full_name}`}
+                  onChange={(e) => onChange(value.map((x) => (x.id === h.id ? { ...x, role: e.target.value } : x)))}>
+            <option value="performer">Cùng làm</option>
+            <option value="assistant">Phụ tá</option>
+          </select>
+          <button type="button" className="px-1 text-lg leading-none text-slate-400 hover:text-rose-600" aria-label={`Bỏ ${h.full_name}`}
+                  onClick={() => onChange(value.filter((x) => x.id !== h.id))}>×</button>
+        </div>
+      ))}
+      {value.length < 8 && left.length > 0 && (
+        <select className={inputClass} value="" aria-label="Thêm bác sĩ, phụ tá" onChange={(e) => add(e.target.value)}>
+          <option value="">+ Thêm bác sĩ, phụ tá…</option>
+          {groups.map(([d, list]) => (
+            <optgroup key={d} label={DEPARTMENTS[d]}>
+              {list.map((e) => <option key={e.id} value={e.id}>{e.full_name}{e.on_shift ? '' : ' (không có ca)'}</option>)}
+            </optgroup>
+          ))}
+        </select>
+      )}
+      {value.length === 0 && left.length === 0 && <p className="text-sm text-slate-500">Cơ sở chưa có bác sĩ, phụ tá nào khác.</p>}
+    </div>
+  )
+}
+
 export default function NewBookingDialog({ data, day: shownDay, tz, branch, initial, onClose, onCreated }) {
   const today = todayIn(tz)
-  const [services, setServices] = useState([])
+  const [services, setServices] = useState(null)
   const [serviceId, setServiceId] = useState('')
   const [customer, setCustomer] = useState(null)
   const [day, setDay] = useState(shownDay < today ? today : shownDay)
   const [employeeId, setEmployeeId] = useState(initial.employeeId || '')
+  const [price, setPrice] = useState(null) // null: not entered yet
+  const [helpers, setHelpers] = useState([]) // [{ id, full_name, role }]
   const [hour, setHour] = useState(initial.minutes != null ? Math.floor(initial.minutes / 60) : null)
   const [channel, setChannel] = useState('phone')
   const [note, setNote] = useState('')
@@ -181,14 +233,19 @@ export default function NewBookingDialog({ data, day: shownDay, tz, branch, init
       .catch((err) => setError(errorText(err)))
   }, [branch.id])
 
+  const helperIds = helpers.map((h) => h.id).join(',')
   useEffect(() => {
     setPlan(null)
     if (!serviceId || !day) return undefined
     let alive = true
-    api('/availability/hours', { params: { branch_id: branch.id, service_id: serviceId, day, customer_id: customer?.id } })
+    api('/availability/hours', { params: { branch_id: branch.id, service_id: serviceId, day, customer_id: customer?.id, helper_id: helperIds ? helperIds.split(',') : undefined } })
       .then((value) => alive && setPlan(value)).catch((err) => alive && setError(errorText(err)))
     return () => { alive = false }
-  }, [serviceId, day, branch.id, customer?.id, tick])
+  }, [serviceId, day, branch.id, customer?.id, helperIds, tick])
+  // Kept while the hours are read again, so that the list of helpers does not flicker.
+  const [team, setTeam] = useState([])
+  useEffect(() => { if (plan) setTeam(plan.team) }, [plan])
+  const chooseLead = (id) => { setEmployeeId(id); setHelpers((list) => list.filter((h) => h.id !== id)) }
 
   const [sessions, setSessions] = useState([])
   useEffect(() => {
@@ -198,7 +255,7 @@ export default function NewBookingDialog({ data, day: shownDay, tz, branch, init
       .then(setSessions).catch(() => setSessions([]))
   }, [serviceId, customer?.id, branch.id])
 
-  const service = services.find((s) => s.id === serviceId)
+  const service = services?.find((s) => s.id === serviceId)
   const people = plan ? plan.employees : data.employees
   const person = people.find((e) => e.id === employeeId)
   const untrained = plan && employeeId && !person ? data.employees.find((e) => e.id === employeeId)?.full_name || 'Nhân viên đã chọn' : null
@@ -212,6 +269,8 @@ export default function NewBookingDialog({ data, day: shownDay, tz, branch, init
     const payload = {
       branch_id: branch.id, customer_id: customer.id, service_id: serviceId, start_at: chosen.start_at,
       employee_id: employeeId, channel, note: note.trim() || null, back_to_back: chosen.back_to_back,
+      helpers: helpers.map((h) => ({ employee_id: h.id, role: h.role })),
+      price_vnd: service.price_varies ? price : null,
     }
     // Same request again (e.g. after a network error) reuses its key, so it can never book twice.
     const serialized = JSON.stringify(payload)
@@ -240,17 +299,28 @@ export default function NewBookingDialog({ data, day: shownDay, tz, branch, init
       </>}
     >
       <Field label="Dịch vụ">
-        <select className={inputClass} value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
+        <select className={inputClass} value={serviceId} onChange={(e) => { setServiceId(e.target.value); setPrice(null) }}>
           <option value="">— Chọn dịch vụ —</option>
-          {servicesByCategory(services).map(([label, list]) => (
+          {servicesByCategory(services || []).map(([label, list]) => (
             <optgroup key={label} label={label}>
               {list.map((s) => (
-                <option key={s.id} value={s.id}>{s.name} · {s.duration_minutes} phút · {vnd(s.price_vnd)}</option>
+                <option key={s.id} value={s.id}>{s.name} · {s.duration_minutes} phút · {servicePrice(s)}</option>
               ))}
             </optgroup>
           ))}
         </select>
       </Field>
+      {services?.length === 0 && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Bảng giá của {branch.name} chưa có dịch vụ nào nên chưa đặt lịch được. Chủ spa hoặc quản lý thêm ở <a className="font-medium underline" href="#/settings/services">Cấu hình → Dịch vụ &amp; bảng giá</a>.
+        </p>
+      )}
+      {service?.price_varies && (
+        <Field label="Giá cho lần này" hint={service.price_note ? `Tham khảo: ${service.price_note}` : undefined}>
+          <PriceInput key={service.id} value={price} onChange={setPrice} />
+          {price == null && <p className="mt-1 text-xs text-amber-700">Dịch vụ không có giá cố định. Chưa rõ giá thì để trống, nhập sau trong lịch hẹn.</p>}
+        </Field>
+      )}
       <Field label="Khách hàng"><CustomerPicker value={customer} onChange={setCustomer} /></Field>
       {sessions.length > 0 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -264,8 +334,8 @@ export default function NewBookingDialog({ data, day: shownDay, tz, branch, init
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Nhân viên">
-          <select className={inputClass} value={person ? employeeId : ''} onChange={(e) => setEmployeeId(e.target.value)}>
+        <Field label="Người làm chính">
+          <select className={inputClass} value={person ? employeeId : ''} onChange={(e) => chooseLead(e.target.value)}>
             <option value="">— Chọn nhân viên —</option>
             {people.map((e) => <option key={e.id} value={e.id}>{e.full_name}{plan && !e.on_shift ? ' (không có ca)' : ''}</option>)}
           </select>
@@ -275,6 +345,12 @@ export default function NewBookingDialog({ data, day: shownDay, tz, branch, init
                  onChange={(e) => e.target.value && setDay(e.target.value)} />
         </Field>
       </div>
+      {serviceId && employeeId && team.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-sm font-medium text-slate-700">Người cùng làm <span className="font-normal text-slate-500">(không bắt buộc, chọn được nhiều người)</span></div>
+          <HelperPicker team={team} leadId={employeeId} value={helpers} onChange={setHelpers} />
+        </div>
+      )}
       <div className="space-y-2">
         <div className="text-sm font-medium text-slate-700">Giờ làm {service && <span className="font-normal text-slate-500">({service.duration_minutes} phút)</span>}</div>
         {!serviceId ? <p className="text-sm text-slate-500">Chọn dịch vụ và nhân viên để xem các giờ trong ngày.</p>
@@ -285,13 +361,14 @@ export default function NewBookingDialog({ data, day: shownDay, tz, branch, init
                   : <HourBoxes boxes={boxes} value={hour} onChange={setHour} tz={tz} />}
         {boxes && !boxes.some((b) => b.state === 'free') && (
           <p className="text-sm text-amber-700">
-            {person.on_shift ? `${person.full_name} không còn giờ nào trong ngày này.` : `${person.full_name} không có ca ngày này.`}
+            {boxes.some((b) => b.state === 'helper_busy') ? 'Người cùng làm đã có lịch khác vào các giờ còn lại.'
+              : person.on_shift ? `${person.full_name} không còn giờ nào trong ngày này.` : `${person.full_name} không có ca ngày này.`}
             {others.length > 0 ? ` Còn giờ trống: ${others.map((e) => e.full_name).join(', ')}.` : ' Chọn ngày khác.'}
           </p>
         )}
         {chosen && (
           <p className="rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-900">
-            {person.full_name} · {fmtDay(day)} · <span className="font-semibold tabular-nums">{fmtTime(chosen.start_at, tz)}–{fmtTime(chosen.end_at, tz)}</span>
+            {[person.full_name, ...helpers.map((h) => h.full_name)].join(', ')} · {fmtDay(day)} · <span className="font-semibold tabular-nums">{fmtTime(chosen.start_at, tz)}–{fmtTime(chosen.end_at, tz)}</span>
             {chosen.back_to_back && <span className="block text-xs text-amber-800">Sát giờ khách trước hoặc sau: không đủ {plan.buffer_minutes} phút dọn dẹp giữa hai khách.</span>}
           </p>
         )}

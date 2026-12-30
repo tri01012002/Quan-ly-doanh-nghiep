@@ -15,7 +15,7 @@ from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Attendance, AttendanceNetwork, Booking, Employee, EmployeePhoto, Shift, WeekRequest
 from spa.models.booking import ACTIVE_STATUSES
-from spa.services import commissions, leave, notifications, permissions, timesheet, workdays
+from spa.services import booking_team, commissions, leave, notifications, permissions, timesheet, workdays
 from spa.services.workdays import HOURS, WEEK_OFF_DAYS
 from spa.tenancy import MANAGERS, TenantContext, load_branch
 
@@ -279,7 +279,7 @@ def approve_week(session: Session, ctx: TenantContext, request_id: str, *, note:
             keep = []
         drop = [s for s in found if s not in keep]
         if kind != "full":
-            outside = [Booking.employee_id == employee.id, Booking.status.in_(ACTIVE_STATUSES), Booking.start_at < end,
+            outside = [booking_team.working([employee.id]), Booking.status.in_(ACTIVE_STATUSES), Booking.start_at < end,
                        Booking.end_at > start]
             if kind != "off":
                 outside.append(or_(Booking.start_at < hours[kind][0], Booking.end_at > hours[kind][1]))

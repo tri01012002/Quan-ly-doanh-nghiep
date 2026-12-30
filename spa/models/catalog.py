@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from spa import timeutil
@@ -36,6 +36,10 @@ class Service(Base):
     # Cleanup/preparation time after the service during which staff and rooms stay blocked.
     buffer_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     price_vnd: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    # No fixed price (dental work depends on the case): price_vnd is 0 and the desk enters one with each booking.
+    price_varies: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    # For the staff who enter it, e.g. "300.000 – 500.000đ". Never shown to customers.
+    price_note: Mapped[str | None] = mapped_column(String(200))
     # VAT of this service on invoices ("KCT", "KKKNT", "0", "5", "8", "10"); None = the default of its category.
     vat_rate: Mapped[str | None] = mapped_column(String(8))
     # Commission group ("Trụ, niềng", "Nha tổng quát, sứ"): services of a group share its commission rates

@@ -214,7 +214,7 @@ A service needs one free resource of each listed type.
 
 ### services
 
-`id`* varchar(36), `organization_id`* varchar(36) → organizations, `code`* varchar(32), `name`* varchar(200), `category`* varchar(32), `description` text, `duration_minutes`* integer, `buffer_minutes`* integer, `price_vnd`* bigint, `vat_rate` varchar(8), `commission_group` varchar(64), `is_active`* boolean, `created_at`* datetime
+`id`* varchar(36), `organization_id`* varchar(36) → organizations, `code`* varchar(32), `name`* varchar(200), `category`* varchar(32), `description` text, `duration_minutes`* integer, `buffer_minutes`* integer, `price_vnd`* bigint, `price_varies`* boolean, `price_note` varchar(200), `vat_rate` varchar(8), `commission_group` varchar(64), `is_active`* boolean, `created_at`* datetime
 
 ## commission
 

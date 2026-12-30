@@ -160,7 +160,7 @@ export default function MySchedulePage({ me, branch }) {
                       {d.bookings.map((b) => {
                         const status = BOOKING_STATUS[b.status] || { label: b.status, badge: 'bg-slate-100' }
                         const mine = employeeId === me.employee_id
-                        const canAccept = mine && !b.accepted_at && ['held', 'confirmed', 'checked_in'].includes(b.status)
+                        const canAccept = mine && !b.helping && !b.accepted_at && ['held', 'confirmed', 'checked_in'].includes(b.status)
                         return (
                           <li key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm hover:bg-slate-50">
                             <a href={`#/calendar?day=${d.day}&booking=${b.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
@@ -168,6 +168,7 @@ export default function MySchedulePage({ me, branch }) {
                               <span className="min-w-0 flex-1">
                                 <span className="text-slate-900">{b.service_name}</span>
                                 <span className="text-slate-500"> · {b.customer_name}</span>
+                                {b.helping && <span className="ml-1.5 rounded bg-slate-200 px-1.5 text-xs text-slate-700">Cùng làm</span>}
                                 {b.note && <span className="block truncate text-xs text-slate-500">Ghi chú: {b.note}</span>}
                               </span>
                               <Badge className={status.badge}>{status.label}</Badge>

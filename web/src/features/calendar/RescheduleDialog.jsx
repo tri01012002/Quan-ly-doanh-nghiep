@@ -78,6 +78,9 @@ export default function RescheduleDialog({ booking: b, data, branch, branches = 
           <span className="text-slate-500">Đang là: </span>
           <span className="font-medium">{fmtTime(b.start_at, tz)} {fmtDay(current.day)} · {nameOf(b.employee_id)}</span>
         </div>
+        {b.team?.length > 0 && (
+          <div><span className="text-slate-500">Cùng làm: </span>{b.team.map((p) => p.full_name).join(', ')} <span className="text-slate-500">(vẫn đi cùng sang giờ mới)</span></div>
+        )}
         {!unchanged && (
           <div>
             <span className="text-slate-500">Đổi sang: </span>

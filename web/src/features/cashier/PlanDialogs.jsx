@@ -2,7 +2,7 @@ import { can } from '../../lib/labels.js'
 import { useEffect, useState } from 'react'
 
 import { api, errorText } from '../../lib/api.js'
-import { addDays, todayIn, vnd } from '../../lib/time.js'
+import { addDays, servicePrice, todayIn, vnd } from '../../lib/time.js'
 import { Button, ErrorBanner, Field, inputClass, Modal } from '../../components/ui.jsx'
 import { useAction, useLoad } from '../settings/common.jsx'
 import { MoneyInput } from './common.jsx'
@@ -89,7 +89,7 @@ export function PlanDialog({ branch, customer, me, onClose, onSaved }) {
             <select className={`${inputClass} col-span-2 sm:col-span-1`} value={l.service_id} aria-label="Dịch vụ"
                     onChange={(e) => update(l.key, { service_id: e.target.value, unit_price_vnd: byId[e.target.value]?.price_vnd || 0 })}>
               <option value="">Chọn dịch vụ…</option>
-              {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {vnd(s.price_vnd)}</option>)}
+              {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {servicePrice(s)}</option>)}
             </select>
             <input className={inputClass} value={l.tooth} placeholder="VD: 36" aria-label="Răng" maxLength={64}
                    onChange={(e) => update(l.key, { tooth: e.target.value })} />

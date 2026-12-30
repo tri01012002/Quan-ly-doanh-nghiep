@@ -70,7 +70,7 @@ export default function BookSheet({ info, service, booking, packages, cutoff, on
   return (
     <Sheet title={booking ? 'Đổi giờ hẹn' : 'Đặt lịch'} onClose={onClose}>
       <p className="font-medium">{booking?.service_name || service.name}</p>
-      {!booking && <p className="text-sm text-stone-500">{service.duration_minutes} phút · {Number(service.price_vnd).toLocaleString('vi-VN')}đ</p>}
+      {!booking && <p className="text-sm text-stone-500">{service.duration_minutes} phút · {service.price_varies ? 'giá theo tư vấn' : `${Number(service.price_vnd).toLocaleString('vi-VN')}đ`}</p>}
       {pkg && (
         <p className="mt-2 rounded-xl bg-teal-50 px-3 py-2 text-sm text-teal-800">
           Bạn còn {pkg.left}/{pkg.total} buổi trong “{pkg.title}”. Buổi này được trừ vào gói khi làm xong.

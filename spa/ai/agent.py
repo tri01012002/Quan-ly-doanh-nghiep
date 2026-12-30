@@ -29,6 +29,7 @@ from spa.errors import DomainError
 from spa.models import Booking, Branch, Customer, Employee, Message, Organization, Service
 from spa.services import business_models, customer_lifecycle
 from spa.services import bookings, customers, hours, knowledge
+from spa.services.catalog import price_text
 from spa.tenancy import TenantContext
 
 ACTIONS = (
@@ -140,7 +141,7 @@ class _Tools:
         self._ground_amounts(*(s.price_vnd for s in found))
         return {"services": [
             {"service_id": s.id, "name": s.name, "category": s.category, "duration_minutes": s.duration_minutes,
-             "price": guardrails.format_vnd(s.price_vnd), "description": (s.description or "")[:300]}
+             "price": price_text(s), "description": (s.description or "")[:300]}
             for s in found
         ]}
 
@@ -236,7 +237,7 @@ class _Tools:
             "start": self._local(booking.start_at).strftime("%Y-%m-%d %H:%M"),
             "weekday": WEEKDAYS[self._local(booking.start_at).weekday()],
             "staff": employee.full_name,
-            "price": guardrails.format_vnd(booking.price_vnd),
+            "price": price_text(service),
             "hold_minutes": settings.BOOKING_HOLD_MINUTES,
         }
 
@@ -256,7 +257,7 @@ class _Tools:
         self.state.pop("hold", None)
         self.state.setdefault("confirmed_bookings", []).append(booking.id)
         return {"confirmed": True, "start": self._local(booking.start_at).strftime("%Y-%m-%d %H:%M"),
-                "price": guardrails.format_vnd(booking.price_vnd)}
+                "price": price_text(self.session.get(Service, booking.service_id))}
 
     def cancel_hold(self) -> dict:
         hold = self.state.pop("hold", None)

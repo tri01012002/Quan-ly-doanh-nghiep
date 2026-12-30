@@ -269,7 +269,7 @@ def brief(session: Session, ctx: TenantContext, customer_id: str, *, kind: str =
         "customer_id": c.id, "full_name": c.full_name, "phone": c.phone if contact else customers.mask_phone(c.phone),
         "level": h["level"], "why": h["why"], "facts": facts, "stop": stop, "notes": notes, "notice": notice, "opening": opening,
         "questions": questions, "close": close, "objections": objections,
-        "prices": [{"name": s.name, "price_vnd": s.price_vnd, "minutes": s.duration_minutes} for s in services],
+        "prices": [{"name": s.name, "price_vnd": s.price_vnd, "price_varies": s.price_varies, "minutes": s.duration_minutes} for s in services],
         "times": _free_times(session, ctx, c.branch_id or ctx.branch_id, services[0] if services else None) if not ahead else [],
         "times_for": services[0].name if services else None, "used_ai": used_ai,
     }
