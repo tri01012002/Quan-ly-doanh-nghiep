@@ -94,10 +94,22 @@ export function Footer({ lang }: { lang: LangCode }) {
               </p>
               <p>
                 <a href={SITE_PHONE_TEL} className="transition hover:text-[color:var(--dn-clay-200)]">
+                  Hotline
+                </a>
+                {" / "}
+                <a
+                  href={SITE_ZALO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition hover:text-[color:var(--dn-clay-200)]"
+                >
+                  Zalo
+                </a>
+                {": "}
+                <a href={SITE_PHONE_TEL} className="font-medium text-[color:var(--dn-ivory)] transition hover:text-[color:var(--dn-clay-200)]">
                   {SITE_PHONE_DISPLAY}
                 </a>
               </p>
-              <p><a href={SITE_ZALO_URL} target="_blank" rel="noopener noreferrer">Hotline/Zalo: {SITE_PHONE_DISPLAY}</a></p>
             </div>
           </div>
 

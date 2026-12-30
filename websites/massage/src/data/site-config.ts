@@ -3,7 +3,9 @@ import { buildPublicHref, viEn } from "@/lib/i18n";
 import type { BranchInfo, LangCode, NavItem, TopBarConfig } from "@/types/spa";
 
 export const SITE_URL = "https://danamaspa.vn";
-export const SITE_NAME = "Danama Spa Da Nang";
+export const SITE_NAME = "DANAMA Massage & Wellness";
+export const SITE_MAP_PLACE_NAME = "DANAMA Massage & Wellness";
+export const SITE_MAP_PLUS_CODE = "26WF+43 Hòa Cường, Đà Nẵng";
 export const SITE_COMPANY_NAME = "Công ty TNHH Thẩm Mỹ Viện Quốc Tế Danama – Nha khoa Quốc tế Danama";
 export const SITE_BUSINESS_ID = "0402349295";
 export const SITE_SLOGAN = "DANAMA - CÙNG PHÁT TRIỂN, CÙNG KIẾN TẠO GIÁ TRỊ.";
@@ -14,7 +16,9 @@ export const SITE_PHONE_TEL = "tel:0935668313";
 export const SITE_ADDRESS_VI = "274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng";
 export const SITE_ADDRESS_EN = "274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang";
 export const SITE_MAP_URL =
-  "https://maps.google.com/?q=274+Duong+2+Thang+9,+Hoa+Cuong,+Da+Nang";
+  "https://www.google.com/maps/place/DANAMA+Massage+%26+Wellness/@16.0452797,108.2199092,17z";
+export const SITE_MAP_EMBED_URL =
+  "https://maps.google.com/maps?q=DANAMA+Massage+%26+Wellness,+274+Duong+2+Thang+9,+Hoa+Cuong,+Da+Nang&ll=16.0452797,108.2199092&z=17&ie=UTF8&iwloc=B&output=embed";
 export const SITE_LOGO_URL = "/images/brand/logo-danama.png";
 export const SITE_LOGO_LIGHT_URL = "/images/brand/logo-danama-light.png";
 export const SITE_FAVICON_URL = "/images/brand/logo-icon.png";
@@ -166,27 +170,30 @@ export function getBranches(lang: LangCode): BranchInfo[] {
     {
       id: 1,
       code: "274",
-      branchLabel: viEn(lang, "DANAMA SPA ĐÀ NẴNG", "DANAMA SPA DA NANG"),
-      title: lang === "vi" ? "Danama Spa & Massage Đà Nẵng" : "Danama Spa & Massage",
-      streetLabel: lang === "vi" ? "Đường 2 Tháng 9" : "2 Thang 9 Street",
+      branchLabel: viEn(
+        lang,
+        "ĐỊA CHỈ DUY NHẤT · ĐÀ NẴNG",
+        "OUR DA NANG LOCATION"
+      ),
+      title: SITE_MAP_PLACE_NAME,
+      streetLabel: lang === "vi" ? "274 Đường 2 Tháng 9" : "274 2 Thang 9 Street",
       address:
         lang === "vi"
           ? "274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng, Việt Nam"
-          : "274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang, Vietnam",
-      hours: lang === "vi" ? "7:30 – 19:30 hằng ngày" : "7:30 AM - 7:30 PM daily",
+          : "274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang 50000, Vietnam",
+      hours: lang === "vi" ? "07:30 – 19:30 hằng ngày" : "7:30 AM – 7:30 PM daily",
       hotline: SITE_PHONE_DISPLAY,
       telHref: SITE_PHONE_TEL,
       ratingText: "",
       reviewCountText: "",
       reviewUrl: SITE_MAP_URL,
       mapUrl: SITE_MAP_URL,
-      mapEmbedUrl:
-        "https://maps.google.com/maps?q=274+Duong+2+Thang+9,+Hoa+Cuong,+Da+Nang&t=&z=16&ie=UTF8&iwloc=&output=embed",
+      mapEmbedUrl: SITE_MAP_EMBED_URL,
       image: "/images/danama/real-space-mat-tien.jpg",
       note: viEn(
         lang,
-        "Phòng riêng đơn, đôi & gia đình 2–5 giường · gửi hành lý & phòng tắm miễn phí",
-        "Private single, couple & family suites (2–5 beds) · complimentary luggage storage & showers"
+        "Không gian trị liệu riêng tư có rèm che · gửi hành lý & phòng tắm miễn phí",
+        "Cozy private treatment rooms · complimentary luggage storage & showers"
       ),
     },
   ];
@@ -286,7 +293,7 @@ export const FOOTER_QR_CARDS = [
     href: "#demo-line",
   },
   {
-    label: "QR Google Map: 274 Đường 2 Tháng 9",
+    label: "QR Google Maps: DANAMA Massage & Wellness",
     imageUrl: "/images/brand/qr-maps.svg",
     href: SITE_MAP_URL,
   },

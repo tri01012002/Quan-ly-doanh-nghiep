@@ -255,20 +255,41 @@ export function HomePageView({ lang }: { lang: LangCode }) {
         </div>
       </section>
 
-      {/* 7. Branches Carousel (#chi-nhanh) */}
+      {/* 7. Single Location & Live Google Maps (#chi-nhanh) */}
       <section id="chi-nhanh" className="sec sec-alt">
         <div className="wrap">
           <div className="sec-head">
-            <p className="eyebrow">{viEn(lang, "Hệ thống Danama Spa", "Our locations")}</p>
+            <p className="eyebrow">
+              {viEn(lang, "Địa chỉ duy nhất tại Đà Nẵng", "Our Da Nang Location")}
+            </p>
             <h2>
               {viEn(
                 lang,
-                "Địa chỉ Danama Spa Đà Nẵng",
-                "Visit Danama Spa in Da Nang"
+                "DANAMA Massage & Wellness",
+                "DANAMA Massage & Wellness"
               )}
             </h2>
+            <p className="sub">
+              {viEn(
+                lang,
+                "274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng · Mở cửa 07:30 – 19:30 hằng ngày.",
+                "274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang · Open daily 7:30 AM – 7:30 PM."
+              )}
+            </p>
           </div>
           <BranchCarousel branches={branches} lang={lang} />
+          {branches[0]?.mapEmbedUrl && (
+            <div className="mx-auto mt-6 max-w-[780px] overflow-hidden rounded-[22px] border border-[var(--dn-stone)] bg-[var(--dn-paper)] shadow-sm">
+              <iframe
+                src={branches[0].mapEmbedUrl}
+                title="DANAMA Massage & Wellness — 274 Đường 2 Tháng 9, Đà Nẵng"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+                className="block h-[320px] w-full border-0 sm:h-[360px]"
+              />
+            </div>
+          )}
         </div>
       </section>
 

@@ -110,10 +110,10 @@ export const POLICY_PAGES: CmsPageRecord[] = [
         <p>Chào mừng quý khách đến với hệ thống đặt lịch trực tuyến của <strong>Danama Spa</strong>. Dưới đây là quy trình đặt dịch vụ 4 bước và chính sách gửi xác nhận điện tử của chúng tôi.</p>
         <h2>1. Quy trình đặt dịch vụ</h2>
         <ul>
-          <li><strong>Bước 1 – Lựa chọn liệu trình:</strong> Chọn dịch vụ spa/massage và thời lượng phù hợp (60, 70, 90, 120 hoặc 180 phút).</li>
-          <li><strong>Bước 2 – Chọn cơ sở & khung giờ:</strong> Chọn 274 Đường 2 Tháng 9, Đà Nẵng, ngày và giờ hẹn (7:30 – 19:30).</li>
+          <li><strong>Bước 1 – Lựa chọn liệu trình:</strong> Chọn dịch vụ spa/massage và thời lượng phù hợp (45, 60, 70, 90, 120 hoặc 150 phút).</li>
+          <li><strong>Bước 2 – Chọn ngày & khung giờ:</strong> Chọn ngày và giờ hẹn tại DANAMA Massage & Wellness — 274 Đường 2 Tháng 9, Đà Nẵng (07:30 – 19:30).</li>
           <li><strong>Bước 3 – Nhập thông tin liên hệ:</strong> Điền họ tên, số điện thoại và email để lễ tân giữ phòng.</li>
-          <li><strong>Bước 4 – Nhận mã xác nhận:</strong> Email xác nhận chi tiết gồm Mã đặt chỗ (Booking Code), danh sách liệu trình và địa chỉ cơ sở.</li>
+          <li><strong>Bước 4 – Nhận mã xác nhận:</strong> Email xác nhận chi tiết gồm Mã đặt chỗ (Booking Code), danh sách liệu trình và địa chỉ 274 Đường 2 Tháng 9, Đà Nẵng.</li>
         </ul>
         <h2>2. Chính sách giao nhận điện tử</h2>
         <ul>
@@ -125,8 +125,8 @@ export const POLICY_PAGES: CmsPageRecord[] = [
         <p>Welcome to <strong>Danama Spa's</strong> online reservation system. Here is how our 4-step booking and electronic confirmation flow works.</p>
         <h2>1. Booking Workflow</h2>
         <ul>
-          <li><strong>Step 1 – Select Treatments:</strong> Pick your preferred massage, facial, head spa, or combo and duration.</li>
-          <li><strong>Step 2 – Pick Branch & Time:</strong> Choose 274 2 Thang 9 Street, Da Nang and an available slot between 7:30 AM and 7:30 PM.</li>
+          <li><strong>Step 1 – Select Treatments:</strong> Pick your preferred massage, head spa, foot care, or VIP package and duration (45–150 mins).</li>
+          <li><strong>Step 2 – Choose Date & Time:</strong> Pick an available slot between 7:30 AM and 7:30 PM at DANAMA Massage & Wellness, 274 2 Thang 9 Street, Da Nang.</li>
           <li><strong>Step 3 – Guest Details:</strong> Enter your name, phone number, and optional email/messaging handle.</li>
           <li><strong>Step 4 – Electronic Confirmation:</strong> Receive your Booking Code and appointment summary electronically (typically within 5 minutes).</li>
         </ul>

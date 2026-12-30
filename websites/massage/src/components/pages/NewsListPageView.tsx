@@ -338,12 +338,12 @@ export function NewsListPageView({
               <aside className="nb-side space-y-6">
                 <section className="nb-book rounded-2xl bg-[var(--dn-cocoa-950)] p-6 text-[color:var(--dn-ivory)]">
                   <p className="nb-side-k text-xs uppercase tracking-[0.18em] text-[color:var(--dn-clay-200)]">
-                    DANAMA SPA · DA NANG
+                    DANAMA MASSAGE &amp; WELLNESS
                   </p>
-                  <h3 className="mt-2 font-serif text-2xl font-semibold text-[color:var(--dn-ivory)]">
+                  <h3 className="mt-2 font-serif text-2xl font-semibold !text-[color:var(--dn-paper)]">
                     {viEn(lang, "Đặt lịch giữ phòng riêng", "Reserve Your Private Suite")}
                   </h3>
-                  <p className="mt-2 text-sm text-[color:var(--dn-ivory)]/80">
+                  <p className="mt-2 text-sm text-[color:var(--dn-ivory)]/85">
                     {viEn(
                       lang,
                       "274 Đường 2 Tháng 9, Đà Nẵng · Mở cửa 7:30 – 19:30 hằng ngày.",
@@ -371,7 +371,7 @@ export function NewsListPageView({
                       <li key={svc.id} className="py-2.5">
                         <Link
                           href={svc.detailLink}
-                          className="nb-svc flex items-center justify-between gap-2 text-sm font-medium text-[color:var(--dn-cocoa-950)] hover:text-[color:var(--dn-clay-600)]"
+                          className="flex items-center justify-between gap-2 text-sm font-medium text-[color:var(--dn-cocoa-950)] transition hover:text-[color:var(--dn-clay-600)]"
                         >
                           <span className="truncate">{svc.name}</span>
                           <span className="shrink-0 text-xs text-[color:var(--dn-clay-600)]">→</span>

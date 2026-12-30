@@ -294,7 +294,7 @@ export function ServicesPageView({ lang }: { lang: LangCode }) {
                     )}
                   </p>
                 </div>
-                <figure className="ct-message-photo mt-4 overflow-hidden rounded-2xl">
+                <figure className="ct-message-photo overflow-hidden rounded-2xl">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/images/danama/danama_arch_lounge.jpg"

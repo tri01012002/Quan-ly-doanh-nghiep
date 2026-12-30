@@ -157,11 +157,11 @@
           "resetCategory": "Hiển thị dịch vụ có sẵn"
         },
         "branchSelection": {
-          "title": "Vui lòng chọn cơ sở phù hợp",
-          "description": "Chọn cơ sở trước để hệ thống sắp xếp lịch hẹn và đội ngũ hỗ trợ đúng chi nhánh.",
-          "loading": "Đang tải danh sách cơ sở ...",
-          "change": "Đổi cơ sở",
-          "selectedLabel": "Cơ sở đã chọn"
+          "title": "Địa chỉ phục vụ: 274 Đường 2 Tháng 9, Đà Nẵng",
+          "description": "DANAMA Massage & Wellness phục vụ tại địa chỉ duy nhất 274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng.",
+          "loading": "Đang tải thông tin địa điểm...",
+          "change": "274 Đường 2 Tháng 9",
+          "selectedLabel": "Địa điểm"
         },
         "additionalContact": {
           "title": "Ứng dụng nhắn tin",
@@ -171,7 +171,7 @@
         },
         "schedule": {
           "dateLabel": "Ngày đến spa",
-          "dateDescription": "Chọn ngày trong hôm nay đến tối đa 90 ngày tới tại cơ sở đã chọn.",
+          "dateDescription": "Chọn ngày trong hôm nay đến tối đa 90 ngày tới tại 274 Đường 2 Tháng 9, Đà Nẵng.",
           "timeLabel": "Khung giờ mong muốn",
           "morning": "Buổi sáng",
           "afternoon": "Buổi chiều",
@@ -180,9 +180,9 @@
           "timeDescription": "Vui lòng chọn thời gian từ 07:30 đến 19:30. Nhân viên sẽ xác nhận lại khung giờ chính xác theo tình trạng phòng."
         },
         "bankInfo": {
-          "accountNumber": "Số tài khoản: 4789717",
-          "bankName": "Chuyển khoản ngân hàng (xác nhận tại lễ tân)",
-          "accountName": "Chủ Tài Khoản: Pham Thi Dung"
+          "accountNumber": "Thanh toán trực tiếp tại spa hoặc chuyển khoản theo xác nhận lễ tân",
+          "bankName": "DANAMA Massage & Wellness · 274 Đường 2 Tháng 9, Đà Nẵng",
+          "accountName": "Công ty TNHH Thẩm Mỹ Viện Quốc Tế Danama"
         },
         "errors": {
           "required": "Vui lòng nhập đầy đủ thông tin bắt buộc.",
@@ -193,7 +193,7 @@
           "scheduleDateRange": "Vui lòng chọn ngày trong hôm nay đến tối đa 90 ngày tới.",
           "scheduleTime": "Vui lòng chọn giờ từ 07:30 đến 19:30.",
           "services": "Vui lòng chọn dịch vụ.",
-          "branch": "Vui lòng chọn cơ sở trước khi tiếp tục.",
+          "branch": "Không tìm thấy thông tin địa điểm.",
           "invalidName": "Vui lòng nhập họ tên hợp lệ.",
           "invalidPhone": "Vui lòng nhập số điện thoại hợp lệ.",
           "invalidEmail": "Vui lòng nhập email hợp lệ.",
@@ -512,11 +512,11 @@
           "resetCategory": "Show available services"
         },
         "branchSelection": {
-          "title": "Choose your preferred branch first",
-          "description": "Select a branch so we can route the booking to the correct location before collecting the rest of your details.",
-          "loading": "Loading available branches...",
-          "change": "Change branch",
-          "selectedLabel": "Selected branch"
+          "title": "Location: 274 2 Thang 9 Street, Da Nang",
+          "description": "DANAMA Massage & Wellness welcomes you at our single Da Nang location: 274 2 Thang 9 Street, Hoa Cuong Ward.",
+          "loading": "Loading location...",
+          "change": "274 2 Thang 9 Street",
+          "selectedLabel": "Location"
         },
         "additionalContact": {
           "title": "Messaging apps",
@@ -526,7 +526,7 @@
         },
         "schedule": {
           "dateLabel": "Preferred date",
-          "dateDescription": "Choose a date from today through the next 90 days at the selected branch.",
+          "dateDescription": "Choose a date from today through the next 90 days at 274 2 Thang 9 Street, Da Nang.",
           "timeLabel": "Preferred time",
           "morning": "Morning",
           "afternoon": "Afternoon",
@@ -535,9 +535,9 @@
           "timeDescription": "Choose a time between 07:30 and 19:30. Our team will confirm the exact slot after checking room and therapist availability."
         },
         "bankInfo": {
-          "accountNumber": "Account number: 4789717",
-          "bankName": "Bank transfer (details confirmed by reception)",
-          "accountName": "Account name: Pham Thi Dung"
+          "accountNumber": "Pay directly at the spa or via bank transfer details confirmed by reception",
+          "bankName": "DANAMA Massage & Wellness · 274 2 Thang 9 Street, Da Nang",
+          "accountName": "Danama International Aesthetic & Dental Co., Ltd."
         },
         "errors": {
           "required": "Please complete all required fields.",
@@ -548,7 +548,7 @@
           "scheduleDateRange": "Please choose a date from today through the next 90 days.",
           "scheduleTime": "Please select a time between 07:30 and 19:30.",
           "services": "Please select services.",
-          "branch": "Please select a branch before continuing.",
+          "branch": "Location information is unavailable.",
           "invalidName": "Please enter a valid full name.",
           "invalidPhone": "Please enter a valid phone number.",
           "invalidEmail": "Please enter a valid email address.",
@@ -867,11 +867,11 @@
           "resetCategory": "이용 가능한 서비스 보기"
         },
         "branchSelection": {
-          "title": "방문할 지점을 먼저 선택해 주세요",
-          "description": "예약을 알맞은 지점으로 안내할 수 있도록 먼저 지점을 선택해 주세요.",
-          "loading": "지점 목록을 불러오는 중...",
-          "change": "지점 변경",
-          "selectedLabel": "선택한 지점"
+          "title": "위치: 다낭 2 Thang 9 거리 274번지",
+          "description": "DANAMA Massage & Wellness는 다낭 2 Thang 9 거리 274번지 단일 지점에서 운영됩니다.",
+          "loading": "위치 정보 불러오는 중...",
+          "change": "274 2 Thang 9 Street",
+          "selectedLabel": "위치"
         },
         "additionalContact": {
           "title": "메신저 앱",
@@ -881,7 +881,7 @@
         },
         "schedule": {
           "dateLabel": "방문 희망일",
-          "dateDescription": "선택한 지점에서 오늘부터 90일 이내의 날짜를 선택할 수 있습니다.",
+          "dateDescription": "오늘부터 최대 90일 이내의 날짜를 선택해 주세요.",
           "timeLabel": "희망 시간",
           "morning": "오전",
           "afternoon": "오후",
@@ -890,9 +890,9 @@
           "timeDescription": "07:30~19:30 사이의 시간을 선택해 주세요. 객실과 테라피스트 일정을 확인한 뒤 정확한 시간을 안내해 드립니다."
         },
         "bankInfo": {
-          "accountNumber": "계좌 번호: 4789717",
-          "bankName": "계좌이체 (리셉션 안내)",
-          "accountName": "예금주: Pham Thi Dung"
+          "accountNumber": "스파 현장 결제 또는 리셉션 안내 계좌 이체",
+          "bankName": "DANAMA Massage & Wellness · 다낭 2 Thang 9 거리 274번지",
+          "accountName": "Danama International Aesthetic & Dental Co., Ltd."
         },
         "errors": {
           "required": "필수 정보를 모두 입력해 주세요.",
@@ -903,7 +903,7 @@
           "scheduleDateRange": "오늘부터 90일 이내의 날짜를 선택해 주세요.",
           "scheduleTime": "07:30~19:30 사이의 시간을 선택해 주세요.",
           "services": "서비스를 선택해 주세요.",
-          "branch": "계속하려면 지점을 선택해 주세요.",
+          "branch": "위치 정보를 불러올 수 없습니다.",
           "invalidName": "올바른 성함을 입력해 주세요.",
           "invalidPhone": "올바른 전화번호를 입력해 주세요.",
           "invalidEmail": "올바른 이메일 주소를 입력해 주세요.",
@@ -1222,11 +1222,11 @@
           "resetCategory": "予約可能なメニューを表示"
         },
         "branchSelection": {
-          "title": "ご希望の店舗を先にお選びください",
-          "description": "適切な店舗で予約を手配するため、先に店舗を選択してください。",
-          "loading": "店舗一覧を読み込んでいます...",
-          "change": "店舗を変更",
-          "selectedLabel": "選択中の店舗"
+          "title": "店舗: ダナン 2 Thang 9 通り 274番地",
+          "description": "DANAMA Massage & Wellness はダナン市 2 Thang 9 通り 274番地にて営業しております。",
+          "loading": "店舗情報を読み込み中...",
+          "change": "274 2 Thang 9 Street",
+          "selectedLabel": "店舗"
         },
         "additionalContact": {
           "title": "メッセージアプリ",
@@ -1236,7 +1236,7 @@
         },
         "schedule": {
           "dateLabel": "ご来店希望日",
-          "dateDescription": "選択した店舗で、本日から90日以内の日付をお選びください。",
+          "dateDescription": "本日から90日以内のご希望日をお選びください。",
           "timeLabel": "ご希望の時間",
           "morning": "午前",
           "afternoon": "午後",
@@ -1245,9 +1245,9 @@
           "timeDescription": "07:30〜19:30の間でお選びください。個室とセラピストの空き状況を確認後、確定時間をご連絡します。"
         },
         "bankInfo": {
-          "accountNumber": "口座番号：4789717",
-          "bankName": "銀行振込（受付にてご案内）",
-          "accountName": "口座名義：Pham Thi Dung"
+          "accountNumber": "店頭でのお支払い、または受付案内の銀行振込",
+          "bankName": "DANAMA Massage & Wellness · ダナン 2 Thang 9 通り 274番地",
+          "accountName": "Danama International Aesthetic & Dental Co., Ltd."
         },
         "errors": {
           "required": "必須項目をすべて入力してください。",
@@ -1258,7 +1258,7 @@
           "scheduleDateRange": "本日から90日以内の日付を選択してください。",
           "scheduleTime": "07:30〜19:30の間で時間を選択してください。",
           "services": "施術を選択してください。",
-          "branch": "続行する前に店舗を選択してください。",
+          "branch": "店舗情報を読み込めませんでした。",
           "invalidName": "有効なお名前を入力してください。",
           "invalidPhone": "有効な電話番号を入力してください。",
           "invalidEmail": "有効なメールアドレスを入力してください。",
@@ -1577,11 +1577,11 @@
           "resetCategory": "Показать доступные услуги"
         },
         "branchSelection": {
-          "title": "Сначала выберите удобный филиал",
-          "description": "Выберите филиал, чтобы мы направили запись по нужному адресу.",
-          "loading": "Загружаем список филиалов...",
-          "change": "Сменить филиал",
-          "selectedLabel": "Выбранный филиал"
+          "title": "Адрес: 274 2 Thang 9 Street, Дананг",
+          "description": "DANAMA Massage & Wellness работает по единственному адресу: 274 2 Thang 9 Street, Hoa Cuong, Дананг.",
+          "loading": "Загрузка адреса...",
+          "change": "274 2 Thang 9 Street",
+          "selectedLabel": "Адрес"
         },
         "additionalContact": {
           "title": "Мессенджеры",
@@ -1591,7 +1591,7 @@
         },
         "schedule": {
           "dateLabel": "Дата посещения",
-          "dateDescription": "Выберите дату в выбранном филиале: сегодня или в течение следующих 90 дней.",
+          "dateDescription": "Выберите дату на ближайшие 90 дней.",
           "timeLabel": "Желаемое время",
           "morning": "Утро",
           "afternoon": "День",
@@ -1600,9 +1600,9 @@
           "timeDescription": "Выберите время с 07:30 до 19:30. Мы подтвердим точный слот после проверки доступности кабинета и специалиста."
         },
         "bankInfo": {
-          "accountNumber": "Номер счёта: 4789717",
-          "bankName": "Банковский перевод (реквизиты на ресепшн)",
-          "accountName": "Получатель: Pham Thi Dung"
+          "accountNumber": "Оплата на месте в спа или переводом по реквизитам от администратора",
+          "bankName": "DANAMA Massage & Wellness · 274 2 Thang 9 Street, Дананг",
+          "accountName": "Danama International Aesthetic & Dental Co., Ltd."
         },
         "errors": {
           "required": "Заполните все обязательные поля.",
@@ -1613,7 +1613,7 @@
           "scheduleDateRange": "Выберите дату в пределах следующих 90 дней.",
           "scheduleTime": "Выберите время с 07:30 до 19:30.",
           "services": "Выберите услуги.",
-          "branch": "Сначала выберите филиал.",
+          "branch": "Информация об адресе недоступна.",
           "invalidName": "Введите корректное имя.",
           "invalidPhone": "Введите корректный номер телефона.",
           "invalidEmail": "Введите корректный адрес электронной почты.",
@@ -1932,11 +1932,11 @@
           "resetCategory": "顯示可預約的服務"
         },
         "branchSelection": {
-          "title": "請先選擇方便前往的分店",
-          "description": "先選擇分店，讓我們將預約安排至正確地點並提供協助。",
-          "loading": "正在載入分店...",
-          "change": "更換分店",
-          "selectedLabel": "已選分店"
+          "title": "地址：峴港 2 Thang 9 街 274 號",
+          "description": "DANAMA Massage & Wellness 位於峴港唯一門市：274 2 Thang 9 Street, Hoa Cuong Ward。",
+          "loading": "載入地址資訊中...",
+          "change": "274 2 Thang 9 Street",
+          "selectedLabel": "門市地址"
         },
         "additionalContact": {
           "title": "通訊軟體",
@@ -1946,7 +1946,7 @@
         },
         "schedule": {
           "dateLabel": "預計到店日期",
-          "dateDescription": "請選擇今天至未來 90 天內、所選分店可預約的日期。",
+          "dateDescription": "請選擇今天起 90 天內的預約日期。",
           "timeLabel": "希望時段",
           "morning": "上午",
           "afternoon": "下午",
@@ -1955,9 +1955,9 @@
           "timeDescription": "請選擇 07:30 至 19:30 之間的時間。我們會確認房間與按摩師安排後，再回覆確切時段。"
         },
         "bankInfo": {
-          "accountNumber": "帳號：4789717",
-          "bankName": "銀行轉帳（由櫃檯提供帳號）",
-          "accountName": "戶名：Pham Thi Dung"
+          "accountNumber": "到店現場付款或依前台確認之公司帳戶轉帳",
+          "bankName": "DANAMA Massage & Wellness · 峴港 2 Thang 9 街 274 號",
+          "accountName": "Danama International Aesthetic & Dental Co., Ltd."
         },
         "errors": {
           "required": "請填妥所有必填資料。",
@@ -1968,7 +1968,7 @@
           "scheduleDateRange": "請選擇今天至未來 90 天內的日期。",
           "scheduleTime": "請選擇 07:30 至 19:30 之間的時間。",
           "services": "請選擇服務項目。",
-          "branch": "請先選擇分店再繼續。",
+          "branch": "無法載入門市資訊。",
           "invalidName": "請輸入有效姓名。",
           "invalidPhone": "請輸入有效電話號碼。",
           "invalidEmail": "請輸入有效的電子郵件地址。",

@@ -528,11 +528,12 @@
     "ru": "От"
   },
   "From our Da Nang branches": {
-    "vi": "Từ các cơ sở tại Đà Nẵng",
+    "vi": "Tại địa chỉ 274 Đường 2 Tháng 9, Đà Nẵng",
     "ko": "다낭 지점에서",
     "zh": "來自峴港分店",
     "ja": "ダナンの店舗より",
-    "ru": "Из филиалов в Дананге"
+    "ru": "Из филиалов в Дананге",
+    "en": "At our Da Nang location"
   },
   "Full package": {
     "vi": "Trọn gói",
@@ -1131,8 +1132,8 @@
     "ru": "Выберите интересующие вас услуги"
   },
   "Da Nang branches": {
-    "vi": "Cơ sở tại Đà Nẵng",
-    "en": "Da Nang branches",
+    "vi": "Địa chỉ tại Đà Nẵng",
+    "en": "Da Nang location",
     "ko": "다낭 지점",
     "zh": "峴港分店",
     "ja": "ダナンの店舗",
@@ -1291,8 +1292,8 @@
     "ru": "Danama Spa & Massage в Дананге"
   },
   "Danama Spa branches in Da Nang": {
-    "vi": "Các cơ sở Danama Spa tại Đà Nẵng",
-    "en": "Danama Spa branches in Da Nang",
+    "vi": "DANAMA Massage & Wellness tại Đà Nẵng",
+    "en": "DANAMA Massage & Wellness in Da Nang",
     "ko": "다낭 Danama Spa 지점",
     "zh": "峴港 Danama Spa 分店",
     "ja": "ダナンのDanama Spa店舗",
@@ -1507,8 +1508,8 @@
     "ru": "Запросить консультацию"
   },
   "Share your basic details and the services you are interested in. Danama Spa will follow up to confirm your needs, timing, and preferred branch.": {
-    "vi": "Điền thông tin cơ bản và chọn dịch vụ bạn quan tâm. Đội ngũ Danama Spa sẽ liên hệ để xác nhận nhu cầu, thời gian và cơ sở phù hợp.",
-    "en": "Tell us a little about yourself and the services you are interested in. Danama Spa will contact you to confirm your needs, preferred time, and branch.",
+    "vi": "Điền thông tin cơ bản và chọn dịch vụ bạn quan tâm. Đội ngũ DANAMA Massage & Wellness sẽ liên hệ xác nhận nhu cầu và khung giờ phù hợp.",
+    "en": "Tell us a little about yourself and the services you are interested in. Our reception at 274 2 Thang 9 Street will contact you to confirm your timing.",
     "ko": "기본 정보와 관심 있는 서비스를 남겨 주세요. Danama Spa 팀이 필요 사항, 희망 시간, 지점을 확인하기 위해 연락드리겠습니다.",
     "zh": "請提供基本資料並選擇感興趣的服務。Danama Spa 團隊將聯絡您確認需求、時間與分店。",
     "ja": "基本情報とご希望のサービスをご入力ください。Danama Spaのスタッフがご要望、ご希望の時間、店舗を確認するためご連絡します。",

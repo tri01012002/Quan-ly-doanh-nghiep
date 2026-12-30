@@ -329,7 +329,8 @@ body:has(.pd-home) .pd-reference-topbar {
   color: var(--dn-ivory) !important;
   box-shadow: 0 30px 60px -40px rgba(27, 61, 46, 0.82) !important;
 }
-.pd-page .tc-band h2 {
+.pd-page .tc-band :is(h1, h2, h3, h4),
+.pd-page .ab-hero :is(h1, h2, h3, h4) {
   color: var(--dn-paper) !important;
 }
 .pd-page .tc-band p {
@@ -337,6 +338,41 @@ body:has(.pd-home) .pd-reference-topbar {
 }
 .pd-page .tc-band .kicker {
   color: var(--dn-clay-200) !important;
+}
+
+/* News sidebar dark booking card (.nb-book) & remaining legacy dark surfaces */
+.pd-page .nb-book {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(215, 194, 192, 0.16), transparent 52%),
+    linear-gradient(160deg, var(--dn-cocoa-900) 0%, var(--dn-cocoa-950) 100%) !important;
+  border: 1px solid rgba(215, 194, 192, 0.24);
+  color: var(--dn-ivory) !important;
+  box-shadow: 0 22px 44px -28px rgba(27, 61, 46, 0.65);
+}
+.pd-page .nb-book :is(h1, h2, h3, h4) {
+  color: var(--dn-paper) !important;
+}
+.pd-page .nb-book .nb-side-k {
+  color: var(--dn-clay-200) !important;
+}
+.pd-page .nb-book p:not(.nb-side-k) {
+  color: rgba(244, 241, 237, 0.86) !important;
+}
+.pd-page .sb-book-h,
+.pd-page .art-body figcaption,
+.pd-page .mn-video,
+.services-booking-section,
+.pd-home .book {
+  background-color: var(--dn-cocoa-950) !important;
+  color: var(--dn-ivory) !important;
+}
+.pd-page .sb-book-h :is(h1, h2, h3, h4),
+.services-booking-section :is(h1, h2, h3, h4) {
+  color: var(--dn-paper) !important;
+}
+.pd-page.price-list-page .tc-price-menu-link:hover {
+  background: var(--dn-cocoa-950) !important;
+  color: var(--dn-ivory) !important;
 }
 
 /* Gradient Harmony Accent Bar Utility */
@@ -593,6 +629,41 @@ body:has(.pd-home) .pd-reference-topbar {
 .pd-page .ab-br:has(> :only-child) {
   grid-template-columns: minmax(0, 780px);
   justify-content: center;
+}
+
+/* ---------- Consultation Card Harmonization (.ct-message) ---------- */
+.pd-page .ct-message {
+  align-items: stretch;
+  background: var(--dn-cocoa-950);
+  border-color: rgba(215, 194, 192, 0.28);
+}
+.pd-page .ct-message-visual {
+  min-height: 460px;
+  background: var(--dn-cocoa-950);
+}
+.pd-page .ct-message-visual::after {
+  background: linear-gradient(180deg, rgba(27, 61, 46, 0.14) 10%, rgba(27, 61, 46, 0.9) 100%) !important;
+}
+.pd-page .ct-message-copy :is(h1, h2, h3, h4) {
+  color: var(--dn-paper) !important;
+}
+.pd-page .ct-message-copy .kicker {
+  color: var(--dn-clay-200) !important;
+}
+.pd-page .ct-message-photo {
+  margin: 0 !important;
+}
+.pd-page .ct-message-form {
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  background: transparent !important;
+}
+.pd-page .ct-message-form > form,
+.pd-page .ct-message-form > div {
+  flex: 1;
+  border-radius: 20px;
+  border: 0;
 }
 
 /* ---------- Focus Accessibility ---------- */

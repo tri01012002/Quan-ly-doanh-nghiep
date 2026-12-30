@@ -89,9 +89,12 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
                       </a>
                     </li>
                     <li className="flex items-start gap-2.5">
-                      <Icon name="star" className="mt-0.5 text-[color:var(--dn-clay-600)]" />
+                      <Icon name="pin" className="mt-0.5 text-[color:var(--dn-clay-600)]" />
                       <span>
-                        <strong>{branch.ratingText}★</strong> ({branch.reviewCountText})
+                        <strong className="text-[color:var(--dn-cocoa-950)]">
+                          DANAMA Massage &amp; Wellness
+                        </strong>{" "}
+                        · 26WF+43 Hòa Cường, Đà Nẵng
                       </span>
                     </li>
                   </ul>
@@ -99,7 +102,7 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
                   <div className="branch-cta mt-5 flex flex-wrap gap-2.5 pt-4 border-t border-[var(--dn-stone)]">
                     <BookingTriggerButton className="btn btn-orange btn-sm">
                       <Icon name="calendar" />
-                      <span>{viEn(lang, "Đặt lịch cơ sở này", "Book This Branch")}</span>
+                      <span>{viEn(lang, "Đặt lịch ngay", "Book Appointment")}</span>
                     </BookingTriggerButton>
                     <a
                       href={branch.mapUrl}
@@ -121,7 +124,9 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
         <section className="sec sec-alt">
           <div className="wrap">
             <div className="head">
-              <p className="kicker">{viEn(lang, "Kênh hỗ trợ 24/7", "Instant Messaging")}</p>
+              <p className="kicker">
+                {viEn(lang, "Kênh hỗ trợ trực tiếp · 7:30 – 19:30", "Direct Reception · 7:30 – 19:30")}
+              </p>
               <h2>{viEn(lang, "Nhắn tin trực tiếp cho lễ tân", "Message Our Front Desk")}</h2>
               <p>
                 {viEn(
@@ -206,16 +211,16 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
                   <p>
                     {viEn(
                       lang,
-                      "Đặt phòng đôi, phòng gia đình 4–5 giường hoặc cần sắp xếp xe đón tận khách sạn tại Đà Nẵng — lễ tân sẽ liên hệ ngay.",
-                      "Booking a couple's suite, family room (4–5 beds), or hotel pickup in Da Nang? Leave your details and our team will reach right out."
+                      "Đặt phòng riêng cho cặp đôi, nhóm bạn hoặc cần tư vấn chọn gói tại 274 Đường 2 Tháng 9 — lễ tân DANAMA Massage & Wellness sẽ liên hệ ngay.",
+                      "Booking for couples, groups, or need help picking a treatment at 274 2 Thang 9 Street? Leave your details and our reception will reach right out."
                     )}
                   </p>
                 </div>
-                <figure className="ct-message-photo mt-4 overflow-hidden rounded-2xl">
+                <figure className="ct-message-photo overflow-hidden rounded-2xl">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/images/danama/danama_arch_lounge.jpg"
-                    alt="Danama Spa Reception"
+                    alt="DANAMA Massage & Wellness Reception"
                     loading="lazy"
                     className="h-full w-full object-cover"
                   />
