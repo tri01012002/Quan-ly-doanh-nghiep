@@ -32,7 +32,7 @@ function isoAt(day, minutes, tz) {
 
 const fmtDate = (day) => day.slice(8, 10) + '/' + day.slice(5, 7)
 
-export default function ShiftsSection({ me, branch }) {
+export default function ShiftsSection({ me, branch, branches }) {
   // Shifts are the one settings screen managers change too (their branch's staff).
   const canEdit = can(me, 'shifts.add')
   const tz = branch.timezone
@@ -40,8 +40,8 @@ export default function ShiftsSection({ me, branch }) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week])
   const [data, error, reload] = useLoad(async () => {
     const [employees, shifts] = await Promise.all([
-      api('/employees', { params: { branch_id: branch.id } }),
-      api('/shifts', { params: { branch_id: branch.id, start_day: week, end_day: addDays(week, 6) } }),
+      api('/employees', { params: { branch_id: branch.id, visiting: true } }),
+      api('/shifts', { params: { branch_id: branch.id, start_day: week, end_day: addDays(week, 6), elsewhere: true } }),
     ])
     return { employees, shifts }
   }, [branch.id, week])
@@ -55,8 +55,10 @@ export default function ShiftsSection({ me, branch }) {
 
   const cell = (employeeId, day) => (data?.shifts || []).filter((s) =>
     s.employee_id === employeeId && zonedParts(s.start_at, tz).day === day)
-  const weekHours = (employeeId) => (data?.shifts || []).filter((s) => s.employee_id === employeeId)
+  const weekHours = (employeeId) => (data?.shifts || []).filter((s) => s.employee_id === employeeId && s.branch_id === branch.id)
     .reduce((sum, s) => sum + (Date.parse(s.end_at) - Date.parse(s.start_at)) / 3600000, 0)
+
+  const placeOf = (shift) => (shift.branch_id === branch.id ? null : (branches || []).find((b) => b.id === shift.branch_id)?.name || 'Cơ sở khác')
 
   const cancel = (shift, employee) => run(async () => {
     const when = `${fmtTime(shift.start_at, tz)}–${fmtTime(shift.end_at, tz)} ngày ${fmtDate(zonedParts(shift.start_at, tz).day)}`
@@ -80,7 +82,7 @@ export default function ShiftsSection({ me, branch }) {
       const clash = existing.some((e) => e.employee_id === s.employee_id
         && Date.parse(e.start_at) < Date.parse(end) && Date.parse(e.end_at) > Date.parse(start))
       if (clash) skipped += 1
-      else items.push({ employee_id: s.employee_id, start_at: start, end_at: end, note: s.note })
+      else items.push({ employee_id: s.employee_id, branch_id: branch.id, start_at: start, end_at: end, note: s.note })
     }
     if (items.length) await api('/shifts', { method: 'POST', body: { shifts: items } })
     setNotice(previous.length === 0 ? 'Tuần trước chưa có ca nào để chép.'
@@ -131,8 +133,8 @@ export default function ShiftsSection({ me, branch }) {
                   <td key={d} className={`group px-1.5 py-1.5 align-top ${d === today ? 'bg-indigo-50/40' : ''}`}>
                     <div className="space-y-1">
                       {cell(e.id, d).map((s) => (
-                        <div key={s.id} className={`flex items-center justify-between rounded-md px-1.5 py-1 text-xs ${Date.parse(s.end_at) <= Date.now() ? 'bg-slate-100 text-slate-500' : 'bg-indigo-100 text-indigo-900'}`} title={s.note || undefined}>
-                          <span>{fmtTime(s.start_at, tz)}–{fmtTime(s.end_at, tz)}</span>
+                        <div key={s.id} className={`flex items-center justify-between rounded-md px-1.5 py-1 text-xs ${placeOf(s) ? 'border border-dashed border-amber-300 bg-amber-50 text-amber-900' : Date.parse(s.end_at) <= Date.now() ? 'bg-slate-100 text-slate-500' : 'bg-indigo-100 text-indigo-900'}`} title={s.note || undefined}>
+                          <span>{placeOf(s) && <span className="block font-medium">{placeOf(s)}</span>}{fmtTime(s.start_at, tz)}–{fmtTime(s.end_at, tz)}</span>
                           {can(me, 'shifts.cancel') && Date.parse(s.end_at) > Date.now() && <button
                             type="button"
                             className="text-indigo-400 hover:text-rose-600"
@@ -162,6 +164,7 @@ export default function ShiftsSection({ me, branch }) {
       </Card>
       {adding && (
         <AddShiftDialog
+          branch={branch}
           tz={tz}
           days={days}
           employees={employees}
@@ -174,7 +177,7 @@ export default function ShiftsSection({ me, branch }) {
   )
 }
 
-function AddShiftDialog({ tz, days, employees, initial, onClose, onSaved }) {
+function AddShiftDialog({ branch, tz, days, employees, initial, onClose, onSaved }) {
   const [employeeId, setEmployeeId] = useState(initial.employeeId)
   const [picked, setPicked] = useState([initial.day])
   const [start, setStart] = useState('09:00')
@@ -191,14 +194,14 @@ function AddShiftDialog({ tz, days, employees, initial, onClose, onSaved }) {
   const save = () => run(async () => {
     await api('/shifts', {
       method: 'POST',
-      body: { shifts: picked.map((d) => ({ employee_id: employeeId, start_at: isoAt(d, startMin, tz), end_at: isoAt(d, endMin, tz), note: note.trim() || null })) },
+      body: { shifts: picked.map((d) => ({ employee_id: employeeId, branch_id: branch.id, start_at: isoAt(d, startMin, tz), end_at: isoAt(d, endMin, tz), note: note.trim() || null })) },
     })
     onSaved()
   })
 
   return (
     <Modal
-      title="Thêm ca"
+      title={`Thêm ca · ${branch.name}`}
       onClose={onClose}
       footer={<>
         <Button variant="ghost" onClick={onClose}>Hủy</Button>

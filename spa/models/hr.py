@@ -54,6 +54,17 @@ class Employee(Base):
     )
 
 
+class EmployeeBranch(Base):
+    """A branch somebody works at in turns, beside their own (``employees.branch_id``)."""
+
+    __tablename__ = "employee_branches"
+
+    employee_id: Mapped[str] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"), primary_key=True)
+    branch_id: Mapped[str] = mapped_column(ForeignKey("branches.id"), primary_key=True)
+
+    __table_args__ = (Index("ix_employee_branches_branch", "branch_id"),)
+
+
 class EmployeeSkill(Base):
     """Which services an employee is qualified to perform (skill matrix)."""
 

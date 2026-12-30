@@ -15,9 +15,9 @@ router = APIRouter(tags=["shifts & attendance"])
 
 @router.get("/shifts", response_model=list[ShiftOut])
 def list_shifts(branch_id: str, start_day: date, end_day: date, session: SessionDep, ctx: ContextDep,
-                employee_id: str | None = None):
+                employee_id: str | None = None, elsewhere: bool = False):
     return shifts.list_shifts(session, ctx, branch_id=branch_id, start_day=start_day, end_day=end_day,
-                              employee_id=employee_id)
+                              employee_id=employee_id, elsewhere=elsewhere)
 
 
 @router.get("/my-week")

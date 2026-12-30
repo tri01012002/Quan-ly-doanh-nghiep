@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
-from spa.models import Attendance, Booking, Customer, Employee, Service, Shift
+from spa.models import Attendance, Booking, Branch, Customer, Employee, Service, Shift
 from spa.models.booking import ACTIVE_STATUSES
-from spa.services import booking_team, leave, permissions
+from spa.services import booking_team, leave, permissions, workplaces
 from spa.tenancy import TenantContext, load_branch
 
 MAX_SHIFT_HOURS = 16
@@ -33,7 +33,7 @@ def create_shifts(session: Session, ctx: TenantContext, items: list[dict]) -> li
     """Create several shifts atomically: all are saved or none are.
 
     The owner and managers arrange shifts (a manager limited to a branch: only that branch's staff);
-    the rest of the settings stay the owner's."""
+    the rest of the settings stay the owner's. ``branch_id``: where the shift is, for staff who work at several."""
     ctx = permissions.require(session, ctx, "shifts.add")
     created: list[Shift] = []
     for index, item in enumerate(items):
@@ -41,7 +41,11 @@ def create_shifts(session: Session, ctx: TenantContext, items: list[dict]) -> li
         if employee is None or employee.organization_id != ctx.organization_id or not employee.is_active:
             session.rollback()
             raise NotFound("Employee not found", details={"index": index})
-        load_branch(session, ctx, employee.branch_id)
+        branch = load_branch(session, ctx, item.get("branch_id") or employee.branch_id)
+        if branch.id not in workplaces.all_of(session, employee):
+            session.rollback()
+            raise InvalidRequest("This person does not work at that branch", code="employee_other_branch",
+                                 details={"index": index})
         start = timeutil.require_aware(item["start_at"], "start_at")
         end = timeutil.require_aware(item["end_at"], "end_at")
         if end <= start or (end - start).total_seconds() > MAX_SHIFT_HOURS * 3600:
@@ -50,7 +54,6 @@ def create_shifts(session: Session, ctx: TenantContext, items: list[dict]) -> li
         if _overlapping_shift(session, employee.id, start, end) is not None:
             session.rollback()
             raise Conflict("Shift overlaps another shift of this employee", code="shift_overlap", details={"index": index})
-        branch = load_branch(session, ctx, employee.branch_id)
         local_day = start.astimezone(timeutil.zone(branch.timezone)).date()
         if leave.on_leave(session, employee.id, local_day, start, end):
             session.rollback()
@@ -58,7 +61,7 @@ def create_shifts(session: Session, ctx: TenantContext, items: list[dict]) -> li
                            details={"index": index, "day": local_day.isoformat()})
         shift = Shift(
             organization_id=ctx.organization_id,
-            branch_id=employee.branch_id,
+            branch_id=branch.id,
             employee_id=employee.id,
             start_at=start,
             end_at=end,
@@ -122,13 +125,17 @@ def list_shifts(
     start_day: date,
     end_day: date,
     employee_id: str | None = None,
+    elsewhere: bool = False,
 ) -> list[Shift]:
+    """``elsewhere``: also the shifts at other branches of whoever works at this one, so nobody is planned twice."""
     ctx = permissions.require(session, ctx, "shifts.view")
     branch = load_branch(session, ctx, branch_id)
     start, end = timeutil.range_bounds(start_day, end_day, branch.timezone)
     query = select(Shift).where(
         Shift.organization_id == ctx.organization_id,
-        Shift.branch_id == branch_id,
+        or_(Shift.branch_id == branch_id, Shift.employee_id.in_(select(Employee.id).where(
+            Employee.organization_id == ctx.organization_id, workplaces.works_at(branch_id))))
+        if elsewhere else Shift.branch_id == branch_id,
         _my_reach(session, ctx),
         Shift.status == "planned",
         Shift.start_at < end,
@@ -174,6 +181,7 @@ def week_of(session: Session, ctx: TenantContext, *, start_day: date, days: int 
         Service.id.in_({b.service_id for b in booking_rows}))).all()) if booking_rows else {}
     customers = dict(session.execute(select(Customer.id, Customer.full_name).where(
         Customer.id.in_({b.customer_id for b in booking_rows}))).all()) if booking_rows else {}
+    names = _other_branches(session, ctx, branch.id)
     off = leave.approved_days(session, branch.id, start_day, end_day).get(employee.id, {})
     halves = leave.approved_halves(session, branch.id, start_day, end_day).get(employee.id, {})
     out_days = []
@@ -185,11 +193,12 @@ def week_of(session: Session, ctx: TenantContext, *, start_day: date, days: int 
             "day": day,
             "leave": off.get(day),
             "half_leave": [{"part": p, "leave_type": t} for p, t in halves.get(day, [])],
-            "shifts": [{"id": s.id, "start_at": s.start_at, "end_at": s.end_at, "note": s.note} for s in day_shifts],
+            "shifts": [{"id": s.id, "start_at": s.start_at, "end_at": s.end_at, "note": s.note,
+                        "branch_name": names.get(s.branch_id)} for s in day_shifts],
             "bookings": [{"id": b.id, "start_at": b.start_at, "end_at": b.end_at, "status": b.status,
                           "service_name": services.get(b.service_id), "customer_name": customers.get(b.customer_id),
                           "note": b.note, "channel": b.channel, "accepted_at": b.accepted_at,
-                          "helping": b.employee_id != employee.id}
+                          "branch_name": names.get(b.branch_id), "helping": b.employee_id != employee.id}
                          for b in day_bookings],
             "shift_minutes": sum(int((s.end_at - s.start_at).total_seconds() // 60) for s in day_shifts),
             "booked_minutes": sum(int((b.end_at - b.start_at).total_seconds() // 60) for b in day_bookings
@@ -203,6 +212,11 @@ def week_of(session: Session, ctx: TenantContext, *, start_day: date, days: int 
     }
 
 
+def _other_branches(session: Session, ctx: TenantContext, branch_id: str) -> dict[str, str]:
+    return dict(session.execute(select(Branch.id, Branch.name).where(
+        Branch.organization_id == ctx.organization_id, Branch.id != branch_id)).all())
+
+
 def team_schedule(session: Session, ctx: TenantContext, *, branch_id: str, start_day: date, days: int = 7) -> dict:
     """Everyone's shifts, leave and number of bookings per day, past or to come (owner and managers)."""
     ctx = permissions.require(session, ctx, "schedule.team_view")
@@ -212,10 +226,11 @@ def team_schedule(session: Session, ctx: TenantContext, *, branch_id: str, start
     tz = timeutil.zone(branch.timezone)
     reach = permissions.people(session, ctx, "staff")
     people = session.execute(select(Employee).where(
-        Employee.organization_id == ctx.organization_id, Employee.branch_id == branch.id, reach.where(Employee.id),
+        Employee.organization_id == ctx.organization_id, workplaces.works_at(branch.id), reach.where(Employee.id),
         Employee.department != "collaborator").order_by(Employee.full_name)).scalars().all()
     planned: dict[tuple[str, date], list[Shift]] = {}
-    for s in session.execute(select(Shift).where(Shift.branch_id == branch.id, Shift.status == "planned",
+    names = _other_branches(session, ctx, branch.id)
+    for s in session.execute(select(Shift).where(Shift.employee_id.in_([e.id for e in people]), Shift.status == "planned",
                                                  Shift.start_at < end, Shift.end_at > start).order_by(Shift.start_at)).scalars():
         planned.setdefault((s.employee_id, s.start_at.astimezone(tz).date()), []).append(s)
     booked: dict[tuple[str, date], int] = {}
@@ -224,14 +239,16 @@ def team_schedule(session: Session, ctx: TenantContext, *, branch_id: str, start
             Booking.status.in_((*ACTIVE_STATUSES, "completed")))):
         key = (employee_id, at.astimezone(tz).date())
         booked[key] = booked.get(key, 0) + 1
-    off = leave.approved_days(session, branch.id, start_day, end_day)
-    halves = leave.approved_halves(session, branch.id, start_day, end_day)
+    off, halves = {}, {}
+    for home in sorted({branch.id, *(e.branch_id for e in people)}):
+        off |= leave.approved_days(session, home, start_day, end_day)
+        halves |= leave.approved_halves(session, home, start_day, end_day)
     dates = [start_day + timedelta(days=n) for n in range(days)]
     rows = []
     for e in people:
         cells = [{"day": d, "leave": off.get(e.id, {}).get(d),
                   "half_leave": [{"part": p, "leave_type": t} for p, t in halves.get(e.id, {}).get(d, [])], "bookings": booked.get((e.id, d), 0),
-                  "shifts": [{"start_at": s.start_at, "end_at": s.end_at} for s in planned.get((e.id, d), [])]} for d in dates]
+                  "shifts": [{"start_at": s.start_at, "end_at": s.end_at, "branch_name": names.get(s.branch_id)} for s in planned.get((e.id, d), [])]} for d in dates]
         # Someone who left still shows in the weeks they worked.
         if e.is_active or any(c["shifts"] or c["bookings"] for c in cells):
             rows.append({"id": e.id, "full_name": e.full_name, "department": e.department, "days": cells})

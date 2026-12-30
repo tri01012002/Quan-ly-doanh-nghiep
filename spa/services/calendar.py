@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.models import Booking, Customer, Employee, EmployeeSkill, Service, Shift
-from spa.services import booking_team, customers as customer_records, permissions
+from spa.services import booking_team, customers as customer_records, permissions, workplaces
 from spa.services.bookings import effective_status, own_bookings
 from spa.tenancy import TenantContext, load_branch
 
@@ -39,7 +39,7 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
         Shift.start_at < end, Shift.end_at > start,
     )
     employee_query = select(Employee).where(
-        Employee.organization_id == ctx.organization_id, Employee.branch_id == branch_id,
+        Employee.organization_id == ctx.organization_id, workplaces.works_at(branch_id),
         Employee.is_active.is_(True),
     )
     if performer:
@@ -51,12 +51,14 @@ def day_view(session: Session, ctx: TenantContext, *, branch_id: str, day: date)
         shift_query = shift_query.where(Shift.employee_id.in_(doing))
         employee_query = employee_query.where(Employee.id.in_(doing))
     shifts = session.execute(shift_query.order_by(Shift.start_at)).scalars().all()
+    here = {s.employee_id for s in shifts}  # who belongs to another branch shows on the days they work here
     teams = booking_team.of(session, bookings)
     booked_ids = {b.employee_id for b in bookings} | {e for people in teams.values() for e, _ in people}
     team_names = dict(session.execute(select(Employee.id, Employee.full_name).where(
         Employee.id.in_({e for people in teams.values() for e, _ in people}))).all())
     employees = [e for e in session.execute(employee_query.order_by(Employee.full_name)).scalars()
-                 if e.department in CALENDAR_DEPARTMENTS or e.id in booked_ids]
+                 if e.id in booked_ids or e.department in CALENDAR_DEPARTMENTS and (
+                     e.branch_id == branch_id or e.id in here)]
     shown = {e.id for e in employees}
     shifts = [s for s in shifts if s.employee_id in shown]
 

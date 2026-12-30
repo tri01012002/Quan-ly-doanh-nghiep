@@ -22,7 +22,7 @@ from spa.ai import guardrails
 from spa.ai.agent import WEEKDAYS, TurnResult, _Tools, _with_disclosure, ai_context
 from spa.errors import DomainError
 from spa.models import Branch, Employee, Organization, Service
-from spa.services import bookings, business_models, hours, knowledge
+from spa.services import bookings, business_models, hours, knowledge, workplaces
 from spa.services.catalog import price_text
 from spa.services.customers import normalize_phone
 from spa.services.textsearch import tokens
@@ -478,7 +478,7 @@ class _Turn:
     def employee(self) -> Employee | None:
         """The person the customer asked for by name ("với chị Ngọc")."""
         for e in self.session.execute(select(Employee).where(
-                Employee.organization_id == self.conversation.organization_id, Employee.branch_id == self.branch.id,
+                Employee.organization_id == self.conversation.organization_id, workplaces.works_at(self.branch.id),
                 Employee.is_active.is_(True))).scalars():
             name = re.escape(_fold(e.full_name).replace("bs.", "").split()[-1])
             if re.search(rf"\b(?:voi|chon|ktv|bac si|bs) (?:chi |anh |ban |em |co |bac si |bs )?{name}\b", self.said.text):

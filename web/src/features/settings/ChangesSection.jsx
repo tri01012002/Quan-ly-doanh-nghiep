@@ -63,7 +63,7 @@ const FIELDS = {
   audience: 'Ai được dùng', roles: 'Vai trò được xem', effective_from: 'Hiệu lực từ', effective_to: 'Hiệu lực đến',
   name: 'Tên', code: 'Mã', category: 'Nhóm', description: 'Mô tả', duration_minutes: 'Thời lượng',
   buffer_minutes: 'Dọn phòng', price_vnd: 'Giá', is_active: 'Đang dùng', resource_types: 'Cần phòng/máy',
-  resource_type: 'Loại', full_name: 'Họ tên', phone: 'Điện thoại', department: 'Bộ phận', job_title: 'Chức danh',
+  resource_type: 'Loại', full_name: 'Họ tên', other_branches: 'Cơ sở luân phiên', phone: 'Điện thoại', department: 'Bộ phận', job_title: 'Chức danh',
   hired_on: 'Ngày vào làm', annual_leave_days: 'Phép năm', leave_request_id: 'Đơn nghỉ phép', skills: 'Dịch vụ được làm', number: 'Số', issued_on: 'Ngày cấp', expires_on: 'Hết hạn',
   start_at: 'Bắt đầu', end_at: 'Kết thúc', status: 'Trạng thái', note: 'Ghi chú', role: 'Vai trò',
   branch_id: 'Chi nhánh', password: 'Mật khẩu', email: 'Email', channel: 'Kênh', external_id: 'Mã trang / OA',

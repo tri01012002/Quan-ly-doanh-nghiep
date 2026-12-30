@@ -50,13 +50,13 @@ export default function TeamSchedule({ branch, start, days, today, onPick }) {
                 </th>
                 {e.days.map((c) => {
                   const leaveName = c.leave ? LEAVE_TYPES[c.leave]?.[0] || c.leave : null
-                  const times = c.shifts.map((s) => `${fmtTime(s.start_at, tz)}–${fmtTime(s.end_at, tz)}`)
+                  const times = c.shifts.map((s) => `${s.branch_name ? `${s.branch_name} ` : ''}${fmtTime(s.start_at, tz)}–${fmtTime(s.end_at, tz)}`)
                   return (
                     <td key={c.day} title={[leaveName && `Nghỉ: ${leaveName}`, ...times, c.bookings && `${c.bookings} lịch hẹn`].filter(Boolean).join(' · ') || 'Không có ca'}
                         className={`px-1 py-1.5 text-center align-top ${c.day === today ? 'bg-indigo-50/50' : ''}`}>
                       {c.leave && <span className="mb-0.5 block rounded bg-amber-100 px-1 text-xs text-amber-900">{month ? 'Nghỉ' : `Nghỉ · ${leaveName}`}</span>}
                       {c.shifts.map((s, i) => (
-                        <span key={s.start_at} className={`mb-0.5 block whitespace-nowrap rounded bg-indigo-100 px-1 tabular-nums text-indigo-900 ${month ? 'text-[11px]' : 'text-xs'}`}>
+                        <span key={s.start_at} className={`mb-0.5 block whitespace-nowrap rounded px-1 tabular-nums ${s.branch_name ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'bg-indigo-100 text-indigo-900'} ${month ? 'text-[11px]' : 'text-xs'}`}>
                           {month ? `${short(s.start_at, tz)}–${short(s.end_at, tz)}` : times[i]}
                         </span>
                       ))}

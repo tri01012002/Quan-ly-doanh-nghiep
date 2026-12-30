@@ -15,7 +15,7 @@ from spa import timeutil
 from spa.errors import Conflict, Forbidden, InvalidRequest, NotFound
 from spa.models import Attendance, AttendanceNetwork, Booking, Employee, EmployeePhoto, Shift, WeekRequest
 from spa.models.booking import ACTIVE_STATUSES
-from spa.services import booking_team, commissions, leave, notifications, permissions, timesheet, workdays
+from spa.services import booking_team, commissions, leave, notifications, permissions, timesheet, workdays, workplaces
 from spa.services.workdays import HOURS, WEEK_OFF_DAYS
 from spa.tenancy import MANAGERS, TenantContext, load_branch
 
@@ -84,8 +84,22 @@ def network_state(session: Session, branch_id: str, ip: str | None) -> dict:
                                                for n in row.addresses.split(", "))}
 
 
+def _state_of(session: Session, employee: Employee, ip: str | None) -> dict:
+    """On the network of any branch they work at; a shift about now at a branch without one asks for none."""
+    home = network_state(session, employee.branch_id, ip)
+    others = workplaces.all_of(session, employee)[1:]
+    if not others or home["allowed"]:
+        return home
+    states = {b: network_state(session, b, ip) for b in others}
+    now, near = timeutil.now(), timedelta(hours=2)
+    there = session.execute(select(Shift.branch_id).where(
+        Shift.employee_id == employee.id, Shift.branch_id.in_(others), Shift.status == "planned",
+        Shift.start_at < now + near, Shift.end_at > now - near)).scalars().all()
+    return next((s for b, s in states.items() if s["allowed"] or b in there and not s["configured"]), home)
+
+
 def my_network(session: Session, ctx: TenantContext, ip: str | None) -> dict:
-    return network_state(session, _me(session, ctx).branch_id, ip)
+    return _state_of(session, _me(session, ctx), ip)
 
 
 def require_network(session: Session, ctx: TenantContext, employee_id: str | None, method: str, ip: str | None) -> None:
@@ -95,7 +109,7 @@ def require_network(session: Session, ctx: TenantContext, employee_id: str | Non
     employee = session.get(Employee, ctx.employee_id)
     if employee is None:
         return
-    state = network_state(session, employee.branch_id, ip)
+    state = _state_of(session, employee, ip)
     if state["configured"] and not state["allowed"]:
         raise Forbidden("Connect to the company Wi-Fi to check in or out", code="network_not_allowed")
 
@@ -298,7 +312,7 @@ def approve_week(session: Session, ctx: TenantContext, request_id: str, *, note:
             Shift.employee_id == employee.id, Shift.status == "planned", Shift.start_at < end_at,
             Shift.end_at > start_at).limit(1)).first()
         if not overlap:
-            session.add(Shift(organization_id=ctx.organization_id, branch_id=employee.branch_id,
+            session.add(Shift(organization_id=ctx.organization_id, branch_id=drop[0].branch_id if drop else employee.branch_id,
                               employee_id=employee.id, start_at=start_at, end_at=end_at, note="Lịch tuần đã duyệt"))
             added += 1
     return {**_decide(session, ctx, request, employee, "approved", note), "added": added, "cancelled": cancelled}

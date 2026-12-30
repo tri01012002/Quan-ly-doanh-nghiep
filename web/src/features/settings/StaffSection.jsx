@@ -17,7 +17,7 @@ const departmentsFor = (me) => Object.entries(DEPARTMENTS).filter(([k]) => me.ro
 export default function StaffSection({ me, branch, branches }) {
   const [data, error, reload] = useLoad(async () => {
     const [employees, services, accounts] = await Promise.all([
-      api('/employees', { params: { branch_id: branch.id, include_inactive: true } }),
+      api('/employees', { params: { branch_id: branch.id, include_inactive: true, visiting: true } }),
       api('/services'),
       can(me, 'accounts.view') ? api('/staff-accounts') : [],
     ])
@@ -59,6 +59,7 @@ export default function StaffSection({ me, branch, branches }) {
                   <Td>
                     <div className="font-medium text-slate-900">{e.full_name}</div>
                     {e.job_title && <div className="text-xs text-slate-500">{e.job_title}</div>}
+                    {e.also_branch_ids.length > 0 && <div className="text-xs text-slate-500">Luân phiên: {[e.branch_id, ...e.also_branch_ids].map((id) => (branches || []).find((b) => b.id === id)?.name).filter(Boolean).join(', ')}</div>}
                   </Td>
                   <Td>{DEPARTMENTS[e.department] || e.department}</Td>
                   <Td>{e.phone || <span className="text-slate-400">—</span>}</Td>
@@ -82,7 +83,7 @@ export default function StaffSection({ me, branch, branches }) {
           onCreated={(employee) => { setCreating(false); reload().then(() => setOpenId(employee.id)) }}
         />
       )}
-      {can(me, 'teams.view') && data && <TeamsCard me={me} branch={branch} employees={data.employees} />}
+      {can(me, 'teams.view') && data && <TeamsCard me={me} branch={branch} employees={data.employees.filter((e) => e.branch_id === branch.id)} />}
       {open && (
         <EmployeeDialog
           branches={branches}
@@ -185,6 +186,7 @@ function ProfileBlock({ me, employee, branch, branches, onChanged }) {
     probation_until: employee.probation_until || '',
     annual_leave_days: String(employee.annual_leave_days ?? 12), branch_id: employee.branch_id,
   })
+  const [also, setAlso] = useState(employee.also_branch_ids)
   const edits = can(me, 'staff.edit')
   const [saved, setSaved] = useState(false)
   const { busy, error, run } = useAction()
@@ -198,6 +200,8 @@ function ProfileBlock({ me, employee, branch, branches, onChanged }) {
     // Only what was changed goes: each field has its own permission.
     const body = Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== (employee[k] ?? (k === 'annual_leave_days' ? 12 : null))))
     if (models.join(',') !== (employee.business_models || '')) body.business_models = models
+    const others = also.filter((id) => id !== form.branch_id)
+    if ([...others].sort().join() !== [...employee.also_branch_ids].sort().join()) body.also_branch_ids = others
     if (Object.keys(body).length) await api(`/employees/${employee.id}`, { method: 'PATCH', body })
     setSaved(true)
     await onChanged()
@@ -241,10 +245,24 @@ function ProfileBlock({ me, employee, branch, branches, onChanged }) {
           </Field>
         )}
         {(branches || []).length > 1 && (
-          <Field label="Cơ sở">
+          <Field label="Cơ sở chính" hint="Tính lương, bảng công và nghỉ phép ở đây.">
             <select className={inputClass} value={form.branch_id} disabled={!can(me, 'staff.transfer')} onChange={set('branch_id')}>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
+          </Field>
+        )}
+        {(branches || []).length > 1 && (
+          <Field label="Làm luân phiên ở" hint="Xếp ca ở cơ sở nào thì hôm đó nhận khách ở cơ sở đó.">
+            <div className="flex flex-wrap gap-3 pt-1.5 text-sm">
+              {branches.filter((b) => b.id !== form.branch_id).map((b) => (
+                <label key={b.id} className="flex items-center gap-1.5">
+                  <input type="checkbox" checked={also.includes(b.id)} disabled={!can(me, 'staff.transfer')} onChange={(e) => {
+                    setSaved(false)
+                    setAlso((list) => (e.target.checked ? [...list, b.id] : list.filter((x) => x !== b.id)))
+                  }} />{b.name}
+                </label>
+              ))}
+            </div>
           </Field>
         )}
         <label className="mt-6 flex items-center gap-2 text-sm">

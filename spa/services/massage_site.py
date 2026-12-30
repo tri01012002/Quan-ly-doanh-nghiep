@@ -20,7 +20,7 @@ from spa.config import settings
 from spa.errors import InvalidRequest
 from spa.models import Branch, EmployeeSkill, Employee, Service, Shift, WebPostLike
 from spa.ratelimit import MissCounter
-from spa.services import business_models, clinic_site, hours
+from spa.services import business_models, clinic_site, hours, workplaces
 from spa.services.massage_menu import OPTIONS
 
 SITE = "massage"
@@ -66,7 +66,7 @@ def _live(session: Session, branch: Branch, service: Service | None, day: date) 
     return session.execute(select(Shift.id).join(Employee, Employee.id == Shift.employee_id)
                            .join(EmployeeSkill, EmployeeSkill.employee_id == Employee.id).where(
         Shift.branch_id == branch.id, Shift.status == "planned", Shift.start_at < end, Shift.end_at > start,
-        Employee.is_active.is_(True), Employee.branch_id == branch.id, EmployeeSkill.service_id == service.id).limit(1)).first() is not None
+        Employee.is_active.is_(True), workplaces.works_at(branch.id), EmployeeSkill.service_id == service.id).limit(1)).first() is not None
 
 
 def _check_options(options: list[int]) -> None:

@@ -214,7 +214,7 @@ def summary(session: Session, ctx: TenantContext, *, branch_id: str, start_day: 
         .order_by(Employee.full_name)
     ).scalars().all()
     shifts = session.execute(
-        select(Shift).where(Shift.branch_id == branch_id, Shift.status == "planned",
+        select(Shift).where(Shift.employee_id.in_([e.id for e in employees]), Shift.status == "planned",
                             Shift.start_at >= start, Shift.start_at < end)
     ).scalars().all()
     records = session.execute(

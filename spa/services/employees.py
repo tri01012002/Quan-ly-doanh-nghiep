@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from spa.errors import Conflict, InvalidRequest, NotFound
 from spa.models import Branch, Certification, Employee, EmployeeSkill, Service
 from spa.models.hr import DEPARTMENTS
-from spa.services import audit, business_models, permissions, staff_access
+from spa.services import audit, business_models, permissions, staff_access, workplaces
 from spa.tenancy import TenantContext, load_branch
 
 
@@ -25,7 +25,7 @@ def get_employee(session: Session, ctx: TenantContext, employee_id: str) -> Empl
 
 # What a field of the staff record needs beyond "staff.edit": each can be granted on its own.
 _FIELD_PERMISSIONS = {"job_title": "staff.title", "department": "staff.department", "branch_id": "staff.transfer",
-                      "annual_leave_days": "leave.configure"}
+                      "annual_leave_days": "leave.configure", "also_branch_ids": "staff.transfer"}
 # What everybody may know of a colleague (to book, to chat); the rest is for whoever sees staff records.
 PRIVATE_FIELDS = ("phone", "hired_on", "probation_until", "annual_leave_days")
 
@@ -33,10 +33,12 @@ PRIVATE_FIELDS = ("phone", "hired_on", "probation_until", "annual_leave_days")
 def shown(session: Session, ctx: TenantContext, rows: list[Employee]) -> list[dict]:
     """Staff records as this account may see them: contact and contract details only with "staff.view", in scope."""
     reach = permissions.people(session, ctx, "staff") if permissions.has(session, ctx, "staff.view") else None
+    elsewhere = workplaces.others(session, [e.id for e in rows])
     out = []
     for e in rows:
         row = {c: getattr(e, c) for c in ("id", "branch_id", "user_id", "code", "full_name", "department", "job_title",
                                           "business_models", "is_active", *PRIVATE_FIELDS)}
+        row["also_branch_ids"] = elsewhere.get(e.id, [])
         if e.id != ctx.employee_id and not (reach is not None and reach.covers(e.id, e.branch_id)):
             row.update(dict.fromkeys(PRIVATE_FIELDS))
         out.append(row)
@@ -52,10 +54,16 @@ def create_employee(session: Session, ctx: TenantContext, **fields) -> Employee:
         fields.pop("annual_leave_days", None)  # the usual allowance
     load_branch(session, ctx, fields["branch_id"])
     models = fields.pop("business_models", None)
+    also = fields.pop("also_branch_ids", None)
+    if also:
+        permissions.require(session, ctx, "staff.transfer")
     employee = Employee(organization_id=ctx.organization_id, **fields)
     business_models.set_employee_models(session, employee, models)
     session.add(employee)
     try:
+        session.flush()
+        if also:
+            workplaces.set_others(session, ctx, employee, also)
         session.commit()
     except IntegrityError as exc:
         session.rollback()
@@ -67,7 +75,12 @@ def update_employee(session: Session, ctx: TenantContext, employee_id: str, **fi
     employee = get_employee(session, ctx, employee_id)
     if fields.get("annual_leave_days", 0) is None:
         fields.pop("annual_leave_days")
-    fields = {k: v for k, v in fields.items() if k == "business_models" or getattr(employee, k) != v}
+    if fields.get("also_branch_ids", 0) is None:
+        fields.pop("also_branch_ids")
+    now_at = set(workplaces.all_of(session, employee)[1:])
+    home = fields.get("branch_id") or employee.branch_id
+    fields = {k: v for k, v in fields.items() if k == "business_models" or (
+        set(v) - {home} != now_at if k == "also_branch_ids" else getattr(employee, k) != v)}
     for key in sorted({_FIELD_PERMISSIONS.get(k, "staff.edit") for k in fields if k != "is_active"}
                       or ({"staff.edit"} if "is_active" not in fields else set())):
         permissions.require(session, ctx, key)
@@ -82,8 +95,11 @@ def update_employee(session: Session, ctx: TenantContext, employee_id: str, **fi
         load_branch(session, ctx, fields["branch_id"])
     set_models = "business_models" in fields
     models = fields.pop("business_models", None)
+    also = fields.pop("also_branch_ids", None)
     for key, value in fields.items():
         setattr(employee, key, value)
+    if also is not None or employee.branch_id in now_at:  # the new own branch is no longer one of the others
+        workplaces.set_others(session, ctx, employee, sorted(now_at) if also is None else also)
     if set_models:
         business_models.set_employee_models(session, employee, models)
     elif "branch_id" in fields and employee.business_models:
@@ -102,12 +118,15 @@ def list_employees(
     branch_id: str | None = None,
     department: str | None = None,
     include_inactive: bool = False,
+    visiting: bool = False,
 ) -> list[Employee]:
+    """``visiting``: with ``branch_id``, also whoever works there in turns but belongs to another branch."""
     query = select(Employee).where(Employee.organization_id == ctx.organization_id)
-    query = query.where(ctx.only(Employee.branch_id))
     if branch_id:
         ctx.check_branch(branch_id)
-        query = query.where(Employee.branch_id == branch_id)
+        query = query.where(workplaces.works_at(branch_id) if visiting else Employee.branch_id == branch_id)
+    else:
+        query = query.where(ctx.only(Employee.branch_id))
     if department:
         query = query.where(Employee.department == department)
     if not include_inactive:

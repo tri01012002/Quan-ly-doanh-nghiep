@@ -125,7 +125,7 @@ function ServiceSelect({ services, value, onChange }) {
 }
 
 const loadServices = (branch) => api('/services', { params: { branch_id: branch.id } })
-const loadStaff = (branch) => api('/employees', { params: { branch_id: branch.id } })
+const loadStaff = (branch) => api('/employees', { params: { branch_id: branch.id, visiting: true } })
   .then((rows) => rows.filter((e) => ['technician', 'doctor', 'assistant'].includes(e.department)))
 
 function AddDialog({ me, branch, choosePerformer, onClose, onSaved }) {

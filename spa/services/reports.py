@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from spa import timeutil
 from spa.models import Booking, Customer, Employee, EmployeeSkill, Shift
-from spa.services import feedback, permissions
+from spa.services import feedback, permissions, workplaces
 from spa.services.commissions import _charged
 from spa.tenancy import TenantContext, load_branch
 
@@ -47,7 +47,7 @@ def utilization(session: Session, ctx: TenantContext, *, branch_id: str, start_d
     employees = {
         e.id: e
         for e in session.execute(
-            select(Employee).where(Employee.organization_id == ctx.organization_id, Employee.branch_id == branch_id,
+            select(Employee).where(Employee.organization_id == ctx.organization_id, workplaces.works_at(branch_id),
                                    Employee.id.in_(select(EmployeeSkill.employee_id)))
         ).scalars()
     }
@@ -142,7 +142,7 @@ def kpi(session: Session, ctx: TenantContext, *, branch_id: str, start_day: date
     employees = {
         e.id: e
         for e in session.execute(
-            select(Employee).where(Employee.organization_id == ctx.organization_id, Employee.branch_id == branch_id)
+            select(Employee).where(Employee.organization_id == ctx.organization_id, workplaces.works_at(branch_id))
         ).scalars()
     }
 

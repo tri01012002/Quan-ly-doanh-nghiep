@@ -290,6 +290,7 @@ class EmployeeIn(_In):
     probation_until: date | None = None
     annual_leave_days: int | None = Field(default=None, ge=0, le=60)  # None: 12
     business_models: list[str] | None = None
+    also_branch_ids: list[str] | None = Field(default=None, max_length=50)
 
 
 class EmployeeUpdate(_In):
@@ -302,6 +303,7 @@ class EmployeeUpdate(_In):
     probation_until: date | None = None
     annual_leave_days: int | None = Field(default=None, ge=0, le=60)
     business_models: list[str] | None = None
+    also_branch_ids: list[str] | None = Field(default=None, max_length=50)
     is_active: bool | None = None
 
 
@@ -318,6 +320,7 @@ class EmployeeOut(_Out):
     probation_until: date | None = None
     annual_leave_days: int | None = None
     business_models: str | None = None
+    also_branch_ids: list[str] = []  # beside branch_id
     is_active: bool
 
 
@@ -558,6 +561,7 @@ class CustomerServiceDone(_In):
 # ---- shifts / attendance
 class ShiftIn(_In):
     employee_id: str
+    branch_id: str | None = None  # the employee's own when left out
     start_at: AwareDatetime
     end_at: AwareDatetime
     note: str | None = None

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, status
 
 from spa import timeutil
 from spa.api.deps import ContextDep, SessionDep
+from spa.models import Employee
 from spa.schemas.api import (
     CertificationIn,
     CertificationOut,
@@ -16,21 +17,25 @@ from spa.schemas.api import (
     SkillIn,
     SkillOut,
 )
-from spa.services import employees
+from spa.services import employees, workplaces
 
 router = APIRouter(prefix="/employees", tags=["employees"])
 
 
+def _out(session: SessionDep, employee: Employee) -> EmployeeOut:
+    return EmployeeOut.model_validate(employee).model_copy(update={"also_branch_ids": workplaces.all_of(session, employee)[1:]})
+
+
 @router.get("", response_model=list[EmployeeOut])
 def list_employees(session: SessionDep, ctx: ContextDep, branch_id: str | None = None,
-                   department: str | None = None, include_inactive: bool = False):
+                   department: str | None = None, include_inactive: bool = False, visiting: bool = False):
     return employees.shown(session, ctx, employees.list_employees(
-        session, ctx, branch_id=branch_id, department=department, include_inactive=include_inactive))
+        session, ctx, branch_id=branch_id, department=department, include_inactive=include_inactive, visiting=visiting))
 
 
 @router.post("", response_model=EmployeeOut, status_code=status.HTTP_201_CREATED)
 def create_employee(body: EmployeeIn, session: SessionDep, ctx: ContextDep):
-    return employees.create_employee(session, ctx, **body.model_dump())
+    return _out(session, employees.create_employee(session, ctx, **body.model_dump()))
 
 
 @router.get("/certifications/expiring", response_model=list[ExpiringCertificationOut])
@@ -50,7 +55,7 @@ def get_employee(employee_id: str, session: SessionDep, ctx: ContextDep):
 
 @router.patch("/{employee_id}", response_model=EmployeeOut)
 def update_employee(employee_id: str, body: EmployeeUpdate, session: SessionDep, ctx: ContextDep):
-    return employees.update_employee(session, ctx, employee_id, **body.model_dump(exclude_unset=True))
+    return _out(session, employees.update_employee(session, ctx, employee_id, **body.model_dump(exclude_unset=True)))
 
 
 @router.get("/{employee_id}/skills", response_model=list[SkillOut])

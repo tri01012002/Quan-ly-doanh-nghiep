@@ -2,8 +2,8 @@
 
 Adapted from the interview project's scheduling service:
 
-* every write takes the branch ``ScheduleLock`` row first, so conflict checks
-  and inserts for one branch are serialized (PostgreSQL row lock / SQLite write lock);
+* every write takes the ``ScheduleLock`` rows of the spa's branches first, so conflict checks
+  and inserts are serialized (PostgreSQL row lock / SQLite write lock), also for staff working at several;
 * a booking occupies ``BookingReservation`` rows for its employee, customer and
   each required resource; a conflict is an overlapping active reservation;
 * ``idempotency_key`` makes retries (network errors, AI agent replays) safe;
@@ -44,7 +44,7 @@ from spa.models import (
     User,
 )
 from spa.models.booking import ACTIVE_STATUSES, BOOKING_CHANNELS
-from spa.services import booking_team, business_models, commissions, crm, hours, notifications, permissions
+from spa.services import booking_team, business_models, commissions, crm, hours, notifications, permissions, workplaces
 from spa.services.catalog import required_resource_types
 from spa.tenancy import TenantContext, load_branch
 
@@ -125,7 +125,7 @@ def _qualified_employees(session: Session, organization_id: str, branch_id: str,
             .join(EmployeeSkill, EmployeeSkill.employee_id == Employee.id)
             .where(
                 Employee.organization_id == organization_id,
-                Employee.branch_id == branch_id,
+                workplaces.works_at(branch_id),
                 Employee.is_active.is_(True),
                 EmployeeSkill.service_id == service_id,
             )
@@ -177,6 +177,7 @@ class _Planner:
             for employee_id, s, e in self.session.execute(
                 select(Shift.employee_id, Shift.start_at, Shift.end_at).where(
                     Shift.employee_id.in_(employee_ids),
+                    Shift.branch_id == self.branch_id,  # on shift at another branch: not here
                     Shift.status == "planned",
                     Shift.start_at < span_end,
                     Shift.end_at > self.window_start,
@@ -252,11 +253,14 @@ class _Planner:
 
 
 def _lock_branch(session: Session, branch_id: str) -> None:
-    changed = session.execute(
-        update(ScheduleLock).where(ScheduleLock.branch_id == branch_id).values(generation=ScheduleLock.generation + 1)
-    )
-    if changed.rowcount != 1:
-        raise RuntimeError("schedule lock row is missing for branch; was it created by setup?")
+    """All the branches of the spa, always in the same order: staff and customers go to more than one."""
+    home = select(Branch.organization_id).where(Branch.id == branch_id).scalar_subquery()
+    for one in session.execute(select(Branch.id).where(Branch.organization_id == home).order_by(Branch.id)).scalars().all():
+        changed = session.execute(
+            update(ScheduleLock).where(ScheduleLock.branch_id == one).values(generation=ScheduleLock.generation + 1)
+        )
+        if changed.rowcount != 1 and one == branch_id:
+            raise RuntimeError("schedule lock row is missing for branch; was it created by setup?")
 
 
 def _event(session: Session, booking: Booking, ctx: TenantContext | None, event_type: str, **details) -> None:
@@ -487,10 +491,10 @@ def day_hours(session: Session, ctx: TenantContext, *, branch_id: str, service_i
                 _active_reservation_filter(now))):
         visits[employee_id].append((s, e))
     team = session.execute(select(Employee).where(
-        Employee.organization_id == ctx.organization_id, Employee.branch_id == branch_id, Employee.is_active.is_(True),
+        Employee.organization_id == ctx.organization_id, workplaces.works_at(branch_id), Employee.is_active.is_(True),
         Employee.department.in_(TEAM_DEPARTMENTS)).order_by(Employee.full_name)).scalars().all()
     with_shift = set(session.execute(select(Shift.employee_id).where(
-        Shift.employee_id.in_([e.id for e in team]), Shift.status == "planned", Shift.start_at < day_end,
+        Shift.employee_id.in_([e.id for e in team]), Shift.branch_id == branch_id, Shift.status == "planned", Shift.start_at < day_end,
         Shift.end_at > day_start)).scalars())
 
     def box(employee: Employee, start: datetime) -> dict:

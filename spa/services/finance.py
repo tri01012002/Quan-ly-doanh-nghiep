@@ -37,7 +37,7 @@ from spa.models import (
 )
 from spa.models.finance import PAYMENT_METHODS, PAYMENT_PURPOSES, PURPOSE_LABELS
 from spa.services import business_models
-from spa.services import commissions, periods, permissions, sales_book
+from spa.services import commissions, periods, permissions, sales_book, workplaces
 from spa.services import customers as customer_records
 from spa.services.bookings import _event
 from spa.tenancy import TenantContext, load_branch
@@ -311,7 +311,7 @@ def check_performer(session: Session, ctx: TenantContext, employee_id: str | Non
             raise permissions.refuse("customer_services.performer")
         return ctx.employee_id
     employee = _employee(session, ctx, employee_id)
-    if employee is not None and (not employee.is_active or employee.branch_id != branch_id
+    if employee is not None and (not employee.is_active or branch_id not in workplaces.all_of(session, employee)
                                  or employee.department == "collaborator"):
         raise InvalidRequest("This person does not work at the branch", code="performer_other_branch")
     return employee.id if employee else None

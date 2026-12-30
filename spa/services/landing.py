@@ -9,7 +9,7 @@ import re
 from collections import defaultdict
 from datetime import date, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -28,7 +28,7 @@ from spa.models import (
     Organization,
     Service,
 )
-from spa.services import companies, customers, hours, notifications, permissions
+from spa.services import companies, customers, hours, notifications, permissions, workplaces
 from spa.tenancy import TenantContext, load_branch
 
 THEMES = ("dental", "aesthetic", "therapy")
@@ -202,7 +202,7 @@ def view_data(session: Session, row: LandingPage) -> dict:
     if row.show_team:
         team = [{"name": e.full_name, "role": DEPARTMENTS_SHOWN[e.department]} for e in session.execute(select(Employee).where(
             Employee.organization_id == row.organization_id, Employee.is_active.is_(True),
-            Employee.branch_id.in_([b.id for b in places] or [""]), Employee.department.in_(DEPARTMENTS_SHOWN))
+            or_(false(), *(workplaces.works_at(b.id) for b in places)), Employee.department.in_(DEPARTMENTS_SHOWN))
             .order_by(Employee.department, Employee.full_name)).scalars()]
     organization = session.get(Organization, row.organization_id)
     return {

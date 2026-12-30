@@ -147,7 +147,7 @@ export default function MySchedulePage({ me, branch }) {
                     {d.leave && <Badge className="bg-amber-100 text-amber-800">Nghỉ · {LEAVE_TYPES[d.leave]?.[0] || d.leave}</Badge>}
                     {d.shifts.map((s) => (
                       <Badge key={s.id} className="bg-indigo-100 text-indigo-900" title={s.note || undefined}>
-                        Ca {fmtTime(s.start_at, tz)}–{fmtTime(s.end_at, tz)}
+                        {s.branch_name ? `${s.branch_name} · ` : ''}Ca {fmtTime(s.start_at, tz)}–{fmtTime(s.end_at, tz)}
                       </Badge>
                     ))}
                     {free && <span className="text-sm text-slate-400">Không có ca</span>}
@@ -168,6 +168,7 @@ export default function MySchedulePage({ me, branch }) {
                               <span className="min-w-0 flex-1">
                                 <span className="text-slate-900">{b.service_name}</span>
                                 <span className="text-slate-500"> · {b.customer_name}</span>
+                                {b.branch_name && <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-xs text-amber-900">{b.branch_name}</span>}
                                 {b.helping && <span className="ml-1.5 rounded bg-slate-200 px-1.5 text-xs text-slate-700">Cùng làm</span>}
                                 {b.note && <span className="block truncate text-xs text-slate-500">Ghi chú: {b.note}</span>}
                               </span>
