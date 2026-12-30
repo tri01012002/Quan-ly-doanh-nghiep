@@ -61,6 +61,7 @@ Trên Pi:
 
 ```bash
 sudo danama nap-du-lieu du-lieu-<giờ>
+sudo danama sao-luu
 sudo danama thu-khoi-phuc
 sudo danama trang-thai
 ```
@@ -69,9 +70,9 @@ Lệnh nạp tự so số dòng từng bảng với máy cũ, lệch là dừng.
 
 ## 6. Tạo đường ra Internet trong Cloudflare
 
-Trong Cloudflare Zero Trust, mục **Networks > Tunnels** (có thể nằm trong nhóm Connectors), tạo tunnel loại **Cloudflared** tên `danama`. Chép chuỗi dài đứng sau `--token` trong lệnh Docker mà trang đó đưa ra. **Đây là chìa khóa, không gửi cho ai.** Không cần chạy lệnh đó.
+Trong Cloudflare, mục **Networking > Tunnels** (giao diện cũ: Zero Trust > Networks > Tunnels), bấm **Create Tunnel**, tên `danama`. Chép chuỗi dài bắt đầu bằng `eyJ` trong lệnh cài mà trang đó đưa ra. **Đây là chìa khóa, không gửi cho ai.** Không cần chạy lệnh đó.
 
-Thêm các Public hostname, **tất cả** đều là loại `HTTP`, địa chỉ `caddy:80`:
+Trong thẻ **Routes** của tunnel, bấm **Add route > Published application** (giao diện cũ: Public hostname) cho từng tên dưới đây. **Tất cả** đều là loại `HTTP`, địa chỉ `caddy:80`:
 
 | Tên | Dùng cho |
 |---|---|

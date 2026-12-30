@@ -19,7 +19,7 @@ CRM tắt thì trang vẫn mở, form báo "chưa gửi được" kèm số đi�
 
 ## Giá và dịch vụ
 
-36 lựa chọn trong `src/data/services.ts` ứng với mã `MS-...` trong bảng giá CRM (`spa/services/massage_menu.py`). Có trong CRM thì website hiện giá và thời lượng của CRM, chưa có thì hiện giá in sẵn. Thêm hoặc đổi lựa chọn thì sửa cả hai nơi, `tests/test_massage_site.py` sẽ báo nếu lệch.
+19 lựa chọn trong `src/data/services.ts` ứng với mã `DM-...` trong bảng giá CRM (`spa/services/massage_menu.py`). Có trong CRM thì website hiện giá và thời lượng của CRM, chưa có thì hiện giá in sẵn. Thêm hoặc đổi lựa chọn thì sửa cả hai nơi, `tests/test_massage_site.py` sẽ báo nếu lệch.
 
 `python scripts/massage_menu.py` xem dịch vụ nào chưa có, thêm `--add` để đưa vào bảng giá và tắt các dịch vụ của menu cũ. Dịch vụ đã có giữ nguyên.
 

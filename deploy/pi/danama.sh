@@ -217,6 +217,7 @@ $con"
 dong_internet() { dat COMPOSE_PROFILES ""; dc --profile internet rm -sf cloudflared; echo "Đã đóng. Hệ thống vẫn chạy trong Pi."; }
 
 thu_khoi_phuc() {
+  ls "$SAOLUU"/spa-*.enc >/dev/null 2>&1 || loi "Chưa có bản sao lưu nào. Chạy trước: sudo danama sao-luu"
   sql "drop database if exists spa_check with (force)" 2>/dev/null; sql "create database spa_check"
   dc exec -T -e RESTORE_CHECK_DATABASE_URL="postgresql+psycopg://spa:$(lay POSTGRES_PASSWORD)@postgres:5432/spa_check" backup python scripts/restore_check.py < /dev/null && local ok=1 || local ok=0
   sql "drop database if exists spa_check with (force)"; [ $ok = 1 ]
@@ -224,7 +225,7 @@ thu_khoi_phuc() {
 trang_thai() {
   dc ps --format 'table {{.Service}}\t{{.Status}}'
   printf 'Bộ dò Wi-Fi: '; systemctl is-active danama-bo-do 2>/dev/null || true
-  printf 'Sao lưu mới nhất: '; ls -t "$SAOLUU"/spa-*.enc 2>/dev/null | head -1 | xargs -r basename
+  local moi; moi=$(ls -t "$SAOLUU"/spa-*.enc 2>/dev/null | head -1 || true); echo "Sao lưu mới nhất: $(basename "${moi:-CHƯA có, chạy: sudo danama sao-luu}")"
   if systemctl is-failed -q danama-sao-luu-ngoai.service; then echo "CẢNH BÁO: lần chép bản sao lưu ra ngoài gần nhất bị LỖI. Xem: journalctl -u danama-sao-luu-ngoai -n 20"; fi
   echo "Chép ra ngoài lần cuối: $(cat "$GOC/chep-ra-ngoai.txt" 2>/dev/null || echo 'CHƯA chép lần nào')"
   df -h / | awk 'NR==2{print "Ổ còn trống: "$4" / "$2}'; free -h | awk 'NR==2{print "Bộ nhớ còn: "$7" / "$2}'
