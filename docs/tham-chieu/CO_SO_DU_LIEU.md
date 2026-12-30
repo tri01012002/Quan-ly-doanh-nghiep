@@ -2,7 +2,7 @@
 
 > Tệp này do `python scripts/make_reference_docs.py` tạo từ mã nguồn. Không sửa tay: chạy lại lệnh sau khi đổi mã.
 
-161 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
+162 bảng. PostgreSQL khi chạy thật, SQLite khi phát triển. Mọi thay đổi cấu trúc đi qua Alembic (`alembic/versions/`).
 
 Quy ước: khóa chính `id` là UUID; `organization_id` tách dữ liệu từng doanh nghiệp; `branch_id` là cơ sở; tiền là số nguyên đồng (`*_vnd`); thời điểm lưu giờ UTC. `*` = bắt buộc, `→` = khóa ngoại.
 
@@ -511,6 +511,12 @@ One check-in/check-out pair. Late/early minutes are computed against the shift.
 Practising licences and certificates (dental licence, laser, tattoo...).
 
 `id`* varchar(36), `organization_id`* varchar(36) → organizations, `employee_id`* varchar(36) → employees, `name`* varchar(200), `number` varchar(100), `issued_on` date, `expires_on` date
+
+### employee_branches
+
+A branch somebody works at in turns, beside their own (``employees.branch_id``).
+
+`employee_id`* varchar(36) → employees, `branch_id`* varchar(36) → branches
 
 ### employee_skills
 

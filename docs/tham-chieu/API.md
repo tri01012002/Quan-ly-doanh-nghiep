@@ -486,11 +486,11 @@
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
-| GET | `/api/v1/employees` | 🔒 | List Employees | tham số: `branch_id`, `department`, `include_inactive` |
-| POST | `/api/v1/employees` | 🔒 | Create Employee | gửi: `branch_id`*, `code`*, `full_name`*, `phone`, `department`*, `job_title`, `hired_on`, `probation_until`, `annual_leave_days`, `business_models` |
+| GET | `/api/v1/employees` | 🔒 | List Employees | tham số: `branch_id`, `department`, `include_inactive`, `visiting` |
+| POST | `/api/v1/employees` | 🔒 | Create Employee | gửi: `branch_id`*, `code`*, `full_name`*, `phone`, `department`*, `job_title`, `hired_on`, `probation_until`, `annual_leave_days`, `business_models`, `also_branch_ids` |
 | GET | `/api/v1/employees/certifications/expiring` | 🔒 | Licences expiring within N days (or already expired). | tham số: `within_days` |
 | GET | `/api/v1/employees/{employee_id}` | 🔒 | Get Employee |  |
-| PATCH | `/api/v1/employees/{employee_id}` | 🔒 | Update Employee | gửi: `branch_id`, `full_name`, `phone`, `department`, `job_title`, `hired_on`, `probation_until`, `annual_leave_days`, `business_models`, `is_active` |
+| PATCH | `/api/v1/employees/{employee_id}` | 🔒 | Update Employee | gửi: `branch_id`, `full_name`, `phone`, `department`, `job_title`, `hired_on`, `probation_until`, `annual_leave_days`, `business_models`, `also_branch_ids`, `is_active` |
 | GET | `/api/v1/employees/{employee_id}/certifications` | 🔒 | List Certifications |  |
 | POST | `/api/v1/employees/{employee_id}/certifications` | 🔒 | Add Certification | gửi: `name`*, `number`, `issued_on`, `expires_on` |
 | GET | `/api/v1/employees/{employee_id}/skills` | 🔒 | List Skills |  |
@@ -891,7 +891,7 @@
 
 | Lệnh | Đường dẫn | 🔒 | Việc | Dữ liệu vào |
 |---|---|---|---|---|
-| GET | `/api/v1/shifts` | 🔒 | List Shifts | tham số: `branch_id`*, `start_day`*, `end_day`*, `employee_id` |
+| GET | `/api/v1/shifts` | 🔒 | List Shifts | tham số: `branch_id`*, `start_day`*, `end_day`*, `employee_id`, `elsewhere` |
 | POST | `/api/v1/shifts` | 🔒 | Create one or many shifts (e.g. a whole week). All or nothing. | gửi: `shifts`* |
 | POST | `/api/v1/shifts/{shift_id}/cancel` | 🔒 | Cancel Shift |  |
 

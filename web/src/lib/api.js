@@ -141,6 +141,8 @@ const MESSAGES = {
   helper_busy: 'Người cùng làm đã có lịch khác vào giờ này',
   price_is_fixed: 'Dịch vụ này có giá cố định trong bảng giá',
   price_locked: 'Lịch đã xong hoặc đã hủy, không sửa giá ở đây được',
+  price_lower_needs_manager: 'Giá đã nhập thì chỉ chủ hoặc quản lý hạ được. Giảm trong 10% thì sửa số tiền khi bấm hoàn thành',
+  free_needs_manager: 'Nhập giá cho lần này. Làm miễn phí (0đ) thì cần chủ hoặc quản lý',
   price_missing: 'Lịch này chưa có giá: lễ tân nhập giá trước khi hoàn thành',
   helper_twice: 'Một người chỉ được chọn một lần trong lịch hẹn',
   lead_required: 'Chọn người làm chính trước',

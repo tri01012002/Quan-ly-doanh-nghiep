@@ -792,8 +792,16 @@ def _price(service: Service, price_vnd: int | None) -> int:
     return price_vnd
 
 
+def _check_free(session: Session, ctx: TenantContext) -> None:
+    """A service without a fixed price done for nothing: there is no list price to measure the discount against, so it
+    is always for who approves discounts."""
+    if not permissions.has(session, ctx, "discounts.approve"):
+        raise Forbidden("Enter the price; only the owner or a manager gives this for free", code="free_needs_manager")
+
+
 def set_price(session: Session, ctx: TenantContext, booking_id: str, price_vnd: int) -> Booking:
-    """Enter or correct the price of a visit still to be done, for a service without a fixed price: whoever books."""
+    """Enter the price of a visit still to be done, for a service without a fixed price: whoever books. Once entered they
+    can raise it; lowering it is for who approves discounts (the free discount is given when the visit is done)."""
     ctx = permissions.require(session, ctx, "bookings.add")
     now = timeutil.now()
     booking = _locked_booking(session, ctx, booking_id, now)
@@ -803,6 +811,9 @@ def set_price(session: Session, ctx: TenantContext, booking_id: str, price_vnd: 
         session.commit()  # keep hold expiries done above
         raise Conflict("The price can be changed until the service is done", code="price_locked")
     before = booking.price_vnd
+    if price < before and not permissions.has(session, ctx, "discounts.approve"):
+        session.commit()
+        raise Forbidden("Only the owner or a manager lowers a price already entered", code="price_lower_needs_manager")
     if price != before:
         booking.price_vnd = price
         booking.version += 1
@@ -878,9 +889,11 @@ def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd:
     if charged_vnd is not None:
         _check_charged(charged_vnd)
         _check_discount(session, ctx, booking.price_vnd, charged_vnd)
-    if charged_vnd is None and plan_item_id is None and not booking.price_vnd \
-            and session.get(Service, booking.service_id).price_varies:
+    unpriced = plan_item_id is None and not booking.price_vnd and session.get(Service, booking.service_id).price_varies
+    if unpriced and charged_vnd is None:
         raise Conflict("Enter the price of this visit first", code="price_missing")
+    if unpriced and charged_vnd == 0:
+        _check_free(session, ctx)
     # The package session is checked before anything changes: the booking is not completed on a refusal.
     plan_line = _plan_item(session, ctx, booking, plan_item_id) if plan_item_id is not None else None
     commissions.ensure_month_open(session, booking)
@@ -892,6 +905,8 @@ def complete(session: Session, ctx: TenantContext, booking_id: str, charged_vnd:
     booking = _transition(session, ctx, booking_id, "completed", expected_version=None, now=timeutil.now(), **extra)
     if charged_vnd is not None:
         booking.charged_vnd = charged_vnd
+        if unpriced:  # entered only now: later discounts are measured against it
+            booking.price_vnd = charged_vnd
     if records_revenue:  # who else earns on it is the front desk's to record
         _set_helpers(session, ctx, booking, assistant_employee_id, sales_employee_id)
     # Materials of the service's standard usage leave stock (phase 2).
@@ -943,7 +958,7 @@ def set_charged(session: Session, ctx: TenantContext, booking_id: str, charged_v
     commissions.ensure_month_open(session, booking)
     before = booking.charged_vnd if booking.charged_vnd is not None else booking.price_vnd
     if before != charged_vnd:
-        _check_discount(session, ctx, booking.price_vnd, charged_vnd, before)
+        _check_discount(session, ctx, booking.price_vnd or before, charged_vnd, before)
         booking.charged_vnd = charged_vnd
         booking.version += 1
         booking.updated_at = timeutil.now()
@@ -1027,6 +1042,10 @@ def record_done(session: Session, ctx: TenantContext, *, branch_id: str, custome
         raise InvalidRequest("A service is recorded once it is done: the time cannot be later than now",
                              code="done_in_future")
     price = _price(service, price_vnd) if plan_line is None else service.price_vnd
+    if plan_line is None and service.price_varies and not price:
+        if price_vnd is None:
+            raise Conflict("Enter the price of this visit first", code="price_missing")
+        _check_free(session, ctx)
     if not 0 <= discount_vnd <= price:
         raise InvalidRequest("The discount is between 0 and the price", code="invalid_discount")
     _check_discount(session, ctx, price, price - discount_vnd)

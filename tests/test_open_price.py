@@ -57,6 +57,54 @@ def test_a_visit_is_not_done_without_a_price(world, filling, clock):
     assert exc.value.code == "price_locked"
 
 
+def _code(call) -> str:
+    with pytest.raises((Conflict, Forbidden)) as exc:
+        call()
+    return exc.value.code
+
+
+def test_the_desk_does_not_lower_a_price_already_entered(world, filling, clock):
+    s = world.session
+    desk, manager = world.ctx_for("receptionist", world.employees["Lan"]), world.ctx_for("manager")
+    booking = book(world, vn(9), service=filling, ctx=desk, price_vnd=5_000_000)
+    assert bookings.set_price(s, desk, booking.id, 6_000_000).price_vnd == 6_000_000
+    for lower in (5_999_999, 1_000_000, 0):
+        assert _code(lambda lower=lower: bookings.set_price(s, desk, booking.id, lower)) == "price_lower_needs_manager"
+    assert bookings.set_price(s, manager, booking.id, 4_000_000).price_vnd == 4_000_000
+    clock.set(vn(9))
+    bookings.check_in(s, desk, booking.id)
+    assert _code(lambda: bookings.complete(s, desk, booking.id, charged_vnd=1_000_000)) == "discount_needs_manager"
+    assert bookings.complete(s, desk, booking.id, charged_vnd=3_600_000).charged_vnd == 3_600_000  # the free 10%
+
+
+@pytest.mark.parametrize("role", ["receptionist", "accountant"])
+def test_only_a_manager_gives_it_for_free(world, filling, clock, role):
+    s, ctx = world.session, world.ctx_for(role, world.employees["Lan"])
+    booking = book(world, vn(9), service=filling)
+    clock.set(vn(9))
+    bookings.check_in(s, world.owner, booking.id)
+    assert _code(lambda: bookings.complete(s, ctx, booking.id, charged_vnd=0)) == "free_needs_manager"
+
+    def record(who, **price):
+        return bookings.record_service(s, who, branch_id=world.branch_id, customer_id=world.customers[0].id,
+                                       employee_id=world.employees["Hoa"].id, service_id=filling.id, **price)
+
+    assert _code(lambda: record(ctx, price_vnd=0)) == "free_needs_manager"
+    assert _code(lambda: record(world.owner)) == "price_missing"
+    assert record(world.owner, price_vnd=0).price_vnd == 0
+
+
+def test_a_price_entered_when_the_visit_is_done_is_not_lowered_afterwards(world, filling, clock):
+    s, desk = world.session, world.ctx_for("receptionist", world.employees["Lan"])
+    booking = book(world, vn(9), service=filling, ctx=desk)
+    clock.set(vn(9))
+    bookings.check_in(s, desk, booking.id)
+    done = bookings.complete(s, desk, booking.id, charged_vnd=5_000_000)
+    assert (done.price_vnd, done.charged_vnd) == (5_000_000, 5_000_000)
+    assert _code(lambda: bookings.set_charged(s, desk, booking.id, 1_000_000)) == "discount_needs_manager"
+    assert bookings.set_charged(s, desk, booking.id, 4_500_000).charged_vnd == 4_500_000
+
+
 def test_whoever_cannot_book_cannot_price(world, filling):
     booking = book(world, vn(9), service=filling)
     with pytest.raises(Forbidden):

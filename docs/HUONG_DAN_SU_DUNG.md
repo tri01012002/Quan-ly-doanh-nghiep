@@ -89,7 +89,7 @@ Chủ spa không ghi chẩn đoán và không kiểm duyệt nội dung y khoa t
 2. Đặt, đổi, hủy lịch: **Lịch hẹn**. Khách tới thì bấm **Khách đã đến**, làm xong bấm **Hoàn thành**.
    Đặt lịch mới: chọn **Dịch vụ**, **Khách hàng**, **Người làm chính** theo tên, **Ngày làm**, rồi chọn một ô giờ (8h–9h, 9h–10h…). Ô nhạt màu không bấm được và ghi lý do: đã có lịch, đã qua, không có ca, đóng cửa, hết phòng, khách bận hoặc không đủ giờ. Đặt xong là lịch đã xác nhận, không còn bước giữ chỗ 10 phút.
    Ca cần nhiều người: ở **Người cùng làm**, thêm lần lượt bác sĩ, phụ tá (nhiều nhất 8 người) và chọn **Cùng làm** hoặc **Phụ tá**. Ai có lịch khác vào giờ đó thì không đặt được, và lịch hiện ở cột của từng người. Đổi giờ thì cả kíp đi cùng. Người cùng làm không bắt buộc có ca. Hoa hồng trong một vai trò chia đều, kế toán sửa được ở **Nhân viên tham gia**.
-   Dịch vụ nha khoa không có giá cố định: nhập **Giá cho lần này** khi đặt, mức tham khảo hiện ngay bên dưới. Chưa rõ giá thì để trống, sau đó mở lịch hẹn và bấm **Nhập giá**. Chưa có giá thì chưa bấm hoàn thành được.
+   Dịch vụ nha khoa không có giá cố định: nhập **Giá cho lần này** khi đặt, mức tham khảo hiện ngay bên dưới. Chưa rõ giá thì để trống, sau đó mở lịch hẹn và bấm **Nhập giá**. Chưa có giá thì chưa bấm hoàn thành được. Giá đã nhập thì lễ tân chỉ tăng được; hạ giá, giảm trên 10% hoặc làm miễn phí (0đ) cần chủ hoặc quản lý.
 3. Tin nhắn từ web, Messenger, Zalo và bình luận fanpage: **Hộp thư**. **Marketing → Bình luận** để theo dõi, giao việc; bình luận trả lời ở Hộp thư thì tự đóng.
 4. Báo giá: **Kế hoạch điều trị**. Muốn giảm giá, bấm **Giảm giá** ở dòng dịch vụ và ghi lý do.
 5. Việc phải gọi hôm nay: **Chăm sóc**. Gọi xong bấm **Ghi kết quả**; phần mềm tự tạo việc tiếp theo.

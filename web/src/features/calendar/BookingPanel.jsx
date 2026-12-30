@@ -152,8 +152,9 @@ export default function BookingPanel({ booking: b, tz, me, branchId, onClose, on
             <div className="text-sm font-medium text-slate-700">Giá cho lần này</div>
             <PriceInput value={pricing} onChange={setPricing} autoFocus />
             {b.price_note && <p className="text-xs text-slate-500">Tham khảo: {b.price_note}</p>}
+            {b.price_vnd > 0 && !can(me, 'discounts.approve') && <p className="text-xs text-slate-500">Chỉ tăng được. Hạ giá cần chủ hoặc quản lý.</p>}
             <div className="flex gap-2">
-              <Button variant="primary" disabled={busy || pricing == null}
+              <Button variant="primary" disabled={busy || pricing == null || (pricing < b.price_vnd && !can(me, 'discounts.approve'))}
                       onClick={async () => { if (await act('price', { price_vnd: pricing })) setPricing(undefined) }}>Lưu giá</Button>
               <Button variant="ghost" onClick={() => setPricing(undefined)}>Thôi</Button>
             </div>

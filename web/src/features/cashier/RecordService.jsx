@@ -58,7 +58,7 @@ export function RecordServiceDialog({ branch, customer, item = null, onClose, on
         method: 'POST',
         body: {
           branch_id: branch.id, customer_id: customer.id, employee_id: form.employee_id,
-          service_id: item ? null : form.service_id, price_vnd: !item && service?.price_varies ? form.price_vnd || 0 : null, plan_item_id: item?.id || null,
+          service_id: item ? null : form.service_id, price_vnd: !item && service?.price_varies ? form.price_vnd || null : null, plan_item_id: item?.id || null,
           done_at: new Date(form.done_at).toISOString(), discount_vnd: item ? 0 : form.discount_vnd || 0,
           note: form.note.trim() || null, idempotency_key: key, staff: staffBody,
         },
