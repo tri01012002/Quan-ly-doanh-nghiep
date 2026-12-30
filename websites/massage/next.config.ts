@@ -4,10 +4,11 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   output: "standalone",
   poweredByHeader: false,
+  staticPageGenerationTimeout: 300, // small machines need longer than the usual 60 s
   images: {
     unoptimized: true,
     remotePatterns: [
-      { protocol: "https", hostname: "danamaspa.vn" },
+      { protocol: "https", hostname: "massage.danama.com.vn" },
       { protocol: "https", hostname: "lh3.googleusercontent.com" },
     ],
   },

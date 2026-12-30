@@ -49,7 +49,10 @@ services:
     command: ["uvicorn", "spa.massage_website:app", "--host", "0.0.0.0", "--port", "8004", "--proxy-headers", "--forwarded-allow-ips=*", "--no-server-header"]
     logging: *log
   massage:   # website Danama Spa & Massage (websites/massage)
-    build: websites/massage
+    build:
+      context: websites/massage
+      args:
+        SITE_PUBLIC: ${MASSAGE_DOMAIN:+1}   # có tên miền thì Google mới được đọc trang
     restart: unless-stopped
     environment:
       DANAMA_BACKEND_URL: http://massage-crm:8004

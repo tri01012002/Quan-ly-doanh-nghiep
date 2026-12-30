@@ -2,7 +2,7 @@ import publicConfigJson from "@/data/generated/public-config.json";
 import { buildPublicHref, viEn } from "@/lib/i18n";
 import type { BranchInfo, LangCode, NavItem, TopBarConfig } from "@/types/spa";
 
-export const SITE_URL = "https://danamaspa.vn";
+export const SITE_URL = "https://massage.danama.com.vn";
 export const SITE_NAME = "DANAMA Massage & Wellness";
 export const SITE_MAP_PLACE_NAME = "DANAMA Massage & Wellness";
 export const SITE_MAP_PLUS_CODE = "26WF+43 Hòa Cường, Đà Nẵng";
@@ -206,8 +206,11 @@ export interface ContactChannelItem {
   href: string;
 }
 
+/** Accounts still marked "(Demo)" are not shown to visitors: put in the real name and link and they appear. */
+const isReal = (item: { label?: string; name?: string }) => !`${item.label ?? ""}${item.name ?? ""}`.includes("(Demo)");
+
 export function getContactChannels(lang: LangCode): ContactChannelItem[] {
-  return [
+  const channels: ContactChannelItem[] = [
     {
       key: "zalo",
       label: `Zalo ${SITE_PHONE_DISPLAY}`,
@@ -251,6 +254,7 @@ export function getContactChannels(lang: LangCode): ContactChannelItem[] {
       href: "#demo-kakao",
     },
   ];
+  return channels.filter(isReal);
 }
 
 export const SOCIAL_LINKS = [
@@ -284,7 +288,7 @@ export const SOCIAL_LINKS = [
     href: "#demo-x",
     iconUrl: "/images/brand/social-x.svg",
   },
-];
+].filter(isReal);
 
 export const FOOTER_QR_CARDS = [
   {
@@ -302,4 +306,4 @@ export const FOOTER_QR_CARDS = [
     imageUrl: "/images/brand/qr-wechat.svg",
     href: "#demo-wechat",
   },
-];
+].filter(isReal);

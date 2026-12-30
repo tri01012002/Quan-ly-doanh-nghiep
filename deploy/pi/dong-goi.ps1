@@ -1,5 +1,5 @@
 ﻿# Đóng gói trên máy Windows đang chạy CRM để đưa sang Raspberry Pi.
-#   powershell -ExecutionPolicy Bypass -File deploy\pi\dong-goi.ps1               gói mã: mã đã lưu trong git, website và giao diện đang chạy (không có dữ liệu)
+#   powershell -ExecutionPolicy Bypass -File deploy\pi\dong-goi.ps1               gói mã: mã và giao diện CRM đã lưu trong git, website từ bản trên máy này (không có dữ liệu)
 #   powershell -ExecutionPolicy Bypass -File deploy\pi\dong-goi.ps1 dulieu        gói dữ liệu và khóa, CRM vẫn chạy (để tập dượt)
 #   powershell -ExecutionPolicy Bypass -File deploy\pi\dong-goi.ps1 chuyenhan     dừng CRM và website trên máy này rồi gói dữ liệu (ngày chuyển)
 param([ValidateSet('ma', 'dulieu', 'chuyenhan')][string]$Viec = 'ma', [string]$Ra = (Join-Path $env:USERPROFILE 'Danama-len-pi'),
@@ -15,13 +15,12 @@ New-Item -ItemType Directory -Force $Ra | Out-Null
 if ($Viec -eq 'ma') {
     $dir = Join-Path $Ra 'danama'
     if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
-    New-Item -ItemType Directory -Force "$dir\websites", "$dir\web", "$dir\deploy", "$dir\bo-do" | Out-Null
-    # Mã đã lưu trong git, website và giao diện từ bản đang chạy: việc đang làm dở trong thư mục dự án không lẫn vào.
-    git archive HEAD spa scripts alembic alembic.ini pyproject.toml requirements.txt Dockerfile .dockerignore docker-compose.prod.yml deploy/pi websites/apec-app websites/massage -o "$Ra\x.tar"; Test-Last 'lấy mã từ git'
+    New-Item -ItemType Directory -Force "$dir\websites", "$dir\deploy", "$dir\bo-do" | Out-Null
+    # Mã và giao diện CRM cùng một phiên bản đã lưu trong git, website từ bản trên máy này: việc đang làm dở trong thư mục dự án không lẫn vào.
+    git archive HEAD spa scripts alembic alembic.ini pyproject.toml requirements.txt Dockerfile .dockerignore docker-compose.prod.yml web/dist deploy/pi websites/apec-app websites/massage -o "$Ra\x.tar"; Test-Last 'lấy mã từ git'
     tar -xf "$Ra\x.tar" -C $dir; Test-Last 'mở mã'; Remove-Item "$Ra\x.tar"
     foreach ($x in 'danama', 'danama-v2', 'shared') { docker cp -q "$P-website-1:/app/websites/$x" "$dir\websites\$x"; Test-Last "chép website $x" }
     docker cp -q "$P-website-apec-1:/app/websites/apec-v2" "$dir\websites\apec-v2"; Test-Last 'chép website APEC'
-    docker cp -q "$P-caddy-1:/srv/web" "$dir\web\dist"; Test-Last 'chép giao diện CRM'
     foreach ($x in 'cham_cong_wifi.py', 'noi_crm.py', 'quan_ly.py') { Copy-Item (Join-Path $BoDo $x) "$dir\bo-do\" }
     Get-ChildItem -Recurse -Force $dir -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
     # Linux cần dấu xuống dòng kiểu LF

@@ -46,7 +46,7 @@ sudo bash danama/deploy/pi/danama.sh cai-dat
 rm -r danama danama-ma-*.tar.gz
 ```
 
-Lệnh này hỏi các tên miền, dựng hệ thống, bật tường lửa và tự cập nhật bảo mật. Lúc này CRM chưa có đường ra Internet.
+Lệnh này hỏi các tên miền (chưa có thì Enter, có rồi thì chạy `sudo danama ten-mien`), dựng hệ thống, bật tường lửa và tự cập nhật bảo mật. Lúc này CRM chưa có đường ra Internet.
 
 ## 5. Tập dượt với dữ liệu thật
 
@@ -85,6 +85,8 @@ Trong thẻ **Routes** của tunnel, bấm **Add route > Published application**
 
 Trong **SSL/TLS > Edge Certificates** của từng tên miền, bật **Always Use HTTPS**.
 
+**Mở website trước, CRM sau:** khi chưa ghi tên miền CRM, `sudo danama mo-internet` chỉ mở các website. Ghi tên miền CRM bằng `sudo danama ten-mien` rồi chạy lại lệnh đó thì CRM mới mở, sau khi không còn ai dùng mật khẩu mặc định (`sudo danama doi-mat-khau` cấp mật khẩu riêng) và đã có nơi chép bản sao lưu (mục 7).
+
 ## 7. Sao lưu ra nơi khác
 
 Trên Pi: `sudo rclone config`, tạo remote tên đúng là **`danama-ngoai`**, loại Google Drive, quyền `drive.file`. Khi được hỏi mở trình duyệt, chọn **No** rồi làm theo hướng dẫn trên màn hình để đăng nhập từ máy Windows.
@@ -116,6 +118,7 @@ Không để hai bên cùng nhận dữ liệu: khách và lịch hẹn sẽ b�
 
 | Việc | Lệnh trên Pi |
 |---|---|
+| Ghi hoặc đổi tên miền | `sudo danama ten-mien` |
 | Xem tình trạng, nhiệt độ, nguồn, sao lưu | `sudo danama trang-thai` |
 | Sao lưu ngay | `sudo danama sao-luu` |
 | Thử bản sao lưu có mở được không (mỗi tháng) | `sudo danama thu-khoi-phuc` |

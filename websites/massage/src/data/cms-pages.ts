@@ -56,7 +56,7 @@ export const POLICY_PAGES: CmsPageRecord[] = [
     },
     contentHtml: {
       vi: `
-        <p>Tại <strong>Danama Spa</strong>, quyền riêng tư và sự an toàn dữ liệu cá nhân của quý khách luôn được đặt lên hàng đầu. Chính sách này giải thích cách chúng tôi tiếp nhận, sử dụng và bảo vệ thông tin khi bạn truy cập website <code>danamaspa.vn</code> và đặt lịch dịch vụ.</p>
+        <p>Tại <strong>Danama Spa</strong>, quyền riêng tư và sự an toàn dữ liệu cá nhân của quý khách luôn được đặt lên hàng đầu. Chính sách này giải thích cách chúng tôi tiếp nhận, sử dụng và bảo vệ thông tin khi bạn truy cập website <code>massage.danama.com.vn</code> và đặt lịch dịch vụ.</p>
         <h2>1. Mục đích thu thập thông tin cá nhân</h2>
         <ul>
           <li><strong>Hỗ trợ khách hàng:</strong> Xử lý nhanh chóng yêu cầu đặt lịch hẹn massage, tư vấn liệu trình và điều phối xe đưa đón.</li>
@@ -80,7 +80,7 @@ export const POLICY_PAGES: CmsPageRecord[] = [
         </ul>
       `,
       en: `
-        <p>At <strong>Danama Spa</strong>, protecting your personal data and privacy is fundamental. This policy explains how we collect, use, and safeguard details submitted through <code>danamaspa.vn</code>.</p>
+        <p>At <strong>Danama Spa</strong>, protecting your personal data and privacy is fundamental. This policy explains how we collect, use, and safeguard details submitted through <code>massage.danama.com.vn</code>.</p>
         <h2>1. Purpose of Collection</h2>
         <ul>
           <li>Confirming treatment reservations, therapist preferences, and complimentary 5 km transfers.</li>

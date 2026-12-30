@@ -2,12 +2,15 @@
 # Hệ thống Danama trên Raspberry Pi 5. Hướng dẫn: deploy/pi/HUONG_DAN.md
 #   sudo bash danama.sh cai-dat                    cài lần đầu, hoặc cập nhật bằng gói mã mới (dữ liệu giữ nguyên)
 #   sudo danama nap-du-lieu <thư mục du-lieu-...>  đưa dữ liệu từ máy cũ sang
+#   sudo danama ten-mien                           ghi hoặc đổi các tên miền
 #   sudo danama bo-do                              nối bộ dò chấm công Wi-Fi
+#   sudo danama doi-mat-khau                       ai còn dùng mật khẩu mặc định thì nhận mật khẩu riêng
 #   sudo danama mo-internet | dong-internet        mở, đóng đường ra Internet
 #   sudo danama trang-thai | sao-luu | thu-khoi-phuc
 set -euo pipefail
 GOC=${DANAMA_GOC:-/srv/danama}; TEN=${DANAMA_TEN:-danama}
 APP=$GOC/app; ENVF=$GOC/.env; BODO=$GOC/bo-do; BODO_DL=$GOC/bo-do-du-lieu; SAOLUU=$GOC/sao-luu; NGOAI=danama-ngoai
+CHUA_CO=crm.invalid   # giữ chỗ khi chưa có tên miền
 noi() { printf '\n== %s\n' "$*"; }
 loi() { printf '\nLỖI: %s\n' "$*" >&2; exit 1; }
 lay() { sed -n "s/^$1=//p" "$ENVF" 2>/dev/null | tail -1; }
@@ -48,17 +51,28 @@ hoi_cau_hinh() {
     dat BACKUP_HOST_DIR "$SAOLUU"
   fi
   local ten hoi gia
-  for ten in "SPA_DOMAIN|Tên miền CRM cho nhân viên (vd crm.tenmien.vn)" "WEBSITE_DOMAIN|Tên miền website Danama (Enter nếu chưa có)" "APEC_DOMAIN|Tên miền website APEC (Enter nếu chưa có)" "MASSAGE_DOMAIN|Tên miền website massage (Enter nếu chưa có)"; do
+  for ten in "SPA_DOMAIN|Tên miền CRM cho nhân viên, vd crm.tenmien.vn (Enter nếu chưa có)" "WEBSITE_DOMAIN|Tên miền website Danama (Enter nếu chưa có)" "APEC_DOMAIN|Tên miền website APEC (Enter nếu chưa có)" "MASSAGE_DOMAIN|Tên miền website massage (Enter nếu chưa có)"; do
     hoi=${ten#*|}; ten=${ten%%|*}
     [ -z "$(lay "$ten")" ] || continue
     while :; do
       read -rp "$hoi: " gia; gia=${gia,,}
-      if [ -z "$gia" ] && [ "$ten" != SPA_DOMAIN ]; then break; fi
+      if [ -z "$gia" ]; then [ "$ten" != SPA_DOMAIN ] || dat SPA_DOMAIN "$CHUA_CO"; break; fi
       if ten_mien "$gia"; then dat "$ten" "$gia"; break; fi
       echo "Chỉ ghi tên miền, không có https:// hay dấu /."
     done
   done
   dat ALLOWED_ORIGINS "[\"https://$(lay SPA_DOMAIN)\"]"; dat PUBLIC_BASE_URL "https://$(lay SPA_DOMAIN)"
+}
+doi_ten_mien() {
+  [ -f "$ENVF" ] || loi "Chưa cài. Làm mục 4 trong hướng dẫn trước."
+  local ten cu; for ten in SPA_DOMAIN WEBSITE_DOMAIN APEC_DOMAIN MASSAGE_DOMAIN; do
+    cu=$(lay "$ten"); if [ -n "$cu" ] && [ "$cu" != "$CHUA_CO" ]; then
+      read -rp "Đang dùng $cu. Enter để giữ, gõ d để đổi: " REPLY; [ "$REPLY" = d ] || continue; fi
+    dat "$ten" ""; done
+  hoi_cau_hinh
+  if [ -f "$BODO_DL/crm.json" ]; then
+    sed -i "s#\"web\":\"[^\"]*\"#\"web\":\"https://$(lay SPA_DOMAIN)\"#" "$BODO_DL/crm.json"; systemctl restart danama-bo-do 2>/dev/null || true; fi
+  dung_len; noi "Đã ghi tên miền. CRM: $(lay SPA_DOMAIN)"
 }
 cai_he_thong() {
   noi "Cài phần cần thiết của hệ điều hành"
@@ -191,24 +205,55 @@ with SessionLocal() as s:
     for u in s.execute(select(User).where(User.is_active.is_(True), User.id.in_(dung)).order_by(User.email)).scalars():
         if verify_password(mk, u.password_hash): print(u.email)'
 }
+doi_mat_khau() {   # danh sách mật khẩu mới chỉ ghi vào một tệp của người chạy lệnh, không hiện ra màn hình
+  cho_khoe
+  local mk nguoi=${SUDO_USER:-root} tep; read -rsp "Gõ mật khẩu mặc định đã phát cho nhân viên: " mk; echo; [ -n "$mk" ] || loi "Chưa gõ mật khẩu."
+  tep=$(getent passwd "$nguoi" | cut -d: -f6)/mat-khau-moi-$(date +%Y%m%d-%H%M).csv
+  (umask 077; printf '%s\n' "$mk" | dc exec -T api python -c '
+import sys
+from sqlalchemy import select
+from scripts.accounts import password
+from spa.db import SessionLocal
+from spa.models import Membership, User
+from spa.security import verify_password
+from spa.services.signin import set_password
+mk = sys.stdin.readline().rstrip("\r\n")
+dong = ["Họ tên,Tài khoản,Mật khẩu mới"]
+with SessionLocal() as s:
+    dung = select(Membership.user_id).where(Membership.status == "active")
+    for u in s.execute(select(User).where(User.is_active.is_(True), User.id.in_(dung)).order_by(User.email)).scalars():
+        if verify_password(mk, u.password_hash):
+            moi = password(); set_password(u, moi); dong.append(f"\"{u.full_name}\",{u.email},{moi}")
+    print("\ufeff" + "\n".join(dong), flush=True)
+    s.commit()' > "$tep") || { rm -f "$tep"; loi "Chưa đổi được mật khẩu nào."; }
+  mk=; chown "$nguoi:" "$tep"
+  echo "Đã đổi $(($(wc -l < "$tep") - 1)) tài khoản. Danh sách: $tep. Phát riêng cho từng người rồi xóa tệp này."
+}
 mo_internet() {
   noi "Kiểm tra trước khi mở ra Internet"
+  local crm mk con; crm=$(lay SPA_DOMAIN); [ "$crm" != "$CHUA_CO" ] || crm=
+  local web="$(lay WEBSITE_DOMAIN) $(lay APEC_DOMAIN) $(lay MASSAGE_DOMAIN)"
+  [ -n "${crm}${web// /}" ] || loi "Chưa có tên miền nào. Chạy trước: sudo danama ten-mien"
   cho_khoe
-  local mk con; read -rsp "Gõ mật khẩu mặc định đã phát cho nhân viên (để kiểm tra, không lưu lại): " mk; echo
+  if [ -z "$crm" ]; then echo "Chưa có tên miền CRM: chỉ mở website, CRM vẫn đóng."; else
+  read -rsp "Gõ mật khẩu mặc định đã phát cho nhân viên (để kiểm tra, không lưu lại): " mk; echo
   [ -n "$mk" ] || loi "Chưa gõ mật khẩu."
   con=$(printf '%s\n' "$mk" | mat_khau_chung); mk=
   [ -z "$con" ] || loi "Các tài khoản sau vẫn dùng mật khẩu mặc định, ai ở ngoài cũng thử được. Đổi hoặc khóa trước:
 $con"
+  fi
   if [ -z "$(lay TUNNEL_TOKEN)" ]; then
     local t; read -rsp "Dán mã Cloudflare Tunnel (không hiện ra màn hình): " t; echo
-    [[ $t =~ ^[A-Za-z0-9_=-]{60,}$ ]] || loi "Mã không đúng dạng. Chỉ dán chuỗi dài đứng sau chữ --token."
+    [[ $t =~ (eyJ[A-Za-z0-9_=-]{60,}) ]] || loi "Mã không đúng dạng: phải có chuỗi dài bắt đầu bằng eyJ."; t=${BASH_REMATCH[1]}   # dán cả dòng lệnh cũng được
     dat TUNNEL_TOKEN "$t"
   fi
-  rclone listremotes 2>/dev/null | grep -qx "$NGOAI:" || loi "Chưa có nơi chép bản sao lưu ra ngoài (mục 7 trong hướng dẫn)."
-  systemctl start danama-sao-luu-ngoai.service || loi "Chưa chép được bản sao lưu ra ngoài."
-  systemctl enable -q --now danama-sao-luu-ngoai.timer
+  if rclone listremotes 2>/dev/null | grep -qx "$NGOAI:"; then
+    systemctl start danama-sao-luu-ngoai.service || loi "Chưa chép được bản sao lưu ra ngoài."
+    systemctl enable -q --now danama-sao-luu-ngoai.timer
+  elif [ -n "$crm" ]; then loi "Chưa có nơi chép bản sao lưu ra ngoài (mục 7 trong hướng dẫn)."
+  else echo "CẢNH BÁO: bản sao lưu mới chỉ nằm trên Pi, chưa chép ra ngoài (mục 7 trong hướng dẫn)."; fi
   dat COMPOSE_PROFILES internet; dc up -d
-  local ten i; for ten in $(lay SPA_DOMAIN) $(lay WEBSITE_DOMAIN) $(lay APEC_DOMAIN) $(lay MASSAGE_DOMAIN); do
+  local ten i; for ten in $crm $web; do
     local thu=health; [ "$ten" != "$(lay MASSAGE_DOMAIN)" ] || thu=api/health
     for i in $(seq 20); do if curl -fsS -m 10 "https://$ten/$thu" >/dev/null 2>&1; then echo "Mở được https://$ten"; continue 2; fi; sleep 3; done
     echo "CHƯA mở được https://$ten: xem lại tên miền trong Cloudflare (mục 6)."
@@ -234,8 +279,8 @@ trang_thai() {
 
 [ "${DANAMA_THU:-}" = 1 ] || [ "$(id -u)" = 0 ] || loi "Chạy với sudo."
 case ${1:-} in
-  cai-dat) cai_dat;; nap-du-lieu) nap_du_lieu "${2:-}";; bo-do) bo_do;; mo-internet) mo_internet;; dong-internet) dong_internet;;
+  cai-dat) cai_dat;; nap-du-lieu) nap_du_lieu "${2:-}";; ten-mien) doi_ten_mien;; bo-do) bo_do;; doi-mat-khau) doi_mat_khau;; mo-internet) mo_internet;; dong-internet) dong_internet;;
   sao-luu) dc exec -T backup python scripts/backup.py < /dev/null;; thu-khoi-phuc) thu_khoi_phuc;; trang-thai) trang_thai;;
   _dung-len) dung_len;; _mat-khau) mat_khau_chung;;   # cho bài thử
-  *) sed -n '2,8p' "$(readlink -f "$0")"; exit 1;;
+  *) sed -n '2,10p' "$(readlink -f "$0")"; exit 1;;
 esac

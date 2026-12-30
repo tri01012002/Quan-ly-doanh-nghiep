@@ -145,6 +145,7 @@ export function Footer({ lang }: { lang: LangCode }) {
               </a>
             </div>
 
+            {SOCIAL_LINKS.length > 0 && (
             <div className="flex flex-wrap items-center gap-3">
               {SOCIAL_LINKS.map((s) => {
                 const isExternal = s.href.startsWith("http");
@@ -163,8 +164,9 @@ export function Footer({ lang }: { lang: LangCode }) {
                 );
               })}
             </div>
+            )}
 
-            <div className="grid grid-cols-3 gap-3 pt-1">
+            <div className="flex flex-wrap gap-3 pt-1 [&>a]:w-32">
               {FOOTER_QR_CARDS.map((qr) => {
                 const isExternal = qr.href.startsWith("http");
                 return (

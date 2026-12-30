@@ -163,7 +163,7 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
               <h3 className="mb-4 text-center font-serif text-2xl font-semibold text-[color:var(--dn-cocoa-950)]">
                 {viEn(lang, "Quét mã QR kết nối nhanh", "Scan QR Codes to Connect")}
               </h3>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="flex flex-wrap justify-center gap-4 [&>a]:w-full sm:[&>a]:w-64">
                 {FOOTER_QR_CARDS.map((qr) => {
                   const isExternal = qr.href.startsWith("http");
                   return (
