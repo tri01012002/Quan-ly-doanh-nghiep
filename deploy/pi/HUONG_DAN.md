@@ -104,7 +104,8 @@ Chọn lúc phòng khám nghỉ. Trước đó mọi người phải đổi mậ
 **Quay lại máy cũ** (khi chưa nhập gì trên Pi): `sudo danama dong-internet`, rồi trên Windows:
 
 ```powershell
-docker start danama-that-api-1 danama-that-jobs-1 danama-that-website-1 danama-that-website-apec-1 danama-that-massage-crm-1 danama-that-massage-1 danama-that-caddy-1
+docker start danama-that-api-1 danama-that-jobs-1 danama-that-website-1 danama-that-website-apec-1 danama-that-caddy-1
+docker start danama-that-massage-crm-1 danama-that-massage-1   # nếu máy có website massage
 Enable-ScheduledTask -TaskName 'Danama cham cong Wi-Fi'; Start-ScheduledTask -TaskName 'Danama cham cong Wi-Fi'
 ```
 

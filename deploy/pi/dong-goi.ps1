@@ -41,7 +41,10 @@ if ($Viec -eq 'chuyenhan') {
     docker exec "$P-backup-1" python scripts/backup.py; Test-Last 'sao lưu, nên chưa dừng gì'
     if (Get-ScheduledTask -TaskName 'Danama cham cong Wi-Fi' -ErrorAction SilentlyContinue) {
         Stop-ScheduledTask -TaskName 'Danama cham cong Wi-Fi'; Disable-ScheduledTask -TaskName 'Danama cham cong Wi-Fi' | Out-Null }
-    docker stop "$P-caddy-1" "$P-website-1" "$P-website-apec-1" "$P-massage-1" "$P-massage-crm-1" "$P-jobs-1" "$P-api-1" | Out-Null; Test-Last 'dừng CRM'
+    # Cả website massage: để nó chạy thì khách vẫn đặt lịch vào CRM cũ. Máy chưa có website massage thì bỏ qua.
+    $co = @(docker ps --format '{{.Names}}')
+    $dung = @('caddy', 'website', 'website-apec', 'massage', 'massage-crm', 'jobs', 'api' | ForEach-Object { "$P-$_-1" } | Where-Object { $co -contains $_ })
+    if ($dung.Count) { docker stop $dung | Out-Null; Test-Last 'dừng CRM' }
 }
 $name = "du-lieu-$Luc"; $dir = Join-Path $Ra $name
 New-Item -ItemType Directory -Force $dir | Out-Null
