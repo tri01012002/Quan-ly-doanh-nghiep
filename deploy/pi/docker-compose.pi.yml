@@ -12,6 +12,8 @@ services:
       DANAMA_DOMAIN: ${WEBSITE_DOMAIN:-danama.invalid}
       APEC_DOMAIN: ${APEC_DOMAIN:-apec.invalid}
       MASSAGE_DOMAIN: ${MASSAGE_DOMAIN:-massage.invalid}
+    volumes:
+      - /srv/danama/nghe-giong:/srv/web/nghe-giong:ro   # trang nghe thử giọng cho ban điều hành, chỉ có tệp âm thanh mẫu
     depends_on: !override [api, website, website-apec, massage]
     logging: &log
       driver: json-file
