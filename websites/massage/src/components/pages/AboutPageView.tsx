@@ -80,7 +80,7 @@ export function AboutPageView({ lang }: { lang: LangCode }) {
       </section>
 
       <div className="flow">
-        {/* Two branches near My Khe */}
+        {/* Danama Spa location */}
         <section className="sec">
           <div className="wrap">
             <div className="head">
@@ -107,10 +107,12 @@ export function AboutPageView({ lang }: { lang: LangCode }) {
                   <div className="ab-br-b">
                     <span className="branch-no">{branch.branchLabel}</span>
                     <h3>{branch.title}</h3>
-                    <p className="ab-br-rate">
-                      <Icon name="star" />
-                      <strong>{branch.ratingText}</strong> · {branch.reviewCountText}
-                    </p>
+                    {branch.ratingText && (
+                      <p className="ab-br-rate">
+                        <Icon name="star" />
+                        <strong>{branch.ratingText}</strong> · {branch.reviewCountText}
+                      </p>
+                    )}
                     <p>{branch.address}</p>
                     <p>{branch.hours}</p>
                     <div className="ab-br-cta">

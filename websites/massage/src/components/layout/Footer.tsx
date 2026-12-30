@@ -1,8 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import {
-  FOOTER_BADGES,
   FOOTER_QR_CARDS,
+  SITE_BUSINESS_ID,
   SITE_EMAIL,
   SITE_COMPANY_NAME,
   SITE_SLOGAN,
@@ -54,7 +54,7 @@ export function Footer({ lang }: { lang: LangCode }) {
   return (
     <footer className="relative overflow-hidden border-t border-[var(--dn-clay-200)]/20 bg-[var(--dn-cocoa-950)] text-[color:var(--dn-ivory)]">
       <div className="dn-harmony-bar h-[3px] w-full" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(215, 194, 192,0.14),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(151, 107, 104,0.16),transparent_38%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(215,194,192,0.14),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(151,107,104,0.16),transparent_38%)]" />
 
       <div className="relative mx-auto max-w-7xl px-6 pb-10 pt-14 lg:px-10">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
@@ -74,8 +74,11 @@ export function Footer({ lang }: { lang: LangCode }) {
               {viEn(lang, "Giờ mở cửa:", "Working hours:")} {topBar.hours}
             </p>
             <div className="space-y-3 text-sm text-[color:var(--dn-ivory)]/85">
-              <div>
+              <div className="space-y-1">
                 <p className="font-semibold text-[color:var(--dn-clay-200)]">{SITE_COMPANY_NAME}</p>
+                <p className="text-[color:var(--dn-linen)]/75">
+                  {isVi ? "Mã số doanh nghiệp:" : "Business Reg. No.:"} {SITE_BUSINESS_ID}
+                </p>
                 <p className="text-[color:var(--dn-linen)]/75">
                   {isVi
                     ? SITE_ADDRESS_VI
@@ -112,27 +115,6 @@ export function Footer({ lang }: { lang: LangCode }) {
                 </li>
               ))}
             </ul>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <img
-                src={FOOTER_BADGES.bct}
-                alt="Bộ Công Thương"
-                width={118}
-                height={38}
-                className="h-9 w-auto rounded object-contain"
-                loading="lazy"
-              />
-              <a href={FOOTER_BADGES.dmcaHref}>
-                <img
-                  src={FOOTER_BADGES.dmca}
-                  alt="DMCA Protected"
-                  width={116}
-                  height={28}
-                  className="h-7 w-auto object-contain"
-                  loading="lazy"
-                />
-              </a>
-            </div>
           </div>
 
           {/* Column 3: Socials & QR Connect */}
@@ -168,19 +150,6 @@ export function Footer({ lang }: { lang: LangCode }) {
                   </a>
                 );
               })}
-              <a
-                href="#demo-tripadvisor"
-                aria-label="TripAdvisor (Demo)"
-                title="TripAdvisor (Demo)"
-                className="flex h-10 items-center rounded-full border border-[var(--dn-clay-200)]/22 bg-[var(--dn-cocoa-900)]/60 px-3 transition hover:border-[var(--dn-clay-200)]"
-              >
-                <img
-                  src={FOOTER_BADGES.tripadvisor}
-                  alt="4.9★ Rated"
-                  className="h-5 w-auto object-contain"
-                  loading="lazy"
-                />
-              </a>
             </div>
 
             <div className="grid grid-cols-3 gap-3 pt-1">

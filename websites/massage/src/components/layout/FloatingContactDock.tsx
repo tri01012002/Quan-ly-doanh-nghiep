@@ -29,8 +29,8 @@ export function FloatingContactDock({ lang }: { lang: LangCode }) {
       const custom = e as CustomEvent<{ open?: boolean }>;
       setHiddenByMobileMenu(Boolean(custom.detail?.open));
     };
-    window.addEventListener("pdspa:mobile-menu-state", onMenuState);
-    return () => window.removeEventListener("pdspa:mobile-menu-state", onMenuState);
+    window.addEventListener("danama:mobile-menu-state", onMenuState);
+    return () => window.removeEventListener("danama:mobile-menu-state", onMenuState);
   }, []);
 
   useEffect(() => {

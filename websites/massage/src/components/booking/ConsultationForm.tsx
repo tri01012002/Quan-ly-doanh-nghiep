@@ -288,7 +288,15 @@ export function ConsultationForm({ lang }: { lang: LangCode }) {
         {p(
           "Your information will only be used so Danama Spa can contact you about your request.",
           "Thông tin chỉ được dùng để Danama Spa liên hệ tư vấn cho bạn."
-        )}
+        )}{" "}
+        <a
+          href={lang === "vi" ? "/vi/chinh-sach-bao-mat-thong-tin" : `/${lang === "ko" ? "kr" : lang}/privacy-policy`}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ textDecoration: "underline" }}
+        >
+          {lang === "vi" ? "Chính sách bảo mật" : "Privacy Policy"}
+        </a>
       </p>
     </form>
   );

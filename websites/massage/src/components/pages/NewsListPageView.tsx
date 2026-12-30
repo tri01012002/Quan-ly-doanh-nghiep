@@ -94,8 +94,8 @@ export function NewsListPageView({
                 }}
                 placeholder={viEn(
                   lang,
-                  "Tìm bài viết (massage tre, da mặt, Mỹ Khê...)",
-                  "Search articles (bamboo massage, facial, My Khe...)"
+                  "Tìm bài viết (massage tre, da mặt, đường 2 Tháng 9...)",
+                  "Search articles (bamboo massage, facial, 2 Thang 9...)"
                 )}
               />
               <button type="submit" className="btn btn-orange">

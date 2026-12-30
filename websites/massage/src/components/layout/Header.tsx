@@ -69,7 +69,7 @@ export function Header({ lang }: { lang: LangCode }) {
   useEffect(() => {
     document.body.style.overflow = mobileMenuOpen ? "hidden" : "";
     window.dispatchEvent(
-      new CustomEvent("pdspa:mobile-menu-state", { detail: { open: mobileMenuOpen } })
+      new CustomEvent("danama:mobile-menu-state", { detail: { open: mobileMenuOpen } })
     );
     return () => {
       document.body.style.overflow = "";

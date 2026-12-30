@@ -5,6 +5,7 @@ import type { BranchInfo, LangCode, NavItem, TopBarConfig } from "@/types/spa";
 export const SITE_URL = "https://danamaspa.vn";
 export const SITE_NAME = "Danama Spa Da Nang";
 export const SITE_COMPANY_NAME = "Công ty TNHH Thẩm Mỹ Viện Quốc Tế Danama – Nha khoa Quốc tế Danama";
+export const SITE_BUSINESS_ID = "0402349295";
 export const SITE_SLOGAN = "DANAMA - CÙNG PHÁT TRIỂN, CÙNG KIẾN TẠO GIÁ TRỊ.";
 export const SITE_ZALO_URL = "https://zalo.me/0935668313";
 export const SITE_EMAIL = "thammyviennhakhoaquoctedanama@gmail.com";
@@ -175,13 +176,13 @@ export function getBranches(lang: LangCode): BranchInfo[] {
       hours: lang === "vi" ? "7:30 – 19:30 hằng ngày" : "7:30 AM - 7:30 PM daily",
       hotline: SITE_PHONE_DISPLAY,
       telHref: SITE_PHONE_TEL,
-      ratingText: lang === "vi" ? "4,9" : "4.9",
-      reviewCountText: lang === "vi" ? "Đánh giá Google" : "Google reviews",
+      ratingText: "",
+      reviewCountText: "",
       reviewUrl: SITE_MAP_URL,
       mapUrl: SITE_MAP_URL,
       mapEmbedUrl:
         "https://maps.google.com/maps?q=274+Duong+2+Thang+9,+Hoa+Cuong,+Da+Nang&t=&z=16&ie=UTF8&iwloc=&output=embed",
-      image: "/images/danama/danama_hero_lobby.jpg",
+      image: "/images/danama/real-space-mat-tien.jpg",
       note: viEn(
         lang,
         "Phòng riêng đơn, đôi & gia đình 2–5 giường · gửi hành lý & phòng tắm miễn phí",
@@ -295,10 +296,3 @@ export const FOOTER_QR_CARDS = [
     href: "#demo-wechat",
   },
 ];
-
-export const FOOTER_BADGES = {
-  bct: "/images/brand/badge-verified.svg",
-  dmca: "/images/brand/badge-dmca.svg",
-  dmcaHref: "#demo-dmca",
-  tripadvisor: "/images/brand/badge-tripadvisor.svg",
-};

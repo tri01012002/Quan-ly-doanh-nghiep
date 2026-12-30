@@ -17,7 +17,7 @@ from spa.services import catalog, clinic_site, employees, massage_site, setup, s
 from spa.services.massage_menu import OPTIONS
 from tests.conftest import vn
 
-AROMA60, AROMA90, FOOT60 = 218, 219, 266
+BODY60, BODY90, FEET60 = 2011, 2012, 3022
 GUEST = {"fullName": "Kim Min Ji", "phone": "+82 10 1234 5678", "langCode": "ko", "consent": True, "elapsedSeconds": 30}
 
 
@@ -28,7 +28,7 @@ def site(world, monkeypatch):
         limiter.reset()
     monkeypatch.setattr(settings, "WEBSITE_BRANCH_ID", w.branch_id)
     setup.update_branch(w.session, w.owner, w.branch_id, opening_hours={str(d): [["08:00", "20:00"]] for d in range(7)})
-    w.aroma = catalog.create_service(w.session, w.owner, code="MS-AROMA-60", name="Aroma", category="massage",
+    w.aroma = catalog.create_service(w.session, w.owner, code="DM-BODY-60", name="Aroma", category="massage",
                                      duration_minutes=60, price_vnd=580_000, resource_types=[])
     w.therapist = employees.create_employee(w.session, w.owner, branch_id=w.branch_id, code="KT9", full_name="Thử",
                                             department="technician")
@@ -65,14 +65,14 @@ def test_the_menu_here_is_the_menu_on_the_website():
 
 
 def test_prices_come_from_the_price_list_when_it_has_the_treatment(site):
-    assert site.http.get("/public/prices").json()["data"] == {str(AROMA60): {"price": 580_000, "durationMinutes": 60}}
+    assert site.http.get("/public/prices").json()["data"] == {str(BODY60): {"price": 580_000, "durationMinutes": 60}}
 
 
 def test_one_guest_books_a_free_time(site):
-    free = _times(site, AROMA60)
+    free = _times(site, BODY60)
     assert free["live"] and free["times"][0] == "09:00" and free["times"][-1] == "11:00"
     before = len(_all(site, Booking))
-    answer = _book(site, [(AROMA60, 1)], note="Lực nhẹ", wechatId="minji")
+    answer = _book(site, [(BODY60, 1)], note="Lực nhẹ", wechatId="minji")
     assert answer.status_code == 201 and answer.json()["data"]["booked"] is True
     booking = next(b for b in _all(site, Booking) if b.service_id == site.aroma.id)
     assert (booking.status, booking.channel, booking.start_at, booking.employee_id) == (
@@ -83,24 +83,24 @@ def test_one_guest_books_a_free_time(site):
     for part in (answer.json()["data"]["bookingCode"], "WeChat: minji", "Lực nhẹ", "580.000đ", "tiếng Hàn"):
         assert part in lead.message
     assert _all(site, StaffNotification)
-    again = _book(site, [(AROMA60, 1)], note="Lực nhẹ")  # pressed twice
+    again = _book(site, [(BODY60, 1)], note="Lực nhẹ")  # pressed twice
     assert again.json()["data"]["bookingCode"] == answer.json()["data"]["bookingCode"]
     assert len(_all(site, Booking)) == before + 1
-    assert "09:00" not in _times(site, AROMA60)["times"]
+    assert "09:00" not in _times(site, BODY60)["times"]
 
 
 def test_a_time_taken_meanwhile_is_said_so(site):
-    assert _book(site, [(AROMA60, 1)]).json()["data"]["booked"]
-    late = _book(site, [(AROMA60, 1)], key="massage-key-2", phone="0903 111 222", langCode="vi")
+    assert _book(site, [(BODY60, 1)]).json()["data"]["booked"]
+    late = _book(site, [(BODY60, 1)], key="massage-key-2", phone="0903 111 222", langCode="vi")
     assert late.status_code == 409 and late.json()["code"] == "slot_taken" and late.json()["success"] is False
 
 
 @pytest.mark.parametrize("items, at", [
-    ([(AROMA60, 2)], "2026-12-15T09:00:00+07:00"),                 # a couple
-    ([(AROMA60, 1), (FOOT60, 1)], "2026-12-15T09:00:00+07:00"),    # two treatments
-    ([(FOOT60, 1)], "2026-12-15T09:00:00+07:00"),                  # not in the price list
-    ([(AROMA60, 1)], "2026-12-16T09:00:00+07:00"),                 # nobody's shift entered that day
-    ([(AROMA60, 1)], "2027-02-10T09:00:00+07:00"),                 # too far ahead for the shifts
+    ([(BODY60, 2)], "2026-12-15T09:00:00+07:00"),                 # a couple
+    ([(BODY60, 1), (FEET60, 1)], "2026-12-15T09:00:00+07:00"),    # two treatments
+    ([(FEET60, 1)], "2026-12-15T09:00:00+07:00"),                  # not in the price list
+    ([(BODY60, 1)], "2026-12-16T09:00:00+07:00"),                 # nobody's shift entered that day
+    ([(BODY60, 1)], "2027-02-10T09:00:00+07:00"),                 # too far ahead for the shifts
 ])
 def test_the_rest_is_a_request_for_the_front_desk(site, items, at):
     before = len(_all(site, Booking))
@@ -113,13 +113,13 @@ def test_the_rest_is_a_request_for_the_front_desk(site, items, at):
 
 
 def test_times_to_ask_for_follow_the_opening_hours(site):
-    ask = _times(site, FOOT60)
+    ask = _times(site, FEET60)
     assert not ask["live"] and ask["times"][0] == "08:00" and ask["times"][-1] == "19:00"
-    assert _times(site, AROMA60, guests=2)["live"] is False
-    assert _times(site, FOOT60, day="2026-12-01")["times"] == []
+    assert _times(site, BODY60, guests=2)["live"] is False
+    assert _times(site, FEET60, day="2026-12-01")["times"] == []
     setup.update_branch(site.session, site.owner, site.branch_id, opening_hours={"0": [["08:00", "20:00"]]})
-    assert _times(site, FOOT60)["times"] == []  # closed on Tuesday
-    assert _book(site, [(FOOT60, 1)]).json()["code"] == "bad_time"
+    assert _times(site, FEET60)["times"] == []  # closed on Tuesday
+    assert _book(site, [(FEET60, 1)]).json()["code"] == "bad_time"
 
 
 @pytest.mark.parametrize("change, code", [
@@ -127,17 +127,17 @@ def test_times_to_ask_for_follow_the_opening_hours(site):
     ({"scheduledAt": "2026-12-15T23:00:00+07:00"}, "bad_time"), ({"scheduledAt": "2026-12-01T09:00:00+07:00"}, "bad_time"),
     ({"scheduledAt": "2026-12-15T09:00:00"}, "form_invalid"), ({"items": []}, "form_invalid"),
     ({"items": [{"priceOptionId": 1}]}, "unknown_treatment"),
-    ({"items": [{"priceOptionId": AROMA60, "guests": 7}, {"priceOptionId": FOOT60, "guests": 7}]}, "too_many_guests"),
+    ({"items": [{"priceOptionId": BODY60, "guests": 7}, {"priceOptionId": FEET60, "guests": 7}]}, "too_many_guests"),
 ])
 def test_a_bad_form_is_refused_and_nothing_is_kept(site, change, code):
-    answer = _book(site, [(AROMA60, 1)], **change)
+    answer = _book(site, [(BODY60, 1)], **change)
     assert answer.status_code in (400, 422) and answer.json()["code"] == code, answer.text
     assert not _all(site, WebLead)
 
 
 def test_bots_are_kept_out_without_being_told(site):
     before = len(_all(site, Booking))
-    assert _book(site, [(AROMA60, 1)], website="http://spam").json()["data"]["booked"] is False
+    assert _book(site, [(BODY60, 1)], website="http://spam").json()["data"]["booked"] is False
     assert _all(site, WebLead)[-1].status == "spam" and len(_all(site, Booking)) == before
 
 
@@ -173,3 +173,11 @@ def test_the_menu_script_adds_only_what_is_missing(site):
     assert len(_all(site, Service)) == before + len(OPTIONS) - 1
     assert site.session.get(Service, site.aroma.id).price_vnd == 580_000
     assert len(site.http.get("/public/prices").json()["data"]) == len(OPTIONS)
+
+
+def test_the_old_menu_is_switched_off_once(site):
+    old = catalog.create_service(site.session, site.owner, code="MS-THAI-60", name="Thái cũ", category="massage",
+                                 duration_minutes=60, price_vnd=600_000, resource_types=[])
+    assert [s.id for s in menu_script.retire(site.session)] == [old.id] and menu_script.retire(site.session) == []
+    site.session.expire_all()
+    assert site.session.get(Service, old.id).is_active is False and site.session.get(Service, site.aroma.id).is_active

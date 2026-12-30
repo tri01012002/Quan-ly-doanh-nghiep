@@ -57,7 +57,7 @@
         "heroSecondaryCta": "Tu van nhanh",
         "heroPrimaryCtaAlt": "Giu cho trong 60 giay",
         "heroSubheadingAlt": "Khong gian massage Da Nang duoc thiet ke rieng cho nghi ngoi sau mot ngay dai.",
-        "heroStatsRating": "4.9 danh gia",
+        "heroStatsRating": "7:30 – 19:30 hằng ngày",
         "heroStatsRituals": "30+ lieu trinh",
         "heroStatsTherapists": "12 ky thuat vien",
         "heroStatsOpenDaily": "Mo cua hang ngay",
@@ -66,7 +66,7 @@
       },
       "form": {
         "fullName": "Ho ten",
-        "phone": "So dien thoai",
+        "phone": "Số điện thoại",
         "email": "Email",
         "note": "Ghi chu",
         "submit": "Gui yeu cau",
@@ -181,7 +181,7 @@
         },
         "bankInfo": {
           "accountNumber": "Số tài khoản: 4789717",
-          "bankName": "Ngân Hàng: ACB",
+          "bankName": "Chuyển khoản ngân hàng (xác nhận tại lễ tân)",
           "accountName": "Chủ Tài Khoản: Pham Thi Dung"
         },
         "errors": {
@@ -193,7 +193,7 @@
           "scheduleDateRange": "Vui lòng chọn ngày trong hôm nay đến tối đa 90 ngày tới.",
           "scheduleTime": "Vui lòng chọn giờ từ 07:30 đến 19:30.",
           "services": "Vui lòng chọn dịch vụ.",
-          "branch": "Vui lòng chọn cơ sở trước khi tiếp xúc.",
+          "branch": "Vui lòng chọn cơ sở trước khi tiếp tục.",
           "invalidName": "Vui lòng nhập họ tên hợp lệ.",
           "invalidPhone": "Vui lòng nhập số điện thoại hợp lệ.",
           "invalidEmail": "Vui lòng nhập email hợp lệ.",
@@ -273,7 +273,7 @@
         "detailsLabel": "Thông tin",
         "detailsName": "Danama Spa Đà nẵng",
         "reachLabel": "Hướng dẫn",
-        "reachText": "Ở trung tâm thành phố Đà Nẵng, Gần biển Mỹ Khuê ."
+        "reachText": "Tọa lạc tại 274 Đường 2 Tháng 9, trung tâm Đà Nẵng, gần sông Hàn và Cầu Rồng."
       },
       "aboutPage": {
         "eyebrow": "Gioi thieu",
@@ -291,7 +291,7 @@
       "servicesPage": {
         "eyebrow": "Dịch vụ",
         "title": "Dịch vụ massage & spa tại Danama Spa Đà Nẵng",
-        "description": "21 liệu trình trong menu 2026: massage thư giãn, chăm sóc chân, gội đầu dưỡng sinh, da mặt Dermalogica, mẹ bầu & bé, xông hơi và combo — mỗi liệu trình đều do kỹ thuật viên được đào tạo bài bản thực hiện.",
+        "description": "12 gói dịch vụ thuộc 4 nhóm trị liệu chính thức: Dưỡng Sinh Chuyên Sâu, Massage Thư Giãn Body, Thư Giãn Bằng Nước (Gội đầu & Chân) và Danama VIP Massage — giá niêm yết từ 190.000₫ đã gồm tip.",
         "serviceFallback": "Lieu trinh phu hop moi nhu cau.",
         "emptyState": "Danh sach dich vu dang cap nhat. Vui long lien he truc tiep."
       },
@@ -345,7 +345,7 @@
         "trustRating": "Google · 2.884 đánh giá",
         "trustTip": "Giá đã gồm tip",
         "trustPrepay": "Không trả trước · thanh toán tại spa",
-        "trustDistance": "Cách biển Mỹ Khê 300 m",
+        "trustDistance": "274 Đường 2 Tháng 9, trung tâm Đà Nẵng",
         "title": "Đặt lịch trải nghiệm tại Danama Spa",
         "description": "Chọn dịch vụ và thời gian phù hợp. Đội ngũ Danama Spa sẽ liên hệ xác nhận lịch hẹn của bạn.",
         "openBooking": "Chọn dịch vụ và đặt lịch",
@@ -412,7 +412,7 @@
         "heroSecondaryCta": "Quick consult",
         "heroPrimaryCtaAlt": "Reserve in 60 seconds",
         "heroSubheadingAlt": "A Da Nang massage escape tailored to reset your body after a long day.",
-        "heroStatsRating": "4.9 rating",
+        "heroStatsRating": "Open daily 7:30–19:30",
         "heroStatsRituals": "30+ rituals",
         "heroStatsTherapists": "12 therapists",
         "heroStatsOpenDaily": "Open daily",
@@ -536,7 +536,7 @@
         },
         "bankInfo": {
           "accountNumber": "Account number: 4789717",
-          "bankName": "Bank: ACB",
+          "bankName": "Bank transfer (details confirmed by reception)",
           "accountName": "Account name: Pham Thi Dung"
         },
         "errors": {
@@ -646,7 +646,7 @@
       "servicesPage": {
         "eyebrow": "Services",
         "title": "Massage & spa treatments at Danama Spa Da Nang",
-        "description": "Explore 21 treatments in the 2026 menu, from relaxing massage and foot care to scalp care, Dermalogica facials, prenatal care, steam rituals, and spa packages.",
+        "description": "12 official services across 4 tiers: Deep Wellness, Body Relaxation, Water Therapy (Head Spa & Foot Care), and Danama VIP Massage — transparent pricing from 190,000 VND with tips included.",
         "serviceFallback": "Tailored for your wellness goals.",
         "emptyState": "Services are being updated. Please contact us directly."
       },
@@ -700,7 +700,7 @@
         "trustRating": "Google · 2,884 reviews",
         "trustTip": "Tip included",
         "trustPrepay": "No prepayment · pay at the spa",
-        "trustDistance": "300 m from My Khe Beach",
+        "trustDistance": "274 2 Thang 9 St, Central Da Nang",
         "title": "Plan your visit to Danama Spa",
         "description": "Choose the treatments and time that suit you. Our team will contact you to confirm your appointment.",
         "openBooking": "Choose treatments and book",
@@ -767,7 +767,7 @@
         "heroSecondaryCta": "Quick consult",
         "heroPrimaryCtaAlt": "Reserve in 60 seconds",
         "heroSubheadingAlt": "A Da Nang massage escape tailored to reset your body after a long day.",
-        "heroStatsRating": "4.9 rating",
+        "heroStatsRating": "매일 07:30–19:30",
         "heroStatsRituals": "30+ rituals",
         "heroStatsTherapists": "12 therapists",
         "heroStatsOpenDaily": "Open daily",
@@ -891,7 +891,7 @@
         },
         "bankInfo": {
           "accountNumber": "계좌 번호: 4789717",
-          "bankName": "은행: ACB",
+          "bankName": "계좌이체 (리셉션 안내)",
           "accountName": "예금주: Pham Thi Dung"
         },
         "errors": {
@@ -983,7 +983,7 @@
         "detailsLabel": "Details",
         "detailsName": "Danama Spa Da Nang",
         "reachLabel": "How to reach",
-        "reachText": "Located in the heart of Da Nang, near the Han River and Dragon Bridge."
+        "reachText": "다낭 중심부 2 Thang 9 거리, 한강과 용다리 인근에 위치해 있습니다."
       },
       "aboutPage": {
         "eyebrow": "About us",
@@ -1001,7 +1001,7 @@
       "servicesPage": {
         "eyebrow": "서비스",
         "title": "다낭 Danama Spa 마사지 & 스파 서비스",
-        "description": "2026 메뉴의 21가지 프로그램: 릴랙싱 마사지, 발 관리, 두피 케어, Dermalogica 페이셜, 임산부 케어, 스팀 테라피 및 스파 패키지.",
+        "description": "4개 공식 그룹 12가지 프로그램: 집중 웰니스, 바디 릴랙세이션, 워터 테라피(헤드 스파 & 풋 케어), 다나마 VIP 마사지 — 팁 포함 190,000 VND부터.",
         "serviceFallback": "고객의 웰니스 목표에 맞춘 프로그램입니다.",
         "emptyState": "서비스 목록을 업데이트 중입니다. 자세한 내용은 문의해 주세요."
       },
@@ -1055,7 +1055,7 @@
         "trustRating": "Google · 리뷰 2,884개",
         "trustTip": "팁 포함",
         "trustPrepay": "선결제 없음 · 현장 결제",
-        "trustDistance": "미케 비치에서 300 m",
+        "trustDistance": "다낭 중심부 2 Thang 9 거리 274번지",
         "title": "다나마 스파 방문을 예약하세요",
         "description": "원하시는 프로그램과 시간을 선택해 주세요. 다나마 스파 팀이 예약을 확인한 뒤 연락드리겠습니다.",
         "openBooking": "프로그램 선택 및 예약",
@@ -1122,7 +1122,7 @@
         "heroSecondaryCta": "クイック相談",
         "heroPrimaryCtaAlt": "60秒で予約",
         "heroSubheadingAlt": "長い一日の後に心身を整える、ダナン発の上質なマッサージ体験。",
-        "heroStatsRating": "評価 4.9",
+        "heroStatsRating": "毎日 7:30–19:30",
         "heroStatsRituals": "30以上の施術",
         "heroStatsTherapists": "12名のセラピスト",
         "heroStatsOpenDaily": "毎日営業",
@@ -1246,7 +1246,7 @@
         },
         "bankInfo": {
           "accountNumber": "口座番号：4789717",
-          "bankName": "銀行：ACB",
+          "bankName": "銀行振込（受付にてご案内）",
           "accountName": "口座名義：Pham Thi Dung"
         },
         "errors": {
@@ -1356,7 +1356,7 @@
       "servicesPage": {
         "eyebrow": "サービス",
         "title": "ダナンのDanama Spaで受けられるマッサージ＆スパ",
-        "description": "2026年メニューの21種類の施術。リラクゼーションマッサージ、フットケア、ヘッドスパ、Dermalogicaフェイシャル、マタニティケア、スチーム、コンボをご用意しています。",
+        "description": "公式4グループ・12種類のメニュー：ディープウェルネス、ボディリラクゼーション、ウォーターセラピー（ヘッドスパ＆フットケア）、ダナマVIPマッサージ（チップ込み190,000 VND〜）。",
         "serviceFallback": "お客様に合わせた上質なケア。",
         "emptyState": "サービス内容を更新中です。直接お問い合わせください。"
       },
@@ -1410,7 +1410,7 @@
         "trustRating": "Google · 口コミ2,884件",
         "trustTip": "チップ込み",
         "trustPrepay": "前払い不要 · 店舗でお支払い",
-        "trustDistance": "ミーケービーチから300 m",
+        "trustDistance": "ダナン中心部 2 Thang 9 通り 274番地",
         "title": "Danama Spaでのひとときをご予約ください",
         "description": "ご希望の施術と時間をお選びください。予約内容を確認後、スタッフよりご連絡いたします。",
         "openBooking": "施術を選んで予約する",
@@ -1477,7 +1477,7 @@
         "heroSecondaryCta": "Быстрая консультация",
         "heroPrimaryCtaAlt": "Забронировать за 60 секунд",
         "heroSubheadingAlt": "Премиальный массаж в Дананге, чтобы мягко восстановить тело после долгого дня.",
-        "heroStatsRating": "Рейтинг 4.9",
+        "heroStatsRating": "Ежедневно 7:30–19:30",
         "heroStatsRituals": "30+ ритуалов",
         "heroStatsTherapists": "12 терапевтов",
         "heroStatsOpenDaily": "Открыто ежедневно",
@@ -1601,7 +1601,7 @@
         },
         "bankInfo": {
           "accountNumber": "Номер счёта: 4789717",
-          "bankName": "Банк: ACB",
+          "bankName": "Банковский перевод (реквизиты на ресепшн)",
           "accountName": "Получатель: Pham Thi Dung"
         },
         "errors": {
@@ -1711,7 +1711,7 @@
       "servicesPage": {
         "eyebrow": "Услуги",
         "title": "Массаж и спа в Danama Spa в Дананге",
-        "description": "21 процедура из меню 2026 года: расслабляющий массаж, уход за стопами, спа для волос, уход Dermalogica, программы для будущих мам, парные ритуалы и комплексы.",
+        "description": "12 официальных программ в 4 категориях: Глубокий оздоровительный уход, Массаж тела, Водная релаксация (Хед-спа и уход за стопами) и Danama VIP — от 190 000 VND с учётом чаевых.",
         "serviceFallback": "Премиальный уход под ваши задачи.",
         "emptyState": "Список услуг обновляется. Пожалуйста, свяжитесь с нами напрямую."
       },
@@ -1765,7 +1765,7 @@
         "trustRating": "Google · 2 884 отзыва",
         "trustTip": "Чаевые включены",
         "trustPrepay": "Без предоплаты · оплата в спа",
-        "trustDistance": "300 м от пляжа Мике",
+        "trustDistance": "274 ул. 2 Thang 9, центр Дананга",
         "title": "Запланируйте посещение Danama Spa",
         "description": "Выберите процедуры и удобное время. Команда Danama Spa свяжется с вами, чтобы подтвердить запись.",
         "openBooking": "Выбрать процедуры и записаться",
@@ -1832,7 +1832,7 @@
         "heroSecondaryCta": "快速諮詢",
         "heroPrimaryCtaAlt": "60 秒快速預約",
         "heroSubheadingAlt": "為長日後設計的峴港按摩放鬆旅程，快速重置身心節奏。",
-        "heroStatsRating": "4.9 高分評價",
+        "heroStatsRating": "每日 7:30–19:30",
         "heroStatsRituals": "30+ 精選療程",
         "heroStatsTherapists": "12 位芳療師",
         "heroStatsOpenDaily": "每日營業",
@@ -1956,7 +1956,7 @@
         },
         "bankInfo": {
           "accountNumber": "帳號：4789717",
-          "bankName": "銀行：ACB",
+          "bankName": "銀行轉帳（由櫃檯提供帳號）",
           "accountName": "戶名：Pham Thi Dung"
         },
         "errors": {
@@ -2066,7 +2066,7 @@
       "servicesPage": {
         "eyebrow": "服務",
         "title": "峴港 Danama Spa 按摩與水療服務",
-        "description": "2026 菜單共有 21 種療程，包含舒緩按摩、足部護理、養生洗髮、Dermalogica 臉部護理、孕婦護理、蒸氣療程與組合方案。",
+        "description": "官方4大系列共12項療程：深層養生調理、全身舒緩與泰式按摩、水療放鬆（養生洗髮與足部護理）以及 Danama VIP 套餐 — 190,000 VND 起，透明標價含小費。",
         "serviceFallback": "依您的身心需求客製安排。",
         "emptyState": "服務內容正在更新，請直接聯絡我們。"
       },
@@ -2120,7 +2120,7 @@
         "trustRating": "Google · 2,884 則評價",
         "trustTip": "已含小費",
         "trustPrepay": "無需預付 · 到店付款",
-        "trustDistance": "距美溪海灘 300 公尺",
+        "trustDistance": "峴港市中心 2 Thang 9 街 274 號",
         "title": "預約您的 Danama Spa 體驗",
         "description": "選擇合適的療程與時間，Danama Spa 團隊將與您聯繫確認預約。",
         "openBooking": "選擇療程並預約",

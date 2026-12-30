@@ -275,7 +275,7 @@ body:has(.pd-home) .pd-reference-topbar {
   background-image:
     radial-gradient(circle at 14% 22%, rgba(215, 194, 192, 0.14), transparent 44%),
     radial-gradient(circle at 86% 78%, rgba(151, 107, 104, 0.16), transparent 44%),
-    url("/images/pd-pages/hoa-van-song-toi.svg") !important;
+    url("/images/patterns/hoa-van-song-toi.svg") !important;
   background-size: auto, auto, 56px 56px !important;
   color: var(--dn-ivory) !important;
 }
@@ -313,7 +313,7 @@ body:has(.pd-home) .pd-reference-topbar {
 /* ---------- Inner Page Heroes & CTA Bands ---------- */
 .pd-page .tc-hero {
   background:
-    url("/images/pd-pages/truc-canh.svg") no-repeat right -40px bottom -30px / 340px auto,
+    url("/images/patterns/truc-canh.svg") no-repeat right -40px bottom -30px / 340px auto,
     linear-gradient(180deg, #ede7e2 0%, var(--dn-ivory) 100%) !important;
 }
 .pd-page .tc-hero h1,
@@ -323,7 +323,7 @@ body:has(.pd-home) .pd-reference-topbar {
 .pd-page .tc-band {
   background:
     radial-gradient(circle at 86% 24%, rgba(215, 194, 192, 0.22), transparent 46%),
-    url("/images/pd-pages/hoa-van-song-toi.svg") 0 0 / 56px,
+    url("/images/patterns/hoa-van-song-toi.svg") 0 0 / 56px,
     var(--dn-cocoa-950) !important;
   border: 1px solid rgba(215, 194, 192, 0.26);
   color: var(--dn-ivory) !important;

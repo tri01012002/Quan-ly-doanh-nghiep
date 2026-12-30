@@ -15,7 +15,7 @@ export async function generateMetadata({
     description: viEn(
       lang,
       "Cẩm nang đi massage Đà Nẵng, lợi ích trị liệu cơ thể, phục hồi da cháy nắng và bí quyết chọn liệu trình phù hợp.",
-      "Da Nang massage guides, therapy comparisons, post-beach skincare tips, and travel wellness articles."
+      "Da Nang massage guides, therapy comparisons, skincare recovery tips, and travel wellness articles."
     ),
   };
 }

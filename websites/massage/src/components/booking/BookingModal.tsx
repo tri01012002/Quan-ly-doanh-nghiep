@@ -180,12 +180,10 @@ export function BookingModal({
   const categories = useMemo(
     () => [
       { id: "all", label: t(lang, "bookingPopup.allCategories") },
-      { id: "massage", label: "Massage" },
-      { id: "foot", label: lang === "vi" ? "Chăm sóc chân" : "Foot Care" },
-      { id: "head", label: lang === "vi" ? "Gội đầu" : "Head Spa" },
-      { id: "face", label: lang === "vi" ? "Da mặt" : "Facial" },
-      { id: "family", label: lang === "vi" ? "Mẹ & bé" : "Family" },
-      { id: "combo", label: "Combo" },
+      { id: "duong-sinh", label: lang === "vi" ? "Dưỡng sinh chuyên sâu" : "Deep Wellness" },
+      { id: "body", label: lang === "vi" ? "Massage Body & Thái" : "Body & Thai" },
+      { id: "water", label: lang === "vi" ? "Thư giãn bằng nước" : "Head Spa & Foot" },
+      { id: "vip", label: lang === "vi" ? "Danama VIP" : "Danama VIP" },
     ],
     [lang]
   );
@@ -1099,7 +1097,7 @@ export function BookingModal({
                     data-testid="booking-submit"
                     disabled={Boolean(blockingReason)}
                     onClick={handleSubmit}
-                    className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[linear-gradient(135deg,var(--dn-clay-500),var(--dn-clay-700))] px-6 py-3.5 text-sm font-bold text-[color:var(--dn-ivory)] font-bold shadow-[0_12px_28px_rgba(27, 61, 46,0.28)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[linear-gradient(135deg,var(--dn-clay-500),var(--dn-clay-700))] px-6 py-3.5 text-sm font-bold text-[color:var(--dn-ivory)] shadow-[0_12px_28px_rgba(27,61,46,0.28)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {t(lang, "bookingPopup.bookNow")} →
                   </button>

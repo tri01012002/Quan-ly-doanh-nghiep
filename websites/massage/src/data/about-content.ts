@@ -1,20 +1,18 @@
 import type { LangCode } from "@/types/spa";
 
-export const ABOUT_HERO_IMAGE = "/images/danama/danama_arch_lounge.jpg";
+export const ABOUT_HERO_IMAGE = "/images/danama/real-space-sanh-le-tan.jpg";
 
-export const ABOUT_CORE_VALUES_IMAGE = "/images/danama/danama_hot_stone.jpg";
+export const ABOUT_CORE_VALUES_IMAGE = "/images/danama/danama_arch_lounge.jpg";
 
-export const ABOUT_COMMUNITY_IMAGE = "/images/danama/danama_botanical_window.jpg";
+export const ABOUT_COMMUNITY_IMAGE = "/images/danama/danama_herbal_oils.jpg";
 
 export const ABOUT_GALLERY_IMAGES = [
-  "/images/danama/danama_hero_lobby.jpg",
-  "/images/danama/danama_hero_foot_soak.jpg",
-  "/images/danama/danama_hero_couple_suite.jpg",
-  "/images/danama/danama_booking_sanctuary.jpg",
-  "/images/danama/danama_aroma_massage.jpg",
-  "/images/danama/danama_bamboo_massage.jpg",
-  "/images/danama/danama_facial_care.jpg",
-  "/images/danama/danama_head_spa.jpg",
+  "/images/danama/real-space-mat-tien.jpg",
+  "/images/danama/real-space-sanh-le-tan.jpg",
+  "/images/danama/real-phong-massage-giuong.jpg",
+  "/images/danama/real-space-phong-vip.jpg",
+  "/images/danama/real-goi-dau-duong-sinh.jpg",
+  "/images/danama/real-space-tra-sua-chua.jpg",
 ];
 
 export function getAboutContent(lang: LangCode) {
@@ -23,24 +21,24 @@ export function getAboutContent(lang: LangCode) {
     eyebrow: isVi ? "Câu chuyện thương hiệu" : "Our Story",
     title: isVi ? "Danama Spa & Massage Đà Nẵng" : "Danama Spa & Massage Da Nang",
     lead: isVi
-      ? "Tại Danama Spa, chúng tôi không chỉ cung cấp dịch vụ massage, mà mang đến một giải pháp trị liệu toàn diện cho sức khỏe và tinh thần của bạn. Giữa thị trường spa đa dạng tại Đà Nẵng, Danama Spa khẳng định vị thế nhờ vào sự kết hợp hoàn hảo giữa kỹ thuật cổ truyền và tiêu chuẩn phục vụ hiện đại."
-      : "At Danama Spa, we go beyond simple massage to deliver holistic restoration for both body and mind. Located at 274 2 Thang 9 Street in Da Nang, we unite time-honored Eastern therapy techniques with attentive modern hospitality.",
+      ? "“Chậm lại một nhịp – Để cơ thể được vỗ về từ gốc”. Tọa lạc tại 274 Đường 2 Tháng 9, Đà Nẵng, Danama Spa mang đến giải pháp dưỡng sinh và massage thư giãn chỉn chu với phương châm Vững trong chuyên môn • Mềm trong chăm sóc."
+      : "“Slow down a beat — Deep restoration from within.” Located at 274 2 Thang 9 Street in Da Nang, Danama Spa unites skilled Eastern wellness craft with gentle modern care.",
     stats: [
       { value: "274", label: isVi ? "Đường 2 Tháng 9, Đà Nẵng" : "2 Thang 9 Street, Da Nang" },
       {
-        value: isVi ? "4,9★" : "4.9★",
-        label: isVi ? "Đánh giá khách hàng" : "Guest rating",
+        value: "7:30–19:30",
+        label: isVi ? "Mở cửa mỗi ngày" : "Open daily",
       },
-      { value: "18", label: isVi ? "liệu trình" : "treatments" },
-      { value: "6", label: isVi ? "ngôn ngữ menu" : "menu languages" },
+      { value: "12", label: isVi ? "gói dịch vụ" : "menu packages" },
+      { value: "4", label: isVi ? "nhóm trị liệu" : "service tiers" },
     ],
     ingredients: [
       {
         icon: "star" as const,
-        title: isVi ? "Dermalogica chính hãng" : "Authentic Dermalogica",
+        title: isVi ? "Chăm sóc da chuyên dụng" : "Professional Facial Skincare",
         body: isVi
-          ? "Thương hiệu chăm sóc da chuyên nghiệp từ California (Mỹ) — không cồn, không paraben, dùng cho toàn bộ liệu trình da mặt."
-          : "Professional California skincare — alcohol-free and paraben-free formulas used across all facial treatments.",
+          ? "Sản phẩm chăm sóc da dịu nhẹ, lành tính, phù hợp nhiều loại da cho toàn bộ liệu trình chăm sóc da mặt."
+          : "Gentle, soothing professional facial skincare formulations suited for sensitive and sun-stressed skin.",
       },
       {
         icon: "leaf" as const,
@@ -82,14 +80,14 @@ export function getAboutContent(lang: LangCode) {
       {
         title: isVi ? "Sự Chuyên Nghiệp và Tận Tâm" : "Professionalism & Care",
         body: isVi
-          ? "Từ khâu tư vấn đến chăm sóc sau liệu trình, mọi quy trình đều được thực hiện bài bản và chỉn chu, mang đến trải nghiệm massage Đà Nẵng trọn vẹn nhất."
+          ? "Từ khâu tư vấn đến chăm sóc sau liệu trình, mọi quy trình đều được thực hiện bài bản và chỉn chu, mang đến trải nghiệm massage thư giãn tại Đà Nẵng."
           : "From pre-session consultation to post-treatment herbal tea, every detail is thoughtfully tailored to your comfort.",
       },
       {
         title: isVi ? "Chất Lượng Là Ưu Tiên Hàng Đầu" : "Quality Above All",
         body: isVi
-          ? "Chúng tôi luôn tuân thủ những tiêu chuẩn khắt khe nhất, khẳng định vững chắc vị thế của Danama Spa trong top những spa uy tín tại Đà Nẵng."
-          : "Rigorous therapist training and authentic botanical materials keep Danama Spa among Da Nang's top-rated wellness destinations.",
+          ? "Chúng tôi luôn tuân thủ quy trình vệ sinh và tiêu chuẩn phục vụ chỉn chu, xây dựng niềm tin bền vững với khách hàng tại Đà Nẵng."
+          : "Rigorous therapist training and authentic botanical materials keep Danama Spa a trusted wellness destination in Da Nang.",
       },
       {
         title: isVi ? "Không Ngừng Đổi Mới" : "Continuous Refinement",
@@ -109,13 +107,13 @@ export function getAboutContent(lang: LangCode) {
           "Sử dụng các sản phẩm thân thiện với môi trường.",
           "Giảm thiểu rác thải nhựa.",
           "Hạn chế tối đa các hóa chất độc hại.",
-          "Chung tay bảo vệ môi trường biển Đà Nẵng.",
+          "Chung tay giữ gìn môi trường xanh – sạch tại Đà Nẵng.",
         ]
       : [
           "Eco-conscious botanical products throughout every ritual.",
-          "Reducing single-use plastics across both spa branches.",
+          "Reducing single-use plastics throughout our spa.",
           "Minimizing harsh synthetic chemicals.",
-          "Monthly wellness workshops & My Khe Beach cleanups.",
+          "Supporting community wellness & a cleaner, greener Da Nang.",
         ],
   };
 }

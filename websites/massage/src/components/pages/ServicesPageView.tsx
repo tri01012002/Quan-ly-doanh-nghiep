@@ -5,13 +5,17 @@ import Link from "next/link";
 import { BookingTriggerButton } from "@/components/booking/BookingTriggerButton";
 import { ConsultationForm } from "@/components/booking/ConsultationForm";
 import { Icon } from "@/components/ui/Icon";
-import { getServiceCategoryBucket } from "@/data/services";
+import {
+  getCategoryLabel,
+  getServiceCategoryBucket,
+  type ServiceCategoryBucket,
+} from "@/data/services";
 import { useServices } from "@/lib/live-prices";
 import { formatDurationShort, formatVnd } from "@/lib/format";
 import { buildPublicHref, viEn } from "@/lib/i18n";
 import type { LangCode, PriceOption, ServiceItem } from "@/types/spa";
 
-type CategoryFilter = "all" | "massage" | "foot" | "head" | "face" | "family" | "combo";
+type CategoryFilter = "all" | ServiceCategoryBucket;
 
 export function ServicesPageView({ lang }: { lang: LangCode }) {
   const services = useServices(lang);
@@ -26,12 +30,10 @@ export function ServicesPageView({ lang }: { lang: LangCode }) {
     }
     const chips: Array<{ key: CategoryFilter; label: string; count: number }> = [
       { key: "all", label: viEn(lang, "Tất cả", "All"), count: counts.all || 0 },
-      { key: "massage", label: viEn(lang, "Massage toàn thân", "Body Massage"), count: counts.massage || 0 },
-      { key: "foot", label: viEn(lang, "Trị liệu chân", "Foot Care"), count: counts.foot || 0 },
-      { key: "head", label: viEn(lang, "Gội đầu dưỡng sinh", "Head Spa"), count: counts.head || 0 },
-      { key: "face", label: viEn(lang, "Chăm sóc da mặt", "Facial Care"), count: counts.face || 0 },
-      { key: "family", label: viEn(lang, "Mẹ bầu & Gia đình", "Family Care"), count: counts.family || 0 },
-      { key: "combo", label: viEn(lang, "Combo trọn gói", "Combos"), count: counts.combo || 0 },
+      { key: "duong-sinh", label: getCategoryLabel("duong-sinh", lang), count: counts["duong-sinh"] || 0 },
+      { key: "body", label: getCategoryLabel("body", lang), count: counts.body || 0 },
+      { key: "water", label: getCategoryLabel("water", lang), count: counts.water || 0 },
+      { key: "vip", label: getCategoryLabel("vip", lang), count: counts.vip || 0 },
     ];
     return chips.filter((c) => c.key === "all" || c.count > 0);
   }, [services, lang]);
@@ -55,47 +57,47 @@ export function ServicesPageView({ lang }: { lang: LangCode }) {
   const quickNeeds = [
     {
       icon: "leaf" as const,
-      title: viEn(lang, "Đau mỏi cổ vai gáy", "Neck & Back Tension"),
+      title: viEn(lang, "Dưỡng sinh chuyên sâu", "Deep Wellness Care"),
       desc: viEn(
         lang,
-        "Chọn Liệu Pháp Tre Nóng, Massage Đá Nóng hoặc Cổ Vai Gáy 60–90 phút.",
-        "Try Warm Bamboo, Hot Stone, or Neck & Shoulder Therapy (60–90 mins)."
+        "Chọn Massage Đầu, Vai, Lưng (Thận), Bụng (Tỳ Vị) hoặc Gan dưỡng sinh 90 phút.",
+        "Targeted 90-minute Head, Shoulder, Back (Kidney), Abdomen, or Liver wellness rituals."
       ),
-      href: buildPublicHref(lang, "bamboo-massage"),
-      price: "600.000₫+",
+      href: buildPublicHref(lang, "massage-vai"),
+      price: "600.000₫",
     },
     {
       icon: "drop" as const,
-      title: viEn(lang, "Thư giãn nhẹ nhàng", "Gentle Relaxation"),
+      title: viEn(lang, "Thư giãn toàn thân & Thái", "Body & Thai Relaxation"),
       desc: viEn(
         lang,
-        "Tinh dầu thiên nhiên chưng cất kết hợp dầu olive Ý — dễ ngủ và êm dịu.",
-        "Steam-distilled essential oils and Italian olive oil for calm, restful sleep."
+        "Massage Body tinh dầu hoặc Massage Thái kéo giãn chuyên sâu 60 / 90 / 120 phút.",
+        "Full-body aromatic oil massage or energizing Thai stretching for 60, 90, or 120 mins."
       ),
-      href: buildPublicHref(lang, "massage-aroma"),
-      price: "550.000₫+",
+      href: buildPublicHref(lang, "massage-body"),
+      price: "600.000₫+",
     },
     {
       icon: "star" as const,
-      title: viEn(lang, "Đi biển & phục hồi da", "After-Beach Skin Care"),
+      title: viEn(lang, "Gội đầu & Thư giãn chân", "Head Spa & Foot Therapy"),
       desc: viEn(
         lang,
-        "Chăm sóc da mặt Dermalogica hoặc phục hồi da cháy nắng Mỹ Khê.",
-        "Authentic Dermalogica facials and sunburn recovery treatments."
+        "Gội đầu dưỡng sinh thảo mộc 45–120 phút và thư giãn ngâm chân thảo dược 45–60 phút.",
+        "Herbal head spa (45–120 mins) and warm botanical foot relaxation (45–60 mins)."
       ),
-      href: buildPublicHref(lang, "cham-soc-phuc-hoi-da-chay-nang"),
-      price: "850.000₫+",
+      href: buildPublicHref(lang, "goi-dau-duong-sinh"),
+      price: "190.000₫+",
     },
     {
       icon: "people" as const,
-      title: viEn(lang, "Cặp đôi & Gia đình", "Couples & Families"),
+      title: viEn(lang, "Danama VIP trọn gói", "Danama VIP Packages"),
       desc: viEn(
         lang,
-        "Phòng riêng 2–5 giường, có liệu trình riêng cho mẹ bầu và trẻ em.",
-        "Private suites for 2–5 guests, plus gentle prenatal and kids massages."
+        "Gói VIP Massage, Intermediate và Premium 120–150 phút trong phòng riêng view thành phố.",
+        "All-inclusive 120–150 min VIP, Intermediate, and Premium suites with private ambiance."
       ),
-      href: buildPublicHref(lang, "combo-cham-soc-co-the-toan-dien"),
-      price: "550.000₫+",
+      href: buildPublicHref(lang, "danama-vip-massage"),
+      price: "800.000₫+",
     },
   ];
 
@@ -121,8 +123,8 @@ export function ServicesPageView({ lang }: { lang: LangCode }) {
             <p className="tc-lead">
               {viEn(
                 lang,
-                "18 liệu trình trị liệu chuyên sâu: massage tinh dầu, tre nóng, Thái, Shiatsu, gội đầu dưỡng sinh và chăm sóc da mặt Dermalogica — giá niêm yết đã gồm tip.",
-                "18 signature therapies including Aroma, Warm Bamboo, Thai, Shiatsu, Herbal Head Spa, and Dermalogica facials — transparent prices with tips included."
+                "12 gói dịch vụ thuộc 4 nhóm trị liệu chính thức: Dưỡng Sinh Chuyên Sâu, Massage Thư Giãn Body, Thư Giãn Bằng Nước và Danama VIP Massage — giá niêm yết từ 190.000₫ đã gồm tip.",
+                "12 official services across 4 tiers: Deep Wellness, Body Relaxation, Water Therapy & Head Spa, and Danama VIP Massage — transparent pricing from 190,000 VND with tips included."
               )}
             </p>
           </div>
@@ -164,7 +166,7 @@ export function ServicesPageView({ lang }: { lang: LangCode }) {
 
                     <div className="card-b flex flex-1 flex-col p-5">
                       <span className="sc-cat text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--dn-clay-600)]">
-                        {getServiceCategoryBucket(svc)}
+                        {getCategoryLabel(getServiceCategoryBucket(svc), lang)}
                       </span>
                       <h3 className="mt-1">
                         <Link href={svc.detailLink}>{svc.name}</Link>
@@ -295,7 +297,7 @@ export function ServicesPageView({ lang }: { lang: LangCode }) {
                 <figure className="ct-message-photo mt-4 overflow-hidden rounded-2xl">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/pdspa-home/dat-lich-960.webp"
+                    src="/images/danama/danama_arch_lounge.jpg"
                     alt="Danama Spa Consultation"
                     loading="lazy"
                     className="h-full w-full object-cover"

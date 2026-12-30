@@ -6,11 +6,11 @@ import "@/styles/globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Danama Spa Da Nang — Massage & Wellness Near My Khe Beach",
+    default: "Danama Spa Da Nang — Massage & Wellness in Central Da Nang",
     template: "%s | Danama Spa Da Nang",
   },
   description:
-    "Top-rated massage & spa sanctuary in Da Nang (274 2 Thang 9 Street, Hoa Cuong Ward). Aroma, Warm Bamboo, Thai, Shiatsu, Herbal Head Spa & Dermalogica facials. Tips included.",
+    "Danama Spa & Massage in Da Nang (274 2 Thang 9 Street, Hoa Cuong Ward). Deep Eastern Wellness, Body & Thai Massage, Herbal Head Spa from 190k, Foot Relaxation & Danama VIP packages.",
   icons: {
     icon: SITE_FAVICON_URL,
     shortcut: SITE_FAVICON_URL,

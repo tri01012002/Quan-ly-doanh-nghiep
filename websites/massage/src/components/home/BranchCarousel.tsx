@@ -105,20 +105,22 @@ export function BranchCarousel({
                 decoding="async"
               />
               <span className="branch-no">{branch.branchLabel}</span>
-              <a
-                className="branch-rate"
-                href={branch.reviewUrl}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                aria-label={`${branch.title} · ${branch.ratingText}/5 · Google Maps`}
-              >
-                <b>G&nbsp;{branch.ratingText}</b>
-                <span className="stars" aria-hidden="true">
-                  ★
-                </span>
-                <span>{branch.reviewCountText}</span>
-                <span aria-hidden="true">↗</span>
-              </a>
+              {branch.ratingText && (
+                <a
+                  className="branch-rate"
+                  href={branch.reviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  aria-label={`${branch.title} · ${branch.ratingText}/5 · Google Maps`}
+                >
+                  <b>G&nbsp;{branch.ratingText}</b>
+                  <span className="stars" aria-hidden="true">
+                    ★
+                  </span>
+                  <span>{branch.reviewCountText}</span>
+                  <span aria-hidden="true">↗</span>
+                </a>
+              )}
             </div>
 
             <div className="branch-b">

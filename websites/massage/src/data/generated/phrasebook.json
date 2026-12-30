@@ -190,13 +190,6 @@
     "ja": "ゆったり過ごせるプライベート空間",
     "ru": "Уединённое пространство для отдыха"
   },
-  "A restorative pause by the sea": {
-    "vi": "Thư giãn trọn vẹn giữa lòng phố biển",
-    "ko": "바닷가 도시에서 누리는 온전한 휴식",
-    "zh": "在海濱城市享受一段身心舒緩時光",
-    "ja": "海辺の街で、心ほどけるひとときを",
-    "ru": "Время для полноценного отдыха у моря"
-  },
   "A varied treatment menu": {
     "vi": "Nhiều liệu trình",
     "ko": "다양한 트리트먼트 메뉴",
@@ -290,10 +283,11 @@
   },
   "Located at 274 2 Thang 9 Street, Da Nang.": {
     "vi": "Tọa lạc tại 274 Đường 2 Tháng 9, Đà Nẵng.",
-    "ko": "두 지점 모두 응우옌반토아이 거리에 있습니다.",
-    "zh": "兩間分店都位於 2 Thang 9 街。",
-    "ja": "2店舗ともグエン・ヴァン・トアイ通りにあります。",
-    "ru": "Оба филиала находятся на улице Нгуен Ван Тхоай."
+    "en": "Located at 274 2 Thang 9 Street, Da Nang.",
+    "ko": "다낭 2 Thang 9 거리 274번지에 위치해 있습니다.",
+    "zh": "位於峴港 2 Thang 9 街 274 號。",
+    "ja": "ダナン市 2 Thang 9 通り 274番地に位置しています。",
+    "ru": "Расположен по адресу: 274 ул. 2 Thang 9, Дананг."
   },
   "Browse the Danama Spa menu": {
     "vi": "Lật xem menu Danama Spa",
@@ -974,33 +968,13 @@
     "ja": "施術一覧 — スワイプして続きを見る",
     "ru": "Процедуры — листайте, чтобы увидеть больше"
   },
-  "Two Da Nang branches": {
-    "vi": "Hai cơ sở tại Đà Nẵng",
-    "ko": "다낭 지점 두 곳",
-    "zh": "峴港兩間分店",
-    "ja": "ダナンに2店舗",
-    "ru": "Два филиала в Дананге"
-  },
-  "Two branches close to My Khe Beach. Find a treatment that fits your time in Da Nang.": {
-    "vi": "274 Đường 2 Tháng 9, Đà Nẵng. Ghé Danama Spa để thư giãn theo cách của riêng bạn.",
-    "ko": "미케 해변 가까운 응우옌반토아이 거리에 두 지점이 있습니다. 다낭 일정에 맞는 트리트먼트를 만나보세요.",
-    "zh": "兩間分店位於靠近美溪海灘的 2 Thang 9 街。依照您在峴港的行程，選擇合適的療程。",
-    "ja": "ミーケービーチ近くのグエン・ヴァン・トアイ通りに2店舗。ダナンでのご予定に合う施術をお選びください。",
-    "ru": "Два филиала на улице Нгуен Ван Тхоай рядом с пляжем Микхе. Выберите процедуру, подходящую к вашему расписанию в Дананге."
-  },
-  "Two Da Nang branches close to My Khe Beach.": {
-    "vi": "274 Đường 2 Tháng 9, Đà Nẵng.",
-    "ko": "미케 해변 가까운 곳에 다낭 지점 두 곳이 있습니다.",
-    "zh": "兩間分店都在美溪海灘附近。",
-    "ja": "ミーケービーチ近くにダナンの2店舗があります。",
-    "ru": "Два филиала в Дананге рядом с пляжем Микхе."
-  },
   "274 2 Thang 9 Street, Da Nang": {
     "vi": "274 Đường 2 Tháng 9, Đà Nẵng",
-    "ko": "응우옌반토아이 거리에 있는 두 지점",
-    "zh": "位於 2 Thang 9 街的兩間分店",
-    "ja": "グエン・ヴァン・トアイ通りにある2店舗",
-    "ru": "Два филиала на улице Нгуен Ван Тхоай"
+    "en": "274 2 Thang 9 Street, Da Nang",
+    "ko": "다낭 2 Thang 9 거리 274번지",
+    "zh": "峴港 2 Thang 9 街 274 號",
+    "ja": "ダナン 2 Thang 9 通り 274番地",
+    "ru": "274 ул. 2 Thang 9, Дананг"
   },
   "View details": {
     "vi": "Xem chi tiết",
@@ -1124,14 +1098,6 @@
     "ja": "住所",
     "ru": "Адрес"
   },
-  "Both are on 2 Thang 9 Street.": {
-    "vi": "Tọa lạc tại 274 Đường 2 Tháng 9, Đà Nẵng.",
-    "en": "Located at 274 2 Thang 9 Street, Da Nang.",
-    "ko": "두 지점 모두 응우옌반토아이 거리에 있습니다.",
-    "zh": "兩間分店都位於 2 Thang 9 街。",
-    "ja": "2店舗ともグエン・ヴァン・トアイ通りにあります。",
-    "ru": "Оба филиала находятся на улице Нгуен Ван Тхоай."
-  },
   "Choose a duration and see the current price from our website catalogue.": {
     "vi": "Chọn thời lượng phù hợp, xem giá đang áp dụng trên website.",
     "en": "Choose a duration and check the current price on our website.",
@@ -1155,14 +1121,6 @@
     "zh": "價格清楚透明",
     "ja": "わかりやすい料金",
     "ru": "Понятные цены"
-  },
-  "Clear treatment information, a varied menu, and two convenient Da Nang locations.": {
-    "vi": "Thông tin rõ ràng, nhiều liệu trình và hai địa điểm thuận tiện tại Đà Nẵng.",
-    "en": "Clear treatment information, a thoughtful menu, and two convenient Da Nang locations.",
-    "ko": "명확한 트리트먼트 정보, 다양한 메뉴, 편리한 다낭 지점 두 곳을 만나보세요.",
-    "zh": "療程資訊清楚、選擇多元，並有兩間便利的峴港分店。",
-    "ja": "施術内容がわかりやすく、メニューも豊富。ダナン市内に便利な2店舗があります。",
-    "ru": "Понятная информация о процедурах, продуманное меню и два удобных филиала в Дананге."
   },
   "Click to select your preferred services": {
     "vi": "Nhấn để chọn dịch vụ bạn quan tâm",
@@ -1604,22 +1562,6 @@
     "ja": "施術メニュー",
     "ru": "Меню процедур"
   },
-  "Two branches near the beach": {
-    "vi": "Hai cơ sở gần biển",
-    "en": "Two branches near the beach",
-    "ko": "해변 근처의 두 지점",
-    "zh": "海灘附近的兩間分店",
-    "ja": "ビーチ近くの2店舗",
-    "ru": "Два филиала рядом с пляжем"
-  },
-  "274 2 Thang 9 Street, Da Nang, close to My Khe Beach. Find a treatment that fits your time in Da Nang.": {
-    "vi": "274 Đường 2 Tháng 9, Đà Nẵng. Chọn liệu trình phù hợp với lịch trình tại Đà Nẵng.",
-    "en": "Located at 274 2 Thang 9 Street, Da Nang. Choose a treatment that fits your time in Da Nang.",
-    "ko": "미케 해변 가까운 응우옌반토아이 거리에 지점 두 곳이 있습니다. 다낭 일정에 맞는 트리트먼트를 선택해 보세요.",
-    "zh": "兩間分店位於美溪海灘附近的 2 Thang 9 街，您可依峴港行程選擇合適療程。",
-    "ja": "ミーケービーチ近くのグエン・ヴァン・トアイ通りに2店舗。ダナンでのご予定に合う施術をお選びください。",
-    "ru": "Два филиала на улице Нгуен Ван Тхоай рядом с пляжем Микхе. Выберите процедуру под своё расписание в Дананге."
-  },
   "View Danama Spa on": {
     "vi": "Xem hồ sơ Danama Spa trên",
     "en": "View Danama Spa on",
@@ -1659,14 +1601,6 @@
     "zh": "查看療程",
     "ja": "施術を見る",
     "ru": "Посмотреть процедуру"
-  },
-  "Private rooms for 2–5 guests · a 5-minute walk from My Khe Beach": {
-    "vi": "Phòng riêng 2–5 giường · cách biển Mỹ Khê 5 phút đi bộ",
-    "en": "Private rooms for 2–5 guests · a 5-minute walk from My Khe Beach",
-    "ko": "2~5인용 프라이빗 룸 · 미케 비치에서 도보 5분",
-    "zh": "2–5 人獨立包廂 · 距美溪海灘步行 5 分鐘",
-    "ja": "2〜5名用の個室 · ミーケービーチから徒歩5分",
-    "ru": "Отдельные кабинеты на 2–5 мест · 5 минут пешком от пляжа Мике"
   },
   "Welcome to Danama Spa": {
     "vi": "Chào mừng đến với Danama Spa",
@@ -1939,5 +1873,29 @@
     "zh": "內容保護",
     "ja": "コンテンツ保護",
     "ru": "Защита контента"
+  },
+  "A restorative pause in Da Nang": {
+    "vi": "Thư giãn trọn vẹn giữa lòng Đà Nẵng",
+    "en": "A restorative pause in Da Nang",
+    "ko": "다낭 중심에서 누리는 온전한 휴식",
+    "zh": "在峴港市中心享受一段身心舒緩時光",
+    "ja": "ダナンの中心で、心ほどけるひとときを",
+    "ru": "Время для полноценного отдыха в Дананге"
+  },
+  "An Asian-inspired spa sanctuary in central Da Nang": {
+    "vi": "Không gian spa phong cách Á Đông tại trung tâm Đà Nẵng",
+    "en": "An Asian-inspired spa sanctuary in central Da Nang",
+    "ko": "다낭 중심부의 동양적 감성 스파 공간",
+    "zh": "峴港市中心的東方美學水療空間",
+    "ja": "ダナン中心部のオリエンタル・スパ空間",
+    "ru": "Азиатское спа-пространство в центре Дананга"
+  },
+  "274 2 Thang 9 Street, Da Nang. Choose a treatment that fits your time in Da Nang.": {
+    "vi": "274 Đường 2 Tháng 9, Đà Nẵng. Ghé Danama Spa để thư giãn theo cách của riêng bạn.",
+    "en": "274 2 Thang 9 Street, Da Nang. Choose a treatment that fits your time in Da Nang.",
+    "ko": "다낭 2 Thang 9 거리 274번지. 다낭 일정에 맞는 트리트먼트를 선택해 보세요.",
+    "zh": "位於峴港 2 Thang 9 街 274 號，依您在峴港的行程選擇合適療程。",
+    "ja": "ダナン 2 Thang 9 通り 274番地。ダナンでのご予定に合う施術をお選びください。",
+    "ru": "274 ул. 2 Thang 9, Дананг. Выберите процедуру под своё расписание в Дананге."
   }
 }

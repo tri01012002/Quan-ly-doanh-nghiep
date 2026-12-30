@@ -46,10 +46,10 @@ export const READING_TRACKS: ReadingTrack[] = [
   },
   {
     icon: "moon",
-    titleVi: "Sau chuyến bay & đi biển",
-    titleEn: "After Flights & Beach Days",
-    descVi: "Phục hồi da cháy nắng Mỹ Khê, giãn cổ vai gáy và giảm mỏi chân nhanh.",
-    descEn: "Soothe My Khe sunburn, release flight stiffness, and recharge tired legs.",
+    titleVi: "Sau chuyến bay & di chuyển",
+    titleEn: "After Flights & City Days",
+    descVi: "Phục hồi da sau nắng gắt, giãn cổ vai gáy và giảm mỏi chân nhanh.",
+    descEn: "Soothe sun-stressed skin, release flight stiffness, and recharge tired legs.",
     query: "da",
     accent: "var(--dn-sand)",
   },
@@ -80,23 +80,23 @@ const POST_SEEDS: PostSeed[] = [
     categorySlug: "facial-deep-care",
     thumbnailUrl: "/images/danama/danama_facial_care.jpg",
     vi: {
-      title: "TOP 10 spa chăm sóc da mặt Đà Nẵng thư giãn, uy tín nhất",
+      title: "Gợi ý spa chăm sóc da mặt Đà Nẵng thư giãn, chỉn chu",
       slug: "spa-cham-soc-da-mat-da-nang",
       excerpt:
-        "Khám phá Top 10 spa chăm sóc da mặt Đà Nẵng dành cho du khách, liệu trình làm sạch, cấp ẩm, chăm sóc da chuyên sâu và không gian thư giãn cùng Danama Spa.",
+        "Gợi ý trải nghiệm chăm sóc da mặt tại Đà Nẵng dành cho du khách: liệu trình làm sạch, cấp ẩm, chăm sóc da chuyên sâu và không gian thư giãn cùng Danama Spa.",
     },
     en: {
-      title: "TOP 10 Facial Skin Care Spa Da Nang – Trusted & Relaxing",
+      title: "Facial Skin Care Spa Guide in Da Nang – Relaxing & Thoughtful",
       slug: "facial-skin-care-spa-da-nang",
       excerpt:
-        "Discover the top 10 facial skin care spa Da Nang options for tourists. Enjoy deep cleansing, hydration, advanced facial treatments, and relaxation with Danama Spa.",
+        "Discover relaxing facial skin care options in Da Nang for travelers. Enjoy deep cleansing, hydration, gentle facial treatments, and calm spaces at Danama Spa.",
     },
   },
   {
     id: 322,
     publishedAt: "2026-11-20T14:42:43.658Z",
     categorySlug: "spa-in-da-nang",
-    thumbnailUrl: "/images/danama/danama_hero_lobby.jpg",
+    thumbnailUrl: "/images/danama/real-space-mat-tien.jpg",
     vi: {
       title: "Trải nghiệm massage thư giãn tại 274 Đường 2 Tháng 9, Đà Nẵng",
       slug: "massage-duong-2-thang-9-da-nang",
@@ -114,15 +114,15 @@ const POST_SEEDS: PostSeed[] = [
     id: 321,
     publishedAt: "2026-11-20T12:42:42.265Z",
     categorySlug: "spa-in-da-nang",
-    thumbnailUrl: "/images/danama/danama_arch_lounge.jpg",
+    thumbnailUrl: "/images/danama/danama_vip_massage.jpg",
     vi: {
-      title: "TOP 10 địa chỉ massage nữ Đà Nẵng thư giãn, riêng tư, giá tốt",
+      title: "Gợi ý địa chỉ massage nữ Đà Nẵng thư giãn, riêng tư, giá minh bạch",
       slug: "massage-nu-da-nang",
       excerpt:
         "Khám phá địa chỉ massage nữ Đà Nẵng dành cho du khách tại 274 Đường 2 Tháng 9, Phường Hòa Cường — không gian riêng tư, dịch vụ thư giãn và giá minh bạch cùng Danama Spa.",
     },
     en: {
-      title: "Top 10 Best Massage Spas for Women in Da Nang – Private & Affordable",
+      title: "Private Massage & Relaxation Guide for Women in Da Nang",
       slug: "women-massage-da-nang",
       excerpt:
         "Discover private, relaxing massage care for women in Da Nang at 274 2 Thang 9 Street, Hoa Cuong Ward — tailored treatments and transparent prices at Danama Spa.",
@@ -168,7 +168,7 @@ const POST_SEEDS: PostSeed[] = [
     id: 318,
     publishedAt: "2026-11-15T16:37:22.490Z",
     categorySlug: "body-massage",
-    thumbnailUrl: "/images/danama/danama_couple_arches.jpg",
+    thumbnailUrl: "/images/danama/danama_vip_premium.jpg",
     vi: {
       title: "Massage trị liệu là gì? Phương pháp, tác dụng và đối tượng phù hợp",
       slug: "massage-tri-lieu-la-gi",
@@ -204,7 +204,7 @@ const POST_SEEDS: PostSeed[] = [
     id: 316,
     publishedAt: "2026-11-15T12:23:10.897Z",
     categorySlug: "shiatsu-massage",
-    thumbnailUrl: "/images/danama/danama_botanical_window.jpg",
+    thumbnailUrl: "/images/danama/danama_head_care.jpg",
     vi: {
       title: "Massage Shiatsu là gì? Khám phá nghệ thuật massage Nhật Bản",
       slug: "massage-shiatsu-la-gi",
@@ -222,7 +222,7 @@ const POST_SEEDS: PostSeed[] = [
     id: 315,
     publishedAt: "2026-11-14T09:35:25.738Z",
     categorySlug: "foot-massage",
-    thumbnailUrl: "/images/danama/danama_hero_foot_soak.jpg",
+    thumbnailUrl: "/images/danama/danama_foot_soak.jpg",
     vi: {
       title: "Massage chân là gì? Quy trình thực hiện và lợi ích đối với cơ thể",
       slug: "massage-chan-la-gi",
@@ -296,23 +296,23 @@ const POST_SEEDS: PostSeed[] = [
     categorySlug: "facial-deep-care",
     thumbnailUrl: "/images/danama/danama_floral_desk.jpg",
     vi: {
-      title: "Massage Sau Khi Đi Biển Tại Đà Nẵng - Mẹo Chăm Sóc Da Cháy Nắng",
-      slug: "massage-sau-khi-di-bien-da-nang",
+      title: "Chăm Sóc Da Sau Nắng & Thư Giãn Cơ Thể Tại Đà Nẵng",
+      slug: "cham-soc-da-sau-nang-da-nang",
       excerpt:
-        "Massage thư giãn sau khi đi biển tại Đà Nẵng giúp giảm mỏi chân và làm dịu làn da nhạy cảm. Ghé ngay Danama Spa tại 274 Đường 2 Tháng 9 để phục hồi nhẹ nhàng.",
+        "Mẹo làm dịu làn da nhạy cảm sau khi di chuyển ngoài trời nắng gắt tại Đà Nẵng. Ghé Danama Spa tại 274 Đường 2 Tháng 9 để phục hồi nhẹ nhàng.",
     },
     en: {
-      title: "Massage After a Beach Day in Da Nang - Sunburn Care Tips",
-      slug: "massage-after-beach-da-nang",
+      title: "After-Sun Skincare & Relaxation Massage in Da Nang",
+      slug: "after-sun-skincare-massage-da-nang",
       excerpt:
-        "Massage after a beach day in Da Nang helps relieve tired legs and soothe sensitive skin. Visit Danama Spa at 274 2 Thang 9 Street for gentle recovery.",
+        "Gentle recovery tips to soothe sun-stressed skin and tired legs after sightseeing in Da Nang. Visit Danama Spa at 274 2 Thang 9 Street.",
     },
   },
   {
     id: 301,
     publishedAt: "2026-10-13T14:34:33.366Z",
     categorySlug: "spa-in-da-nang",
-    thumbnailUrl: "/images/danama/danama_booking_sanctuary.jpg",
+    thumbnailUrl: "/images/danama/real-space-sanh-le-tan.jpg",
     vi: {
       title: "Địa Chỉ Massage Đà Nẵng Thư Giãn, Chất Lượng Tại Đường 2 Tháng 9",
       slug: "massage-da-nang",
@@ -358,7 +358,7 @@ function buildArticleContent(post: PostSeed, isVi: boolean): string {
     <ul>
       <li><strong>Step 1 – Welcome Tea & Consultation:</strong> Share your preferred pressure (gentle, medium, or firm) and focus areas with your therapist.</li>
       <li><strong>Step 2 – Warm Herbal Foot Soak:</strong> Unwind with a fragrant Tra My highland herbal foot bath.</li>
-      <li><strong>Step 3 – Focused Therapy:</strong> Tailored strokes using steam-distilled essential oils, volcanic hot stones, heated bamboo, or Dermalogica skincare.</li>
+      <li><strong>Step 3 – Focused Therapy:</strong> Tailored strokes using steam-distilled essential oils, volcanic hot stones, heated bamboo, or gentle facial skincare.</li>
       <li><strong>Step 4 – Gentle Stretching & Crown Release:</strong> Eases shoulder stiffness and clears mental fatigue.</li>
       <li><strong>Step 5 – Post-Session Refreshment:</strong> Enjoy warm herbal tea and light snacks in our quiet lounge.</li>
     </ul>

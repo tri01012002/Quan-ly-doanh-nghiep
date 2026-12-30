@@ -14,8 +14,8 @@ export async function generateMetadata({
     title: viEn(lang, "Dịch Vụ Massage & Spa Đà Nẵng", "Massage & Spa Services Da Nang"),
     description: viEn(
       lang,
-      "Khám phá 18 liệu trình massage tinh dầu, tre nóng, Thái, Shiatsu, gội đầu dưỡng sinh, chăm sóc da mặt Dermalogica và combo tại Danama Spa.",
-      "Explore 18 spa therapies including Aroma, Warm Bamboo, Thai, Shiatsu, Herbal Head Spa, Dermalogica facials, and full-body combos."
+      "Khám phá 12 gói dịch vụ tại Danama Spa Đà Nẵng: Dưỡng sinh chuyên sâu, Massage Body & Thái, Gội đầu dưỡng sinh, Thư giãn chân và gói Danama VIP từ 190.000đ.",
+      "Explore 12 official wellness packages at Danama Spa Da Nang: Deep Wellness, Body & Thai Massage, Herbal Head Spa, Foot Relaxation, and Danama VIP packages from 190,000 VND."
     ),
   };
 }

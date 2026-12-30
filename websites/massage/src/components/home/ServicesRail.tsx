@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { BookingTriggerButton } from "@/components/booking/BookingTriggerButton";
 import { Icon } from "@/components/ui/Icon";
-import { getServiceCategoryBucket } from "@/data/services";
+import { getCategoryLabel, getServiceCategoryBucket } from "@/data/services";
 import { formatVnd } from "@/lib/format";
 import { buildPublicHref, viEn } from "@/lib/i18n";
 import type { LangCode, ServiceItem } from "@/types/spa";
@@ -21,15 +21,6 @@ function ServiceRailCard({ service, lang }: { service: ServiceItem; lang: LangCo
   const [selectedOptId, setSelectedOptId] = useState(sortedOptions[0]?.id);
   const activeOpt =
     sortedOptions.find((o) => o.id === selectedOptId) ?? sortedOptions[0];
-
-  const categoryLabels: Record<string, string> = {
-    massage: "Massage",
-    foot: viEn(lang, "Chăm sóc chân", "Foot care"),
-    head: viEn(lang, "Gội đầu dưỡng sinh", "Scalp care"),
-    face: viEn(lang, "Chăm sóc da mặt", "Facial care"),
-    family: viEn(lang, "Mẹ & bé", "Family care"),
-    combo: "Combo",
-  };
 
   const bucket = getServiceCategoryBucket(service);
 
@@ -52,7 +43,7 @@ function ServiceRailCard({ service, lang }: { service: ServiceItem; lang: LangCo
       </Link>
 
       <div className="card-b">
-        <p className="sc-cat">{categoryLabels[bucket] ?? "Massage"}</p>
+        <p className="sc-cat">{getCategoryLabel(bucket, lang)}</p>
         <h3>
           <Link href={service.detailLink}>{service.name}</Link>
         </h3>
@@ -126,24 +117,22 @@ export function ServicesRail({
 
   const tabs = [
     { id: "all", label: viEn(lang, "Tất cả", "All") },
-    { id: "massage", label: "Massage" },
-    { id: "foot", label: viEn(lang, "Chăm sóc chân", "Foot care") },
-    { id: "head", label: viEn(lang, "Gội đầu dưỡng sinh", "Hair wash") },
-    { id: "face", label: viEn(lang, "Chăm sóc da mặt", "Facial care") },
-    { id: "family", label: viEn(lang, "Mẹ & bé", "Family") },
+    { id: "duong-sinh", label: viEn(lang, "Dưỡng sinh chuyên sâu", "Deep Wellness") },
+    { id: "body", label: viEn(lang, "Massage Body & Thái", "Body & Thai") },
+    { id: "water", label: viEn(lang, "Thư giãn bằng nước", "Head Spa & Foot") },
   ];
 
-  const nonComboServices = useMemo(
-    () => services.filter((s) => getServiceCategoryBucket(s) !== "combo"),
+  const nonVipServices = useMemo(
+    () => services.filter((s) => getServiceCategoryBucket(s) !== "vip"),
     [services]
   );
 
   const visibleServices = useMemo(() => {
-    if (activeTab === "all") return nonComboServices.slice(0, 8);
-    return nonComboServices
+    if (activeTab === "all") return nonVipServices.slice(0, 9);
+    return nonVipServices
       .filter((s) => getServiceCategoryBucket(s) === activeTab)
-      .slice(0, 8);
-  }, [nonComboServices, activeTab]);
+      .slice(0, 9);
+  }, [nonVipServices, activeTab]);
 
   useEffect(() => {
     const rail = railRef.current;

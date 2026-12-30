@@ -52,7 +52,7 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
       </header>
 
       <div className="flow">
-        {/* Two Branches + Google Maps */}
+        {/* Location + Google Maps */}
         <section className="sec">
           <div className="wrap ct-branches">
             {branches.map((branch) => (
@@ -214,7 +214,7 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
                 <figure className="ct-message-photo mt-4 overflow-hidden rounded-2xl">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/pdspa-home/dat-lich-960.webp"
+                    src="/images/danama/danama_arch_lounge.jpg"
                     alt="Danama Spa Reception"
                     loading="lazy"
                     className="h-full w-full object-cover"

@@ -98,7 +98,7 @@ function lookupPath(obj: NestedDict | undefined, path: string): string | undefin
 }
 
 /**
- * Lookup i18n key across all 6 languages recovered via REA (chunk 8896).
+ * Lookup i18n key across all 6 supported languages.
  */
 export function t(lang: LangCode, key: string, vars?: Record<string, string | number>): string {
   const resolved =
@@ -114,7 +114,7 @@ export function t(lang: LangCode, key: string, vars?: Record<string, string | nu
 }
 
 /**
- * Phrasebook lookup recovered from REA chunk 4431 (supports `{n}` numeric templates).
+ * Phrasebook lookup across all 6 languages (supports `{n}` numeric templates).
  */
 export function phrase(lang: LangCode, enText: string, viText?: string): string {
   const nums = Array.from(enText.matchAll(/\d+/g)).map((m) => m[0]);

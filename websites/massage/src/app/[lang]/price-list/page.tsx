@@ -14,8 +14,8 @@ export async function generateMetadata({
     title: viEn(lang, "Bảng Giá Danama Spa Đà Nẵng 2026", "Danama Spa Da Nang Price List 2026"),
     description: viEn(
       lang,
-      "Bảng giá chi tiết 18 liệu trình massage, trị liệu chân, gội đầu dưỡng sinh và chăm sóc da mặt tại Danama Spa — giá đã gồm tip.",
-      "Complete transparent price list for massage, foot therapy, head spa, facials, and combos at Danama Spa Da Nang — tips included."
+      "Bảng giá chính thức Danama Spa tại 274 Đường 2 Tháng 9: Dưỡng sinh chuyên sâu 600k, Massage Body & Thái từ 600k, Gội đầu dưỡng sinh từ 190k, Thư giãn chân từ 250k và Danama VIP.",
+      "Official Danama Spa Da Nang price list at 274 2 Thang 9 Street: Deep Wellness 600k, Body & Thai Massage from 600k, Herbal Head Spa from 190k, Foot Care from 250k, and Danama VIP packages."
     ),
   };
 }

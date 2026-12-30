@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { BookingTriggerButton } from "@/components/booking/BookingTriggerButton";
 import { ConsultationForm } from "@/components/booking/ConsultationForm";
@@ -13,10 +13,8 @@ import { Icon } from "@/components/ui/Icon";
 import {
   getHomeTickerItems,
   getPrivileges,
-  GUEST_REVIEWS,
   HOME_FAQS_EN,
   HOME_FAQS_VI,
-  PRESS_ARTICLES,
 } from "@/data/home-content";
 import { getPostsByLang } from "@/data/posts";
 import { getServiceCategoryBucket } from "@/data/services";
@@ -29,21 +27,12 @@ import type { LangCode } from "@/types/spa";
 export function HomePageView({ lang }: { lang: LangCode }) {
   const isVi = lang === "vi";
   const services = useServices(lang);
-  const combos = services.filter((s) => getServiceCategoryBucket(s) === "combo");
+  const vipPackages = services.filter((s) => getServiceCategoryBucket(s) === "vip");
   const branches = getBranches(lang);
   const ticker = getHomeTickerItems(lang);
   const privileges = getPrivileges(lang);
   const posts = getPostsByLang(lang).slice(0, 4);
   const faqs = isVi ? HOME_FAQS_VI : HOME_FAQS_EN;
-
-  const [comboTab, setComboTab] = useState<"all" | "sauna" | "head" | "full">("all");
-  const filteredCombos = combos.filter((c) => {
-    if (comboTab === "all") return true;
-    const k = c.key.toLowerCase();
-    if (comboTab === "sauna") return k.includes("xông hơi");
-    if (comboTab === "head") return k.includes("gội đầu");
-    return k.includes("toàn diện");
-  });
 
   return (
     <div className="pd-home">
@@ -86,9 +75,9 @@ export function HomePageView({ lang }: { lang: LangCode }) {
             <div className="lg:col-span-5">
               <div className="overflow-hidden rounded-[26px] border border-[var(--dn-stone)] bg-[var(--dn-paper)] p-2 shadow-sm">
                 <img
-                  src="/images/danama/danama_hero_lobby.jpg"
-                  alt="Danama Spa Da Nang"
-                  className="aspect-[4/3] w-full rounded-[20px] object-cover"
+                  src="/images/danama/real-space-sanh-le-tan.jpg"
+                  alt="Danama Spa Da Nang — 274 Đường 2 Tháng 9"
+                  className="aspect-[4/3] w-full rounded-[20px] object-cover object-center"
                   loading="lazy"
                 />
               </div>
@@ -100,15 +89,15 @@ export function HomePageView({ lang }: { lang: LangCode }) {
               <h1 className="font-[family-name:var(--f-disp)] text-4xl font-bold leading-tight text-[color:var(--dn-cocoa-950)] sm:text-5xl">
                 {viEn(
                   lang,
-                  "Không gian spa phong cách Á Đông gần biển Mỹ Khê",
-                  "An Asian-inspired spa space near My Khe Beach"
+                  "Không gian spa phong cách Á Đông tại trung tâm Đà Nẵng",
+                  "An Asian-inspired spa sanctuary in central Da Nang"
                 )}
               </h1>
               <p className="text-base leading-relaxed text-[color:var(--dn-umber)]">
                 {viEn(
                   lang,
-                  "Tọa lạc tại 274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng. Chúng tôi kết hợp kỹ thuật trị liệu phương Đông cổ truyền, thảo dược núi Trà My, tinh dầu thiên nhiên và mỹ phẩm Dermalogica chính hãng — với bảng giá minh bạch đã bao gồm tip.",
-                  "Located at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang. We unite Eastern wellness rituals, Tra My highland botanicals, pure essential oils, and authentic Dermalogica skincare — with transparent tip-inclusive pricing."
+                  "Tọa lạc tại 274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng. Chúng tôi phục vụ 4 nhóm liệu trình chuyên sâu — Dưỡng sinh, Massage Body & Thái, Gội đầu thảo mộc & Thư giãn chân, cùng gói Danama VIP với bảng giá minh bạch đã bao gồm tip.",
+                  "Located at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang. We offer 4 curated wellness tiers — Deep Eastern Wellness, Body & Thai Massage, Herbal Head Spa & Foot Care, and Danama VIP packages with transparent tip-inclusive pricing."
                 )}
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
@@ -133,15 +122,15 @@ export function HomePageView({ lang }: { lang: LangCode }) {
             <h2>
               {viEn(
                 lang,
-                "Các liệu trình massage và spa tại Danama Spa",
-                "Massage and spa treatments at Danama Spa"
+                "Các liệu trình massage và dưỡng sinh tại Danama Spa",
+                "Massage and wellness treatments at Danama Spa"
               )}
             </h2>
             <p className="sub">
               {viEn(
                 lang,
-                "Chọn dịch vụ và thời lượng phù hợp với chuyến ghé thăm của bạn.",
-                "Choose a treatment and duration that suit your visit."
+                "Chọn nhóm dịch vụ và thời lượng phù hợp theo bảng giá chính thức của Danama Spa.",
+                "Choose a treatment group and duration from Danama Spa's official menu."
               )}
             </p>
           </div>
@@ -189,48 +178,25 @@ export function HomePageView({ lang }: { lang: LangCode }) {
         </div>
       </section>
 
-      {/* 6. Spa Packages / Combos (#combo) */}
+      {/* 6. Danama VIP Massage Packages (#combo) */}
       <section id="combo" className="sec sec-alt">
         <div className="wrap">
           <div className="sec-head">
-            <p className="eyebrow">{viEn(lang, "Ưu đãi trọn gói", "Spa packages")}</p>
+            <p className="eyebrow">{viEn(lang, "Nhóm IV · Danama VIP Massage", "Tier IV · Danama VIP Packages")}</p>
             <h2>
-              {viEn(lang, "Combo spa thư giãn tiết kiệm", "Spa packages for a longer reset")}
+              {viEn(lang, "Gói Danama VIP Massage trọn gói", "Danama VIP Massage Packages")}
             </h2>
             <p className="sub">
               {viEn(
                 lang,
-                "Chọn thời lượng phù hợp, xem giá đang áp dụng trên website.",
-                "Choose a duration and see the current price in our website catalogue."
+                "3 gói VIP 120–150 phút phục hồi chuyên sâu trong phòng riêng yên tĩnh tại 274 Đường 2 Tháng 9.",
+                "3 curated 120–150 minute VIP wellness packages in serene private rooms at 274 2 Thang 9 Street."
               )}
             </p>
           </div>
 
-          <div
-            className="tabs"
-            role="tablist"
-            aria-label={viEn(lang, "Lọc combo", "Filter packages")}
-          >
-            {[
-              { id: "all" as const, label: viEn(lang, "Tất cả", "All") },
-              { id: "sauna" as const, label: viEn(lang, "Xông hơi", "Sauna") },
-              { id: "head" as const, label: viEn(lang, "Gội đầu", "Hair wash") },
-              { id: "full" as const, label: viEn(lang, "Trọn gói", "Full package") },
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={comboTab === t.id}
-                onClick={() => setComboTab(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
           <div className="grid gap-6 md:grid-cols-3">
-            {filteredCombos.map((combo, idx) => {
+            {vipPackages.map((combo, idx) => {
               const firstOpt = combo.priceOptions[0];
               return (
                 <article
@@ -245,11 +211,11 @@ export function HomePageView({ lang }: { lang: LangCode }) {
                       loading="lazy"
                     />
                     <span className="absolute left-3.5 top-3.5 rounded-full bg-[var(--dn-cocoa-950)]/88 px-3 py-1 text-xs font-semibold text-[color:var(--dn-clay-200)]">
-                      Combo 0{idx + 1}
+                      VIP 0{idx + 1}
                     </span>
                     {firstOpt && (
                       <span className="absolute bottom-3 right-3 rounded-full bg-[var(--dn-clay-700)] px-3.5 py-1 text-xs font-bold text-[color:var(--dn-ivory)] shadow">
-                        {viEn(lang, "Từ", "From")} {formatVnd(firstOpt.price, lang)} đ
+                        {formatVnd(firstOpt.price, lang)} đ
                       </span>
                     )}
                   </div>
@@ -275,7 +241,7 @@ export function HomePageView({ lang }: { lang: LangCode }) {
                         durationMinutes={firstOpt?.durationMinutes}
                       >
                         <Icon name="calendar" />
-                        {viEn(lang, "Đặt combo này", "Book this package")}
+                        {viEn(lang, "Đặt gói này", "Book this package")}
                       </BookingTriggerButton>
                       <Link className="sc-more" href={combo.detailLink}>
                         {viEn(lang, "Chi tiết", "Details")} <Icon name="arrowLong" />
@@ -383,116 +349,7 @@ export function HomePageView({ lang }: { lang: LangCode }) {
         </div>
       </section>
 
-      {/* 10. Guest Reviews (#danh-gia) */}
-      <section id="danh-gia" className="sec sec-alt">
-        <div className="wrap">
-          <div className="sec-head">
-            <p className="eyebrow">{viEn(lang, "Khách hàng nói gì", "Guest feedback")}</p>
-            <h2>
-              {viEn(
-                lang,
-                "Đánh giá khách hàng về Danama Spa Đà Nẵng",
-                "What guests say about Danama Spa"
-              )}
-            </h2>
-            <p className="sub">
-              {viEn(
-                lang,
-                "Đánh giá sẽ mở trực tiếp trên nền tảng gốc.",
-                "Reviews open directly on the original platform."
-              )}
-            </p>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-3">
-            {GUEST_REVIEWS.map((rev) => (
-              <article
-                key={rev.author}
-                className="flex flex-col justify-between rounded-[22px] border border-[var(--dn-stone)] bg-[var(--dn-paper)] p-6 shadow-sm"
-              >
-                <div>
-                  <div className="flex items-center gap-3">
-                    {rev.avatar ? (
-                      <img
-                        src={rev.avatar}
-                        alt={rev.author}
-                        width={44}
-                        height={44}
-                        className="h-11 w-11 rounded-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--dn-cocoa-950)] text-sm font-bold text-[color:var(--dn-clay-200)]">
-                        {rev.author.slice(0, 1)}
-                      </div>
-                    )}
-                    <div>
-                      <p className="font-bold text-[color:var(--dn-cocoa-950)]">{rev.author}</p>
-                      <p className="text-xs text-[color:var(--dn-muted)]">
-                        {rev.platform} · <span className="text-[color:var(--dn-sand)]">★★★★★</span>
-                      </p>
-                    </div>
-                  </div>
-                  <p className="mt-4 text-sm leading-relaxed text-[color:var(--dn-umber)]">
-                    &ldquo;{rev.text}&rdquo;
-                  </p>
-                </div>
-                <a
-                  href={rev.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[color:var(--dn-clay-600)] hover:underline"
-                >
-                  {viEn(lang, "Đọc nguồn đánh giá", "Read original review")} ↗
-                </a>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 11. Press / Media (#bao-chi) */}
-      <section id="bao-chi" className="sec">
-        <div className="wrap">
-          <div className="sec-head">
-            <p className="eyebrow">
-              {viEn(lang, "Danama Spa trên báo chí", "Danama Spa in the Press")}
-            </p>
-            <h2>{viEn(lang, "Góc truyền thông", "Media Coverage")}</h2>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {PRESS_ARTICLES.map((art) => (
-              <Link
-                key={art.source}
-                href={art.href}
-                className="group flex flex-col overflow-hidden rounded-[20px] border border-[var(--dn-stone)] bg-[var(--dn-paper)] shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <div className="aspect-[16/10] overflow-hidden bg-[var(--dn-linen)]">
-                  <img
-                    src={art.image}
-                    alt={isVi ? art.titleVi : art.titleEn}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    loading="lazy"
-                  />
-                </div>
-                <div className="flex flex-1 flex-col p-4">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[color:var(--dn-clay-600)]">
-                    {art.source} · {art.date}
-                  </span>
-                  <h3 className="mt-1.5 flex-1 text-sm font-semibold leading-snug text-[color:var(--dn-cocoa-950)] group-hover:text-[color:var(--dn-clay-600)]">
-                    {isVi ? art.titleVi : art.titleEn}
-                  </h3>
-                  <span className="mt-3 text-xs font-semibold text-[color:var(--dn-umber)]">
-                    {isVi ? "Đọc bài viết →" : "Read article →"}
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 12. Latest Wellness News (#tin-tuc) */}
+      {/* 10. Latest Wellness News (#tin-tuc) */}
       <section id="tin-tuc" className="sec sec-alt">
         <div className="wrap">
           <div className="sec-head">

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { BookingTriggerButton } from "@/components/booking/BookingTriggerButton";
 import { Icon } from "@/components/ui/Icon";
-import { getServiceCategoryBucket } from "@/data/services";
+import { getCategoryLabel, getServiceCategoryBucket } from "@/data/services";
 import { formatVnd } from "@/lib/format";
 import { buildPublicHref, viEn } from "@/lib/i18n";
 import { useLivePrices, withPrices } from "@/lib/live-prices";
@@ -161,7 +161,7 @@ function ServiceDetailInner({
 
             <div className="dt-info rv-up">
               <p className="dt-lbl uppercase tracking-[0.14em] text-xs font-bold text-[color:var(--dn-clay-600)]">
-                {getServiceCategoryBucket(service)}
+                {getCategoryLabel(getServiceCategoryBucket(service), lang)}
               </p>
               <h1>{service.name}</h1>
               {service.description && (
