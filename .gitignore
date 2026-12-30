@@ -59,3 +59,20 @@ websites/danama-v2/photos/khach-*
 websites/apec-v2/photos/khach-*
 # Bản xem trước này có sẵn ảnh khách bên trong.
 websites/preview/apec-v2.html
+
+# Dữ liệu khách, khóa và gói chuyển máy: không bao giờ đưa lên GitHub (repo công khai)
+storage/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.dump
+*.enc
+*.pem
+*.key
+*.p12
+crm.json
+bi-mat.env
+du-lieu-*/
+danama-ma-*.tar.gz
+du-lieu-gia-*.tar.gz
