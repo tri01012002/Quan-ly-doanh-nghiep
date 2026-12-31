@@ -54,7 +54,7 @@ const CONTENT = {
   // Ảnh bị cắt mất mặt người thì ghi { photo, focus }: số thứ hai của focus càng nhỏ càng giữ phần trên ("50% 0%" là sát mép trên).
   sponsors: [
     { name: "Miss & Mr UD 2026", role: "Đơn vị tài trợ bạc", date: "04/12/2026", text: "Vòng chung kết cuộc thi Đại sứ Sinh viên Đại học Đà Nẵng, chủ đề Unleash the Icon, tại Nhà hát Trưng Vương.",
-      photos: ["photos/miss-ud-1.jpg", { photo: "photos/miss-ud-2.jpg", focus: "50% 20%" }, "photos/miss-ud-3.jpg", "photos/miss-ud-4.jpg", "photos/miss-ud-5.jpg"] },
+      photos: ["photos/miss-ud-1.jpg", "photos/miss-ud-3.jpg", "photos/miss-ud-4.jpg", "photos/miss-ud-5.jpg"] },
   ],
 
   // Video giới thiệu: file .mp4 trong thư mục video và ảnh hiện trước khi bấm xem. Để null thì nút xem video thành nút xem ảnh phòng khám.

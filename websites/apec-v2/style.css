@@ -169,3 +169,5 @@ html:has(dialog[open]){overflow:hidden}dialog{border:0;padding:0;overscroll-beha
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 /* Chữ Nga trong danh sách ngôn ngữ của trang tiếng Nhật: không dùng phông Nhật vì chữ bị giãn. Nút Danh mục tiếng Nhật dài, thu gọn đầu trang trên điện thoại. */
 .lg [lang=ru]{font-family:"Hanken Grotesk","Segoe UI",system-ui,sans-serif}.menu summary{white-space:nowrap}@media(max-width:420px){html:lang(ja) .top .w{gap:8px}html:lang(ja) .menu summary{padding-inline:9px;font-size:14px}html:lang(ja) .top .logo small{font-size:12px}}@media(max-width:365px){html:lang(ja) .top .logo small{font-size:11px}}
+/* Chữ của chương trình tài trợ chừa chỗ cho hàng ảnh nhỏ (4 ảnh). */
+@media(min-width:821px){.spon:has(.ths) .inf{max-width:min(500px,100% - 500px)}}
