@@ -312,6 +312,6 @@ export const SOCIAL_LINKS = [
 
 export const MAP_QR_CARD = {
   label: "Google Maps",
-  imageUrl: "/images/brand/qr-maps.svg",
+  imageUrl: "/images/brand/qr-maps.png",
   href: SITE_MAP_URL,
 };
