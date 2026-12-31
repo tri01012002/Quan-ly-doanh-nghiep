@@ -73,10 +73,10 @@ export const BOOKING_BUTTON_LABELS: Record<
 > = {
   vi: { desktop: "ĐẶT LỊCH", mobile: "ĐẶT LỊCH" },
   en: { desktop: "Booking", mobile: "BOOKING" },
-  ko: { desktop: "Booking", mobile: "BOOKING" },
-  zh: { desktop: "立即預約", mobile: "BOOKING" },
-  ja: { desktop: "今すぐ予約", mobile: "BOOKING" },
-  ru: { desktop: "Забронировать", mobile: "BOOKING" },
+  ko: { desktop: "예약하기", mobile: "예약" },
+  zh: { desktop: "立即預約", mobile: "預約" },
+  ja: { desktop: "今すぐ予約", mobile: "予約" },
+  ru: { desktop: "Забронировать", mobile: "Запись" },
 };
 
 const NAV_LABELS: Record<
@@ -181,7 +181,7 @@ export function getBranches(lang: LangCode): BranchInfo[] {
         lang === "vi"
           ? "274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng, Việt Nam"
           : "274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang 50000, Vietnam",
-      hours: lang === "vi" ? "07:30 – 19:30 hằng ngày" : "7:30 AM – 7:30 PM daily",
+      hours: viEn(lang, "7:30 – 19:30 hằng ngày", "7:30 AM – 7:30 PM daily"),
       hotline: SITE_PHONE_DISPLAY,
       telHref: SITE_PHONE_TEL,
       ratingText: "",
@@ -200,61 +200,81 @@ export function getBranches(lang: LangCode): BranchInfo[] {
 }
 
 export interface ContactChannelItem {
-  key: "zalo" | "phone" | "whatsapp" | "line" | "messenger" | "wechat" | "kakao";
+  key: "zalo" | "phone" | "whatsapp" | "line" | "messenger" | "wechat" | "kakao" | "email";
   label: string;
   subtitle: string;
   href: string;
+  /** The account's QR code: only the code, square, on white. */
+  qr?: string;
 }
 
 /** Accounts still marked "(Demo)" are not shown to visitors: put in the real name and link and they appear. */
 const isReal = (item: { label?: string; name?: string }) => !`${item.label ?? ""}${item.name ?? ""}`.includes("(Demo)");
 
+/** The app most visitors of a language already have comes first. */
+const FIRST_APP: Partial<Record<LangCode, ContactChannelItem["key"]>> = { ko: "kakao", ja: "line", zh: "wechat" };
+
 export function getContactChannels(lang: LangCode): ContactChannelItem[] {
+  const message = viEn(lang, "Nhắn tin", "Message us");
+  const phone = SITE_PHONE_DISPLAY.replace(/ /g, "\u00a0"); // the number never breaks over two lines
   const channels: ContactChannelItem[] = [
     {
       key: "zalo",
-      label: `Zalo ${SITE_PHONE_DISPLAY}`,
-      subtitle: SITE_PHONE_DISPLAY,
+      label: `Zalo ${phone}`,
+      subtitle: message,
       href: SITE_ZALO_URL,
+      qr: "/images/brand/qr-zalo.png",
     },
     {
       key: "phone",
-      label: lang === "vi" ? `Gọi ${SITE_PHONE_DISPLAY}` : `Call ${SITE_PHONE_DISPLAY}`,
-      subtitle: SITE_PHONE_DISPLAY,
+      label: `${viEn(lang, "Gọi", "Call")} ${phone}`,
+      subtitle: "7:30 – 19:30",
       href: SITE_PHONE_TEL,
     },
     {
       key: "whatsapp",
-      label: "WhatsApp (Demo)",
-      subtitle: "Demo Account",
-      href: "#demo-whatsapp",
+      label: `WhatsApp ${phone}`,
+      subtitle: message,
+      href: "https://wa.me/84935668313",
+      qr: "/images/brand/qr-whatsapp.png",
     },
     {
+      // The link inside the QR code of Danama's own LINE account. A new code means a new link and a new picture.
       key: "line",
-      label: "Line (Demo)",
-      subtitle: "Demo Account",
-      href: "#demo-line",
+      label: "LINE",
+      subtitle: message,
+      href: "https://line.me/ti/p/HNWmq-bPJk",
+      qr: "/images/brand/qr-line.png",
     },
     {
-      key: "messenger",
-      label: "Messenger (Demo)",
-      subtitle: "Demo Account",
-      href: "#demo-messenger",
-    },
-    {
+      // WeChat has no link that opens an account: visitors scan the code (ChannelLink), the link opens the scanner.
       key: "wechat",
-      label: "WeChat (Demo)",
-      subtitle: lang === "vi" ? "Tài khoản Demo" : "Demo Account",
-      href: buildPublicHref(lang, "contact") + "#qr-codes",
+      label: "WeChat",
+      subtitle: "Danama Beauty-Dental-Massage",
+      href: "weixin://dl/scan",
+      qr: "/images/brand/qr-wechat.png",
     },
     {
       key: "kakao",
       label: "KakaoTalk (Demo)",
-      subtitle: "ID: demo",
+      subtitle: message,
       href: "#demo-kakao",
     },
+    {
+      key: "messenger",
+      label: "Messenger (Demo)",
+      subtitle: message,
+      href: "#demo-messenger",
+    },
+    {
+      key: "email",
+      label: "Email",
+      subtitle: SITE_EMAIL,
+      href: `mailto:${SITE_EMAIL}`,
+    },
   ];
-  return channels.filter(isReal);
+  const first = FIRST_APP[lang];
+  return channels.filter(isReal).sort((a, b) => Number(b.key === first) - Number(a.key === first));
 }
 
 export const SOCIAL_LINKS = [
@@ -290,20 +310,8 @@ export const SOCIAL_LINKS = [
   },
 ].filter(isReal);
 
-export const FOOTER_QR_CARDS = [
-  {
-    label: "QR Line (Demo)",
-    imageUrl: "/images/brand/qr-line.svg",
-    href: "#demo-line",
-  },
-  {
-    label: "QR Google Maps: DANAMA Massage & Wellness",
-    imageUrl: "/images/brand/qr-maps.svg",
-    href: SITE_MAP_URL,
-  },
-  {
-    label: "QR WeChat (Demo)",
-    imageUrl: "/images/brand/qr-wechat.svg",
-    href: "#demo-wechat",
-  },
-].filter(isReal);
+export const MAP_QR_CARD = {
+  label: "Google Maps",
+  imageUrl: "/images/brand/qr-maps.svg",
+  href: SITE_MAP_URL,
+};

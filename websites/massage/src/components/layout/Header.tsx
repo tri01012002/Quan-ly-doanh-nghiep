@@ -11,6 +11,7 @@ import {
   getDesktopNavLinks,
   getMobileNavLinks,
   SITE_LOGO_LIGHT_URL,
+  SITE_MAP_URL,
   TOPBAR_BY_LANG,
 } from "@/data/site-config";
 import { getServiceSubmenuNav } from "@/data/services";
@@ -22,6 +23,7 @@ import {
   stripLangPrefix,
   SUPPORTED_LANGS,
   t,
+  viEn,
 } from "@/lib/i18n";
 import type { LangCode } from "@/types/spa";
 
@@ -155,13 +157,13 @@ export function Header({ lang }: { lang: LangCode }) {
       {/* Desktop Top Info Bar */}
       <div
         className={cn(
-          "pointer-events-auto hidden text-[13px] leading-5 text-[color:var(--dn-ivory)] transition-all duration-300 md:block lg:text-[14px]",
+          "pointer-events-auto hidden text-[13px] leading-5 text-[color:var(--dn-ivory)] transition-all duration-300 md:block xl:text-[14px]",
           isHome && !isScrolled
             ? "border-b border-[var(--dn-clay-200)]/15 bg-[var(--dn-cocoa-950)]/62 backdrop-blur-sm"
             : "border-b border-[var(--dn-clay-200)]/20 bg-[var(--dn-cocoa-950)]/94 shadow-[0_6px_20px_rgba(27, 61, 46,0.18)] backdrop-blur-md"
         )}
       >
-        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 overflow-hidden px-4 py-2.5 lg:gap-6 lg:px-8 xl:px-10">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 overflow-hidden px-4 py-2.5 xl:gap-6 lg:px-8 xl:px-10">
           <div className="flex items-center gap-2 min-w-0">
             <svg
               viewBox="0 0 24 24"
@@ -175,10 +177,12 @@ export function Header({ lang }: { lang: LangCode }) {
               <path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z" />
               <circle cx="12" cy="10" r="2.5" />
             </svg>
-            <span className="truncate font-medium">{topBar.address}</span>
+            <a href={SITE_MAP_URL} target="_blank" rel="noopener noreferrer" className="truncate font-medium transition hover:text-[color:var(--dn-clay-200)]">
+              {topBar.address}
+            </a>
           </div>
 
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
             <svg
               viewBox="0 0 24 24"
               className="h-5 w-5 shrink-0 text-[color:var(--dn-clay-200)]"
@@ -191,7 +195,7 @@ export function Header({ lang }: { lang: LangCode }) {
               <circle cx="12" cy="12" r="8" />
               <path d="M12 8v5l3 2" />
             </svg>
-            <span className="truncate font-medium">Working Time: {topBar.hours}</span>
+            <span className="truncate font-medium">{viEn(lang, "Giờ mở cửa:", "Working hours:")} {topBar.hours}</span>
           </div>
 
           <a href={`tel:${topBar.phonePrimary.replace(/\s+/g, "")}`} className="flex shrink-0 items-center gap-2 font-medium transition hover:text-[color:var(--dn-clay-200)]">
@@ -255,7 +259,7 @@ export function Header({ lang }: { lang: LangCode }) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--dn-clay-200)]/32 bg-[var(--dn-cocoa-900)] text-[color:var(--dn-ivory)] md:hidden"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--dn-clay-200)]/32 bg-[var(--dn-cocoa-900)] text-[color:var(--dn-ivory)] lg:hidden"
               aria-label="Open menu"
             >
               <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
@@ -278,7 +282,7 @@ export function Header({ lang }: { lang: LangCode }) {
           </div>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden items-center gap-7 text-[15px] font-medium text-[color:var(--dn-ivory)] md:flex lg:gap-9">
+          <nav className="hidden items-center gap-5 whitespace-nowrap text-[14px] font-medium text-[color:var(--dn-ivory)] lg:flex xl:gap-8 xl:text-[15px]">
             {desktopLinks.map((item) => {
               if (!item.children?.length) {
                 return (
@@ -317,7 +321,7 @@ export function Header({ lang }: { lang: LangCode }) {
                   <div
                     role="menu"
                     aria-label={item.label}
-                    className="pointer-events-none absolute left-1/2 top-full z-40 w-80 -translate-x-1/2 pt-4 opacity-0 transition duration-200 group-hover/nav:pointer-events-auto group-hover/nav:opacity-100 group-focus-within/nav:pointer-events-auto group-focus-within/nav:opacity-100"
+                    className="pointer-events-none absolute left-1/2 top-full z-40 w-80 whitespace-normal -translate-x-1/2 pt-4 opacity-0 transition duration-200 group-hover/nav:pointer-events-auto group-hover/nav:opacity-100 group-focus-within/nav:pointer-events-auto group-focus-within/nav:opacity-100"
                   >
                     <div className="max-h-[70vh] overflow-y-auto rounded-[26px] border border-[var(--dn-stone)] bg-[var(--dn-paper)]/98 p-2 shadow-[0_24px_60px_rgba(27, 61, 46,0.28)] backdrop-blur-xl">
                       <div className="rounded-[22px] border border-[var(--dn-stone)] bg-[linear-gradient(180deg,var(--dn-paper),var(--dn-ivory))] p-2">
@@ -360,7 +364,9 @@ export function Header({ lang }: { lang: LangCode }) {
           {/* Right Action Controls */}
           <div className="flex items-center gap-3">
             {/* Mobile language selector */}
-            <div className="md:hidden">
+            <div className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[var(--dn-clay-200)]/35 bg-[var(--dn-cocoa-900)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--dn-clay-200)] md:hidden">
+              <FlagBadge lang={lang} className="h-5 w-5" />
+              {/* The phone's own list opens over the flag. 16px or more: smaller text makes an iPhone zoom in. */}
               <select
                 aria-label="Switch language"
                 value={lang}
@@ -368,11 +374,11 @@ export function Header({ lang }: { lang: LangCode }) {
                   const target = e.target.value as LangCode;
                   router.push(buildLangSwitcherHref(target));
                 }}
-                className="h-9 rounded-full border border-[var(--dn-clay-200)]/35 bg-[var(--dn-cocoa-900)] px-2.5 text-xs font-semibold text-[color:var(--dn-ivory)]"
+                className="absolute inset-0 h-full w-full cursor-pointer appearance-none text-base opacity-0"
               >
                 {SUPPORTED_LANGS.map((code) => (
                   <option key={code} value={code}>
-                    {code.toUpperCase()}
+                    {LANG_LABELS[code]}
                   </option>
                 ))}
               </select>
@@ -404,7 +410,7 @@ export function Header({ lang }: { lang: LangCode }) {
               type="button"
               data-testid="header-booking-open-desktop"
               onClick={() => openBooking()}
-              className="hidden h-11 cursor-pointer items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--dn-blush),var(--dn-clay-300))] px-7 text-sm font-bold text-[color:var(--dn-cocoa-950)] shadow-[0_14px_32px_rgba(0,0,0,0.3)] transition hover:brightness-105 md:inline-flex"
+              className="hidden h-11 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-[linear-gradient(135deg,var(--dn-blush),var(--dn-clay-300))] px-5 text-sm xl:px-7 font-bold text-[color:var(--dn-cocoa-950)] shadow-[0_14px_32px_rgba(0,0,0,0.3)] transition hover:brightness-105 md:inline-flex"
             >
               {bookingLabels.desktop}
             </button>
@@ -429,7 +435,7 @@ export function Header({ lang }: { lang: LangCode }) {
               key={item.href}
               href={item.href}
               className={cn(
-                "min-w-0 flex-1 truncate rounded-full px-1.5 py-1 text-center text-[12.5px] font-semibold text-[color:var(--dn-ivory)] transition",
+                "min-w-0 flex-auto truncate rounded-full px-1 py-1 text-center text-[12px] min-[390px]:text-[13px] font-semibold text-[color:var(--dn-ivory)] transition",
                 isActive(item.href)
                   ? "bg-[var(--dn-clay-200)]/20 text-[color:var(--dn-clay-200)] shadow-[inset_0_0_0_1px_rgba(215, 194, 192,0.45)]"
                   : "hover:bg-white/10"

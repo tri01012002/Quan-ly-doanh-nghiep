@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { ChannelLink } from "@/components/ui/ChannelLink";
 import { ChannelBadgeIcon } from "@/components/ui/Icon";
 import { getContactChannels } from "@/data/site-config";
 import type { LangCode } from "@/types/spa";
@@ -52,27 +53,13 @@ export function FloatingContactDock({ lang }: { lang: LangCode }) {
       aria-label={label}
     >
       <ul className="pd-dock-list" id="pd-dock-list" aria-hidden={!isOpen}>
-        {items.map((item, idx) => {
-          const isExternal = item.href.startsWith("http");
-          return (
-            <li
-              key={item.key}
-              style={{ "--i": idx } as React.CSSProperties}
-            >
-              <a
-                href={item.href}
-                data-tip={item.label}
-                aria-label={item.label}
-                data-ga4-contact-channel={item.label}
-                target={isExternal ? "_blank" : undefined}
-                rel={isExternal ? "noopener noreferrer nofollow" : undefined}
-                tabIndex={isOpen ? undefined : -1}
-              >
-                <ChannelBadgeIcon channel={item.key} size={44} />
-              </a>
-            </li>
-          );
-        })}
+        {items.map((item, idx) => (
+          <li key={item.key} style={{ "--i": idx } as React.CSSProperties}>
+            <ChannelLink channel={item} lang={lang} tip tabIndex={isOpen ? undefined : -1}>
+              <ChannelBadgeIcon channel={item.key} size={44} />
+            </ChannelLink>
+          </li>
+        ))}
       </ul>
       <button
         type="button"

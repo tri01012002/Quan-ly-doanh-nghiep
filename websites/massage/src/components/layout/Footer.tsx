@@ -1,7 +1,8 @@
 import React from "react";
 import Link from "next/link";
+import { ChannelLink } from "@/components/ui/ChannelLink";
 import {
-  FOOTER_QR_CARDS,
+  MAP_QR_CARD,
   SITE_BUSINESS_ID,
   SITE_EMAIL,
   SITE_COMPANY_NAME,
@@ -15,6 +16,7 @@ import {
   SITE_PHONE_TEL,
   SOCIAL_LINKS,
   TOPBAR_BY_LANG,
+  getContactChannels,
 } from "@/data/site-config";
 import { buildPublicHref, viEn } from "@/lib/i18n";
 import type { LangCode } from "@/types/spa";
@@ -22,28 +24,29 @@ import type { LangCode } from "@/types/spa";
 export function Footer({ lang }: { lang: LangCode }) {
   const topBar = TOPBAR_BY_LANG[lang] ?? TOPBAR_BY_LANG.en;
   const isVi = lang === "vi";
+  const qrChannels = getContactChannels(lang).filter((ch) => ch.qr);
 
   const policyLinks = [
     {
-      label: isVi ? "Chính Sách Thanh Toán" : "Payment Policy",
+      label: viEn(lang, "Chính Sách Thanh Toán", "Payment Policy"),
       href: buildPublicHref(lang, isVi ? "chinh-sach-thanh-toan" : "payment-policy"),
     },
     {
-      label: isVi ? "Chính Sách Hủy Và Đổi Dịch Vụ" : "Cancellation & Rescheduling",
+      label: viEn(lang, "Chính Sách Hủy Và Đổi Dịch Vụ", "Cancellation & Rescheduling"),
       href: buildPublicHref(
         lang,
         isVi ? "chinh-sach-huy-va-oi-dich-vu" : "cancellation-rescheduling"
       ),
     },
     {
-      label: isVi ? "Chính Sách Bảo Mật Thông Tin" : "Privacy Policy",
+      label: viEn(lang, "Chính Sách Bảo Mật Thông Tin", "Privacy Policy"),
       href: buildPublicHref(
         lang,
         isVi ? "chinh-sach-bao-mat-thong-tin" : "privacy-policy"
       ),
     },
     {
-      label: isVi ? "Chính Sách Đặt Dịch Vụ & Giao Nhận" : "Terms of Service",
+      label: viEn(lang, "Chính Sách Đặt Dịch Vụ & Giao Nhận", "Terms of Service"),
       href: buildPublicHref(
         lang,
         isVi ? "chinh-sach-dat-dich-vu-va-van-chuyen" : "terms-of-service"
@@ -77,12 +80,12 @@ export function Footer({ lang }: { lang: LangCode }) {
               <div className="space-y-1">
                 <p className="font-semibold text-[color:var(--dn-clay-200)]">{SITE_COMPANY_NAME}</p>
                 <p className="text-[color:var(--dn-linen)]/75">
-                  {isVi ? "Mã số doanh nghiệp:" : "Business Reg. No.:"} {SITE_BUSINESS_ID}
+                  {viEn(lang, "Mã số doanh nghiệp:", "Business Reg. No.:")} {SITE_BUSINESS_ID}
                 </p>
                 <p className="text-[color:var(--dn-linen)]/75">
-                  {isVi
-                    ? SITE_ADDRESS_VI
-                    : SITE_ADDRESS_EN}
+                  <a href={SITE_MAP_URL} target="_blank" rel="noopener noreferrer" className="transition hover:text-[color:var(--dn-clay-200)]">
+                    {isVi ? SITE_ADDRESS_VI : SITE_ADDRESS_EN}
+                  </a>
                 </p>
               </div>
             </div>
@@ -166,15 +169,33 @@ export function Footer({ lang }: { lang: LangCode }) {
             </div>
             )}
 
-            <div className="flex flex-wrap gap-3 pt-1 [&>a]:w-32">
-              {FOOTER_QR_CARDS.map((qr) => {
-                const isExternal = qr.href.startsWith("http");
-                return (
+            <div className="flex flex-wrap gap-3 pt-1 [&>:not(dialog)]:w-28">
+              {qrChannels.map((ch) => (
+                <ChannelLink
+                  key={ch.key}
+                  channel={ch}
+                  lang={lang}
+                  className="group flex flex-col items-center rounded-2xl border border-[var(--dn-clay-200)]/18 bg-[var(--dn-cocoa-900)]/45 p-2.5 text-center transition hover:border-[var(--dn-clay-200)]/65"
+                >
+                  <img
+                    src={ch.qr}
+                    alt=""
+                    width={96}
+                    height={96}
+                    className="aspect-square w-full max-w-[92px] rounded-lg bg-white object-contain"
+                    loading="lazy"
+                  />
+                  <span className="mt-2 line-clamp-2 text-[11px] leading-tight text-[color:var(--dn-linen)]/75 group-hover:text-[color:var(--dn-ivory)]">
+                    {ch.label.split(" ")[0]}
+                  </span>
+                </ChannelLink>
+              ))}
+              {[MAP_QR_CARD].map((qr) => (
                   <a
                     key={qr.label}
                     href={qr.href}
-                    target={isExternal ? "_blank" : undefined}
-                    rel={isExternal ? "noopener noreferrer nofollow" : undefined}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
                     className="group flex flex-col items-center rounded-2xl border border-[var(--dn-clay-200)]/18 bg-[var(--dn-cocoa-900)]/45 p-2.5 text-center transition hover:border-[var(--dn-clay-200)]/65"
                   >
                     <img
@@ -189,8 +210,7 @@ export function Footer({ lang }: { lang: LangCode }) {
                       {qr.label}
                     </span>
                   </a>
-                );
-              })}
+              ))}
             </div>
           </div>
         </div>

@@ -119,7 +119,7 @@ export function ChannelBadgeIcon({
   channel,
   size = 44,
 }: {
-  channel: "zalo" | "phone" | "whatsapp" | "line" | "messenger" | "wechat" | "kakao";
+  channel: "zalo" | "phone" | "whatsapp" | "line" | "messenger" | "wechat" | "kakao" | "email";
   size?: number;
 }) {
   switch (channel) {
@@ -143,6 +143,19 @@ export function ChannelBadgeIcon({
           <path
             d="M15.4 13.5h3.2l1.6 4.1-2 1.3a9.2 9.2 0 0 0 4.9 4.9l1.3-2 4.1 1.6v3.2a1.7 1.7 0 0 1-1.8 1.7A13.2 13.2 0 0 1 13.7 15.3a1.7 1.7 0 0 1 1.7-1.8Z"
             fill="var(--dn-clay-200)"
+          />
+        </svg>
+      );
+    case "email":
+      return (
+        <svg width={size} height={size} viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="21" fill="var(--dn-ivory)" stroke="var(--dn-clay-200)" strokeWidth="1.4" />
+          <path
+            d="M13 15.500h18v13H13zM13 16.500l9 7 9-7"
+            fill="none"
+            stroke="var(--dn-cocoa-950)"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
           />
         </svg>
       );

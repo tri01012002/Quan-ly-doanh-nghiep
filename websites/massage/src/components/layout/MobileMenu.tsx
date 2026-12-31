@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { viEn } from "@/lib/i18n";
 import type { LangCode, NavItem } from "@/types/spa";
 
 interface MobileMenuProps {
@@ -32,15 +33,15 @@ export function MobileMenu({
     }
   }, [isOpen]);
 
-  const allServicesLabel = lang === "vi" ? "Tất cả dịch vụ" : "All services";
-  const emptyLabel = lang === "vi" ? "Không có kết quả." : "No results.";
-  const searchPlaceholder = lang === "vi" ? "Tìm kiếm menu..." : "Search menu...";
+  const allServicesLabel = viEn(lang, "Tất cả dịch vụ", "All services");
+  const emptyLabel = viEn(lang, "Không có kết quả.", "No results.");
+  const searchPlaceholder = viEn(lang, "Tìm kiếm menu...", "Search menu...");
 
   return (
     <>
       <div
         className={cn(
-          "fixed inset-0 z-[230] bg-black/72 backdrop-blur-[2px] transition-opacity duration-300 md:hidden",
+          "fixed inset-0 z-[230] bg-black/72 backdrop-blur-[2px] transition-opacity duration-300 lg:hidden",
           isOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
         )}
         aria-hidden={!isOpen}
@@ -48,7 +49,7 @@ export function MobileMenu({
       />
       <aside
         className={cn(
-          "fixed left-0 top-0 z-[240] h-screen w-72 max-w-[82vw] overflow-y-auto overscroll-contain bg-[var(--dn-ivory)] pb-10 shadow-[0_30px_80px_rgba(27, 61, 46,0.4)] transition-transform duration-500 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] md:hidden",
+          "fixed left-0 top-0 z-[240] h-screen w-72 max-w-[82vw] overflow-y-auto overscroll-contain bg-[var(--dn-ivory)] pb-10 shadow-[0_30px_80px_rgba(27, 61, 46,0.4)] transition-transform duration-500 [transition-timing-function:cubic-bezier(0.16,1,0.3,1)] lg:hidden",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
         aria-hidden={!isOpen}
@@ -86,7 +87,7 @@ export function MobileMenu({
               placeholder={searchPlaceholder}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="h-11 w-full rounded-full border border-black/10 bg-white pl-9 pr-3 text-sm font-medium text-black/75 placeholder:text-black/40 shadow-[0_10px_30px_rgba(0,0,0,0.08)] outline-none"
+              className="h-11 w-full rounded-full border border-black/10 bg-white pl-9 pr-3 text-base font-medium text-black/75 placeholder:text-black/40 shadow-[0_10px_30px_rgba(0,0,0,0.08)] outline-none"
             />
           </div>
 

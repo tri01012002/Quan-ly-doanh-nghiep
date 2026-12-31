@@ -1898,5 +1898,215 @@
     "zh": "位於峴港 2 Thang 9 街 274 號，依您在峴港的行程選擇合適療程。",
     "ja": "ダナン 2 Thang 9 通り 274番地。ダナンでのご予定に合う施術をお選びください。",
     "ru": "274 ул. 2 Thang 9, Дананг. Выберите процедуру под своё расписание в Дананге."
+  },
+  "Message us": {
+    "vi": "Nhắn tin",
+    "ko": "메시지 보내기",
+    "zh": "傳送訊息",
+    "ja": "メッセージを送る",
+    "ru": "Написать"
+  },
+  "Scan the QR code with WeChat on your phone.": {
+    "vi": "Quét mã QR bằng WeChat trên điện thoại.",
+    "ko": "휴대폰의 WeChat으로 QR 코드를 스캔하세요.",
+    "zh": "請用手機上的 WeChat 掃描 QR 碼。",
+    "ja": "スマートフォンのWeChatでQRコードを読み取ってください。",
+    "ru": "Отсканируйте QR-код через WeChat на телефоне."
+  },
+  "Press and hold the QR code to save it. Open WeChat, choose Scan, then pick the saved image.": {
+    "vi": "Nhấn giữ mã QR để lưu ảnh. Mở WeChat, chọn Quét, rồi chọn ảnh vừa lưu.",
+    "ko": "QR 코드를 길게 눌러 이미지를 저장하세요. WeChat에서 스캔을 누르고 저장한 이미지를 선택하세요.",
+    "zh": "長按 QR 碼儲存圖片，開啟 WeChat 點選「掃一掃」，再選取剛儲存的圖片。",
+    "ja": "QRコードを長押しして画像を保存し、WeChatの「スキャン」で保存した画像を選んでください。",
+    "ru": "Нажмите и удерживайте QR-код, чтобы сохранить его. Откройте WeChat, выберите «Сканировать» и укажите сохранённое изображение."
+  },
+  "Open WeChat": {
+    "vi": "Mở WeChat",
+    "ko": "WeChat 열기",
+    "zh": "開啟 WeChat",
+    "ja": "WeChatを開く",
+    "ru": "Открыть WeChat"
+  },
+  "Direct Reception · {n}:{n} – {n}:{n}": {
+    "vi": "Kênh hỗ trợ trực tiếp · {n}:{n} – {n}:{n}",
+    "ko": "프런트 직접 문의 · {n}:{n} – {n}:{n}",
+    "zh": "櫃檯直接聯絡 · {n}:{n} – {n}:{n}",
+    "ja": "フロント直通 · {n}:{n} – {n}:{n}",
+    "ru": "Связь с ресепшн · {n}:{n} – {n}:{n}"
+  },
+  "Message Our Front Desk": {
+    "vi": "Nhắn tin trực tiếp cho lễ tân",
+    "ko": "프런트에 메시지 보내기",
+    "zh": "直接傳訊息給櫃檯",
+    "ja": "フロントにメッセージを送る",
+    "ru": "Напишите на ресепшн"
+  },
+  "Pick the app you already use.": {
+    "vi": "Chọn ứng dụng bạn đang dùng.",
+    "ko": "사용 중인 앱을 선택하세요.",
+    "zh": "選擇您常用的通訊軟體。",
+    "ja": "お使いのアプリをお選びください。",
+    "ru": "Выберите удобное приложение."
+  },
+  "Scan QR Codes to Connect": {
+    "vi": "Quét mã QR kết nối nhanh",
+    "ko": "QR 코드로 바로 연결",
+    "zh": "掃描 QR 碼快速聯絡",
+    "ja": "QRコードですぐにつながる",
+    "ru": "Отсканируйте QR-код для связи"
+  },
+  "Close": {
+    "vi": "Đóng",
+    "ko": "닫기",
+    "zh": "關閉",
+    "ja": "閉じる",
+    "ru": "Закрыть"
+  },
+  "Working hours:": {
+    "vi": "Giờ mở cửa:",
+    "ko": "영업시간:",
+    "zh": "營業時間：",
+    "ja": "営業時間：",
+    "ru": "Часы работы:"
+  },
+  "Policies": {
+    "vi": "Thông tin chính sách",
+    "ko": "이용 정책",
+    "zh": "政策資訊",
+    "ja": "ご利用規約・ポリシー",
+    "ru": "Правила"
+  },
+  "Connect with Us": {
+    "vi": "Kết nối với chúng tôi",
+    "ko": "문의 채널",
+    "zh": "聯絡我們",
+    "ja": "お問い合わせ窓口",
+    "ru": "Мы на связи"
+  },
+  "Business Reg. No.:": {
+    "vi": "Mã số doanh nghiệp:",
+    "ko": "사업자 등록번호:",
+    "zh": "公司登記號碼：",
+    "ja": "事業者登録番号：",
+    "ru": "Рег. номер компании:"
+  },
+  "Payment Policy": {
+    "vi": "Chính Sách Thanh Toán",
+    "ko": "결제 정책",
+    "zh": "付款政策",
+    "ja": "お支払いについて",
+    "ru": "Условия оплаты"
+  },
+  "Cancellation & Rescheduling": {
+    "vi": "Chính Sách Hủy Và Đổi Dịch Vụ",
+    "ko": "취소 및 일정 변경",
+    "zh": "取消與改期",
+    "ja": "キャンセルと日時変更",
+    "ru": "Отмена и перенос записи"
+  },
+  "All services": {
+    "vi": "Tất cả dịch vụ",
+    "ko": "전체 서비스",
+    "zh": "所有服務",
+    "ja": "すべてのサービス",
+    "ru": "Все услуги"
+  },
+  "No results.": {
+    "vi": "Không có kết quả.",
+    "ko": "결과가 없습니다.",
+    "zh": "沒有結果。",
+    "ja": "結果がありません。",
+    "ru": "Ничего не найдено."
+  },
+  "Search menu...": {
+    "vi": "Tìm kiếm menu...",
+    "ko": "메뉴 검색...",
+    "zh": "搜尋選單…",
+    "ja": "メニューを検索…",
+    "ru": "Поиск по меню..."
+  },
+  "Home": {
+    "vi": "Trang chủ",
+    "ko": "홈",
+    "zh": "首頁",
+    "ja": "ホーム",
+    "ru": "Главная"
+  },
+  "Book Now": {
+    "vi": "Đặt lịch ngay",
+    "ko": "지금 예약",
+    "zh": "立即預約",
+    "ja": "今すぐ予約",
+    "ru": "Записаться"
+  },
+  "Book Appointment": {
+    "vi": "Đặt lịch ngay",
+    "ko": "예약하기",
+    "zh": "立即預約",
+    "ja": "予約する",
+    "ru": "Записаться"
+  },
+  "Open Google Maps": {
+    "vi": "Mở Google Maps",
+    "ko": "Google 지도 열기",
+    "zh": "開啟 Google 地圖",
+    "ja": "Googleマップを開く",
+    "ru": "Открыть Google Карты"
+  },
+  "Contact & Visit Danama Spa Da Nang": {
+    "vi": "Liên Hệ & Chỉ Đường Danama Spa",
+    "ko": "다낭 Danama Spa 문의 및 오시는 길",
+    "zh": "聯絡峴港 Danama Spa 與交通指引",
+    "ja": "ダナンのDanama Spa お問い合わせ・アクセス",
+    "ru": "Контакты и адрес Danama Spa в Дананге"
+  },
+  "Located at {n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang. Reach our reception via Hotline/Zalo {n} {n} {n} or reserve online.": {
+    "vi": "Tọa lạc tại {n} Đường {n} Tháng {n}, Phường Hòa Cường, TP. Đà Nẵng. Liên hệ trực tiếp qua Hotline/Zalo {n} {n} {n} hoặc đặt lịch trực tuyến nhanh chóng.",
+    "ko": "{n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang에 있습니다. 전화/Zalo {n} {n} {n}로 문의하시거나 온라인으로 예약하세요.",
+    "zh": "地址：{n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang。歡迎致電或以 Zalo {n} {n} {n} 聯絡櫃檯，也可線上預約。",
+    "ja": "所在地：{n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang。電話・Zalo {n} {n} {n} でフロントへお問い合わせいただくか、オンラインでご予約ください。",
+    "ru": "Адрес: {n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang. Свяжитесь с ресепшн по телефону или в Zalo {n} {n} {n} либо запишитесь онлайн."
+  },
+  "Callback & Inquiry": {
+    "vi": "Yêu cầu gọi lại",
+    "ko": "상담 문의",
+    "zh": "回電與諮詢",
+    "ja": "折り返し・ご相談",
+    "ru": "Обратный звонок и вопросы"
+  },
+  "Send an Inquiry or Group Request": {
+    "vi": "Gửi yêu cầu tư vấn hoặc đặt đoàn",
+    "ko": "상담 또는 단체 예약 문의",
+    "zh": "諮詢或團體預約",
+    "ja": "ご相談・団体予約のお問い合わせ",
+    "ru": "Вопрос или групповая запись"
+  },
+  "Booking for couples, groups, or need help picking a treatment at {n} {n} Thang {n} Street? Leave your details and our reception will reach right out.": {
+    "vi": "Đặt phòng riêng cho cặp đôi, nhóm bạn hoặc cần tư vấn chọn gói tại {n} Đường {n} Tháng {n} — lễ tân DANAMA Massage & Wellness sẽ liên hệ ngay.",
+    "ko": "커플·단체 예약이나 {n} {n} Thang {n} Street 지점의 프로그램 선택이 고민되시나요? 연락처를 남겨 주시면 프런트에서 연락드립니다.",
+    "zh": "情侶、團體預約，或想了解 {n} {n} Thang {n} Street 的療程？留下聯絡方式，櫃檯會與您聯絡。",
+    "ja": "カップルや団体でのご予約、{n} {n} Thang {n} Street でのコース選びのご相談は、ご連絡先をお残しください。フロントよりご連絡します。",
+    "ru": "Запись для пары или группы, или нужна помощь с выбором процедуры на {n} {n} Thang {n} Street? Оставьте контакты, и ресепшн свяжется с вами."
+  },
+  "OUR DA NANG LOCATION": {
+    "vi": "ĐỊA CHỈ DUY NHẤT · ĐÀ NẴNG",
+    "ko": "다낭 지점",
+    "zh": "峴港店",
+    "ja": "ダナン店",
+    "ru": "НАШ АДРЕС В ДАНАНГЕ"
+  },
+  "Cozy private treatment rooms · complimentary luggage storage & showers": {
+    "vi": "Không gian trị liệu riêng tư có rèm che · gửi hành lý & phòng tắm miễn phí",
+    "ko": "아늑한 개별 관리실 · 무료 짐 보관 및 샤워",
+    "zh": "舒適私密療程室 · 免費寄放行李與淋浴",
+    "ja": "落ち着いた個室 · 荷物預かりとシャワー無料",
+    "ru": "Уютные отдельные комнаты · бесплатное хранение багажа и душ"
+  },
+  "{n}:{n} AM – {n}:{n} PM daily": {
+    "vi": "7:30 – 19:30 hằng ngày",
+    "ko": "매일 오전 {n}:{n} – 오후 {n}:{n}",
+    "zh": "每日 {n}:{n} AM – {n}:{n} PM",
+    "ja": "毎日 {n}:{n} AM – {n}:{n} PM",
+    "ru": "Ежедневно {n}:{n} AM – {n}:{n} PM"
   }
 }

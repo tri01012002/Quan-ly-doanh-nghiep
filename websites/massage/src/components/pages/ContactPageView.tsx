@@ -4,10 +4,10 @@ import React from "react";
 import Link from "next/link";
 import { BookingTriggerButton } from "@/components/booking/BookingTriggerButton";
 import { ConsultationForm } from "@/components/booking/ConsultationForm";
+import { ChannelLink } from "@/components/ui/ChannelLink";
 import { ChannelBadgeIcon, Icon } from "@/components/ui/Icon";
 import {
-  FOOTER_QR_CARDS,
-  SITE_EMAIL,
+  MAP_QR_CARD,
   SITE_COMPANY_NAME,
   SITE_SLOGAN,
   getBranches,
@@ -76,7 +76,9 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
                   <ul className="mt-3 space-y-2 text-sm text-[color:var(--dn-umber)]">
                     <li className="flex items-start gap-2.5">
                       <Icon name="pin" className="mt-0.5 text-[color:var(--dn-clay-600)]" />
-                      <span>{branch.address}</span>
+                      <a href={branch.mapUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[color:var(--dn-clay-600)]">
+                        {branch.address}
+                      </a>
                     </li>
                     <li className="flex items-start gap-2.5">
                       <Icon name="clock" className="mt-0.5 text-[color:var(--dn-clay-600)]" />
@@ -129,33 +131,25 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
               </p>
               <h2>{viEn(lang, "Nhắn tin trực tiếp cho lễ tân", "Message Our Front Desk")}</h2>
               <p>
-                {viEn(
-                  lang,
-                  `Email hỗ trợ: ${SITE_EMAIL} · Hoặc chọn ứng dụng nhắn tin thuận tiện nhất bên dưới.`,
-                  `Support email: ${SITE_EMAIL} · Or pick your preferred chat app below.`
-                )}
+                {viEn(lang, "Chọn ứng dụng bạn đang dùng.", "Pick the app you already use.")}
               </p>
             </div>
 
             <div className="ct-ch grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {channels.map((ch) => {
-                const isInternal = ch.href.startsWith("/") || ch.href.startsWith("#");
-                return (
-                  <a
+              {channels.map((ch) => (
+                  <ChannelLink
                     key={ch.key}
-                    href={ch.href}
-                    target={isInternal || ch.href.startsWith("tel:") ? undefined : "_blank"}
-                    rel={isInternal || ch.href.startsWith("tel:") ? undefined : "noopener noreferrer"}
-                    className="ct-ch-i flex items-center gap-4 rounded-2xl border border-[var(--dn-stone)] bg-[var(--dn-paper)] p-4 transition hover:-translate-y-0.5 hover:border-[var(--dn-clay-600)] hover:shadow-md"
+                    channel={ch}
+                    lang={lang}
+                    className="ct-ch-i text-left flex items-center gap-4 rounded-2xl border border-[var(--dn-stone)] bg-[var(--dn-paper)] p-4 transition hover:-translate-y-0.5 hover:border-[var(--dn-clay-600)] hover:shadow-md"
                   >
                     <ChannelBadgeIcon channel={ch.key} size={46} />
                     <div className="min-w-0">
                       <div className="font-semibold text-[color:var(--dn-cocoa-950)]">{ch.label}</div>
                       <div className="truncate text-sm text-[color:var(--dn-umber)]">{ch.subtitle}</div>
                     </div>
-                  </a>
-                );
-              })}
+                  </ChannelLink>
+              ))}
             </div>
 
             {/* QR Codes Anchor */}
@@ -163,30 +157,44 @@ export function ContactPageView({ lang }: { lang: LangCode }) {
               <h3 className="mb-4 text-center font-serif text-2xl font-semibold text-[color:var(--dn-cocoa-950)]">
                 {viEn(lang, "Quét mã QR kết nối nhanh", "Scan QR Codes to Connect")}
               </h3>
-              <div className="flex flex-wrap justify-center gap-4 [&>a]:w-full sm:[&>a]:w-64">
-                {FOOTER_QR_CARDS.map((qr) => {
-                  const isExternal = qr.href.startsWith("http");
-                  return (
+              <div className="flex flex-wrap justify-center gap-4 [&>:not(dialog)]:w-[calc(50%-8px)] sm:[&>:not(dialog)]:w-44">
+                {channels.filter((ch) => ch.qr).map((ch) => (
+                  <ChannelLink
+                    key={ch.key}
+                    channel={ch}
+                    lang={lang}
+                    className="flex flex-col items-center rounded-2xl border border-[var(--dn-stone)] bg-[var(--dn-paper)] p-3 text-center transition hover:border-[var(--dn-clay-600)] sm:p-5"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={ch.qr}
+                      alt=""
+                      loading="lazy"
+                      className="aspect-square w-full max-w-40 rounded-xl border border-[var(--dn-stone)] object-contain bg-white p-1.5"
+                    />
+                    <span className="mt-3 text-sm font-semibold text-[color:var(--dn-cocoa-950)]">{ch.label.split(" ")[0]}</span>
+                  </ChannelLink>
+                ))}
+                {[MAP_QR_CARD].map((qr) => (
                     <a
                       key={qr.label}
                       href={qr.href}
-                      target={isExternal ? "_blank" : undefined}
-                      rel={isExternal ? "noopener noreferrer" : undefined}
-                      className="flex flex-col items-center rounded-2xl border border-[var(--dn-stone)] bg-[var(--dn-paper)] p-5 text-center transition hover:border-[var(--dn-clay-600)]"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex flex-col items-center rounded-2xl border border-[var(--dn-stone)] bg-[var(--dn-paper)] p-3 text-center transition hover:border-[var(--dn-clay-600)] sm:p-5"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={qr.imageUrl}
                         alt={qr.label}
                         loading="lazy"
-                        className="h-40 w-40 rounded-xl border border-[var(--dn-stone)] object-contain bg-white p-1.5"
+                        className="aspect-square w-full max-w-40 rounded-xl border border-[var(--dn-stone)] object-contain bg-white p-1.5"
                       />
                       <span className="mt-3 text-sm font-semibold text-[color:var(--dn-cocoa-950)]">
                         {qr.label}
                       </span>
                     </a>
-                  );
-                })}
+                ))}
               </div>
             </div>
           </div>
