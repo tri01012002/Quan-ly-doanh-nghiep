@@ -2,28 +2,28 @@
   "Need advice before your visit?": {
     "vi": "Cần tư vấn trước khi ghé?",
     "ko": "방문 전 상담이 필요하신가요?",
-    "zh": "來店前想先諮詢嗎？",
+    "zh": "来店前想先咨询吗？",
     "ja": "ご来店前に相談したいことはありますか？",
     "ru": "Хотите проконсультироваться перед визитом?"
   },
   "Leave your name and phone number. Danama Spa reception will call or message you on your preferred app with treatment advice during opening hours.": {
     "vi": "Để lại tên và số điện thoại. Lễ tân Danama Spa sẽ gọi hoặc nhắn qua ứng dụng bạn chọn để tư vấn liệu trình trong giờ mở cửa.",
     "ko": "성함과 전화번호를 남겨 주세요. Danama Spa 프런트에서 영업시간 중 전화 또는 원하시는 앱으로 연락드려 시술을 안내해 드립니다.",
-    "zh": "留下姓名與電話號碼，Danama Spa 櫃檯會於營業時間內致電或透過您選擇的通訊軟體，為您介紹合適療程。",
+    "zh": "留下姓名与电话号码，Danama Spa 前台会于营业时间内致电或通过您选择的聊天软件，为您介绍合适疗程。",
     "ja": "お名前と電話番号をお知らせください。営業時間内にDanama Spaの受付から、お電話またはご希望のアプリで施術をご案内します。",
     "ru": "Оставьте имя и номер телефона — администратор Danama Spa позвонит или напишет вам в удобном приложении и поможет подобрать процедуру в часы работы."
   },
   "Leave your contact details": {
     "vi": "Để lại thông tin liên hệ",
     "ko": "연락처를 남겨 주세요",
-    "zh": "留下聯絡方式",
+    "zh": "留下联系方式",
     "ja": "連絡先をお知らせください",
     "ru": "Оставьте свои контакты"
   },
   "Just {n} seconds · No account needed": {
     "vi": "Chỉ mất {n} giây · Không cần đăng ký",
     "ko": "단 {n}초면 완료 · 가입 불필요",
-    "zh": "只需 {n} 秒 · 無需註冊",
+    "zh": "只需 {n} 秒 · 无需注册",
     "ja": "約 {n} 秒 · 登録不要",
     "ru": "Всего {n} секунд · регистрация не нужна"
   },
@@ -37,28 +37,28 @@
   "Your name": {
     "vi": "Tên của bạn",
     "ko": "성함을 입력해 주세요",
-    "zh": "請輸入姓名",
+    "zh": "请输入姓名",
     "ja": "お名前を入力してください",
     "ru": "Введите ваше имя"
   },
   "Phone number": {
     "vi": "Số điện thoại",
     "ko": "전화번호",
-    "zh": "電話號碼",
+    "zh": "电话号码",
     "ja": "電話番号",
     "ru": "Номер телефона"
   },
   "Country code": {
     "vi": "Mã quốc gia",
     "ko": "국가 번호",
-    "zh": "國碼",
+    "zh": "国际区号",
     "ja": "国番号",
     "ru": "Код страны"
   },
   "Contact me via": {
     "vi": "Liên hệ tôi qua",
     "ko": "연락 방법",
-    "zh": "希望聯絡方式",
+    "zh": "希望联系方式",
     "ja": "ご希望の連絡方法",
     "ru": "Связаться со мной через"
   },
@@ -66,14 +66,14 @@
     "vi": "Gọi điện",
     "en": "Call",
     "ko": "전화",
-    "zh": "電話",
+    "zh": "电话",
     "ja": "電話",
     "ru": "Звонок"
   },
   "Preferred branch": {
     "vi": "Cơ sở quan tâm",
     "ko": "희망 지점",
-    "zh": "感興趣的分店",
+    "zh": "感兴趣的分店",
     "ja": "ご希望の店舗",
     "ru": "Предпочтительный филиал"
   },
@@ -81,7 +81,7 @@
     "vi": "Cơ sở {n}",
     "en": "Branch {n}",
     "ko": "{n} 지점",
-    "zh": "第 {n} 間分店",
+    "zh": "第 {n} 间分店",
     "ja": "{n}店舗目",
     "ru": "Филиал {n}"
   },
@@ -95,7 +95,7 @@
   "Not sure yet": {
     "vi": "Chưa chọn",
     "ko": "아직 정하지 않았어요",
-    "zh": "尚未決定",
+    "zh": "尚未决定",
     "ja": "まだ決めていません",
     "ru": "Пока не решил(а)"
   },
@@ -109,91 +109,91 @@
   "Example: {n} guests, interested in a foot massage around {n} PM.": {
     "vi": "Ví dụ: {n} người, muốn massage chân khoảng {n} giờ tối.",
     "ko": "예: {n}명이 오후 {n}시쯤 발 마사지를 받고 싶어요.",
-    "zh": "例如：{n} 位客人，想在晚上 {n} 點左右做足部按摩。",
+    "zh": "例如：{n} 位客人，想在晚上 {n} 点左右做足部按摩。",
     "ja": "例：{n}名で、午後 {n} 時ごろに足のマッサージを希望。",
     "ru": "Например: нас {n}, хотим массаж стоп примерно в {n} вечера."
   },
   "Send details": {
     "vi": "Gửi thông tin",
     "ko": "정보 보내기",
-    "zh": "送出資料",
+    "zh": "提交资料",
     "ja": "情報を送信",
     "ru": "Отправить данные"
   },
   "Sending…": {
     "vi": "Đang gửi…",
     "ko": "전송 중…",
-    "zh": "傳送中…",
+    "zh": "发送中…",
     "ja": "送信中…",
     "ru": "Отправка…"
   },
   "Your information will only be used so Danama Spa can contact you about your request.": {
     "vi": "Thông tin chỉ được dùng để Danama Spa liên hệ tư vấn cho bạn.",
     "ko": "남겨 주신 정보는 Danama Spa가 상담을 위해 연락드리는 용도로만 사용됩니다.",
-    "zh": "您的資料僅供 Danama Spa 就此諮詢與您聯絡。",
+    "zh": "您的资料仅供 Danama Spa 就此咨询与您联系。",
     "ja": "お預かりした情報は、Danama Spaからのご相談への連絡にのみ使用します。",
     "ru": "Danama Spa использует ваши данные только для связи по вашему запросу."
   },
   "Your request has been received. Danama Spa will be in touch soon.": {
     "vi": "Danama Spa đã nhận được yêu cầu và sẽ sớm liên hệ với bạn.",
     "ko": "요청이 접수되었습니다. Danama Spa에서 곧 연락드리겠습니다.",
-    "zh": "已收到您的需求，Danama Spa 將盡快與您聯絡。",
+    "zh": "已收到您的需求，Danama Spa 将尽快与您联系。",
     "ja": "お問い合わせを受け付けました。Danama Spaよりまもなくご連絡します。",
     "ru": "Запрос получен. Danama Spa скоро свяжется с вами."
   },
   "We couldn’t send your request. Please try again.": {
     "vi": "Chưa gửi được yêu cầu. Vui lòng thử lại.",
     "ko": "요청을 보내지 못했습니다. 다시 시도해 주세요.",
-    "zh": "目前無法送出，請再試一次。",
+    "zh": "目前无法提交，请再试一次。",
     "ja": "送信できませんでした。もう一度お試しください。",
     "ru": "Не удалось отправить запрос. Попробуйте ещё раз."
   },
   "Please enter your name.": {
     "vi": "Vui lòng nhập họ tên.",
     "ko": "성함을 입력해 주세요.",
-    "zh": "請輸入姓名。",
+    "zh": "请输入姓名。",
     "ja": "お名前を入力してください。",
     "ru": "Введите имя."
   },
   "Please enter a valid phone number.": {
     "vi": "Vui lòng nhập số điện thoại hợp lệ.",
     "ko": "올바른 전화번호를 입력해 주세요.",
-    "zh": "請輸入有效的電話號碼。",
+    "zh": "请输入有效的电话号码。",
     "ja": "有効な電話番号を入力してください。",
     "ru": "Введите корректный номер телефона."
   },
   "Prices include tips · Pay at the spa": {
     "vi": "Giá đã gồm tip · Thanh toán tại spa",
     "ko": "팁 포함 가격 · 결제는 스파에서",
-    "zh": "價格已含小費 · 到店付款",
+    "zh": "价格已含小费 · 到店付款",
     "ja": "料金にはチップ込み · お支払いはスパで",
     "ru": "Чаевые включены · оплата в спа"
   },
   "Free pickup for treatments from {n} minutes": {
     "vi": "Đưa đón miễn phí cho liệu trình từ {n} phút",
     "ko": "{n}분 이상 코스 이용 시 무료 픽업",
-    "zh": "療程滿 {n} 分鐘可享免費接送",
+    "zh": "疗程满 {n} 分钟可享免费接送",
     "ja": "{n}分以上の施術は無料送迎をご利用いただけます",
     "ru": "Бесплатный трансфер при процедурах от {n} минут"
   },
   "A few useful details before you book visit Danama Spa.": {
     "vi": "Một vài thông tin hữu ích trước khi bạn đặt lịch tại Danama Spa.",
     "ko": "Danama Spa 방문을 예약하기 전에 알아두면 좋은 정보를 확인해 보세요.",
-    "zh": "預約造訪 Danama Spa 前，先看看這些實用資訊。",
+    "zh": "预约到访 Danama Spa 前，先看看这些实用信息。",
     "ja": "Danama Spaへのご予約前に、ぜひご確認ください。",
     "ru": "Полезная информация перед посещением Danama Spa."
   },
   "A private space to unwind": {
     "vi": "Không gian riêng tư để nghỉ ngơi",
     "ko": "편안히 쉴 수 있는 프라이빗한 공간",
-    "zh": "自在放鬆的私密空間",
+    "zh": "自在放松的私密空间",
     "ja": "ゆったり過ごせるプライベート空間",
     "ru": "Уединённое пространство для отдыха"
   },
   "A varied treatment menu": {
     "vi": "Nhiều liệu trình",
     "ko": "다양한 트리트먼트 메뉴",
-    "zh": "多元療程選擇",
+    "zh": "多元疗程选择",
     "ja": "豊富なトリートメントメニュー",
     "ru": "Разнообразие процедур"
   },
@@ -214,21 +214,21 @@
   "All treatments": {
     "vi": "Tất cả dịch vụ",
     "ko": "모든 트리트먼트",
-    "zh": "所有療程",
+    "zh": "所有疗程",
     "ja": "すべての施術",
     "ru": "Все процедуры"
   },
   "An Asian-inspired spa in Da Nang, with massage and body-care treatments for a slower, more comfortable day.": {
     "vi": "Không gian thư giãn mang cảm hứng Á Đông, với nhiều lựa chọn massage và chăm sóc cơ thể tại Đà Nẵng.",
     "ko": "다낭에서 동양적인 분위기의 스파와 마사지·바디 케어를 즐기며 여유로운 하루를 보내세요.",
-    "zh": "在峴港感受東方風格的舒適空間，享受按摩與身體護理，讓旅程步調更從容。",
+    "zh": "在岘港感受东方风格的舒适空间，享受按摩与身体护理，让旅程步调更从容。",
     "ja": "東洋の趣を感じるダナンのスパで、マッサージやボディケアを。ゆったりと心地よい一日をお過ごしください。",
     "ru": "Проведите спокойный день в спа в восточном стиле в Дананге, выбрав массаж и уход за телом."
   },
   "An Asian-inspired spa space": {
     "vi": "Không gian spa phong cách Á Đông",
     "ko": "동양적인 분위기의 스파 공간",
-    "zh": "東方風格的水療空間",
+    "zh": "东方风格的水疗空间",
     "ja": "東洋の趣を感じるスパ空間",
     "ru": "Спа-пространство в восточном стиле"
   },
@@ -242,42 +242,42 @@
   "Ask the front desk about luggage storage during your visit.": {
     "vi": "Hỏi lễ tân về tiện ích giữ hành lý khi bạn ghé spa.",
     "ko": "방문 중 짐 보관이 필요하시면 프런트 데스크에 문의해 주세요.",
-    "zh": "造訪期間如需寄放行李，請洽詢櫃檯。",
+    "zh": "到访期间如需寄存行李，请咨询前台。",
     "ja": "ご来店中のお荷物預かりについては、フロントにお尋ねください。",
     "ru": "Уточните на стойке регистрации, можно ли оставить багаж во время визита."
   },
   "Book a visit": {
     "vi": "Đặt lịch",
     "ko": "방문 예약",
-    "zh": "預約到訪",
+    "zh": "预约到访",
     "ja": "来店を予約",
     "ru": "Записаться"
   },
   "Book now": {
     "vi": "Đặt lịch ngay",
     "ko": "지금 예약",
-    "zh": "立即預約",
+    "zh": "立即预约",
     "ja": "今すぐ予約",
     "ru": "Записаться"
   },
   "Book online": {
     "vi": "Đặt lịch trực tuyến",
     "ko": "온라인 예약",
-    "zh": "線上預約",
+    "zh": "在线预约",
     "ja": "オンライン予約",
     "ru": "Онлайн-запись"
   },
   "Book this package": {
     "vi": "Đặt combo này",
     "ko": "이 패키지 예약",
-    "zh": "預約此套組",
+    "zh": "预约此套餐",
     "ja": "このパッケージを予約",
     "ru": "Записаться на этот комплекс"
   },
   "Booking": {
     "vi": "Đặt lịch",
     "ko": "예약",
-    "zh": "預約",
+    "zh": "预约",
     "ja": "予約",
     "ru": "Запись"
   },
@@ -285,126 +285,126 @@
     "vi": "Tọa lạc tại 274 Đường 2 Tháng 9, Đà Nẵng.",
     "en": "Located at 274 2 Thang 9 Street, Da Nang.",
     "ko": "다낭 2 Thang 9 거리 274번지에 위치해 있습니다.",
-    "zh": "位於峴港 2 Thang 9 街 274 號。",
+    "zh": "位于岘港 2 Thang 9 街 274 号。",
     "ja": "ダナン市 2 Thang 9 通り 274番地に位置しています。",
     "ru": "Расположен по адресу: 274 ул. 2 Thang 9, Дананг."
   },
   "Browse the Danama Spa menu": {
     "vi": "Lật xem menu Danama Spa",
     "ko": "Danama Spa 메뉴 둘러보기",
-    "zh": "瀏覽 Danama Spa 菜單",
+    "zh": "浏览 Danama Spa 菜单",
     "ja": "Danama Spaのメニューを見る",
     "ru": "Открыть меню Danama Spa"
   },
   "By duration": {
     "vi": "Theo thời lượng",
     "ko": "시간별",
-    "zh": "依時長",
+    "zh": "按时长",
     "ja": "時間で選ぶ",
     "ru": "По длительности"
   },
   "Call us": {
     "vi": "Gọi cho chúng tôi",
     "ko": "전화 문의",
-    "zh": "致電洽詢",
+    "zh": "致电咨询",
     "ja": "お電話でのお問い合わせ",
     "ru": "Позвоните нам"
   },
   "Choose a duration and see the current price in our website catalogue.": {
     "vi": "Chọn thời lượng phù hợp, xem giá đang áp dụng trên website.",
     "ko": "원하는 시간을 선택하고 웹사이트에서 현재 가격을 확인해 주세요.",
-    "zh": "選擇合適時長，並於網站查看目前價格。",
+    "zh": "选择合适时长，并于网站查看目前价格。",
     "ja": "ご希望の時間を選び、現在の料金はウェブサイトでご確認ください。",
     "ru": "Выберите длительность и уточните актуальную стоимость на сайте."
   },
   "Choose a menu page": {
     "vi": "Chọn trang menu",
     "ko": "메뉴 페이지 선택",
-    "zh": "選擇菜單頁面",
+    "zh": "选择菜单页面",
     "ja": "メニューページを選択",
     "ru": "Выбрать страницу меню"
   },
   "Choose a treatment and duration that fit your schedule.": {
     "vi": "Chọn liệu trình và thời lượng phù hợp với lịch trình của bạn.",
     "ko": "일정에 맞는 트리트먼트와 시간을 선택해 보세요.",
-    "zh": "選擇符合行程的療程與時長。",
+    "zh": "选择符合行程的疗程与时长。",
     "ja": "ご予定に合わせて施術と時間をお選びください。",
     "ru": "Выберите процедуру и длительность с учётом вашего расписания."
   },
   "Choose a treatment and duration that suit your visit.": {
     "vi": "Chọn dịch vụ và thời lượng phù hợp.",
     "ko": "방문 일정에 맞는 트리트먼트와 시간을 선택하세요.",
-    "zh": "選擇適合此次造訪的療程與時長。",
+    "zh": "选择适合此次到访的疗程与时长。",
     "ja": "ご来店に合わせて施術と時間をお選びください。",
     "ru": "Выберите процедуру и длительность для вашего визита."
   },
   "Choose a treatment and see current prices on our website.": {
     "vi": "Chọn liệu trình và xem giá đang áp dụng trên website.",
     "ko": "트리트먼트를 선택하고 웹사이트에서 현재 가격을 확인해 주세요.",
-    "zh": "選擇療程，並於網站查看目前價格。",
+    "zh": "选择疗程，并于网站查看目前价格。",
     "ja": "施術を選び、現在の料金はウェブサイトでご確認ください。",
     "ru": "Выберите процедуру и уточните актуальные цены на сайте."
   },
   "Choose banner slide": {
     "vi": "Chọn ảnh banner",
     "ko": "배너 슬라이드 선택",
-    "zh": "選擇橫幅圖片",
+    "zh": "选择横幅图片",
     "ja": "バナー画像を選択",
     "ru": "Выбрать слайд баннера"
   },
   "Choose duration": {
     "vi": "Chọn thời lượng",
     "ko": "시간 선택",
-    "zh": "選擇時長",
+    "zh": "选择时长",
     "ja": "時間を選択",
     "ru": "Выбрать длительность"
   },
   "Close menu": {
     "vi": "Đóng menu",
     "ko": "메뉴 닫기",
-    "zh": "關閉菜單",
+    "zh": "关闭菜单",
     "ja": "メニューを閉じる",
     "ru": "Закрыть меню"
   },
   "Collapse contacts": {
     "vi": "Thu gọn liên hệ",
     "ko": "연락처 접기",
-    "zh": "收合聯絡方式",
+    "zh": "收起联系方式",
     "ja": "連絡先を閉じる",
     "ru": "Свернуть контакты"
   },
   "Combines scalp care with a relaxing body treatment.": {
     "vi": "Kết hợp chăm sóc da đầu và thư giãn toàn thân.",
     "ko": "두피 케어와 편안한 바디 트리트먼트를 함께 경험하세요.",
-    "zh": "結合頭皮護理與全身放鬆療程。",
+    "zh": "结合头皮护理与全身放松疗程。",
     "ja": "頭皮ケアと全身のリラクゼーションを組み合わせたコースです。",
     "ru": "Сочетание ухода за кожей головы и расслабляющей процедуры для тела."
   },
   "Contact": {
     "vi": "Liên hệ",
     "ko": "문의",
-    "zh": "聯絡",
+    "zh": "联系",
     "ja": "お問い合わせ",
     "ru": "Контакты"
   },
   "Contact Danama Spa": {
     "vi": "Liên hệ Danama Spa",
     "ko": "Danama Spa 문의",
-    "zh": "聯絡 Danama Spa",
+    "zh": "联系 Danama Spa",
     "ja": "Danama Spaへのお問い合わせ",
     "ru": "Связаться с Danama Spa"
   },
   "Contact the branch to confirm pickup availability before booking.": {
     "vi": "Liên hệ cơ sở để xác nhận điều kiện đưa đón trước khi đặt.",
     "ko": "예약 전에 픽업 가능 여부를 지점에 문의해 주세요.",
-    "zh": "預約前請先聯絡分店確認接送服務是否適用。",
+    "zh": "预约前请先联系分店确认接送服务是否适用。",
     "ja": "ご予約前に、送迎の可否を店舗へご確認ください。",
     "ru": "Перед записью уточните в филиале, доступен ли трансфер."
   },
   "Contact us": {
     "vi": "Liên hệ với chúng tôi",
     "ko": "문의하기",
-    "zh": "聯絡我們",
+    "zh": "联系我们",
     "ja": "お問い合わせ",
     "ru": "Связаться с нами"
   },
@@ -418,42 +418,42 @@
   "Current price": {
     "vi": "Giá hiện hành",
     "ko": "현재 가격",
-    "zh": "目前價格",
+    "zh": "目前价格",
     "ja": "現在の料金",
     "ru": "Актуальная цена"
   },
   "Current printed menu · English edition · check the website for current prices": {
     "vi": "Menu in hiện tại bằng tiếng Anh · vui lòng đối chiếu giá trên website",
     "ko": "인쇄 메뉴는 영어판입니다 · 최신 가격은 웹사이트에서 확인해 주세요",
-    "zh": "紙本菜單目前為英文版 · 最新價格請以網站為準",
+    "zh": "纸质菜单目前为英文版 · 最新价格请以网站为准",
     "ja": "印刷メニューは英語版です · 最新料金はウェブサイトでご確認ください",
     "ru": "Печатное меню доступно на английском языке · актуальные цены смотрите на сайте"
   },
   "Details": {
     "vi": "Chi tiết",
     "ko": "상세 정보",
-    "zh": "詳細資訊",
+    "zh": "详细信息",
     "ja": "詳細",
     "ru": "Подробнее"
   },
   "Explore massage and spa treatments at Danama Spa in Da Nang.": {
     "vi": "Khám phá các liệu trình massage và spa tại Danama Spa Đà Nẵng.",
     "ko": "다낭 Danama Spa에서 마사지와 스파 트리트먼트를 만나보세요.",
-    "zh": "探索 Danama Spa 峴港店的按摩與水療療程。",
+    "zh": "探索 Danama Spa 岘港店的按摩与水疗疗程。",
     "ja": "ダナンのDanama Spaで、マッサージやスパの施術をお楽しみください。",
     "ru": "Откройте для себя массаж и спа-процедуры в Danama Spa в Дананге."
   },
   "Explore treatments": {
     "vi": "Xem dịch vụ",
     "ko": "트리트먼트 보기",
-    "zh": "探索療程",
+    "zh": "探索疗程",
     "ja": "施術を見る",
     "ru": "Процедуры"
   },
   "Facial care": {
     "vi": "Chăm sóc da mặt",
     "ko": "페이셜 케어",
-    "zh": "臉部護理",
+    "zh": "面部护理",
     "ja": "フェイシャルケア",
     "ru": "Уход за лицом"
   },
@@ -467,56 +467,56 @@
   "Family care": {
     "vi": "Chăm sóc mẹ & bé",
     "ko": "가족 케어",
-    "zh": "親子照護",
+    "zh": "亲子护理",
     "ja": "ファミリーケア",
     "ru": "Уход для всей семьи"
   },
   "Filter packages": {
     "vi": "Lọc combo",
     "ko": "패키지 필터",
-    "zh": "篩選套組",
+    "zh": "筛选套餐",
     "ja": "パッケージを絞り込む",
     "ru": "Фильтр комплексов"
   },
   "Filter services": {
     "vi": "Lọc dịch vụ",
     "ko": "서비스 필터",
-    "zh": "篩選服務",
+    "zh": "筛选服务",
     "ja": "サービスを絞り込む",
     "ru": "Фильтр услуг"
   },
   "Fit page to screen": {
     "vi": "Vừa trang với màn hình",
     "ko": "페이지를 화면에 맞춤",
-    "zh": "頁面符合螢幕大小",
+    "zh": "页面符合屏幕大小",
     "ja": "ページを画面に合わせる",
     "ru": "Подогнать страницу под экран"
   },
   "Fit to screen": {
     "vi": "Thu nhỏ vừa màn hình",
     "ko": "화면에 맞추기",
-    "zh": "符合螢幕",
+    "zh": "符合屏幕",
     "ja": "画面に合わせる",
     "ru": "По размеру экрана"
   },
   "Foot care": {
     "vi": "Chăm sóc chân",
     "ko": "풋 케어",
-    "zh": "足部護理",
+    "zh": "足部护理",
     "ja": "フットケア",
     "ru": "Уход за ногами"
   },
   "Foot care area": {
     "vi": "Khu chăm sóc chân",
     "ko": "풋 케어 공간",
-    "zh": "足部護理區",
+    "zh": "足部护理区",
     "ja": "フットケアエリア",
     "ru": "Зона ухода за ногами"
   },
   "Frequently asked questions": {
     "vi": "Câu hỏi thường gặp",
     "ko": "자주 묻는 질문",
-    "zh": "常見問題",
+    "zh": "常见问题",
     "ja": "よくあるご質問",
     "ru": "Частые вопросы"
   },
@@ -530,7 +530,7 @@
   "From our Da Nang branches": {
     "vi": "Tại địa chỉ 274 Đường 2 Tháng 9, Đà Nẵng",
     "ko": "다낭 지점에서",
-    "zh": "來自峴港分店",
+    "zh": "来自岘港分店",
     "ja": "ダナンの店舗より",
     "ru": "Из филиалов в Дананге",
     "en": "At our Da Nang location"
@@ -538,21 +538,21 @@
   "Full package": {
     "vi": "Trọn gói",
     "ko": "전체 패키지",
-    "zh": "完整套組",
+    "zh": "完整套餐",
     "ja": "フルパッケージ",
     "ru": "Полный комплекс"
   },
   "Full price list": {
     "vi": "Bảng giá đầy đủ",
     "ko": "전체 가격표",
-    "zh": "完整價目表",
+    "zh": "完整价目表",
     "ja": "料金一覧",
     "ru": "Полный прайс-лист"
   },
   "Full treatment": {
     "vi": "Trọn gói",
     "ko": "전체 트리트먼트",
-    "zh": "完整療程",
+    "zh": "完整疗程",
     "ja": "フルコース",
     "ru": "Полная процедура"
   },
@@ -566,35 +566,35 @@
   "Hair wash": {
     "vi": "Gội đầu",
     "ko": "헤어 워시",
-    "zh": "洗髮",
+    "zh": "洗发",
     "ja": "ヘアウォッシュ",
     "ru": "Мытьё волос"
   },
   "Information for international guests": {
     "vi": "Thông tin cho khách quốc tế",
     "ko": "해외 고객 안내",
-    "zh": "國際旅客資訊",
+    "zh": "国际旅客信息",
     "ja": "海外からのお客様へ",
     "ru": "Информация для иностранных гостей"
   },
   "Inside Danama Spa": {
     "vi": "Không gian & trải nghiệm",
     "ko": "Danama Spa 공간",
-    "zh": "Danama Spa 空間",
+    "zh": "Danama Spa 空间",
     "ja": "Danama Spaの空間",
     "ru": "Внутри Danama Spa"
   },
   "Introducing Danama Spa": {
     "vi": "Giới thiệu Danama Spa",
     "ko": "Danama Spa 소개",
-    "zh": "Danama Spa 簡介",
+    "zh": "Danama Spa 简介",
     "ja": "Danama Spaのご紹介",
     "ru": "Знакомство с Danama Spa"
   },
   "Luggage storage": {
     "vi": "Giữ hành lý",
     "ko": "짐 보관",
-    "zh": "行李寄放",
+    "zh": "行李寄存",
     "ja": "手荷物預かり",
     "ru": "Хранение багажа"
   },
@@ -608,105 +608,105 @@
   "Massage and spa treatments": {
     "vi": "Nhiều lựa chọn massage & spa",
     "ko": "마사지 및 스파 트리트먼트",
-    "zh": "按摩與水療療程",
+    "zh": "按摩与水疗疗程",
     "ja": "マッサージとスパトリートメント",
     "ru": "Массаж и спа-процедуры"
   },
   "Menu cover": {
     "vi": "Bìa menu",
     "ko": "메뉴 표지",
-    "zh": "菜單封面",
+    "zh": "菜单封面",
     "ja": "メニュー表紙",
     "ru": "Обложка меню"
   },
   "Menu pages follow the selected language · check the website for current prices": {
     "vi": "Menu được biên tập theo ngôn ngữ đang chọn · vui lòng đối chiếu giá trên website",
     "ko": "메뉴는 선택한 언어로 표시됩니다 · 최신 가격은 웹사이트에서 확인해 주세요",
-    "zh": "菜單依所選語言顯示 · 最新價格請以網站為準",
+    "zh": "菜单按所选语言显示 · 最新价格请以网站为准",
     "ja": "メニューは選択中の言語で表示されます · 最新料金はウェブサイトでご確認ください",
     "ru": "Меню отображается на выбранном языке · актуальные цены смотрите на сайте"
   },
   "More information will be available soon.": {
     "vi": "Thông tin sẽ được cập nhật sớm.",
     "ko": "관련 정보를 곧 업데이트하겠습니다.",
-    "zh": "相關資訊即將更新。",
+    "zh": "相关信息即将更新。",
     "ja": "詳細情報は近日中に掲載します。",
     "ru": "Информация скоро появится."
   },
   "Next": {
     "vi": "Tiếp theo",
     "ko": "다음",
-    "zh": "下一個",
+    "zh": "下一个",
     "ja": "次へ",
     "ru": "Далее"
   },
   "Next page": {
     "vi": "Trang sau",
     "ko": "다음 페이지",
-    "zh": "下一頁",
+    "zh": "下一页",
     "ja": "次のページ",
     "ru": "Следующая страница"
   },
   "Next slide": {
     "vi": "Ảnh tiếp theo",
     "ko": "다음 슬라이드",
-    "zh": "下一張",
+    "zh": "下一张",
     "ja": "次のスライド",
     "ru": "Следующий слайд"
   },
   "Next spread": {
     "vi": "Lật trang sau",
     "ko": "다음 펼침면",
-    "zh": "下一個跨頁",
+    "zh": "下一个跨页",
     "ja": "次の見開き",
     "ru": "Следующий разворот"
   },
   "Next treatments": {
     "vi": "Xem dịch vụ tiếp theo",
     "ko": "다음 트리트먼트 보기",
-    "zh": "查看下一項療程",
+    "zh": "查看下一项疗程",
     "ja": "次の施術を見る",
     "ru": "Следующие процедуры"
   },
   "On the website": {
     "vi": "Trên website",
     "ko": "웹사이트에서",
-    "zh": "請至網站查看",
+    "zh": "请至网站查看",
     "ja": "ウェブサイトに掲載",
     "ru": "На сайте"
   },
   "Online booking": {
     "vi": "Đặt lịch trực tuyến",
     "ko": "온라인 예약",
-    "zh": "線上預約",
+    "zh": "在线预约",
     "ja": "オンライン予約",
     "ru": "Онлайн-запись"
   },
   "Open contacts": {
     "vi": "Mở liên hệ",
     "ko": "연락처 열기",
-    "zh": "開啟聯絡方式",
+    "zh": "打开联系方式",
     "ja": "連絡先を開く",
     "ru": "Открыть контакты"
   },
   "Open daily": {
     "vi": "Mở cửa mỗi ngày",
     "ko": "매일 영업",
-    "zh": "每日營業",
+    "zh": "每日营业",
     "ja": "毎日営業",
     "ru": "Открыто ежедневно"
   },
   "Open review source": {
     "vi": "Mở nguồn đánh giá",
     "ko": "리뷰 원문 보기",
-    "zh": "開啟評論來源",
+    "zh": "打开评论来源",
     "ja": "口コミ元を開く",
     "ru": "Открыть источник отзывов"
   },
   "Our locations": {
     "vi": "Hệ thống Danama Spa",
     "ko": "Danama Spa 지점",
-    "zh": "Danama Spa 門市據點",
+    "zh": "Danama Spa 门店",
     "ja": "Danama Spaの店舗",
     "ru": "Наши филиалы"
   },
@@ -720,147 +720,147 @@
   "Package": {
     "vi": "Combo",
     "ko": "패키지",
-    "zh": "套組",
+    "zh": "套餐",
     "ja": "パッケージ",
     "ru": "Комплекс"
   },
   "Packages — swipe to see more": {
     "vi": "Danh sách combo — vuốt ngang để xem thêm",
     "ko": "패키지 목록 — 좌우로 밀어 더 보기",
-    "zh": "套組列表 — 左右滑動查看更多",
+    "zh": "套餐列表 — 左右滑动查看更多",
     "ja": "パッケージ一覧 — スワイプして続きを見る",
     "ru": "Комплексы — листайте, чтобы увидеть больше"
   },
   "Pages": {
     "vi": "Trang",
     "ko": "페이지",
-    "zh": "頁",
+    "zh": "页",
     "ja": "ページ",
     "ru": "Страницы"
   },
   "Danama Complete Relaxation Package": {
     "vi": "Combo Thư giãn toàn diện Danama",
     "ko": "다나마 토털 릴랙세이션 패키지",
-    "zh": "Danama 全身舒緩套組",
+    "zh": "Danama 全身舒缓套餐",
     "ja": "Danama 全身リラクゼーションパッケージ",
     "ru": "Комплекс полного расслабления Danama"
   },
   "Danama Spa & Massage Da Nang": {
     "vi": "Danama Spa & Massage Đà Nẵng",
     "ko": "다낭 Danama Spa & Massage",
-    "zh": "峴港 Danama Spa & Massage",
+    "zh": "岘港 Danama Spa & Massage",
     "ja": "ダナン Danama Spa & Massage",
     "ru": "Danama Spa & Massage в Дананге"
   },
   "Danama Spa in Da Nang": {
     "vi": "Danama Spa tại Đà Nẵng",
     "ko": "다낭 Danama Spa",
-    "zh": "峴港 Danama Spa",
+    "zh": "岘港 Danama Spa",
     "ja": "ダナンのDanama Spa",
     "ru": "Danama Spa в Дананге"
   },
   "Danama Spa banner": {
     "vi": "Banner Danama Spa",
     "ko": "Danama Spa 배너",
-    "zh": "Danama Spa 橫幅",
+    "zh": "Danama Spa 横幅",
     "ja": "Danama Spaのバナー",
     "ru": "Баннер Danama Spa"
   },
   "Danama Spa menu": {
     "vi": "Menu Danama Spa",
     "ko": "Danama Spa 메뉴",
-    "zh": "Danama Spa 菜單",
+    "zh": "Danama Spa 菜单",
     "ja": "Danama Spaのメニュー",
     "ru": "Меню Danama Spa"
   },
   "Danama Spa printed menu, use arrow keys to turn pages": {
     "vi": "Menu in Danama Spa, dùng phím mũi tên để lật trang",
     "ko": "Danama Spa 인쇄 메뉴입니다. 화살표 키로 페이지를 넘기세요",
-    "zh": "Danama Spa 紙本菜單，使用方向鍵翻頁",
+    "zh": "Danama Spa 纸质菜单，使用方向键翻页",
     "ja": "Danama Spaの印刷メニューです。矢印キーでページをめくれます",
     "ru": "Печатное меню Danama Spa. Перелистывайте стрелками на клавиатуре"
   },
   "Previous page": {
     "vi": "Trang trước",
     "ko": "이전 페이지",
-    "zh": "上一頁",
+    "zh": "上一页",
     "ja": "前のページ",
     "ru": "Предыдущая страница"
   },
   "Previous slide": {
     "vi": "Ảnh trước",
     "ko": "이전 슬라이드",
-    "zh": "上一張",
+    "zh": "上一张",
     "ja": "前のスライド",
     "ru": "Предыдущий слайд"
   },
   "Previous spread": {
     "vi": "Lật trang trước",
     "ko": "이전 펼침면",
-    "zh": "上一個跨頁",
+    "zh": "上一个跨页",
     "ja": "前の見開き",
     "ru": "Предыдущий разворот"
   },
   "Previous treatments": {
     "vi": "Xem dịch vụ trước",
     "ko": "이전 트리트먼트 보기",
-    "zh": "查看上一項療程",
+    "zh": "查看上一项疗程",
     "ja": "前の施術を見る",
     "ru": "Предыдущие процедуры"
   },
   "Quick contact": {
     "vi": "Liên hệ nhanh",
     "ko": "빠른 문의",
-    "zh": "快速聯絡",
+    "zh": "快速联系",
     "ja": "クイック連絡",
     "ru": "Быстрая связь"
   },
   "Read the Danama Spa menu": {
     "vi": "Đọc menu Danama Spa",
     "ko": "Danama Spa 메뉴 읽기",
-    "zh": "閱讀 Danama Spa 菜單",
+    "zh": "阅读 Danama Spa 菜单",
     "ja": "Danama Spaのメニューを読む",
     "ru": "Читать меню Danama Spa"
   },
   "Read full screen": {
     "vi": "Đọc toàn màn hình",
     "ko": "전체 화면으로 보기",
-    "zh": "全螢幕閱讀",
+    "zh": "全屏阅读",
     "ja": "全画面で読む",
     "ru": "Читать на весь экран"
   },
   "Read reviews": {
     "vi": "Đọc đánh giá",
     "ko": "리뷰 보기",
-    "zh": "閱讀評價",
+    "zh": "阅读评价",
     "ja": "口コミを見る",
     "ru": "Читать отзывы"
   },
   "Read original review": {
     "vi": "Đọc nguồn đánh giá",
     "ko": "원문 리뷰 보기",
-    "zh": "查看原始評論",
+    "zh": "查看原始评论",
     "ja": "口コミ原文を見る",
     "ru": "Читать оригинал отзыва"
   },
   "Reception": {
     "vi": "Quầy lễ tân",
     "ko": "리셉션",
-    "zh": "接待櫃檯",
+    "zh": "接待前台",
     "ja": "受付",
     "ru": "Стойка регистрации"
   },
   "Relaxation area": {
     "vi": "Khu vực thư giãn",
     "ko": "휴식 공간",
-    "zh": "休憩區",
+    "zh": "休憩区",
     "ja": "リラクゼーションエリア",
     "ru": "Зона отдыха"
   },
   "Reviews open directly on the original platform.": {
     "vi": "Đánh giá sẽ mở trực tiếp trên nền tảng gốc.",
     "ko": "리뷰를 원래 게시된 플랫폼에서 확인할 수 있습니다.",
-    "zh": "評價會直接在原始平台開啟。",
+    "zh": "评价会直接在原始平台打开。",
     "ja": "口コミは掲載元のプラットフォームでご覧いただけます。",
     "ru": "Отзывы открываются на исходной площадке."
   },
@@ -874,98 +874,98 @@
   "Sauna & Body Recovery Package": {
     "vi": "Combo Xông hơi & Phục hồi cơ thể",
     "ko": "사우나 & 바디 회복 패키지",
-    "zh": "桑拿與身體舒緩套組",
+    "zh": "桑拿与身体舒缓套餐",
     "ja": "サウナ＆ボディリカバリーパッケージ",
     "ru": "Комплекс «Сауна и восстановление тела»"
   },
   "Scalp Care & Body Relaxation Package": {
     "vi": "Combo Gội đầu thư giãn toàn thân",
     "ko": "두피 케어 & 바디 릴랙세이션 패키지",
-    "zh": "頭皮護理與全身放鬆套組",
+    "zh": "头皮护理与全身放松套餐",
     "ja": "スカルプケア＆ボディリラクゼーションパッケージ",
     "ru": "Комплекс ухода за кожей головы и расслабления тела"
   },
   "Scalp care": {
     "vi": "Gội đầu dưỡng sinh",
     "ko": "두피 케어",
-    "zh": "頭皮護理",
+    "zh": "头皮护理",
     "ja": "頭皮ケア",
     "ru": "Уход за кожей головы"
   },
   "See current website prices by treatment and duration.": {
     "vi": "Xem giá hiện hành theo dịch vụ và thời lượng trên website.",
     "ko": "트리트먼트와 시간별 최신 가격은 웹사이트에서 확인해 주세요.",
-    "zh": "請至網站查看各療程與時長的目前價格。",
+    "zh": "请至网站查看各疗程与时长的目前价格。",
     "ja": "施術と時間ごとの最新料金はウェブサイトでご確認ください。",
     "ru": "Актуальные цены по процедурам и длительности смотрите на сайте."
   },
   "Send a booking request through the online form.": {
     "vi": "Gửi yêu cầu trực tiếp qua biểu mẫu đặt lịch.",
     "ko": "온라인 양식으로 예약을 요청해 주세요.",
-    "zh": "請透過線上表單提交預約需求。",
+    "zh": "请通过在线表单提交预约需求。",
     "ja": "オンラインフォームからご予約リクエストをお送りください。",
     "ru": "Оставьте заявку на запись через онлайн-форму."
   },
   "Spa packages": {
     "vi": "Ưu đãi trọn gói",
     "ko": "스파 패키지",
-    "zh": "水療套組",
+    "zh": "水疗套餐",
     "ja": "スパパッケージ",
     "ru": "Спа-комплексы"
   },
   "Spa packages for a longer reset": {
     "vi": "Combo spa thư giãn tiết kiệm",
     "ko": "여유로운 휴식을 위한 스파 패키지",
-    "zh": "享受完整放鬆時光的水療套組",
+    "zh": "享受完整放松时光的水疗套餐",
     "ja": "ゆったり整えるスパパッケージ",
     "ru": "Спа-комплексы для полноценного отдыха"
   },
   "Take a little time for yourself": {
     "vi": "Dành một chút thời gian cho bản thân",
     "ko": "나를 위한 작은 여유를 가져보세요",
-    "zh": "留一點時間，好好照顧自己",
+    "zh": "留一点时间，好好照顾自己",
     "ja": "自分のための時間を少しだけ",
     "ru": "Найдите немного времени для себя"
   },
   "The current printed menu is in English. Please use the website for current service prices.": {
     "vi": "Menu in hiện tại bằng tiếng Anh; vui lòng đối chiếu giá dịch vụ đang hiển thị trên website.",
     "ko": "현재 인쇄 메뉴는 영어로 제공됩니다. 최신 서비스 가격은 웹사이트에서 확인해 주세요.",
-    "zh": "目前紙本菜單為英文版，服務最新價格請以網站為準。",
+    "zh": "目前纸质菜单为英文版，服务最新价格请以网站为准。",
     "ja": "現在の印刷メニューは英語版です。最新の料金はウェブサイトでご確認ください。",
     "ru": "Печатное меню сейчас доступно на английском. Актуальные цены смотрите на сайте."
   },
   "The Danama Spa experience": {
     "vi": "Trải nghiệm tại Danama Spa",
     "ko": "Danama Spa 경험",
-    "zh": "Danama Spa 體驗",
+    "zh": "Danama Spa 体验",
     "ja": "Danama Spaでのひととき",
     "ru": "Впечатления от Danama Spa"
   },
   "Thoughtful care": {
     "vi": "Chăm sóc chu đáo",
     "ko": "세심한 케어",
-    "zh": "貼心呵護",
+    "zh": "贴心呵护",
     "ja": "きめ細やかなケア",
     "ru": "Внимательная забота"
   },
   "Thoughtful care in every detail": {
     "vi": "Chăm chút trong từng trải nghiệm",
     "ko": "모든 순간에 세심한 배려를 더합니다",
-    "zh": "每個細節都用心照料",
+    "zh": "每个细节都用心照料",
     "ja": "細部まで心を込めたおもてなし",
     "ru": "Внимание к каждой детали"
   },
   "Treatment": {
     "vi": "Liệu trình",
     "ko": "트리트먼트",
-    "zh": "療程",
+    "zh": "疗程",
     "ja": "施術",
     "ru": "Процедура"
   },
   "Treatments — swipe to see more": {
     "vi": "Danh sách dịch vụ — vuốt ngang để xem thêm",
     "ko": "트리트먼트 목록 — 좌우로 밀어 더 보기",
-    "zh": "療程列表 — 左右滑動查看更多",
+    "zh": "疗程列表 — 左右滑动查看更多",
     "ja": "施術一覧 — スワイプして続きを見る",
     "ru": "Процедуры — листайте, чтобы увидеть больше"
   },
@@ -973,91 +973,91 @@
     "vi": "274 Đường 2 Tháng 9, Đà Nẵng",
     "en": "274 2 Thang 9 Street, Da Nang",
     "ko": "다낭 2 Thang 9 거리 274번지",
-    "zh": "峴港 2 Thang 9 街 274 號",
+    "zh": "岘港 2 Thang 9 街 274 号",
     "ja": "ダナン 2 Thang 9 通り 274番地",
     "ru": "274 ул. 2 Thang 9, Дананг"
   },
   "View details": {
     "vi": "Xem chi tiết",
     "ko": "자세히 보기",
-    "zh": "查看詳情",
+    "zh": "查看详情",
     "ja": "詳細を見る",
     "ru": "Подробнее"
   },
   "View original review": {
     "vi": "Đọc nguồn đánh giá",
     "ko": "원문 리뷰 보기",
-    "zh": "查看原始評論",
+    "zh": "查看原始评论",
     "ja": "口コミ原文を見る",
     "ru": "Читать оригинал отзыва"
   },
   "View the treatment and current website price.": {
     "vi": "Xem liệu trình và giá hiện hành trên website.",
     "ko": "트리트먼트와 현재 가격을 웹사이트에서 확인해 주세요.",
-    "zh": "請至網站查看療程與目前價格。",
+    "zh": "请至网站查看疗程与目前价格。",
     "ja": "施術と現在の料金はウェブサイトでご確認ください。",
     "ru": "Процедура и актуальная цена указаны на сайте."
   },
   "View treatment details and available durations.": {
     "vi": "Xem chi tiết liệu trình và lựa chọn thời lượng.",
     "ko": "트리트먼트 상세 정보와 이용 가능한 시간을 확인해 보세요.",
-    "zh": "查看療程詳情與可選時長。",
+    "zh": "查看疗程详情与可选时长。",
     "ja": "施術の詳細と選べる時間をご確認ください。",
     "ru": "Подробнее о процедуре и доступной длительности."
   },
   "View treatment steps and the current website price.": {
     "vi": "Xem các bước liệu trình và giá hiện hành trên website.",
     "ko": "트리트먼트 단계와 현재 가격을 웹사이트에서 확인해 주세요.",
-    "zh": "請至網站查看療程步驟與目前價格。",
+    "zh": "请至网站查看疗程步骤与目前价格。",
     "ja": "施術の流れと現在の料金はウェブサイトでご確認ください。",
     "ru": "Этапы процедуры и актуальная цена указаны на сайте."
   },
   "View website prices": {
     "vi": "Xem bảng giá trên website",
     "ko": "웹사이트 가격 보기",
-    "zh": "查看網站價目",
+    "zh": "查看网站价目",
     "ja": "ウェブサイトで料金を見る",
     "ru": "Цены на сайте"
   },
   "Visit us": {
     "vi": "Ghé thăm chúng tôi",
     "ko": "방문하기",
-    "zh": "歡迎造訪",
+    "zh": "欢迎到访",
     "ja": "ご来店ください",
     "ru": "Посетите нас"
   },
   "Watch video": {
     "vi": "Xem video",
     "ko": "영상 보기",
-    "zh": "觀看影片",
+    "zh": "观看视频",
     "ja": "動画を見る",
     "ru": "Смотреть видео"
   },
   "We are here to help": {
     "vi": "Chúng tôi luôn sẵn sàng",
     "ko": "언제든 도와드리겠습니다",
-    "zh": "我們隨時為您服務",
+    "zh": "我们随时为您服务",
     "ja": "いつでもお手伝いいたします",
     "ru": "Мы всегда готовы помочь"
   },
   "What guests say about Danama Spa": {
     "vi": "Khách hàng nói gì về Danama Spa",
     "ko": "Danama Spa에 대한 고객 후기",
-    "zh": "顧客如何評價 Danama Spa",
+    "zh": "顾客如何评价 Danama Spa",
     "ja": "Danama Spaをご利用いただいたお客様の声",
     "ru": "Что гости говорят о Danama Spa"
   },
   "Why visit Danama Spa": {
     "vi": "Vì sao nên chọn Danama Spa",
     "ko": "Danama Spa를 선택해야 하는 이유",
-    "zh": "選擇 Danama Spa 的理由",
+    "zh": "选择 Danama Spa 的理由",
     "ja": "Danama Spaが選ばれる理由",
     "ru": "Почему выбирают Danama Spa"
   },
   "Would you like to visit Danama Spa?": {
     "vi": "Bạn muốn ghé Danama Spa?",
     "ko": "Danama Spa 방문을 계획하고 계신가요?",
-    "zh": "想造訪 Danama Spa 嗎？",
+    "zh": "想到访 Danama Spa 吗？",
     "ja": "Danama Spaへのご来店はいかがですか？",
     "ru": "Хотите посетить Danama Spa?"
   },
@@ -1071,7 +1071,7 @@
   "Current printed menu is in English. Please use website for current service prices.": {
     "vi": "Menu in hiện tại bằng tiếng Anh; vui lòng đối chiếu giá dịch vụ trên website.",
     "ko": "현재 인쇄 메뉴는 영어로 제공됩니다. 최신 서비스 가격은 웹사이트에서 확인해 주세요.",
-    "zh": "目前紙本菜單為英文版，服務最新價格請以網站為準。",
+    "zh": "目前纸质菜单为英文版，服务最新价格请以网站为准。",
     "ja": "現在の印刷メニューは英語版です。最新の料金はウェブサイトでご確認ください。",
     "ru": "Печатное меню сейчас доступно на английском. Актуальные цены смотрите на сайте."
   },
@@ -1087,7 +1087,7 @@
     "vi": "Một vài thông tin hữu ích trước khi bạn đặt lịch tại Danama Spa.",
     "en": "A few helpful details before you book your visit to Danama Spa.",
     "ko": "Danama Spa 방문 예약 전 알아두면 좋은 정보를 확인해 보세요.",
-    "zh": "預約造訪 Danama Spa 前，先看看這些實用資訊。",
+    "zh": "预约到访 Danama Spa 前，先看看这些实用信息。",
     "ja": "Danama Spaへのご予約前に、ぜひご確認ください。",
     "ru": "Полезная информация перед посещением Danama Spa."
   },
@@ -1103,7 +1103,7 @@
     "vi": "Chọn thời lượng phù hợp, xem giá đang áp dụng trên website.",
     "en": "Choose a duration and check the current price on our website.",
     "ko": "원하는 시간을 선택하고 웹사이트에서 현재 가격을 확인해 주세요.",
-    "zh": "選擇合適時長，並於網站查看目前價格。",
+    "zh": "选择合适时长，并于网站查看目前价格。",
     "ja": "ご希望の時間を選び、現在の料金はウェブサイトでご確認ください。",
     "ru": "Выберите длительность и уточните актуальную стоимость на сайте."
   },
@@ -1111,7 +1111,7 @@
     "vi": "Chọn dịch vụ và thời lượng phù hợp với chuyến ghé thăm của bạn.",
     "en": "Choose a treatment and duration that suit your visit.",
     "ko": "방문 일정에 맞는 트리트먼트와 시간을 선택하세요.",
-    "zh": "選擇適合此次造訪的療程與時長。",
+    "zh": "选择适合此次到访的疗程与时长。",
     "ja": "ご来店に合わせて施術と時間をお選びください。",
     "ru": "Выберите процедуру и длительность для вашего визита."
   },
@@ -1119,7 +1119,7 @@
     "vi": "Giá rõ ràng",
     "en": "Transparent pricing",
     "ko": "명확한 가격 안내",
-    "zh": "價格清楚透明",
+    "zh": "价格清楚透明",
     "ja": "わかりやすい料金",
     "ru": "Понятные цены"
   },
@@ -1127,7 +1127,7 @@
     "vi": "Nhấn để chọn dịch vụ bạn quan tâm",
     "en": "Select the services you are interested in",
     "ko": "관심 있는 서비스를 선택해 주세요",
-    "zh": "點選您感興趣的服務",
+    "zh": "点击您感兴趣的服务",
     "ja": "ご希望のサービスを選択してください",
     "ru": "Выберите интересующие вас услуги"
   },
@@ -1135,7 +1135,7 @@
     "vi": "Địa chỉ tại Đà Nẵng",
     "en": "Da Nang location",
     "ko": "다낭 지점",
-    "zh": "峴港分店",
+    "zh": "岘港分店",
     "ja": "ダナンの店舗",
     "ru": "Филиалы в Дананге"
   },
@@ -1151,7 +1151,7 @@
     "vi": "Giảm số lượng",
     "en": "Decrease quantity",
     "ko": "수량 줄이기",
-    "zh": "減少數量",
+    "zh": "减少数量",
     "ja": "数量を減らす",
     "ru": "Уменьшить количество"
   },
@@ -1159,7 +1159,7 @@
     "vi": "Chỉ đường",
     "en": "Get directions",
     "ko": "길찾기",
-    "zh": "前往路線",
+    "zh": "前往路线",
     "ja": "道順を見る",
     "ru": "Как добраться"
   },
@@ -1167,7 +1167,7 @@
     "vi": "Bài nổi bật",
     "en": "Featured",
     "ko": "추천",
-    "zh": "精選",
+    "zh": "精选",
     "ja": "注目記事",
     "ru": "Рекомендуем"
   },
@@ -1175,7 +1175,7 @@
     "vi": "Dịch vụ nổi bật",
     "en": "Featured treatments",
     "ko": "추천 트리트먼트",
-    "zh": "精選療程",
+    "zh": "精选疗程",
     "ja": "おすすめの施術",
     "ru": "Популярные процедуры"
   },
@@ -1183,7 +1183,7 @@
     "vi": "Đặt lịch linh hoạt",
     "en": "Flexible booking",
     "ko": "편리한 예약",
-    "zh": "彈性預約",
+    "zh": "灵活预约",
     "ja": "柔軟な予約",
     "ru": "Удобная запись"
   },
@@ -1191,7 +1191,7 @@
     "vi": "Khách hàng nói gì",
     "en": "Guest feedback",
     "ko": "고객 후기",
-    "zh": "顧客回饋",
+    "zh": "顾客反馈",
     "ja": "お客様の声",
     "ru": "Отзывы гостей"
   },
@@ -1199,7 +1199,7 @@
     "vi": "Hotline",
     "en": "Hotline",
     "ko": "대표 번호",
-    "zh": "服務專線",
+    "zh": "服务热线",
     "ja": "お問い合わせ",
     "ru": "Горячая линия"
   },
@@ -1207,7 +1207,7 @@
     "vi": "Tăng số lượng",
     "en": "Increase quantity",
     "ko": "수량 늘리기",
-    "zh": "增加數量",
+    "zh": "增加数量",
     "ja": "数量を増やす",
     "ru": "Увеличить количество"
   },
@@ -1215,7 +1215,7 @@
     "vi": "Để lại thông tin, đội ngũ Danama Spa sẽ liên hệ để xác nhận yêu cầu của bạn.",
     "en": "Leave your details and the Danama Spa team will contact you to confirm your request.",
     "ko": "정보를 남겨 주시면 Danama Spa 팀이 연락드려 요청 사항을 확인하겠습니다.",
-    "zh": "請留下您的資料，Danama Spa 團隊將與您聯繫並確認需求。",
+    "zh": "请留下您的资料，Danama Spa 团队将与您联系并确认需求。",
     "ja": "ご連絡先をご入力ください。Danama Spaのスタッフがご希望を確認するためご連絡します。",
     "ru": "Оставьте свои данные, и команда Danama Spa свяжется с вами, чтобы подтвердить запрос."
   },
@@ -1223,7 +1223,7 @@
     "vi": "Dành thời gian cho bản thân",
     "en": "Make time to unwind",
     "ko": "여유로운 휴식의 시간을 가져보세요",
-    "zh": "留一段時間，好好放鬆",
+    "zh": "留一段时间，好好放松",
     "ja": "くつろぎの時間をお過ごしください",
     "ru": "Позвольте себе отдохнуть"
   },
@@ -1231,7 +1231,7 @@
     "vi": "Các liệu trình massage và spa tại Danama Spa",
     "en": "Massage and spa treatments at Danama Spa",
     "ko": "Danama Spa의 마사지 및 스파 트리트먼트",
-    "zh": "Danama Spa 按摩與水療療程",
+    "zh": "Danama Spa 按摩与水疗疗程",
     "ja": "Danama Spaのマッサージとスパ施術",
     "ru": "Массаж и спа-процедуры в Danama Spa"
   },
@@ -1239,7 +1239,7 @@
     "vi": "Xem combo tiếp",
     "en": "Next packages",
     "ko": "다음 패키지 보기",
-    "zh": "查看下一組套裝",
+    "zh": "查看下一组套装",
     "ja": "次のパッケージを見る",
     "ru": "Следующие комплексы"
   },
@@ -1247,7 +1247,7 @@
     "vi": "Không tìm thấy dịch vụ phù hợp.",
     "en": "No matching services found.",
     "ko": "일치하는 서비스를 찾을 수 없습니다.",
-    "zh": "找不到符合條件的服務。",
+    "zh": "找不到符合条件的服务。",
     "ja": "該当するサービスが見つかりません。",
     "ru": "Подходящие услуги не найдены."
   },
@@ -1255,7 +1255,7 @@
     "vi": "Dịch vụ chưa có mức giá.",
     "en": "No pricing options are available.",
     "ko": "선택 가능한 가격 옵션이 없습니다.",
-    "zh": "目前沒有可選價格。",
+    "zh": "目前没有可选价格。",
     "ja": "料金の選択肢はありません。",
     "ru": "Варианты цен пока недоступны."
   },
@@ -1263,7 +1263,7 @@
     "vi": "Trên website",
     "en": "On our website",
     "ko": "웹사이트에서 확인",
-    "zh": "請至網站查看",
+    "zh": "请至网站查看",
     "ja": "ウェブサイトに掲載",
     "ru": "На сайте"
   },
@@ -1271,7 +1271,7 @@
     "vi": "Giờ mở cửa",
     "en": "Opening hours",
     "ko": "영업시간",
-    "zh": "營業時間",
+    "zh": "营业时间",
     "ja": "営業時間",
     "ru": "Часы работы"
   },
@@ -1279,7 +1279,7 @@
     "vi": "Trang",
     "en": "Page",
     "ko": "페이지",
-    "zh": "頁",
+    "zh": "页",
     "ja": "ページ",
     "ru": "Страница"
   },
@@ -1287,7 +1287,7 @@
     "vi": "Danama Spa & Massage Đà Nẵng",
     "en": "Danama Spa & Massage in Da Nang",
     "ko": "다낭 Danama Spa & Massage",
-    "zh": "峴港 Danama Spa & Massage",
+    "zh": "岘港 Danama Spa & Massage",
     "ja": "ダナンのDanama Spa & Massage",
     "ru": "Danama Spa & Massage в Дананге"
   },
@@ -1295,7 +1295,7 @@
     "vi": "DANAMA Massage & Wellness tại Đà Nẵng",
     "en": "DANAMA Massage & Wellness in Da Nang",
     "ko": "다낭 Danama Spa 지점",
-    "zh": "峴港 Danama Spa 分店",
+    "zh": "岘港 Danama Spa 分店",
     "ja": "ダナンのDanama Spa店舗",
     "ru": "Филиалы Danama Spa в Дананге"
   },
@@ -1311,7 +1311,7 @@
     "vi": "Danama Spa trên báo chí",
     "en": "Danama Spa in the press",
     "ko": "언론에 소개된 Danama Spa",
-    "zh": "媒體報導 Danama Spa",
+    "zh": "媒体报道 Danama Spa",
     "ja": "メディアで紹介されたDanama Spa",
     "ru": "Danama Spa в прессе"
   },
@@ -1319,7 +1319,7 @@
     "vi": "Không gian Danama Spa",
     "en": "Danama Spa interior",
     "ko": "Danama Spa 내부 공간",
-    "zh": "Danama Spa 店內空間",
+    "zh": "Danama Spa 店内空间",
     "ja": "Danama Spaの店内",
     "ru": "Интерьер Danama Spa"
   },
@@ -1327,7 +1327,7 @@
     "vi": "Cẩm nang Danama Spa",
     "en": "Danama Spa journal",
     "ko": "Danama Spa 저널",
-    "zh": "Danama Spa 專欄",
+    "zh": "Danama Spa 专栏",
     "ja": "Danama Spaジャーナル",
     "ru": "Журнал Danama Spa"
   },
@@ -1335,7 +1335,7 @@
     "vi": "Sảnh Danama Spa",
     "en": "Danama Spa reception",
     "ko": "Danama Spa 리셉션",
-    "zh": "Danama Spa 接待區",
+    "zh": "Danama Spa 接待区",
     "ja": "Danama Spaの受付",
     "ru": "Ресепшен Danama Spa"
   },
@@ -1343,7 +1343,7 @@
     "vi": "Không gian Danama Spa",
     "en": "Danama Spa spaces",
     "ko": "Danama Spa 공간",
-    "zh": "Danama Spa 空間",
+    "zh": "Danama Spa 空间",
     "ja": "Danama Spaの空間",
     "ru": "Пространства Danama Spa"
   },
@@ -1351,7 +1351,7 @@
     "vi": "Hỗ trợ đưa đón",
     "en": "Pickup support",
     "ko": "픽업 지원",
-    "zh": "接送服務",
+    "zh": "接送服务",
     "ja": "送迎サポート",
     "ru": "Трансфер"
   },
@@ -1359,7 +1359,7 @@
     "vi": "Lên kế hoạch cho buổi spa",
     "en": "Plan your spa visit",
     "ko": "스파 방문을 예약해 보세요",
-    "zh": "安排您的水療行程",
+    "zh": "安排您的水疗行程",
     "ja": "スパのご利用を計画する",
     "ru": "Запланируйте визит в спа"
   },
@@ -1367,7 +1367,7 @@
     "vi": "Bạn cần tư vấn trước khi ghé?",
     "en": "Planning a visit?",
     "ko": "방문 전 궁금한 점이 있으신가요?",
-    "zh": "正在安排到訪嗎？",
+    "zh": "正在安排到访吗？",
     "ja": "ご来店前に確認したいことはありますか？",
     "ru": "Планируете визит?"
   },
@@ -1375,7 +1375,7 @@
     "vi": "Chọn trước các dịch vụ bạn quan tâm để đội ngũ tư vấn phù hợp hơn.",
     "en": "Choose the services you are interested in so our team can prepare helpful recommendations.",
     "ko": "관심 있는 서비스를 미리 선택해 주시면 더 알맞은 안내를 준비해 드립니다.",
-    "zh": "先選擇感興趣的服務，讓團隊能為您準備更合適的建議。",
+    "zh": "先选择感兴趣的服务，让团队能为您准备更合适的建议。",
     "ja": "ご希望のサービスを事前にお選びいただくと、より適切にご案内できます。",
     "ru": "Выберите интересующие услуги заранее, чтобы команда подготовила рекомендации."
   },
@@ -1383,7 +1383,7 @@
     "vi": "Báo chí",
     "en": "Press",
     "ko": "언론",
-    "zh": "媒體報導",
+    "zh": "媒体报道",
     "ja": "メディア",
     "ru": "Пресса"
   },
@@ -1391,7 +1391,7 @@
     "vi": "Trước",
     "en": "Previous",
     "ko": "이전",
-    "zh": "上一個",
+    "zh": "上一个",
     "ja": "前へ",
     "ru": "Назад"
   },
@@ -1399,7 +1399,7 @@
     "vi": "Xem combo trước",
     "en": "Previous packages",
     "ko": "이전 패키지 보기",
-    "zh": "查看上一組套裝",
+    "zh": "查看上一组套装",
     "ja": "前のパッケージを見る",
     "ru": "Предыдущие комплексы"
   },
@@ -1407,7 +1407,7 @@
     "vi": "Menu in",
     "en": "Printed menu",
     "ko": "인쇄 메뉴",
-    "zh": "紙本菜單",
+    "zh": "纸质菜单",
     "ja": "印刷メニュー",
     "ru": "Печатное меню"
   },
@@ -1415,7 +1415,7 @@
     "vi": "Ưu tiên xác nhận lịch, chọn dịch vụ và tư vấn liệu trình phù hợp.",
     "en": "Priority help with appointment confirmation, treatment selection, and guidance.",
     "ko": "예약 확인, 트리트먼트 선택, 이용 안내를 우선 지원해 드립니다.",
-    "zh": "優先協助確認預約、挑選服務與療程諮詢。",
+    "zh": "优先协助确认预约、挑选服务与疗程咨询。",
     "ja": "ご予約の確認、施術選び、内容のご相談を優先してサポートします。",
     "ru": "Поможем подтвердить запись, подобрать процедуру и сориентируем по услугам."
   },
@@ -1423,7 +1423,7 @@
     "vi": "Tư vấn riêng",
     "en": "Personal assistance",
     "ko": "전담 상담",
-    "zh": "專屬諮詢",
+    "zh": "专属咨询",
     "ja": "専任コンシェルジュ",
     "ru": "Персональная консультация"
   },
@@ -1431,7 +1431,7 @@
     "vi": "Phòng riêng",
     "en": "Private room",
     "ko": "프라이빗 룸",
-    "zh": "私人包廂",
+    "zh": "私人包间",
     "ja": "プライベートルーム",
     "ru": "Отдельная комната"
   },
@@ -1439,7 +1439,7 @@
     "vi": "Phòng trị liệu riêng",
     "en": "Private treatment room",
     "ko": "프라이빗 트리트먼트 룸",
-    "zh": "私人療程室",
+    "zh": "私人疗程室",
     "ja": "プライベート施術室",
     "ru": "Отдельный кабинет для процедур"
   },
@@ -1447,7 +1447,7 @@
     "vi": "Đọc bài viết",
     "en": "Read article",
     "ko": "글 읽기",
-    "zh": "閱讀文章",
+    "zh": "阅读文章",
     "ja": "記事を読む",
     "ru": "Читать статью"
   },
@@ -1463,7 +1463,7 @@
     "vi": "Phản hồi",
     "en": "Response",
     "ko": "응답",
-    "zh": "回覆",
+    "zh": "回复",
     "ja": "返信",
     "ru": "Ответ"
   },
@@ -1471,7 +1471,7 @@
     "vi": "Đánh giá sẽ mở trực tiếp trên nền tảng gốc.",
     "en": "Reviews open on their original platform.",
     "ko": "리뷰는 원래 게시된 플랫폼에서 확인할 수 있습니다.",
-    "zh": "評價會直接在原始平台開啟。",
+    "zh": "评价会直接在原始平台打开。",
     "ja": "口コミは掲載元のプラットフォームでご覧いただけます。",
     "ru": "Отзывы открываются на исходной площадке."
   },
@@ -1487,7 +1487,7 @@
     "vi": "Trong ngày",
     "en": "Same day",
     "ko": "당일",
-    "zh": "當日",
+    "zh": "当日",
     "ja": "当日中",
     "ru": "В тот же день"
   },
@@ -1495,7 +1495,7 @@
     "vi": "Tìm dịch vụ...",
     "en": "Search services...",
     "ko": "서비스 검색...",
-    "zh": "搜尋服務...",
+    "zh": "搜索服务...",
     "ja": "サービスを検索...",
     "ru": "Поиск услуг..."
   },
@@ -1503,7 +1503,7 @@
     "vi": "Gửi yêu cầu tư vấn nhanh",
     "en": "Request a quick consultation",
     "ko": "빠른 상담 요청",
-    "zh": "快速諮詢",
+    "zh": "快速咨询",
     "ja": "簡単な相談を申し込む",
     "ru": "Запросить консультацию"
   },
@@ -1511,7 +1511,7 @@
     "vi": "Điền thông tin cơ bản và chọn dịch vụ bạn quan tâm. Đội ngũ DANAMA Massage & Wellness sẽ liên hệ xác nhận nhu cầu và khung giờ phù hợp.",
     "en": "Tell us a little about yourself and the services you are interested in. Our reception at 274 2 Thang 9 Street will contact you to confirm your timing.",
     "ko": "기본 정보와 관심 있는 서비스를 남겨 주세요. Danama Spa 팀이 필요 사항, 희망 시간, 지점을 확인하기 위해 연락드리겠습니다.",
-    "zh": "請提供基本資料並選擇感興趣的服務。Danama Spa 團隊將聯絡您確認需求、時間與分店。",
+    "zh": "请提供基本资料并选择感兴趣的服务。Danama Spa 团队将联系您确认需求、时间与分店。",
     "ja": "基本情報とご希望のサービスをご入力ください。Danama Spaのスタッフがご要望、ご希望の時間、店舗を確認するためご連絡します。",
     "ru": "Укажите основные данные и интересующие услуги. Команда Danama Spa свяжется с вами, чтобы уточнить пожелания, время и филиал."
   },
@@ -1519,7 +1519,7 @@
     "vi": "Ảnh",
     "en": "Slide",
     "ko": "슬라이드",
-    "zh": "張",
+    "zh": "张",
     "ja": "スライド",
     "ru": "Слайд"
   },
@@ -1527,7 +1527,7 @@
     "vi": "Cẩm nang spa và massage tại Đà Nẵng",
     "en": "Spa and massage tips in Da Nang",
     "ko": "다낭 스파 및 마사지 가이드",
-    "zh": "峴港水療與按摩指南",
+    "zh": "岘港水疗与按摩指南",
     "ja": "ダナンのスパ・マッサージガイド",
     "ru": "Советы о спа и массаже в Дананге"
   },
@@ -1535,7 +1535,7 @@
     "vi": "Không gian spa",
     "en": "Spa interior",
     "ko": "스파 내부",
-    "zh": "水療空間",
+    "zh": "水疗空间",
     "ja": "スパの内観",
     "ru": "Интерьер спа"
   },
@@ -1543,7 +1543,7 @@
     "vi": "Vuốt để lật · chạm vào trang để đọc",
     "en": "Swipe to turn · tap a page to read",
     "ko": "밀어서 넘기고 페이지를 눌러 읽어 보세요",
-    "zh": "滑動翻頁 · 點選頁面閱讀",
+    "zh": "滑动翻页 · 点击页面阅读",
     "ja": "スワイプしてめくる · ページをタップして読む",
     "ru": "Листайте страницы · нажмите, чтобы прочитать"
   },
@@ -1551,7 +1551,7 @@
     "vi": "Vuốt để lật · chạm hoặc nhấn Z để phóng to",
     "en": "Swipe to turn · tap or press Z to zoom",
     "ko": "밀어서 넘기세요 · 화면을 누르거나 Z 키를 눌러 확대",
-    "zh": "滑動翻頁 · 點選或按 Z 放大",
+    "zh": "滑动翻页 · 点击或按 Z 放大",
     "ja": "スワイプでめくる · タップまたはZキーで拡大",
     "ru": "Листайте страницы · нажмите или клавишу Z для увеличения"
   },
@@ -1559,7 +1559,7 @@
     "vi": "Danh mục dịch vụ",
     "en": "Treatment menu",
     "ko": "트리트먼트 메뉴",
-    "zh": "療程目錄",
+    "zh": "疗程目录",
     "ja": "施術メニュー",
     "ru": "Меню процедур"
   },
@@ -1575,7 +1575,7 @@
     "vi": "Xem bản đồ",
     "en": "View map",
     "ko": "지도 보기",
-    "zh": "查看地圖",
+    "zh": "查看地图",
     "ja": "地図を見る",
     "ru": "Посмотреть на карте"
   },
@@ -1583,7 +1583,7 @@
     "vi": "Xem giá",
     "en": "View prices",
     "ko": "가격 보기",
-    "zh": "查看價格",
+    "zh": "查看价格",
     "ja": "料金を見る",
     "ru": "Посмотреть цены"
   },
@@ -1591,7 +1591,7 @@
     "vi": "Xem ảnh không gian spa",
     "en": "View spa photo",
     "ko": "스파 사진 보기",
-    "zh": "查看水療空間照片",
+    "zh": "查看水疗空间照片",
     "ja": "スパの写真を見る",
     "ru": "Фото спа"
   },
@@ -1599,7 +1599,7 @@
     "vi": "Xem liệu trình",
     "en": "View treatment",
     "ko": "트리트먼트 보기",
-    "zh": "查看療程",
+    "zh": "查看疗程",
     "ja": "施術を見る",
     "ru": "Посмотреть процедуру"
   },
@@ -1607,7 +1607,7 @@
     "vi": "Chào mừng đến với Danama Spa",
     "en": "Welcome to Danama Spa",
     "ko": "Danama Spa에 오신 것을 환영합니다",
-    "zh": "歡迎來到 Danama Spa",
+    "zh": "欢迎来到 Danama Spa",
     "ja": "Danama Spaへようこそ",
     "ru": "Добро пожаловать в Danama Spa"
   },
@@ -1631,7 +1631,7 @@
     "vi": "Phóng to trang menu",
     "en": "Zoom in on menu page",
     "ko": "메뉴 페이지 확대",
-    "zh": "放大菜單頁面",
+    "zh": "放大菜单页面",
     "ja": "メニューページを拡大",
     "ru": "Увеличить страницу меню"
   },
@@ -1639,7 +1639,7 @@
     "vi": "phút",
     "en": "min",
     "ko": "분",
-    "zh": "分鐘",
+    "zh": "分钟",
     "ja": "分",
     "ru": "мин"
   },
@@ -1647,7 +1647,7 @@
     "vi": "đã gồm tip",
     "en": "tips included",
     "ko": "팁 포함",
-    "zh": "已含小費",
+    "zh": "已含小费",
     "ja": "チップ込み",
     "ru": "чаевые включены"
   },
@@ -1663,7 +1663,7 @@
     "vi": "Trị liệu toàn thân kiểu Danama",
     "en": "Danama Signature Body Treatment",
     "ko": "다나마 시그니처 전신 트리트먼트",
-    "zh": "Danama 招牌全身療程",
+    "zh": "Danama 招牌全身疗程",
     "ja": "Danamaシグネチャーボディトリートメント",
     "ru": "Фирменный массаж всего тела Danama"
   },
@@ -1679,7 +1679,7 @@
     "vi": "Massage Thái truyền thống",
     "en": "Traditional Thai Massage",
     "ko": "전통 타이 마사지",
-    "zh": "傳統泰式按摩",
+    "zh": "传统泰式按摩",
     "ja": "タイ古式マッサージ",
     "ru": "Традиционный тайский массаж"
   },
@@ -1687,7 +1687,7 @@
     "vi": "Massage Shiatsu Nhật Bản",
     "en": "Japanese Shiatsu Massage",
     "ko": "일본식 지압 마사지",
-    "zh": "日式指壓按摩",
+    "zh": "日式指压按摩",
     "ja": "指圧マッサージ",
     "ru": "Японский массаж шиацу"
   },
@@ -1695,7 +1695,7 @@
     "vi": "Gội đầu dưỡng sinh",
     "en": "Scalp Care Ritual",
     "ko": "두피 케어 리추얼",
-    "zh": "頭皮養護儀式",
+    "zh": "头皮养护仪式",
     "ja": "スカルプケアリチュアル",
     "ru": "Ритуал ухода за кожей головы"
   },
@@ -1703,7 +1703,7 @@
     "vi": "Thư giãn với tinh dầu trong không gian riêng tư.",
     "en": "Unwind with aromatic oils in a calm, private setting.",
     "ko": "차분하고 프라이빗한 공간에서 아로마 오일과 함께 편안히 쉬어 보세요.",
-    "zh": "在安靜私密的空間中，享受精油帶來的放鬆時光。",
+    "zh": "在安静私密的空间中，享受精油带来的放松时光。",
     "ja": "落ち着いたプライベート空間で、アロマオイルとともにおくつろぎください。",
     "ru": "Расслабьтесь с ароматическими маслами в спокойной уединённой обстановке."
   },
@@ -1711,7 +1711,7 @@
     "vi": "Liệu trình massage toàn thân đặc trưng tại Danama Spa.",
     "en": "Danama Spa's signature full-body massage treatment.",
     "ko": "Danama Spa만의 시그니처 전신 마사지 트리트먼트입니다.",
-    "zh": "Danama Spa 招牌全身按摩療程。",
+    "zh": "Danama Spa 招牌全身按摩疗程。",
     "ja": "Danama Spaならではの全身マッサージです。",
     "ru": "Фирменный массаж всего тела от Danama Spa."
   },
@@ -1719,7 +1719,7 @@
     "vi": "Trải nghiệm massage đồng bộ với hai kỹ thuật viên.",
     "en": "A synchronized massage performed by two therapists.",
     "ko": "두 명의 테라피스트가 호흡을 맞춰 진행하는 마사지입니다.",
-    "zh": "由兩位按摩師同步進行的按摩體驗。",
+    "zh": "由两位按摩师同步进行的按摩体验。",
     "ja": "2名のセラピストが息を合わせて行うマッサージです。",
     "ru": "Синхронный массаж, который выполняют два специалиста."
   },
@@ -1727,7 +1727,7 @@
     "vi": "Kết hợp các động tác kéo giãn và ấn huyệt.",
     "en": "Combines assisted stretching with focused pressure techniques.",
     "ko": "보조 스트레칭과 집중 압박 기법을 함께 진행합니다.",
-    "zh": "結合輔助伸展與重點按壓手法。",
+    "zh": "结合辅助伸展与重点按压手法。",
     "ja": "ストレッチとポイントを押さえた圧迫技法を組み合わせます。",
     "ru": "Сочетает растяжку с точечными техниками надавливания."
   },
@@ -1735,7 +1735,7 @@
     "vi": "Liệu trình lấy cảm hứng từ kỹ thuật Shiatsu Nhật Bản.",
     "en": "Inspired by traditional Japanese Shiatsu techniques.",
     "ko": "일본 전통 시아쓰 기법에서 영감을 받은 트리트먼트입니다.",
-    "zh": "療程靈感來自日本傳統指壓手法。",
+    "zh": "疗程灵感来自日本传统指压手法。",
     "ja": "日本の伝統的な指圧技法に着想を得た施術です。",
     "ru": "Процедура основана на традиционных японских техниках шиацу."
   },
@@ -1743,7 +1743,7 @@
     "vi": "Thư giãn với liệu trình chăm sóc tóc và da đầu.",
     "en": "A relaxing treatment for your hair and scalp.",
     "ko": "모발과 두피를 편안하게 관리하는 트리트먼트입니다.",
-    "zh": "讓頭髮與頭皮一同放鬆的護理療程。",
+    "zh": "让头发与头皮一同放松的护理疗程。",
     "ja": "髪と頭皮をいたわりながら、ゆったり過ごせる施術です。",
     "ru": "Расслабляющая процедура для волос и кожи головы."
   },
@@ -1751,7 +1751,7 @@
     "vi": "Đọc rõ",
     "en": "Read",
     "ko": "읽기",
-    "zh": "閱讀",
+    "zh": "阅读",
     "ja": "読む",
     "ru": "Читать"
   },
@@ -1759,7 +1759,7 @@
     "vi": "CƠ SỞ {n}",
     "en": "BRANCH {n}",
     "ko": "{n} 지점",
-    "zh": "第 {n} 間分店",
+    "zh": "第 {n} 间分店",
     "ja": "{n}店舗",
     "ru": "ФИЛИАЛ {n}"
   },
@@ -1767,7 +1767,7 @@
     "vi": "Giờ làm việc",
     "en": "Working hours",
     "ko": "운영 시간",
-    "zh": "營業時間",
+    "zh": "营业时间",
     "ja": "営業時間",
     "ru": "Часы работы"
   },
@@ -1775,7 +1775,7 @@
     "vi": "Chi nhánh 1",
     "en": "Branch {n}",
     "ko": "{n} 지점",
-    "zh": "第 {n} 間分店",
+    "zh": "第 {n} 间分店",
     "ja": "{n}店舗目",
     "ru": "Филиал {n}"
   },
@@ -1783,7 +1783,7 @@
     "vi": "Chi nhánh 2",
     "en": "Branch {n}",
     "ko": "{n} 지점",
-    "zh": "第 {n} 間分店",
+    "zh": "第 {n} 间分店",
     "ja": "{n}店舗目",
     "ru": "Филиал {n}"
   },
@@ -1791,7 +1791,7 @@
     "vi": "Thông tin chính sách",
     "en": "Policies",
     "ko": "정책 안내",
-    "zh": "政策資訊",
+    "zh": "政策信息",
     "ja": "各種ポリシー",
     "ru": "Информация о правилах"
   },
@@ -1799,7 +1799,7 @@
     "vi": "Chính sách bảo mật",
     "en": "Privacy policy",
     "ko": "개인정보 처리방침",
-    "zh": "隱私權政策",
+    "zh": "隐私政策",
     "ja": "プライバシーポリシー",
     "ru": "Политика конфиденциальности"
   },
@@ -1807,7 +1807,7 @@
     "vi": "Điều khoản dịch vụ",
     "en": "Terms of service",
     "ko": "서비스 이용약관",
-    "zh": "服務條款",
+    "zh": "服务条款",
     "ja": "利用規約",
     "ru": "Условия использования"
   },
@@ -1815,7 +1815,7 @@
     "vi": "Chính sách đặt lịch & hoàn tiền",
     "en": "Booking and refund policy",
     "ko": "예약 및 환불 정책",
-    "zh": "預約與退款政策",
+    "zh": "预约与退款政策",
     "ja": "予約・返金ポリシー",
     "ru": "Правила записи и возврата средств"
   },
@@ -1823,7 +1823,7 @@
     "vi": "Quyền lợi thành viên",
     "en": "Member benefits",
     "ko": "회원 혜택",
-    "zh": "會員權益",
+    "zh": "会员权益",
     "ja": "会員特典",
     "ru": "Преимущества для участников"
   },
@@ -1831,7 +1831,7 @@
     "vi": "Quyền riêng tư",
     "en": "Privacy",
     "ko": "개인정보 보호",
-    "zh": "隱私權",
+    "zh": "隐私",
     "ja": "プライバシー",
     "ru": "Конфиденциальность"
   },
@@ -1847,7 +1847,7 @@
     "vi": "Khả năng truy cập",
     "en": "Accessibility",
     "ko": "접근성",
-    "zh": "無障礙資訊",
+    "zh": "无障碍信息",
     "ja": "アクセシビリティ",
     "ru": "Доступность"
   },
@@ -1855,7 +1855,7 @@
     "vi": "Tìm trên bản đồ",
     "en": "Find us in Da Nang",
     "ko": "다낭에서 찾아오시는 길",
-    "zh": "在峴港找到我們",
+    "zh": "在岘港找到我们",
     "ja": "ダナンの店舗はこちら",
     "ru": "Как нас найти в Дананге"
   },
@@ -1863,7 +1863,7 @@
     "vi": "Doanh nghiệp đã đăng ký",
     "en": "Registered and verified business",
     "ko": "등록 및 인증된 사업자",
-    "zh": "已登記並驗證的企業",
+    "zh": "已登记并验证的企业",
     "ja": "登録・認証済み事業者",
     "ru": "Зарегистрированная и подтверждённая компания"
   },
@@ -1871,7 +1871,7 @@
     "vi": "Bảo vệ nội dung số",
     "en": "Content protection",
     "ko": "콘텐츠 보호",
-    "zh": "內容保護",
+    "zh": "内容保护",
     "ja": "コンテンツ保護",
     "ru": "Защита контента"
   },
@@ -1879,7 +1879,7 @@
     "vi": "Thư giãn trọn vẹn giữa lòng Đà Nẵng",
     "en": "A restorative pause in Da Nang",
     "ko": "다낭 중심에서 누리는 온전한 휴식",
-    "zh": "在峴港市中心享受一段身心舒緩時光",
+    "zh": "在岘港市中心享受一段身心舒缓时光",
     "ja": "ダナンの中心で、心ほどけるひとときを",
     "ru": "Время для полноценного отдыха в Дананге"
   },
@@ -1887,7 +1887,7 @@
     "vi": "Không gian spa phong cách Á Đông tại trung tâm Đà Nẵng",
     "en": "An Asian-inspired spa sanctuary in central Da Nang",
     "ko": "다낭 중심부의 동양적 감성 스파 공간",
-    "zh": "峴港市中心的東方美學水療空間",
+    "zh": "岘港市中心的东方美学水疗空间",
     "ja": "ダナン中心部のオリエンタル・スパ空間",
     "ru": "Азиатское спа-пространство в центре Дананга"
   },
@@ -1895,98 +1895,98 @@
     "vi": "274 Đường 2 Tháng 9, Đà Nẵng. Ghé Danama Spa để thư giãn theo cách của riêng bạn.",
     "en": "274 2 Thang 9 Street, Da Nang. Choose a treatment that fits your time in Da Nang.",
     "ko": "다낭 2 Thang 9 거리 274번지. 다낭 일정에 맞는 트리트먼트를 선택해 보세요.",
-    "zh": "位於峴港 2 Thang 9 街 274 號，依您在峴港的行程選擇合適療程。",
+    "zh": "位于岘港 2 Thang 9 街 274 号，按您在岘港的行程选择合适疗程。",
     "ja": "ダナン 2 Thang 9 通り 274番地。ダナンでのご予定に合う施術をお選びください。",
     "ru": "274 ул. 2 Thang 9, Дананг. Выберите процедуру под своё расписание в Дананге."
   },
   "Message us": {
     "vi": "Nhắn tin",
     "ko": "메시지 보내기",
-    "zh": "傳送訊息",
+    "zh": "发送消息",
     "ja": "メッセージを送る",
     "ru": "Написать"
   },
   "Scan the QR code with WeChat on your phone.": {
     "vi": "Quét mã QR bằng WeChat trên điện thoại.",
     "ko": "휴대폰의 WeChat으로 QR 코드를 스캔하세요.",
-    "zh": "請用手機上的 WeChat 掃描 QR 碼。",
+    "zh": "请用手机上的微信扫描二维码。",
     "ja": "スマートフォンのWeChatでQRコードを読み取ってください。",
     "ru": "Отсканируйте QR-код через WeChat на телефоне."
   },
   "Press and hold the QR code to save it. Open WeChat, choose Scan, then pick the saved image.": {
     "vi": "Nhấn giữ mã QR để lưu ảnh. Mở WeChat, chọn Quét, rồi chọn ảnh vừa lưu.",
     "ko": "QR 코드를 길게 눌러 이미지를 저장하세요. WeChat에서 스캔을 누르고 저장한 이미지를 선택하세요.",
-    "zh": "長按 QR 碼儲存圖片，開啟 WeChat 點選「掃一掃」，再選取剛儲存的圖片。",
+    "zh": "长按二维码保存图片，打开微信点击“扫一扫”，再选取刚保存的图片。",
     "ja": "QRコードを長押しして画像を保存し、WeChatの「スキャン」で保存した画像を選んでください。",
     "ru": "Нажмите и удерживайте QR-код, чтобы сохранить его. Откройте WeChat, выберите «Сканировать» и укажите сохранённое изображение."
   },
   "Open WeChat": {
     "vi": "Mở WeChat",
     "ko": "WeChat 열기",
-    "zh": "開啟 WeChat",
+    "zh": "打开微信",
     "ja": "WeChatを開く",
     "ru": "Открыть WeChat"
   },
   "Direct Reception · {n}:{n} – {n}:{n}": {
     "vi": "Kênh hỗ trợ trực tiếp · {n}:{n} – {n}:{n}",
     "ko": "프런트 직접 문의 · {n}:{n} – {n}:{n}",
-    "zh": "櫃檯直接聯絡 · {n}:{n} – {n}:{n}",
+    "zh": "前台直接联系 · {n}:{n} – {n}:{n}",
     "ja": "フロント直通 · {n}:{n} – {n}:{n}",
     "ru": "Связь с ресепшн · {n}:{n} – {n}:{n}"
   },
   "Message Our Front Desk": {
     "vi": "Nhắn tin trực tiếp cho lễ tân",
     "ko": "프런트에 메시지 보내기",
-    "zh": "直接傳訊息給櫃檯",
+    "zh": "直接发消息给前台",
     "ja": "フロントにメッセージを送る",
     "ru": "Напишите на ресепшн"
   },
   "Pick the app you already use.": {
     "vi": "Chọn ứng dụng bạn đang dùng.",
     "ko": "사용 중인 앱을 선택하세요.",
-    "zh": "選擇您常用的通訊軟體。",
+    "zh": "选择您常用的聊天软件。",
     "ja": "お使いのアプリをお選びください。",
     "ru": "Выберите удобное приложение."
   },
   "Scan QR Codes to Connect": {
     "vi": "Quét mã QR kết nối nhanh",
     "ko": "QR 코드로 바로 연결",
-    "zh": "掃描 QR 碼快速聯絡",
+    "zh": "扫描二维码快速联系",
     "ja": "QRコードですぐにつながる",
     "ru": "Отсканируйте QR-код для связи"
   },
   "Close": {
     "vi": "Đóng",
     "ko": "닫기",
-    "zh": "關閉",
+    "zh": "关闭",
     "ja": "閉じる",
     "ru": "Закрыть"
   },
   "Working hours:": {
     "vi": "Giờ mở cửa:",
     "ko": "영업시간:",
-    "zh": "營業時間：",
+    "zh": "营业时间：",
     "ja": "営業時間：",
     "ru": "Часы работы:"
   },
   "Policies": {
     "vi": "Thông tin chính sách",
     "ko": "이용 정책",
-    "zh": "政策資訊",
+    "zh": "政策信息",
     "ja": "ご利用規約・ポリシー",
     "ru": "Правила"
   },
   "Connect with Us": {
     "vi": "Kết nối với chúng tôi",
     "ko": "문의 채널",
-    "zh": "聯絡我們",
+    "zh": "联系我们",
     "ja": "お問い合わせ窓口",
     "ru": "Мы на связи"
   },
   "Business Reg. No.:": {
     "vi": "Mã số doanh nghiệp:",
     "ko": "사업자 등록번호:",
-    "zh": "公司登記號碼：",
+    "zh": "公司登记号码：",
     "ja": "事業者登録番号：",
     "ru": "Рег. номер компании:"
   },
@@ -2000,105 +2000,105 @@
   "Cancellation & Rescheduling": {
     "vi": "Chính Sách Hủy Và Đổi Dịch Vụ",
     "ko": "취소 및 일정 변경",
-    "zh": "取消與改期",
+    "zh": "取消与改期",
     "ja": "キャンセルと日時変更",
     "ru": "Отмена и перенос записи"
   },
   "All services": {
     "vi": "Tất cả dịch vụ",
     "ko": "전체 서비스",
-    "zh": "所有服務",
+    "zh": "所有服务",
     "ja": "すべてのサービス",
     "ru": "Все услуги"
   },
   "No results.": {
     "vi": "Không có kết quả.",
     "ko": "결과가 없습니다.",
-    "zh": "沒有結果。",
+    "zh": "没有结果。",
     "ja": "結果がありません。",
     "ru": "Ничего не найдено."
   },
   "Search menu...": {
     "vi": "Tìm kiếm menu...",
     "ko": "메뉴 검색...",
-    "zh": "搜尋選單…",
+    "zh": "搜索菜单…",
     "ja": "メニューを検索…",
     "ru": "Поиск по меню..."
   },
   "Home": {
     "vi": "Trang chủ",
     "ko": "홈",
-    "zh": "首頁",
+    "zh": "首页",
     "ja": "ホーム",
     "ru": "Главная"
   },
   "Book Now": {
     "vi": "Đặt lịch ngay",
     "ko": "지금 예약",
-    "zh": "立即預約",
+    "zh": "立即预约",
     "ja": "今すぐ予約",
     "ru": "Записаться"
   },
   "Book Appointment": {
     "vi": "Đặt lịch ngay",
     "ko": "예약하기",
-    "zh": "立即預約",
+    "zh": "立即预约",
     "ja": "予約する",
     "ru": "Записаться"
   },
   "Open Google Maps": {
     "vi": "Mở Google Maps",
     "ko": "Google 지도 열기",
-    "zh": "開啟 Google 地圖",
+    "zh": "打开 Google 地图",
     "ja": "Googleマップを開く",
     "ru": "Открыть Google Карты"
   },
   "Contact & Visit Danama Spa Da Nang": {
     "vi": "Liên Hệ & Chỉ Đường Danama Spa",
     "ko": "다낭 Danama Spa 문의 및 오시는 길",
-    "zh": "聯絡峴港 Danama Spa 與交通指引",
+    "zh": "联系岘港 Danama Spa 与交通指引",
     "ja": "ダナンのDanama Spa お問い合わせ・アクセス",
     "ru": "Контакты и адрес Danama Spa в Дананге"
   },
   "Located at {n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang. Reach our reception via Hotline/Zalo {n} {n} {n} or reserve online.": {
     "vi": "Tọa lạc tại {n} Đường {n} Tháng {n}, Phường Hòa Cường, TP. Đà Nẵng. Liên hệ trực tiếp qua Hotline/Zalo {n} {n} {n} hoặc đặt lịch trực tuyến nhanh chóng.",
     "ko": "{n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang에 있습니다. 전화/Zalo {n} {n} {n}로 문의하시거나 온라인으로 예약하세요.",
-    "zh": "地址：{n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang。歡迎致電或以 Zalo {n} {n} {n} 聯絡櫃檯，也可線上預約。",
+    "zh": "地址：{n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang。欢迎致电或以 Zalo {n} {n} {n} 联系前台，也可在线预约。",
     "ja": "所在地：{n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang。電話・Zalo {n} {n} {n} でフロントへお問い合わせいただくか、オンラインでご予約ください。",
     "ru": "Адрес: {n} {n} Thang {n} Street, Hoa Cuong Ward, Da Nang. Свяжитесь с ресепшн по телефону или в Zalo {n} {n} {n} либо запишитесь онлайн."
   },
   "Callback & Inquiry": {
     "vi": "Yêu cầu gọi lại",
     "ko": "상담 문의",
-    "zh": "回電與諮詢",
+    "zh": "回电与咨询",
     "ja": "折り返し・ご相談",
     "ru": "Обратный звонок и вопросы"
   },
   "Send an Inquiry or Group Request": {
     "vi": "Gửi yêu cầu tư vấn hoặc đặt đoàn",
     "ko": "상담 또는 단체 예약 문의",
-    "zh": "諮詢或團體預約",
+    "zh": "咨询或团体预约",
     "ja": "ご相談・団体予約のお問い合わせ",
     "ru": "Вопрос или групповая запись"
   },
   "Booking for couples, groups, or need help picking a treatment at {n} {n} Thang {n} Street? Leave your details and our reception will reach right out.": {
     "vi": "Đặt phòng riêng cho cặp đôi, nhóm bạn hoặc cần tư vấn chọn gói tại {n} Đường {n} Tháng {n} — lễ tân DANAMA Massage & Wellness sẽ liên hệ ngay.",
     "ko": "커플·단체 예약이나 {n} {n} Thang {n} Street 지점의 프로그램 선택이 고민되시나요? 연락처를 남겨 주시면 프런트에서 연락드립니다.",
-    "zh": "情侶、團體預約，或想了解 {n} {n} Thang {n} Street 的療程？留下聯絡方式，櫃檯會與您聯絡。",
+    "zh": "情侣、团体预约，或想了解 {n} {n} Thang {n} Street 的疗程？留下联系方式，前台会与您联系。",
     "ja": "カップルや団体でのご予約、{n} {n} Thang {n} Street でのコース選びのご相談は、ご連絡先をお残しください。フロントよりご連絡します。",
     "ru": "Запись для пары или группы, или нужна помощь с выбором процедуры на {n} {n} Thang {n} Street? Оставьте контакты, и ресепшн свяжется с вами."
   },
   "OUR DA NANG LOCATION": {
     "vi": "ĐỊA CHỈ DUY NHẤT · ĐÀ NẴNG",
     "ko": "다낭 지점",
-    "zh": "峴港店",
+    "zh": "岘港店",
     "ja": "ダナン店",
     "ru": "НАШ АДРЕС В ДАНАНГЕ"
   },
   "Cozy private treatment rooms · complimentary luggage storage & showers": {
     "vi": "Không gian trị liệu riêng tư có rèm che · gửi hành lý & phòng tắm miễn phí",
     "ko": "아늑한 개별 관리실 · 무료 짐 보관 및 샤워",
-    "zh": "舒適私密療程室 · 免費寄放行李與淋浴",
+    "zh": "舒适私密疗程室 · 免费寄存行李与淋浴",
     "ja": "落ち着いた個室 · 荷物預かりとシャワー無料",
     "ru": "Уютные отдельные комнаты · бесплатное хранение багажа и душ"
   },
@@ -2111,103 +2111,103 @@
   },
   "Contact Danama Spa Da Nang": {
     "ko": "다낭 Danama Spa 문의",
-    "zh": "聯絡峴港 Danama Spa",
+    "zh": "联系岘港 Danama Spa",
     "ja": "ダナン Danama Spa お問い合わせ・アクセス",
     "ru": "Контакты Danama Spa в Дананге"
   },
   "Maps & directions for 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang, hotline 0935668313.": {
     "ko": "274 2 Thang 9 Street, Hoa Cuong Ward, 다낭 지도 및 길찾기, 대표 번호 0935668313.",
-    "zh": "274 2 Thang 9 Street, Hoa Cuong Ward, 峴港的地圖與交通指引，服務專線 0935668313。",
+    "zh": "274 2 Thang 9 Street, Hoa Cuong Ward, 岘港的地图与交通指引，服务热线 0935668313。",
     "ja": "274 2 Thang 9 Street, Hoa Cuong Ward（ダナン）への地図・アクセス。お電話 0935668313。",
     "ru": "Карта и маршрут: 274 2 Thang 9 Street, Hoa Cuong Ward, Дананг. Горячая линия 0935668313."
   },
   "Massage & Spa Services Da Nang": {
     "ko": "다낭 마사지 & 스파 서비스",
-    "zh": "峴港按摩與水療服務",
+    "zh": "岘港按摩与水疗服务",
     "ja": "ダナンのマッサージ＆スパ施術メニュー",
     "ru": "Массаж и спа-услуги в Дананге"
   },
   "Explore 12 official wellness packages at Danama Spa Da Nang: Deep Wellness, Body & Thai Massage, Herbal Head Spa, Foot Relaxation, and Danama VIP packages from 190,000 VND.": {
     "ko": "다낭 Danama Spa의 공식 웰니스 패키지 12가지를 만나보세요. 딥 웰니스, 바디 & 타이 마사지, 허브 헤드스파, 발 마사지, Danama VIP 패키지까지 190,000 VND부터 이용하실 수 있습니다.",
-    "zh": "探索峴港 Danama Spa 的 12 款正式療程：深度養生、全身與泰式按摩、草本養生洗頭、足部放鬆，以及 Danama VIP 套組，190,000 VND 起。",
+    "zh": "探索岘港 Danama Spa 的 12 款正式疗程：深度养生、全身与泰式按摩、草本养生洗头、足部放松，以及 Danama VIP 套餐，190,000 VND 起。",
     "ja": "ダナンのDanama Spaが贈る12の公式ウェルネスメニュー。ディープ養生、ボディ＆タイマッサージ、ハーバルヘッドスパ、フットリラクゼーション、Danama VIPパッケージを190,000 VNDから。",
     "ru": "12 программ в официальном меню Danama Spa в Дананге: оздоровительный массаж, массаж тела и тайский массаж, травяной хед-спа, уход за стопами и пакеты Danama VIP — от 190,000 VND."
   },
   "About Danama Spa Da Nang": {
     "ko": "다낭 Danama Spa 소개",
-    "zh": "關於峴港 Danama Spa",
+    "zh": "关于岘港 Danama Spa",
     "ja": "ダナン Danama Spaについて",
     "ru": "О Danama Spa в Дананге"
   },
   "Our story at Danama Spa Da Nang (274 2 Thang 9 Street, Hoa Cuong Ward) — professional facial skincare, Vietnamese herbs, and tip-inclusive pricing.": {
     "ko": "다낭 Danama Spa(274 2 Thang 9 Street, Hoa Cuong Ward) 이야기 — 전문 페이셜 스킨케어, 베트남 허브, 팁 포함 가격.",
-    "zh": "峴港 Danama Spa（274 2 Thang 9 Street, Hoa Cuong Ward）的品牌故事 — 專業臉部保養、越南草本，價格已含小費。",
+    "zh": "岘港 Danama Spa（274 2 Thang 9 Street, Hoa Cuong Ward）的品牌故事 — 专业面部保养、越南草本，价格已含小费。",
     "ja": "ダナンのDanama Spa（274 2 Thang 9 Street, Hoa Cuong Ward）の物語。プロ仕様のフェイシャルスキンケア、ベトナムのハーブ、チップ込みの料金をご紹介します。",
     "ru": "История Danama Spa в Дананге (274 2 Thang 9 Street, Hoa Cuong Ward) — профессиональный уход за лицом, вьетнамские травы и цены, в которые уже включены чаевые."
   },
   "Good Massage in Da Nang — Danama Spa": {
     "ko": "다낭에서 받는 좋은 마사지 — Danama Spa",
-    "zh": "峴港按摩好去處 — Danama Spa",
+    "zh": "岘港按摩好去处 — Danama Spa",
     "ja": "ダナンでマッサージなら — Danama Spa",
     "ru": "Хороший массаж в Дананге — Danama Spa"
   },
   "Trusted massage sanctuary at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang.": {
     "ko": "274 2 Thang 9 Street, Hoa Cuong Ward, 다낭에 자리한 믿고 찾는 마사지 공간.",
-    "zh": "位於峴港 274 2 Thang 9 Street, Hoa Cuong Ward，值得信賴的靜謐按摩空間。",
+    "zh": "位于岘港 274 2 Thang 9 Street, Hoa Cuong Ward，值得信赖的静谧按摩空间。",
     "ja": "ダナンの274 2 Thang 9 Street, Hoa Cuong Wardにある、信頼のマッサージスパ。",
     "ru": "Массажный салон, которому доверяют: 274 2 Thang 9 Street, Hoa Cuong Ward, Дананг."
   },
   "Danama Spa Da Nang — Massage & Wellness at 274 2 Thang 9 Street": {
     "ko": "다낭 Danama Spa — 274 2 Thang 9 Street 마사지 & 웰니스",
-    "zh": "峴港 Danama Spa — 274 2 Thang 9 Street 的按摩與養生空間",
+    "zh": "岘港 Danama Spa — 274 2 Thang 9 Street 的按摩与养生空间",
     "ja": "ダナン Danama Spa — 274 2 Thang 9 Streetのマッサージ＆ウェルネス",
     "ru": "Danama Spa в Дананге — массаж и велнес на 274 2 Thang 9 Street"
   },
   "Danama Spa & Massage at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang. Hotline 0935668313 — 4 official wellness tiers from 190,000 VND with tips included.": {
     "ko": "Danama Spa & Massage, 274 2 Thang 9 Street, Hoa Cuong Ward, 다낭. 대표 번호 0935668313 — 공식 웰니스 프로그램 4개 그룹, 팁 포함 190,000 VND부터.",
-    "zh": "Danama Spa & Massage 位於峴港 274 2 Thang 9 Street, Hoa Cuong Ward。服務專線 0935668313 — 4 大類正式養生療程，190,000 VND 起，已含小費。",
+    "zh": "Danama Spa & Massage 位于岘港 274 2 Thang 9 Street, Hoa Cuong Ward。服务热线 0935668313 — 4 大类正式养生疗程，190,000 VND 起，已含小费。",
     "ja": "ダナンの274 2 Thang 9 Street, Hoa Cuong WardにあるDanama Spa & Massage。お電話 0935668313 — 4つの公式ウェルネスカテゴリーを190,000 VNDから、チップ込みでご用意しています。",
     "ru": "Danama Spa & Massage: 274 2 Thang 9 Street, Hoa Cuong Ward, Дананг. Горячая линия 0935668313 — 4 категории услуг от 190,000 VND, чаевые включены."
   },
   "Danama Spa Da Nang Price List 2026": {
     "ko": "다낭 Danama Spa 가격표 2026",
-    "zh": "峴港 Danama Spa 2026 價目表",
+    "zh": "岘港 Danama Spa 2026 价目表",
     "ja": "ダナン Danama Spa 料金表 2026",
     "ru": "Цены Danama Spa в Дананге 2026"
   },
   "Official Danama Spa Da Nang price list at 274 2 Thang 9 Street: Deep Wellness 600k, Body & Thai Massage from 600k, Herbal Head Spa from 190k, Foot Care from 250k, and Danama VIP packages.": {
     "ko": "274 2 Thang 9 Street 다낭 Danama Spa 공식 가격표: 딥 웰니스 600k, 바디 & 타이 마사지 600k부터, 허브 헤드스파 190k부터, 풋 케어 250k부터, 그리고 Danama VIP 패키지.",
-    "zh": "峴港 274 2 Thang 9 Street Danama Spa 官方價目表：深度養生 600k、全身與泰式按摩 600k 起、草本養生洗頭 190k 起、足部護理 250k 起，以及 Danama VIP 套組。",
+    "zh": "岘港 274 2 Thang 9 Street Danama Spa 官方价目表：深度养生 600k、全身与泰式按摩 600k 起、草本养生洗头 190k 起、足部护理 250k 起，以及 Danama VIP 套餐。",
     "ja": "274 2 Thang 9 Street、ダナンのDanama Spa公式料金表。ディープ養生 600k、ボディ＆タイマッサージ 600kから、ハーバルヘッドスパ 190kから、フットケア 250kから、Danama VIPパッケージも。",
     "ru": "Официальный прайс-лист Danama Spa в Дананге, 274 2 Thang 9 Street: оздоровительный массаж 600k, массаж тела и тайский массаж от 600k, травяной хед-спа от 190k, уход за стопами от 250k и пакеты Danama VIP."
   },
   "Da Nang Spa Journal & Guides": {
     "ko": "다낭 스파 저널 & 가이드",
-    "zh": "峴港水療專欄與指南",
+    "zh": "岘港水疗专栏与指南",
     "ja": "ダナン スパジャーナル＆ガイド",
     "ru": "Журнал и гид по спа в Дананге"
   },
   "Da Nang massage guides, therapy comparisons, skincare recovery tips, and travel wellness articles.": {
     "ko": "다낭 마사지 가이드, 테라피 비교, 피부 회복 케어 팁, 여행자를 위한 웰니스 글을 모았습니다.",
-    "zh": "峴港按摩指南、各式療程比較、肌膚舒緩保養小技巧，以及旅途養生文章。",
+    "zh": "岘港按摩指南、各式疗程比较、肌肤舒缓保养小技巧，以及旅途养生文章。",
     "ja": "ダナンのマッサージガイド、施術の比較、お肌をいたわるスキンケアのヒント、旅のウェルネス記事をお届けします。",
     "ru": "Гиды по массажу в Дананге, сравнение техник, советы по восстановлению кожи и статьи о велнесе в путешествии."
   },
   "Deep Wellness": {
     "ko": "딥 웰니스",
-    "zh": "深度養生",
+    "zh": "深度养生",
     "ja": "ディープ養生",
     "ru": "Оздоровительный массаж"
   },
   "Body & Thai": {
     "ko": "바디 & 타이",
-    "zh": "全身與泰式",
+    "zh": "全身与泰式",
     "ja": "ボディ＆タイ",
     "ru": "Тело и тайский"
   },
   "Head Spa & Foot": {
     "ko": "헤드스파 & 풋",
-    "zh": "養生洗頭與足部",
+    "zh": "养生洗头与足部",
     "ja": "ヘッドスパ＆フット",
     "ru": "Хед-спа и стопы"
   },
@@ -2219,13 +2219,13 @@
   },
   "Send another request": {
     "ko": "다른 요청 보내기",
-    "zh": "再送出一筆需求",
+    "zh": "再提交一个需求",
     "ja": "別のリクエストを送る",
     "ru": "Отправить ещё один запрос"
   },
   "Just 20 seconds · No account needed · 274 2 Thang 9 Street (7:30 – 19:30)": {
     "ko": "단 20초면 완료 · 가입 불필요 · 274 2 Thang 9 Street (7:30 – 19:30)",
-    "zh": "只需 20 秒 · 無需註冊 · 274 2 Thang 9 Street（7:30 – 19:30）",
+    "zh": "只需 20 秒 · 无需注册 · 274 2 Thang 9 Street（7:30 – 19:30）",
     "ja": "約20秒 · 登録不要 · 274 2 Thang 9 Street (7:30 – 19:30)",
     "ru": "Всего 20 секунд · Без регистрации · 274 2 Thang 9 Street (7:30 – 19:30)"
   },
@@ -2237,61 +2237,61 @@
   },
   "Choose location": {
     "ko": "지점 선택",
-    "zh": "選擇分店",
+    "zh": "选择分店",
     "ja": "店舗を選択",
     "ru": "Выберите филиал"
   },
   "Get directions": {
     "ko": "길찾기",
-    "zh": "查看路線",
+    "zh": "查看路线",
     "ja": "道順を見る",
     "ru": "Как добраться"
   },
   "SWIPE TO EXPLORE": {
     "ko": "밀어서 둘러보기",
-    "zh": "滑動探索更多",
+    "zh": "滑动探索更多",
     "ja": "スワイプして見る",
     "ru": "ЛИСТАЙТЕ ДАЛЬШЕ"
   },
   "Located at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang. We offer 4 curated wellness tiers — Deep Eastern Wellness, Body & Thai Massage, Herbal Head Spa & Foot Care, and Danama VIP packages with transparent tip-inclusive pricing.": {
     "ko": "274 2 Thang 9 Street, Hoa Cuong Ward, 다낭에 위치해 있습니다. 동양식 딥 웰니스, 바디 & 타이 마사지, 허브 헤드스파 & 풋 케어, Danama VIP 패키지까지 엄선한 4개 프로그램 그룹을 팁이 포함된 투명한 가격으로 선보입니다.",
-    "zh": "位於峴港 274 2 Thang 9 Street, Hoa Cuong Ward。我們精心規劃 4 大類療程 — 東方深度養生、全身與泰式按摩、草本養生洗頭與足部護理，以及 Danama VIP 套組，價格透明，已含小費。",
+    "zh": "位于岘港 274 2 Thang 9 Street, Hoa Cuong Ward。我们精心规划 4 大类疗程 — 东方深度养生、全身与泰式按摩、草本养生洗头与足部护理，以及 Danama VIP 套餐，价格透明，已含小费。",
     "ja": "ダナンの274 2 Thang 9 Street, Hoa Cuong Wardにあります。東洋のディープ養生、ボディ＆タイマッサージ、ハーバルヘッドスパ＆フットケア、Danama VIPパッケージ — 厳選した4つのカテゴリーを、わかりやすいチップ込み料金でご用意しています。",
     "ru": "Мы находимся по адресу 274 2 Thang 9 Street, Hoa Cuong Ward, Дананг. В меню 4 категории услуг: восточный оздоровительный массаж, массаж тела и тайский массаж, травяной хед-спа и уход за стопами, а также пакеты Danama VIP. Цены прозрачные, чаевые уже включены."
   },
   "Massage and wellness treatments at Danama Spa": {
     "ko": "Danama Spa의 마사지 & 웰니스 트리트먼트",
-    "zh": "Danama Spa 按摩與養生療程",
+    "zh": "Danama Spa 按摩与养生疗程",
     "ja": "Danama Spaのマッサージとウェルネス施術",
     "ru": "Массаж и велнес-процедуры в Danama Spa"
   },
   "Choose a treatment group and duration from Danama Spa's official menu.": {
     "ko": "Danama Spa 공식 메뉴에서 원하는 프로그램 그룹과 시간을 선택하세요.",
-    "zh": "從 Danama Spa 官方菜單中，選擇適合您的療程類別與時長。",
+    "zh": "从 Danama Spa 官方菜单中，选择适合您的疗程类别与时长。",
     "ja": "Danama Spaの公式メニューから、施術カテゴリーと時間をお選びください。",
     "ru": "Выберите категорию и длительность из официального меню Danama Spa."
   },
   "Tier IV · Danama VIP Packages": {
     "ko": "그룹 IV · Danama VIP 패키지",
-    "zh": "第 IV 類 · Danama VIP 套組",
+    "zh": "第 IV 类 · Danama VIP 套餐",
     "ja": "カテゴリー IV · Danama VIPパッケージ",
     "ru": "Категория IV · Пакеты Danama VIP"
   },
   "Danama VIP Massage Packages": {
     "ko": "Danama VIP 마사지 패키지",
-    "zh": "Danama VIP 按摩套組",
+    "zh": "Danama VIP 按摩套餐",
     "ja": "Danama VIPマッサージパッケージ",
     "ru": "Пакеты массажа Danama VIP"
   },
   "3 curated 120–150 minute VIP wellness packages in serene private rooms at 274 2 Thang 9 Street.": {
     "ko": "274 2 Thang 9 Street의 고요한 프라이빗 룸에서 즐기는 120–150분 VIP 웰니스 패키지 3가지.",
-    "zh": "3 款精心規劃的 120–150 分鐘 VIP 養生套組，於 274 2 Thang 9 Street 的寧靜私人包廂中享受。",
+    "zh": "3 款精心规划的 120–150 分钟 VIP 养生套餐，于 274 2 Thang 9 Street 的宁静私人包间中享受。",
     "ja": "274 2 Thang 9 Streetの静かなプライベートルームで過ごす、120–150分のVIPウェルネスパッケージ3種。",
     "ru": "3 продуманных VIP-пакета на 120–150 минут в тихих отдельных комнатах на 274 2 Thang 9 Street."
   },
   "Our Da Nang Location": {
     "ko": "다낭 지점 안내",
-    "zh": "峴港店位置",
+    "zh": "岘港店位置",
     "ja": "ダナンの店舗",
     "ru": "Наш адрес в Дананге"
   },
@@ -2303,61 +2303,61 @@
   },
   "274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang · Open daily 7:30 AM – 7:30 PM.": {
     "ko": "274 2 Thang 9 Street, Hoa Cuong Ward, 다낭 · 매일 오전 7:30 – 오후 7:30 영업.",
-    "zh": "峴港 274 2 Thang 9 Street, Hoa Cuong Ward · 每日營業 7:30 AM – 7:30 PM。",
+    "zh": "岘港 274 2 Thang 9 Street, Hoa Cuong Ward · 每日营业 7:30 AM – 7:30 PM。",
     "ja": "274 2 Thang 9 Street, Hoa Cuong Ward, ダナン · 毎日営業 7:30 AM – 7:30 PM",
     "ru": "274 2 Thang 9 Street, Hoa Cuong Ward, Дананг · Ежедневно 7:30–19:30."
   },
   "Make time to unwind": {
     "ko": "나를 위한 휴식 시간",
-    "zh": "留一段時間，好好放鬆",
+    "zh": "留一段时间，好好放松",
     "ja": "くつろぎの時間をお過ごしください",
     "ru": "Найдите время для отдыха"
   },
   "Clear treatment information, a thoughtful menu, and a convenient Da Nang location.": {
     "ko": "알기 쉬운 트리트먼트 안내, 세심하게 구성한 메뉴, 찾아오기 편한 다낭 위치.",
-    "zh": "療程資訊清楚、菜單用心規劃，峴港店交通便利。",
+    "zh": "疗程信息清楚、菜单用心规划，岘港店交通便利。",
     "ja": "わかりやすい施術案内、心を込めたメニュー、そしてダナンの便利な立地。",
     "ru": "Понятная информация о процедурах, продуманное меню и удобное расположение в Дананге."
   },
   "Central location": {
     "ko": "편리한 중심가 위치",
-    "zh": "地點位於市中心",
+    "zh": "地点位于市中心",
     "ja": "便利な中心部",
     "ru": "Удобно, в центре"
   },
   "Located at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang.": {
     "ko": "274 2 Thang 9 Street, Hoa Cuong Ward, 다낭에 위치해 있습니다.",
-    "zh": "位於峴港 274 2 Thang 9 Street, Hoa Cuong Ward。",
+    "zh": "位于岘港 274 2 Thang 9 Street, Hoa Cuong Ward。",
     "ja": "ダナンの274 2 Thang 9 Street, Hoa Cuong Wardにあります。",
     "ru": "Адрес: 274 2 Thang 9 Street, Hoa Cuong Ward, Дананг."
   },
   "Moments Inside Danama Spa": {
     "ko": "Danama Spa의 순간들",
-    "zh": "Danama Spa 的片刻時光",
+    "zh": "Danama Spa 的片刻时光",
     "ja": "Danama Spaでのひととき",
     "ru": "Атмосфера Danama Spa"
   },
   "Helpful details before your visit": {
     "ko": "방문 전 알아두면 좋은 정보",
-    "zh": "到訪前的實用資訊",
+    "zh": "到访前的实用信息",
     "ja": "ご来店前に知っておきたいこと",
     "ru": "Что полезно знать перед визитом"
   },
   "Danama Spa & Massage at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang — tips included, private rooms, luggage storage, complimentary showers, and open daily from 7:30 AM to 7:30 PM.": {
     "ko": "Danama Spa & Massage, 274 2 Thang 9 Street, Hoa Cuong Ward, 다낭 — 팁 포함 가격, 프라이빗 룸, 짐 보관, 무료 샤워, 매일 오전 7:30부터 오후 7:30까지 영업.",
-    "zh": "Danama Spa & Massage 位於峴港 274 2 Thang 9 Street, Hoa Cuong Ward — 價格已含小費，備有私人包廂、行李寄放與免費淋浴，每日 7:30 AM 至 7:30 PM 營業。",
+    "zh": "Danama Spa & Massage 位于岘港 274 2 Thang 9 Street, Hoa Cuong Ward — 价格已含小费，备有私人包间、行李寄存与免费淋浴，每日 7:30 AM 至 7:30 PM 营业。",
     "ja": "ダナンの274 2 Thang 9 Street, Hoa Cuong WardにあるDanama Spa & Massage — チップ込みの料金、プライベートルーム、手荷物預かり、無料シャワーをご用意し、毎日7:30 AM – 7:30 PMに営業しています。",
     "ru": "Danama Spa & Massage: 274 2 Thang 9 Street, Hoa Cuong Ward, Дананг — чаевые включены, отдельные комнаты, хранение багажа, бесплатный душ. Открыто ежедневно с 7:30 до 19:30."
   },
   "About": {
     "ko": "소개",
-    "zh": "關於我們",
+    "zh": "关于我们",
     "ja": "私たちについて",
     "ru": "О нас"
   },
   "View Price List": {
     "ko": "가격표 보기",
-    "zh": "查看價目表",
+    "zh": "查看价目表",
     "ja": "料金表を見る",
     "ru": "Смотреть цены"
   },
@@ -2369,127 +2369,127 @@
   },
   "A Quiet Sanctuary in Da Nang": {
     "ko": "다낭의 고요한 휴식처",
-    "zh": "峴港的一方靜謐天地",
+    "zh": "岘港的一方静谧天地",
     "ja": "ダナンの静かなくつろぎ空間",
     "ru": "Тихий уголок в Дананге"
   },
   "Located at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang — open daily 7:30 AM to 7:30 PM.": {
     "ko": "274 2 Thang 9 Street, Hoa Cuong Ward, 다낭에 위치해 있으며 매일 오전 7:30부터 오후 7:30까지 영업합니다.",
-    "zh": "位於峴港 274 2 Thang 9 Street, Hoa Cuong Ward — 每日 7:30 AM 至 7:30 PM 營業。",
+    "zh": "位于岘港 274 2 Thang 9 Street, Hoa Cuong Ward — 每日 7:30 AM 至 7:30 PM 营业。",
     "ja": "ダナンの274 2 Thang 9 Street, Hoa Cuong Ward — 毎日7:30 AM – 7:30 PMに営業しています。",
     "ru": "Мы находимся по адресу 274 2 Thang 9 Street, Hoa Cuong Ward, Дананг — открыто ежедневно с 7:30 до 19:30."
   },
   "Botanicals & Standards": {
     "ko": "식물 원료 & 기준",
-    "zh": "草本原料與標準",
+    "zh": "草本原料与标准",
     "ja": "植物素材とこだわり",
     "ru": "Травы и стандарты"
   },
   "What Sets Danama Spa Apart": {
     "ko": "Danama Spa만의 차별점",
-    "zh": "Danama Spa 的獨到之處",
+    "zh": "Danama Spa 的独到之处",
     "ja": "Danama Spaならではの魅力",
     "ru": "Чем отличается Danama Spa"
   },
   "Our Promise": {
     "ko": "우리의 약속",
-    "zh": "我們的承諾",
+    "zh": "我们的承诺",
     "ja": "私たちの約束",
     "ru": "Наше обещание"
   },
   "What We Stand By": {
     "ko": "Danama Spa가 지키는 것",
-    "zh": "我們的堅持",
+    "zh": "我们的坚持",
     "ja": "大切にしていること",
     "ru": "Во что мы верим"
   },
   "Core Values": {
     "ko": "핵심 가치",
-    "zh": "核心價值",
+    "zh": "核心价值",
     "ja": "基本理念",
     "ru": "Наши ценности"
   },
   "Four Principles Behind Every Session": {
     "ko": "모든 세션에 담긴 네 가지 원칙",
-    "zh": "每次療程背後的四大原則",
+    "zh": "每次疗程背后的四大原则",
     "ja": "すべての施術を支える四つの理念",
     "ru": "Четыре принципа каждого сеанса"
   },
   "Danama Spa Da Nang therapy": {
     "ko": "다낭 Danama Spa 테라피",
-    "zh": "峴港 Danama Spa 療程",
+    "zh": "岘港 Danama Spa 疗程",
     "ja": "ダナン Danama Spaの施術",
     "ru": "Сеанс массажа в Danama Spa, Дананг"
   },
   "Sanctuary Gallery": {
     "ko": "스파 공간 갤러리",
-    "zh": "空間寫真",
+    "zh": "空间写真",
     "ja": "店内ギャラリー",
     "ru": "Фотогалерея"
   },
   "Quiet Private Suites & Lounges": {
     "ko": "조용한 프라이빗 룸 & 라운지",
-    "zh": "安靜的私人包廂與休憩區",
+    "zh": "安静的私人包间与休憩区",
     "ja": "静かなプライベートルームとラウンジ",
     "ru": "Тихие отдельные комнаты и зоны отдыха"
   },
   "View sanctuary photo": {
     "ko": "스파 공간 사진 보기",
-    "zh": "查看空間照片",
+    "zh": "查看空间照片",
     "ja": "店内の写真を見る",
     "ru": "Открыть фото спа"
   },
   "Danama Spa Da Nang interior": {
     "ko": "다낭 Danama Spa 내부 공간",
-    "zh": "峴港 Danama Spa 店內空間",
+    "zh": "岘港 Danama Spa 店内空间",
     "ja": "ダナン Danama Spaの店内",
     "ru": "Интерьер Danama Spa в Дананге"
   },
   "Community & Eco Care": {
     "ko": "지역사회 & 환경",
-    "zh": "社區與環境關懷",
+    "zh": "社区与环境关怀",
     "ja": "地域と環境への思いやり",
     "ru": "Общество и экология"
   },
   "Caring for Da Nang's Coastline": {
     "ko": "다낭의 바다를 아끼는 마음",
-    "zh": "守護峴港海岸",
+    "zh": "守护岘港海岸",
     "ja": "ダナンの海辺を大切に",
     "ru": "Бережём побережье Дананга"
   },
   "Danama Spa community": {
     "ko": "Danama Spa 지역사회 활동",
-    "zh": "Danama Spa 社區活動",
+    "zh": "Danama Spa 社区活动",
     "ja": "Danama Spaの地域活動",
     "ru": "Danama Spa и местное сообщество"
   },
   "Reserve Your Private Suite": {
     "ko": "프라이빗 룸 예약",
-    "zh": "預約您的私人包廂",
+    "zh": "预约您的私人包间",
     "ja": "プライベートルームを予約",
     "ru": "Забронируйте отдельную комнату"
   },
   "Ready to Unwind at Danama Spa?": {
     "ko": "Danama Spa에서 편히 쉬어 갈 준비 되셨나요?",
-    "zh": "準備好在 Danama Spa 放鬆一下了嗎？",
+    "zh": "准备好在 Danama Spa 放松一下了吗？",
     "ja": "Danama Spaでくつろぎのひとときを",
     "ru": "Готовы отдохнуть в Danama Spa?"
   },
   "Free luggage storage, private showers, and complimentary 5 km transfer for 90+ minute sessions.": {
     "ko": "무료 짐 보관, 개별 샤워실, 90분 이상 코스 이용 시 5 km 이내 무료 차량 서비스를 제공합니다.",
-    "zh": "免費寄放行李、私人淋浴間，療程滿 90 分鐘另享 5 公里內免費接送。",
+    "zh": "免费寄存行李、私人淋浴间，疗程满 90 分钟另享 5 公里内免费接送。",
     "ja": "手荷物預かり無料、プライベートシャワー完備。90分以上の施術は5 km圏内の送迎も無料です。",
     "ru": "Бесплатное хранение багажа, отдельные душевые и бесплатный трансфер в пределах 5 км для сеансов от 90 минут."
   },
   "Contact Us": {
     "ko": "문의하기",
-    "zh": "聯絡我們",
+    "zh": "联系我们",
     "ja": "お問い合わせ",
     "ru": "Связаться с нами"
   },
   "Prev": {
     "ko": "이전",
-    "zh": "上一個",
+    "zh": "上一个",
     "ja": "前へ",
     "ru": "Назад"
   },
@@ -2501,25 +2501,25 @@
   },
   "Liked": {
     "ko": "추천함",
-    "zh": "已按讚",
+    "zh": "已点赞",
     "ja": "いいね済み",
     "ru": "Понравилось"
   },
   "Helpful": {
     "ko": "도움이 돼요",
-    "zh": "有幫助",
+    "zh": "有帮助",
     "ja": "役に立った",
     "ru": "Полезно"
   },
   "Experience It at Danama Spa Da Nang": {
     "ko": "다낭 Danama Spa에서 직접 경험해 보세요",
-    "zh": "到峴港 Danama Spa 親身體驗",
+    "zh": "到岘港 Danama Spa 亲身体验",
     "ja": "ダナンのDanama Spaで体験する",
     "ru": "Попробуйте в Danama Spa в Дананге"
   },
   "274 2 Thang 9 Street, Da Nang · Tips included · Open 7:30 AM – 7:30 PM": {
     "ko": "274 2 Thang 9 Street, 다낭 · 팁 포함 · 오전 7:30 – 오후 7:30 영업",
-    "zh": "峴港 274 2 Thang 9 Street · 已含小費 · 營業時間 7:30 AM – 7:30 PM",
+    "zh": "岘港 274 2 Thang 9 Street · 已含小费 · 营业时间 7:30 AM – 7:30 PM",
     "ja": "274 2 Thang 9 Street, ダナン · チップ込み · 営業時間 7:30 AM – 7:30 PM",
     "ru": "274 2 Thang 9 Street, Дананг · Чаевые включены · Открыто 7:30–19:30"
   },
@@ -2531,37 +2531,37 @@
   },
   "Related Articles": {
     "ko": "관련 글",
-    "zh": "相關文章",
+    "zh": "相关文章",
     "ja": "関連記事",
     "ru": "Похожие статьи"
   },
   "Wellness Journal": {
     "ko": "웰니스 저널",
-    "zh": "養生專欄",
+    "zh": "养生专栏",
     "ja": "ウェルネスジャーナル",
     "ru": "Велнес-журнал"
   },
   "Da Nang Spa & Wellness Journal": {
     "ko": "다낭 스파 & 웰니스 저널",
-    "zh": "峴港水療與養生專欄",
+    "zh": "岘港水疗与养生专栏",
     "ja": "ダナン スパ＆ウェルネスジャーナル",
     "ru": "Журнал о спа и велнесе в Дананге"
   },
   "Practical Da Nang spa guides, body therapy insights, post-flight recovery tips, and skincare knowledge.": {
     "ko": "실용적인 다낭 스파 가이드, 바디 테라피 이야기, 비행 후 회복 팁과 스킨케어 정보를 전해 드립니다.",
-    "zh": "實用的峴港水療指南、身體療程介紹、飛行後的放鬆恢復技巧與肌膚保養知識。",
+    "zh": "实用的岘港水疗指南、身体疗程介绍、飞行后的放松恢复技巧与肌肤保养知识。",
     "ja": "ダナンで役立つスパガイド、ボディケアの知識、フライト後の休息のヒント、スキンケア情報をお届けします。",
     "ru": "Практичные гиды по спа в Дананге, всё о массаже тела, советы по восстановлению после перелёта и уходу за кожей."
   },
   "Search articles (bamboo massage, facial, 2 Thang 9...)": {
     "ko": "글 검색 (대나무 마사지, 페이셜, 2 Thang 9...)",
-    "zh": "搜尋文章（竹筒按摩、臉部護理、2 Thang 9…）",
+    "zh": "搜索文章（竹筒按摩、面部护理、2 Thang 9…）",
     "ja": "記事を検索（バンブーマッサージ、フェイシャル、2 Thang 9…）",
     "ru": "Поиск статей (массаж бамбуком, уход за лицом, 2 Thang 9...)"
   },
   "Search": {
     "ko": "검색",
-    "zh": "搜尋",
+    "zh": "搜索",
     "ja": "検索",
     "ru": "Поиск"
   },
@@ -2573,25 +2573,25 @@
   },
   "Clear filter": {
     "ko": "필터 지우기",
-    "zh": "清除篩選",
+    "zh": "清除筛选",
     "ja": "絞り込みを解除",
     "ru": "Сбросить фильтр"
   },
   "Read by Need": {
     "ko": "관심사별로 읽기",
-    "zh": "依需求閱讀",
+    "zh": "按需求阅读",
     "ja": "目的別に読む",
     "ru": "Статьи по запросу"
   },
   "Most Popular Wellness Topics": {
     "ko": "가장 인기 있는 웰니스 주제",
-    "zh": "熱門養生主題",
+    "zh": "热门养生主题",
     "ja": "人気のウェルネストピック",
     "ru": "Популярные темы о велнесе"
   },
   "Read Article": {
     "ko": "글 읽기",
-    "zh": "閱讀文章",
+    "zh": "阅读文章",
     "ja": "記事を読む",
     "ru": "Читать статью"
   },
@@ -2603,145 +2603,145 @@
   },
   "Categories": {
     "ko": "카테고리",
-    "zh": "文章分類",
+    "zh": "文章分类",
     "ja": "カテゴリー",
     "ru": "Рубрики"
   },
   "No matching articles found.": {
     "ko": "일치하는 글을 찾을 수 없습니다.",
-    "zh": "找不到符合條件的文章。",
+    "zh": "找不到符合条件的文章。",
     "ja": "該当する記事が見つかりません。",
     "ru": "Подходящих статей не найдено."
   },
   "Reset filters": {
     "ko": "필터 초기화",
-    "zh": "重設篩選",
+    "zh": "重置筛选",
     "ja": "絞り込みをリセット",
     "ru": "Сбросить фильтры"
   },
   "Read more": {
     "ko": "더 읽기",
-    "zh": "繼續閱讀",
+    "zh": "继续阅读",
     "ja": "続きを読む",
     "ru": "Читать далее"
   },
   "274 2 Thang 9 Street, Da Nang · Open daily 7:30 AM – 7:30 PM.": {
     "ko": "274 2 Thang 9 Street, 다낭 · 매일 오전 7:30 – 오후 7:30 영업.",
-    "zh": "峴港 274 2 Thang 9 Street · 每日營業 7:30 AM – 7:30 PM。",
+    "zh": "岘港 274 2 Thang 9 Street · 每日营业 7:30 AM – 7:30 PM。",
     "ja": "274 2 Thang 9 Street, ダナン · 毎日営業 7:30 AM – 7:30 PM",
     "ru": "274 2 Thang 9 Street, Дананг · Ежедневно 7:30–19:30."
   },
   "Popular Treatments": {
     "ko": "인기 트리트먼트",
-    "zh": "熱門療程",
+    "zh": "热门疗程",
     "ja": "人気の施術",
     "ru": "Популярные процедуры"
   },
   "Price list": {
     "ko": "가격표",
-    "zh": "價目表",
+    "zh": "价目表",
     "ja": "料金表",
     "ru": "Цены"
   },
   "Danama Spa Official Price List": {
     "ko": "Danama Spa 공식 가격표",
-    "zh": "Danama Spa 官方價目表",
+    "zh": "Danama Spa 官方价目表",
     "ja": "Danama Spa 公式料金表",
     "ru": "Официальный прайс-лист Danama Spa"
   },
   "4 official wellness tiers at 274 2 Thang 9 Street, starting from 190,000 VND with tips included.": {
     "ko": "274 2 Thang 9 Street의 공식 웰니스 프로그램 4개 그룹, 팁 포함 190,000 VND부터.",
-    "zh": "274 2 Thang 9 Street 的 4 大類正式養生療程，190,000 VND 起，已含小費。",
+    "zh": "274 2 Thang 9 Street 的 4 大类正式养生疗程，190,000 VND 起，已含小费。",
     "ja": "274 2 Thang 9 Streetでご提供する4つの公式ウェルネスカテゴリー。190,000 VNDから、チップ込みの料金です。",
     "ru": "4 категории услуг на 274 2 Thang 9 Street — от 190,000 VND, чаевые включены."
   },
   "Menu highlights": {
     "ko": "메뉴 하이라이트",
-    "zh": "菜單特色",
+    "zh": "菜单特色",
     "ja": "メニューの特長",
     "ru": "Главное в меню"
   },
   "Skilled therapists": {
     "ko": "숙련된 테라피스트",
-    "zh": "技術純熟的按摩師",
+    "zh": "技术纯熟的按摩师",
     "ja": "確かな技術のセラピスト",
     "ru": "Опытные мастера"
   },
   "Gentle care": {
     "ko": "부드러운 케어",
-    "zh": "溫柔細膩的呵護",
+    "zh": "温柔细腻的呵护",
     "ja": "やさしいケア",
     "ru": "Бережный уход"
   },
   "Tips included": {
     "ko": "팁 포함",
-    "zh": "已含小費",
+    "zh": "已含小费",
     "ja": "チップ込み",
     "ru": "Чаевые включены"
   },
   "Danama Spa Da Nang Welcome Lounge": {
     "ko": "다낭 Danama Spa 웰컴 라운지",
-    "zh": "峴港 Danama Spa 迎賓休憩區",
+    "zh": "岘港 Danama Spa 迎宾休憩区",
     "ja": "ダナン Danama Spaのウェルカムラウンジ",
     "ru": "Зона приёма гостей Danama Spa в Дананге"
   },
   "Menu sections": {
     "ko": "메뉴 구성",
-    "zh": "菜單分類",
+    "zh": "菜单分类",
     "ja": "メニューカテゴリー",
     "ru": "Разделы меню"
   },
   "All Treatments": {
     "ko": "모든 트리트먼트",
-    "zh": "所有療程",
+    "zh": "所有疗程",
     "ja": "すべての施術",
     "ru": "Все процедуры"
   },
   "treatments": {
     "ko": "가지 트리트먼트",
-    "zh": "項療程",
+    "zh": "项疗程",
     "ja": "種類の施術",
     "ru": "процедур(ы)"
   },
   "Book": {
     "ko": "예약",
-    "zh": "預約",
+    "zh": "预约",
     "ja": "予約",
     "ru": "Записаться"
   },
   "OFFICIAL IN-SPA PRINTED MENU · 274 2 THANG 9 ST": {
     "ko": "스파 비치 공식 인쇄 메뉴 · 274 2 THANG 9 ST",
-    "zh": "店內官方紙本菜單 · 274 2 THANG 9 ST",
+    "zh": "店内官方纸质菜单 · 274 2 THANG 9 ST",
     "ja": "店内用 公式印刷メニュー · 274 2 THANG 9 ST",
     "ru": "ОФИЦИАЛЬНОЕ ПЕЧАТНОЕ МЕНЮ В СПА · 274 2 THANG 9 ST"
   },
   "Danama Massage Official Menu": {
     "ko": "Danama Massage 공식 메뉴",
-    "zh": "Danama Massage 官方菜單",
+    "zh": "Danama Massage 官方菜单",
     "ja": "Danama Massage 公式メニュー",
     "ru": "Официальное меню Danama Massage"
   },
   "“Slow down a beat — Deep restoration from within” · Skilled hands · Gentle care": {
     "ko": "“한 박자 천천히 — 내면에서부터 깊은 회복” · 숙련된 손길 · 부드러운 케어",
-    "zh": "“放慢一拍 — 由內而外，深層舒緩” · 純熟手法 · 溫柔呵護",
+    "zh": "“放慢一拍 — 由内而外，深层舒缓” · 纯熟手法 · 温柔呵护",
     "ja": "“ひと息ゆるめて — 内側から深く整うひとときを” · 確かな技術 · やさしいケア",
     "ru": "“Замедлитесь на миг — глубокое восстановление изнутри” · Умелые руки · Бережный уход"
   },
   "I. Deep Wellness Therapy:": {
     "ko": "I. 딥 웰니스 테라피:",
-    "zh": "I. 深度養生療程：",
+    "zh": "I. 深度养生疗程：",
     "ja": "I. ディープ養生ケア：",
     "ru": "I. Оздоровительный массаж:"
   },
   "Head · Shoulder · Back (Kidney) · Abdomen · Eastern Herbal — 90 min · 600k": {
     "ko": "머리 · 어깨 · 등(신장) · 복부 · 동양 허브 — 90분 · 600k",
-    "zh": "頭部 · 肩部 · 背部（腰腎）· 腹部 · 東方草本 — 90 分鐘 · 600k",
+    "zh": "头部 · 肩部 · 背部（腰肾）· 腹部 · 东方草本 — 90 分钟 · 600k",
     "ja": "頭 · 肩 · 背中（腎） · お腹 · 東洋ハーブ — 90分 · 600k",
     "ru": "Голова · Плечи · Спина (зона почек) · Живот · Восточный травяной — 90 мин · 600k"
   },
   "II. Body & Thai Relaxation:": {
     "ko": "II. 바디 & 타이 릴랙세이션:",
-    "zh": "II. 全身與泰式放鬆：",
+    "zh": "II. 全身与泰式放松：",
     "ja": "II. ボディ＆タイ リラクゼーション：",
     "ru": "II. Массаж тела и тайский массаж:"
   },
@@ -2753,19 +2753,19 @@
   },
   "III. Water & Head Spa:": {
     "ko": "III. 워터 & 헤드스파:",
-    "zh": "III. 水療與養生洗頭：",
+    "zh": "III. 水疗与养生洗头：",
     "ja": "III. ウォーター＆ヘッドスパ：",
     "ru": "III. Водные процедуры и хед-спа:"
   },
   "Herbal Head Spa 1/2/3 (190k / 290k / 390k) · Foot Relaxation 1/2 (250k / 350k)": {
     "ko": "허브 헤드스파 1/2/3 (190k / 290k / 390k) · 발 마사지 1/2 (250k / 350k)",
-    "zh": "草本養生洗頭 1/2/3（190k / 290k / 390k）· 足部放鬆 1/2（250k / 350k）",
+    "zh": "草本养生洗头 1/2/3（190k / 290k / 390k）· 足部放松 1/2（250k / 350k）",
     "ja": "ハーバルヘッドスパ 1/2/3 (190k / 290k / 390k) · フットリラクゼーション 1/2 (250k / 350k)",
     "ru": "Травяной хед-спа 1/2/3 (190k / 290k / 390k) · Уход за стопами 1/2 (250k / 350k)"
   },
   "IV. Danama VIP Packages:": {
     "ko": "IV. Danama VIP 패키지:",
-    "zh": "IV. Danama VIP 套組：",
+    "zh": "IV. Danama VIP 套餐：",
     "ja": "IV. Danama VIPパッケージ：",
     "ru": "IV. Пакеты Danama VIP:"
   },
@@ -2777,25 +2777,25 @@
   },
   "Zoom Full Menu": {
     "ko": "전체 메뉴 확대",
-    "zh": "放大完整菜單",
+    "zh": "放大完整菜单",
     "ja": "メニュー全体を拡大",
     "ru": "Увеличить меню"
   },
   "Book Massage Now": {
     "ko": "마사지 지금 예약",
-    "zh": "立即預約按摩",
+    "zh": "立即预约按摩",
     "ja": "マッサージを今すぐ予約",
     "ru": "Записаться на массаж"
   },
   "Zoom full Danama Spa official menu": {
     "ko": "Danama Spa 공식 메뉴 전체 확대",
-    "zh": "放大 Danama Spa 官方完整菜單",
+    "zh": "放大 Danama Spa 官方完整菜单",
     "ja": "Danama Spaの公式メニュー全体を拡大",
     "ru": "Увеличить официальное меню Danama Spa"
   },
   "Danama Spa Official Printed Price Menu — 274 2 Thang 9 Street Da Nang": {
     "ko": "Danama Spa 공식 인쇄 가격표 — 274 2 Thang 9 Street, 다낭",
-    "zh": "Danama Spa 官方紙本價目表 — 峴港 274 2 Thang 9 Street",
+    "zh": "Danama Spa 官方纸质价目表 — 岘港 274 2 Thang 9 Street",
     "ja": "Danama Spa 公式印刷料金メニュー — 274 2 Thang 9 Street ダナン",
     "ru": "Официальное печатное меню с ценами Danama Spa — 274 2 Thang 9 Street, Дананг"
   },
@@ -2807,253 +2807,253 @@
   },
   "Good to Know Before You Arrive": {
     "ko": "방문 전 알아두세요",
-    "zh": "到訪前須知",
+    "zh": "到访前须知",
     "ja": "ご来店前に知っておきたいこと",
     "ru": "Полезно знать перед визитом"
   },
   "Tips Always Included": {
     "ko": "모든 가격에 팁 포함",
-    "zh": "價格一律已含小費",
+    "zh": "价格一律已含小费",
     "ja": "いつでもチップ込み",
     "ru": "Чаевые всегда включены"
   },
   "Every published menu price is all-inclusive with tips covered — zero mandatory extras or hidden surcharges.": {
     "ko": "메뉴에 표시된 모든 가격은 팁까지 포함된 금액입니다. 필수 추가 비용이나 숨은 요금이 없습니다.",
-    "zh": "菜單上的公告價格均為全包價，已含小費 — 無強制額外消費，也沒有隱藏加價。",
+    "zh": "菜单上的公告价格均为全包价，已含小费 — 无强制额外消费，也没有隐藏加价。",
     "ja": "掲載料金はすべてチップ込みの総額です。追加のお支払いを求めることも、隠れた追加料金もありません。",
     "ru": "Все цены в меню окончательные, чаевые уже включены: никаких обязательных доплат и скрытых наценок."
   },
   "Free 5 km Pickup": {
     "ko": "5 km 이내 무료 픽업",
-    "zh": "5 公里內免費接送",
+    "zh": "5 公里内免费接送",
     "ja": "5 km圏内の無料送迎",
     "ru": "Бесплатный трансфер 5 км"
   },
   "Complimentary pickup/drop-off within 5 km for treatments of 90+ minutes (groups of 2 or more).": {
     "ko": "90분 이상 트리트먼트를 2인 이상 이용하시면 5 km 이내 무료 픽업·드롭 서비스를 제공합니다.",
-    "zh": "療程滿 90 分鐘，可享 5 公里內免費接送（須 2 人（含）以上同行）。",
+    "zh": "疗程满 90 分钟，可享 5 公里内免费接送（须 2 人（含）以上同行）。",
     "ja": "90分以上の施術をご利用の2名様以上のグループは、5 km圏内の送迎が無料です。",
     "ru": "Бесплатный трансфер туда и обратно в пределах 5 км для процедур от 90 минут (для компаний от 2 человек)."
   },
   "Luggage & Showers": {
     "ko": "짐 보관 & 샤워",
-    "zh": "行李寄放與淋浴",
+    "zh": "行李寄存与淋浴",
     "ja": "手荷物預かりとシャワー",
     "ru": "Багаж и душ"
   },
   "Arriving early or before a late flight? Enjoy complimentary luggage storage and private shower rooms.": {
     "ko": "일찍 도착하셨거나 늦은 비행기를 기다리시나요? 무료 짐 보관과 개별 샤워실을 이용해 보세요.",
-    "zh": "提早抵達，或搭乘深夜航班？歡迎免費寄放行李並使用私人淋浴間。",
+    "zh": "提早抵达，或搭乘深夜航班？欢迎免费寄存行李并使用私人淋浴间。",
     "ja": "早めのご到着や、深夜便までの待ち時間に。手荷物預かりとプライベートシャワールームを無料でご利用いただけます。",
     "ru": "Приехали рано или ждёте поздний рейс? К вашим услугам бесплатное хранение багажа и отдельные душевые."
   },
   "Book Now to Lock In Your Preferred Time": {
     "ko": "원하는 시간, 지금 예약하세요",
-    "zh": "立即預約，保留您理想的時段",
+    "zh": "立即预约，保留您理想的时段",
     "ja": "ご希望の時間は、お早めのご予約を",
     "ru": "Запишитесь сейчас на удобное время"
   },
   "Pay directly at reception in cash or by card. No upfront deposit required.": {
     "ko": "결제는 프런트에서 현금 또는 카드로 하시면 됩니다. 예약금은 필요하지 않습니다.",
-    "zh": "於櫃檯以現金或刷卡直接付款，無需預付訂金。",
+    "zh": "于前台以现金或刷卡直接付款，无需预付订金。",
     "ja": "お支払いは受付で、現金またはカードにて承ります。事前のデポジットは不要です。",
     "ru": "Оплата на ресепшн наличными или картой. Предоплата не нужна."
   },
   "Danama Spa Official Price Menu": {
     "ko": "Danama Spa 공식 가격표",
-    "zh": "Danama Spa 官方價目表",
+    "zh": "Danama Spa 官方价目表",
     "ja": "Danama Spa 公式料金メニュー",
     "ru": "Официальное меню с ценами Danama Spa"
   },
   "Open 2K Image ↗": {
     "ko": "2K 이미지 열기 ↗",
-    "zh": "開啟 2K 圖片 ↗",
+    "zh": "打开 2K 图片 ↗",
     "ja": "2K画像を開く ↗",
     "ru": "Открыть фото 2K ↗"
   },
   "Close ✕": {
     "ko": "닫기 ✕",
-    "zh": "關閉 ✕",
+    "zh": "关闭 ✕",
     "ja": "閉じる ✕",
     "ru": "Закрыть ✕"
   },
   "Deep Wellness Care": {
     "ko": "딥 웰니스 케어",
-    "zh": "深度養生護理",
+    "zh": "深度养生护理",
     "ja": "ディープ養生ケア",
     "ru": "Оздоровительный массаж"
   },
   "Targeted 90-minute Head, Shoulder, Back (Kidney), Abdomen, or Liver wellness rituals.": {
     "ko": "머리, 어깨, 등(신장), 복부, 간 경락 중 원하는 부위에 집중하는 90분 웰니스 리추얼입니다.",
-    "zh": "90 分鐘重點養生療程，可選頭部、肩部、背部（腰腎）、腹部或肝部養生。",
+    "zh": "90 分钟重点养生疗程，可选头部、肩部、背部（腰肾）、腹部或肝部养生。",
     "ja": "頭、肩、背中（腎）、お腹、肝から選べる、部位別の90分養生ケア。",
     "ru": "Велнес-ритуалы на 90 минут для выбранной зоны: голова, плечи, спина (зона почек), живот или зона печени."
   },
   "Body & Thai Relaxation": {
     "ko": "바디 & 타이 릴랙세이션",
-    "zh": "全身與泰式放鬆",
+    "zh": "全身与泰式放松",
     "ja": "ボディ＆タイ リラクゼーション",
     "ru": "Массаж тела и тайский"
   },
   "Full-body aromatic oil massage or energizing Thai stretching for 60, 90, or 120 mins.": {
     "ko": "전신 아로마 오일 마사지 또는 활력을 더하는 타이 스트레칭을 60분, 90분, 120분 중에서 선택하세요.",
-    "zh": "全身香氛精油按摩，或活絡身體的泰式伸展，可選 60、90 或 120 分鐘。",
+    "zh": "全身香氛精油按摩，或活络身体的泰式伸展，可选 60、90 或 120 分钟。",
     "ja": "アロマオイルの全身マッサージ、または体が目覚めるようなタイ式ストレッチを60分、90分、120分で。",
     "ru": "Массаж всего тела с ароматическими маслами или бодрящий тайский массаж с растяжкой — 60, 90 или 120 мин."
   },
   "Head Spa & Foot Therapy": {
     "ko": "헤드스파 & 풋 테라피",
-    "zh": "養生洗頭與足部療程",
+    "zh": "养生洗头与足部疗程",
     "ja": "ヘッドスパ＆フットケア",
     "ru": "Хед-спа и уход за стопами"
   },
   "Herbal head spa (45–120 mins) and warm botanical foot relaxation (45–60 mins).": {
     "ko": "허브 헤드스파(45–120분)와 따뜻한 허브 발 마사지(45–60분).",
-    "zh": "草本養生洗頭（45–120 分鐘）與溫熱草本足部放鬆（45–60 分鐘）。",
+    "zh": "草本养生洗头（45–120 分钟）与温热草本足部放松（45–60 分钟）。",
     "ja": "ハーバルヘッドスパ（45–120分）と、温かなハーブのフットリラクゼーション（45–60分）。",
     "ru": "Травяной хед-спа (45–120 мин) и расслабляющий уход за стопами с тёплой травяной ванночкой (45–60 мин)."
   },
   "Danama VIP Packages": {
     "ko": "Danama VIP 패키지",
-    "zh": "Danama VIP 套組",
+    "zh": "Danama VIP 套餐",
     "ja": "Danama VIPパッケージ",
     "ru": "Пакеты Danama VIP"
   },
   "All-inclusive 120–150 min VIP, Intermediate, and Premium suites with private ambiance.": {
     "ko": "프라이빗한 분위기에서 즐기는 120–150분 올인클루시브 VIP, Intermediate, Premium 패키지.",
-    "zh": "120–150 分鐘 VIP、Intermediate 與 Premium 全包式套組，享受私密氛圍。",
+    "zh": "120–150 分钟 VIP、Intermediate 与 Premium 全包式套餐，享受私密氛围。",
     "ja": "プライベートな雰囲気の中で過ごす、120–150分のオールインクルーシブなVIP、Intermediate、Premiumパッケージ。",
     "ru": "Пакеты «всё включено» VIP, Intermediate и Premium на 120–150 мин в уединённой обстановке."
   },
   "Services": {
     "ko": "서비스",
-    "zh": "服務項目",
+    "zh": "服务项目",
     "ja": "施術メニュー",
     "ru": "Услуги"
   },
   "Da Nang Massage & Spa Services": {
     "ko": "다낭 마사지 & 스파 서비스",
-    "zh": "峴港按摩與水療服務",
+    "zh": "岘港按摩与水疗服务",
     "ja": "ダナンのマッサージ＆スパ施術",
     "ru": "Массаж и спа-услуги в Дананге"
   },
   "12 official services across 4 tiers: Deep Wellness, Body Relaxation, Water Therapy & Head Spa, and Danama VIP Massage — transparent pricing from 190,000 VND with tips included.": {
     "ko": "4개 그룹, 12가지 공식 서비스: 딥 웰니스, 바디 릴랙세이션, 워터 테라피 & 헤드스파, Danama VIP 마사지 — 팁 포함 190,000 VND부터 시작하는 투명한 가격.",
-    "zh": "4 大類共 12 項正式服務：深度養生、全身放鬆、水療與養生洗頭，以及 Danama VIP 按摩 — 價格透明，190,000 VND 起，已含小費。",
+    "zh": "4 大类共 12 项正式服务：深度养生、全身放松、水疗与养生洗头，以及 Danama VIP 按摩 — 价格透明，190,000 VND 起，已含小费。",
     "ja": "ディープ養生、ボディリラクゼーション、ウォーターケア＆ヘッドスパ、Danama VIPマッサージの4カテゴリー、12の公式メニュー — 190,000 VNDから、チップ込みのわかりやすい料金です。",
     "ru": "12 программ в 4 категориях: оздоровительный массаж, массаж тела, водные процедуры и хед-спа, массаж Danama VIP — прозрачные цены от 190,000 VND, чаевые включены."
   },
   "Filter by category": {
     "ko": "카테고리별 보기",
-    "zh": "依類別篩選",
+    "zh": "按类别筛选",
     "ja": "カテゴリーで絞り込む",
     "ru": "Фильтр по категориям"
   },
   "Need Help Choosing?": {
     "ko": "선택이 고민되시나요?",
-    "zh": "不知道怎麼選？",
+    "zh": "不知道怎么选？",
     "ja": "施術選びに迷ったら",
     "ru": "Нужна помощь с выбором?"
   },
   "Pick by How You Feel": {
     "ko": "지금 내 몸 상태에 맞게 골라보세요",
-    "zh": "依身體感受挑選",
+    "zh": "按身体感受挑选",
     "ja": "今の気分や体調で選ぶ",
     "ru": "Выберите по самочувствию"
   },
   "Free Consultation": {
     "ko": "무료 상담",
-    "zh": "免費諮詢",
+    "zh": "免费咨询",
     "ja": "無料相談",
     "ru": "Бесплатная консультация"
   },
   "Not Sure Which Therapy Fits? Ask Our Desk": {
     "ko": "어떤 테라피가 맞을지 고민되시나요? 프런트에 물어보세요",
-    "zh": "不確定哪種療程適合您？歡迎詢問櫃檯",
+    "zh": "不确定哪种疗程适合您？欢迎询问前台",
     "ja": "どの施術が合うか迷ったら、受付にご相談ください",
     "ru": "Не знаете, что выбрать? Спросите на ресепшн"
   },
   "Leave your phone or preferred messenger and our front desk will recommend the ideal treatment and reserve your suite.": {
     "ko": "전화번호나 자주 쓰는 메신저를 남겨 주시면 프런트에서 알맞은 트리트먼트를 추천하고 룸을 예약해 드립니다.",
-    "zh": "留下電話或常用的通訊軟體，櫃檯將為您推薦合適的療程並保留包廂。",
+    "zh": "留下电话或常用的聊天软件，前台将为您推荐合适的疗程并保留包间。",
     "ja": "お電話番号またはご希望のメッセージアプリをお知らせください。受付がぴったりの施術をご提案し、お部屋をご予約します。",
     "ru": "Оставьте номер телефона или удобный мессенджер — администратор посоветует подходящую процедуру и забронирует для вас комнату."
   },
   "Quick treatment switcher": {
     "ko": "트리트먼트 빠른 전환",
-    "zh": "快速切換療程",
+    "zh": "快速切换疗程",
     "ja": "施術をすばやく切り替え",
     "ru": "Быстрый выбор процедуры"
   },
   "Menu": {
     "ko": "메뉴",
-    "zh": "菜單",
+    "zh": "菜单",
     "ja": "メニュー",
     "ru": "Меню"
   },
   "Choose Duration": {
     "ko": "시간 선택",
-    "zh": "選擇時長",
+    "zh": "选择时长",
     "ja": "時間を選択",
     "ru": "Выберите длительность"
   },
   "mins": {
     "ko": "분",
-    "zh": "分鐘",
+    "zh": "分钟",
     "ja": "分",
     "ru": "мин"
   },
   "Tips already included": {
     "ko": "팁이 이미 포함된 가격",
-    "zh": "價格已含小費",
+    "zh": "价格已含小费",
     "ja": "チップ込みの料金です",
     "ru": "Чаевые уже включены"
   },
   "Free 5 km pickup (90'+)": {
     "ko": "5 km 이내 무료 픽업 (90분 이상)",
-    "zh": "5 公里內免費接送（90'+）",
+    "zh": "5 公里内免费接送（90'+）",
     "ja": "5 km圏内 無料送迎（90分以上）",
     "ru": "Бесплатный трансфер 5 км (90'+)"
   },
   "Free luggage & showers": {
     "ko": "무료 짐 보관 & 샤워",
-    "zh": "免費寄放行李與淋浴",
+    "zh": "免费寄存行李与淋浴",
     "ja": "手荷物預かり・シャワー無料",
     "ru": "Бесплатно: багаж и душ"
   },
   "Open 7:30 AM – 7:30 PM": {
     "ko": "오전 7:30 – 오후 7:30 영업",
-    "zh": "營業時間 7:30 AM – 7:30 PM",
+    "zh": "营业时间 7:30 AM – 7:30 PM",
     "ja": "営業時間 7:30 AM – 7:30 PM",
     "ru": "Открыто 7:30–19:30"
   },
   "All Services": {
     "ko": "전체 서비스",
-    "zh": "所有服務",
+    "zh": "所有服务",
     "ja": "すべての施術",
     "ru": "Все услуги"
   },
   "Ask Reception": {
     "ko": "프런트에 문의",
-    "zh": "詢問櫃檯",
+    "zh": "询问前台",
     "ja": "受付に相談する",
     "ru": "Спросить на ресепшн"
   },
   "Treatment Guide": {
     "ko": "트리트먼트 안내",
-    "zh": "療程指南",
+    "zh": "疗程指南",
     "ja": "施術ガイド",
     "ru": "О процедуре"
   },
   "You May Also Like": {
     "ko": "함께 보면 좋은 트리트먼트",
-    "zh": "您可能也會喜歡",
+    "zh": "您可能也会喜欢",
     "ja": "こちらもおすすめ",
     "ru": "Вам также может понравиться"
   },
   "Reserve your private room at 274 2 Thang 9 Street, Da Nang — pay directly at the spa.": {
     "ko": "274 2 Thang 9 Street, 다낭의 프라이빗 룸을 예약하세요 — 결제는 스파에서 하시면 됩니다.",
-    "zh": "預約峴港 274 2 Thang 9 Street 的私人包廂 — 到店直接付款。",
+    "zh": "预约岘港 274 2 Thang 9 Street 的私人包间 — 到店直接付款。",
     "ja": "ダナンの274 2 Thang 9 Streetのプライベートルームをご予約ください — お支払いはスパで承ります。",
     "ru": "Забронируйте отдельную комнату на 274 2 Thang 9 Street, Дананг — оплата в спа."
   },
@@ -3065,37 +3065,37 @@
   },
   "“Slow down a beat — Deep restoration from within.” Located at 274 2 Thang 9 Street in Da Nang, Danama Spa unites skilled Eastern wellness craft with gentle modern care.": {
     "ko": "“한 박자 천천히 — 내면에서부터 깊은 회복.” 다낭 274 2 Thang 9 Street에 자리한 Danama Spa는 숙련된 동양 웰니스 기법에 부드러운 현대적 케어를 더했습니다.",
-    "zh": "“放慢一拍 — 由內而外，深層舒緩。”Danama Spa 位於峴港 274 2 Thang 9 Street，將純熟的東方養生手法與溫柔的現代護理融為一體。",
+    "zh": "“放慢一拍 — 由内而外，深层舒缓。”Danama Spa 位于岘港 274 2 Thang 9 Street，将纯熟的东方养生手法与温柔的现代护理融为一体。",
     "ja": "“ひと息ゆるめて — 内側から深く整うひとときを” ダナンの274 2 Thang 9 StreetにあるDanama Spaは、確かな東洋の養生の技と、現代のやさしいケアをひとつにしました。",
     "ru": "“Замедлитесь на миг — глубокое восстановление изнутри”. В Danama Spa на 274 2 Thang 9 Street в Дананге мастерство восточных велнес-практик сочетается с бережным современным уходом."
   },
   "2 Thang 9 Street, Da Nang": {
     "ko": "2 Thang 9 Street, 다낭",
-    "zh": "2 Thang 9 Street, 峴港",
+    "zh": "2 Thang 9 Street, 岘港",
     "ja": "2 Thang 9 Street, ダナン",
     "ru": "2 Thang 9 Street, Дананг"
   },
   "menu packages": {
     "ko": "메뉴 패키지",
-    "zh": "項菜單療程",
+    "zh": "项菜单疗程",
     "ja": "種類のメニュー",
     "ru": "программ в меню"
   },
   "service tiers": {
     "ko": "프로그램 그룹",
-    "zh": "大服務類別",
+    "zh": "大服务类别",
     "ja": "つのカテゴリー",
     "ru": "категории услуг"
   },
   "Professional Facial Skincare": {
     "ko": "전문 페이셜 스킨케어",
-    "zh": "專業臉部保養",
+    "zh": "专业面部保养",
     "ja": "プロ仕様のフェイシャルスキンケア",
     "ru": "Профессиональный уход за лицом"
   },
   "Gentle, soothing professional facial skincare formulations suited for sensitive and sun-stressed skin.": {
     "ko": "민감한 피부와 햇볕에 지친 피부에 어울리는 순하고 편안한 전문 페이셜 스킨케어 제품을 사용합니다.",
-    "zh": "溫和舒緩的專業臉部保養配方，適合敏感及日曬後的肌膚。",
+    "zh": "温和舒缓的专业面部保养配方，适合敏感及日晒后的肌肤。",
     "ja": "敏感なお肌や日差しで疲れたお肌にも合う、やさしくお肌をいたわるプロ仕様のフェイシャルスキンケアです。",
     "ru": "Мягкие успокаивающие профессиональные средства для лица, подходящие для чувствительной и уставшей от солнца кожи."
   },
@@ -3107,43 +3107,43 @@
   },
   "Tra My highland herbs, Quang Nam agarwood, and cold-pressed organic coconut oil for head spa rituals.": {
     "ko": "헤드스파 리추얼에 짜미(Tra My) 고산 허브, 꽝남(Quang Nam) 침향, 냉압착 유기농 코코넛 오일을 사용합니다.",
-    "zh": "養生洗頭選用 Tra My 高地草本、廣南沉香與冷壓有機椰子油。",
+    "zh": "养生洗头选用 Tra My 高地草本、广南沉香与冷压有机椰子油。",
     "ja": "ヘッドスパには、Tra My高地のハーブ、クアンナムの沈香、コールドプレスのオーガニックココナッツオイルを使用します。",
     "ru": "Горные травы Tra My, агаровое дерево из Куангнама и органическое кокосовое масло холодного отжима для ритуалов хед-спа."
   },
   "Pure Essential Oils": {
     "ko": "순수 에센셜 오일",
-    "zh": "純淨精油",
+    "zh": "纯净精油",
     "ja": "ピュアエッセンシャルオイル",
     "ru": "Натуральные эфирные масла"
   },
   "Italian olive carrier oil infused with steam-distilled lavender, sweet orange, and ylang-ylang essences.": {
     "ko": "이탈리아산 올리브 캐리어 오일에 수증기 증류한 라벤더, 스위트 오렌지, 일랑일랑 에센스를 더했습니다.",
-    "zh": "以義大利橄欖油為基底油，融入蒸氣蒸餾的薰衣草、甜橙與依蘭精油。",
+    "zh": "以意大利橄榄油为基底油，融入蒸汽蒸馏的薰衣草、甜橙与依兰精油。",
     "ja": "イタリア産オリーブのキャリアオイルに、水蒸気蒸留のラベンダー、スイートオレンジ、イランイランの精油を合わせました。",
     "ru": "Базовое оливковое масло из Италии с эфирными маслами лаванды, сладкого апельсина и иланг-иланга, полученными паровой дистилляцией."
   },
   "Traveler-Friendly Care": {
     "ko": "여행자를 위한 배려",
-    "zh": "貼近旅客需求",
+    "zh": "贴近旅客需求",
     "ja": "旅行者にうれしいサービス",
     "ru": "Удобно путешественникам"
   },
   "Free luggage storage and showers, complimentary pickup for 90+ min treatments, open 7:30 AM – 7:30 PM.": {
     "ko": "무료 짐 보관과 샤워, 90분 이상 트리트먼트 무료 픽업, 오전 7:30 – 오후 7:30 영업.",
-    "zh": "免費寄放行李與淋浴，療程滿 90 分鐘享免費接送，營業時間 7:30 AM – 7:30 PM。",
+    "zh": "免费寄存行李与淋浴，疗程满 90 分钟享免费接送，营业时间 7:30 AM – 7:30 PM。",
     "ja": "手荷物預かりとシャワーは無料。90分以上の施術は送迎も無料です。営業時間は7:30 AM – 7:30 PM。",
     "ru": "Бесплатные хранение багажа и душ, бесплатный трансфер для процедур от 90 мин, открыто 7:30–19:30."
   },
   "Uncompromising Quality": {
     "ko": "타협하지 않는 품질",
-    "zh": "品質絕不妥協",
+    "zh": "品质绝不妥协",
     "ja": "妥協のない品質",
     "ru": "Качество без компромиссов"
   },
   "We never cut corners on price competition — upholding strict hygiene standards and disciplined hands-on technique in every session.": {
     "ko": "가격 경쟁을 위해 품질을 낮추지 않습니다. 모든 세션에서 엄격한 위생 기준과 절제된 핸드 테크닉을 지킵니다.",
-    "zh": "我們不為價格競爭而犧牲品質 — 每次療程都堅守嚴格的衛生標準與嚴謹的手法。",
+    "zh": "我们不为价格竞争而牺牲品质 — 每次疗程都坚守严格的卫生标准与严谨的手法。",
     "ja": "価格競争のために手を抜くことはありません。どの施術でも、徹底した衛生基準と丁寧な手技を守っています。",
     "ru": "Мы не экономим на качестве ради низкой цены: в каждом сеансе — строгая гигиена и выверенная техника массажа."
   },
@@ -3155,319 +3155,319 @@
   },
   "Every price is clearly posted at 274 2 Thang 9 Street, includes tips, and carries zero hidden fees.": {
     "ko": "모든 가격은 274 2 Thang 9 Street 매장에 명확히 게시되어 있으며, 팁이 포함되고 숨은 요금이 없습니다.",
-    "zh": "所有價格均於 274 2 Thang 9 Street 店內清楚公告，已含小費，沒有任何隱藏費用。",
+    "zh": "所有价格均于 274 2 Thang 9 Street 店内清楚公告，已含小费，没有任何隐藏费用。",
     "ja": "料金はすべて274 2 Thang 9 Streetの店内に明示しています。チップ込みで、隠れた追加料金はありません。",
     "ru": "Все цены открыто указаны на 274 2 Thang 9 Street, включают чаевые и не содержат скрытых доплат."
   },
   "Professionalism & Care": {
     "ko": "전문성 & 정성",
-    "zh": "專業與用心",
+    "zh": "专业与用心",
     "ja": "プロ意識と思いやり",
     "ru": "Профессионализм и забота"
   },
   "From pre-session consultation to post-treatment herbal tea, every detail is thoughtfully tailored to your comfort.": {
     "ko": "시작 전 상담부터 트리트먼트 후 허브차까지, 모든 과정을 고객님의 편안함에 맞춰 세심하게 준비합니다.",
-    "zh": "從療程前的諮詢到療程後的草本茶，每個細節都為您的舒適而用心安排。",
+    "zh": "从疗程前的咨询到疗程后的草本茶，每个细节都为您的舒适而用心安排。",
     "ja": "施術前のカウンセリングから施術後のハーブティーまで、お客様の心地よさを考え、細部まで心を配ります。",
     "ru": "От консультации перед сеансом до травяного чая после него — каждая деталь продумана для вашего комфорта."
   },
   "Quality Above All": {
     "ko": "품질을 최우선으로",
-    "zh": "品質至上",
+    "zh": "品质至上",
     "ja": "何よりも品質を大切に",
     "ru": "Качество прежде всего"
   },
   "Rigorous therapist training and authentic botanical materials keep Danama Spa a trusted wellness destination in Da Nang.": {
     "ko": "철저한 테라피스트 교육과 진정성 있는 식물 원료로, Danama Spa는 다낭에서 믿고 찾는 웰니스 공간의 자리를 지켜 갑니다.",
-    "zh": "嚴謹的按摩師培訓與道地的草本原料，讓 Danama Spa 成為峴港值得信賴的養生去處。",
+    "zh": "严谨的按摩师培训与地道的草本原料，让 Danama Spa 成为岘港值得信赖的养生去处。",
     "ja": "セラピストへの徹底した研修と本物の植物素材で、Danama Spaはダナンで信頼されるウェルネススパであり続けます。",
     "ru": "Тщательная подготовка мастеров и натуральные растительные компоненты — вот почему Danama Spa в Дананге доверяют."
   },
   "Continuous Refinement": {
     "ko": "끊임없는 개선",
-    "zh": "持續精進",
+    "zh": "持续精进",
     "ja": "たゆまぬ向上",
     "ru": "Постоянное развитие"
   },
   "We continuously evolve our therapy protocols to meet the recovery needs of international travelers and local guests alike.": {
     "ko": "해외 여행객과 현지 고객 모두의 휴식과 회복에 맞도록 테라피 과정을 꾸준히 다듬어 갑니다.",
-    "zh": "我們不斷精進療程流程，滿足國際旅客與在地顧客放鬆恢復的需求。",
+    "zh": "我们不断精进疗程流程，满足国际旅客与本地顾客放松恢复的需求。",
     "ja": "海外からのお客様にも地元のお客様にも、それぞれの休息のニーズにお応えできるよう、施術の手順を見直し続けています。",
     "ru": "Мы постоянно совершенствуем наши программы, чтобы и путешественники, и местные гости могли как следует восстановить силы."
   },
   "Artful Sanctuary Design": {
     "ko": "감각적인 휴식 공간",
-    "zh": "充滿美感的靜謐空間",
+    "zh": "充满美感的静谧空间",
     "ja": "美しくしつらえた空間",
     "ru": "Продуманный интерьер"
   },
   "Every treatment room harmonizes warm lighting, natural fragrance, and gentle acoustic ambience for deep calm.": {
     "ko": "모든 트리트먼트 룸에 따뜻한 조명, 자연의 향, 잔잔한 음악이 어우러져 깊은 평온을 선사합니다.",
-    "zh": "每間療程室皆融合溫暖燈光、天然香氣與輕柔樂音，營造深沉的寧靜。",
+    "zh": "每间疗程室皆融合温暖灯光、天然香气与轻柔乐音，营造深沉的宁静。",
     "ja": "どの施術室も、温かな灯り、自然の香り、やさしい音が調和し、深い落ち着きに包まれます。",
     "ru": "В каждой комнате тёплый свет, природные ароматы и негромкие звуки создают атмосферу глубокого покоя."
   },
   "A signature restorative treatment crafted by Danama Spa's experienced therapists in Da Nang.": {
     "ko": "다낭 Danama Spa의 숙련된 테라피스트가 구성한 시그니처 회복 트리트먼트입니다.",
-    "zh": "由峴港 Danama Spa 經驗豐富的按摩師精心設計的招牌舒緩療程。",
+    "zh": "由岘港 Danama Spa 经验丰富的按摩师精心设计的招牌舒缓疗程。",
     "ja": "ダナンのDanama Spaの経験豊かなセラピストが考案した、心身を休めるシグネチャートリートメントです。",
     "ru": "Фирменная восстанавливающая процедура, разработанная опытными мастерами Danama Spa в Дананге."
   },
   "Danama Spa Da Nang": {
     "ko": "다낭 Danama Spa",
-    "zh": "峴港 Danama Spa",
+    "zh": "岘港 Danama Spa",
     "ja": "ダナン Danama Spa",
     "ru": "Danama Spa в Дананге"
   },
   "What to Expect During Your Session": {
     "ko": "트리트먼트 진행 순서",
-    "zh": "療程體驗流程",
+    "zh": "疗程体验流程",
     "ja": "施術の流れ",
     "ru": "Как проходит сеанс"
   },
   "Step 1 – Welcome Tea & Consultation:": {
     "ko": "1단계 – 웰컴 티 & 상담:",
-    "zh": "步驟 1 – 迎賓茶與諮詢：",
+    "zh": "步骤 1 – 迎宾茶与咨询：",
     "ja": "ステップ1 – ウェルカムティーとカウンセリング：",
     "ru": "Шаг 1 – Приветственный чай и консультация:"
   },
   "Choose your preferred pressure level and focus areas before entering your private suite.": {
     "ko": "프라이빗 룸에 들어가기 전, 원하는 압의 세기와 집중 부위를 선택합니다.",
-    "zh": "進入私人包廂前，先選擇您喜歡的力道與想加強的部位。",
+    "zh": "进入私人包间前，先选择您喜欢的力道与想加强的部位。",
     "ja": "プライベートルームへご案内する前に、お好みの強さと重点的にケアしたい部位をお選びいただきます。",
     "ru": "Выберите силу нажима и зоны, которым нужно уделить внимание, прежде чем пройти в отдельную комнату."
   },
   "Step 2 – Gentle Preparation:": {
     "ko": "2단계 – 부드러운 준비:",
-    "zh": "步驟 2 – 溫和準備：",
+    "zh": "步骤 2 – 温和准备：",
     "ja": "ステップ2 – やさしい準備：",
     "ru": "Шаг 2 – Мягкая подготовка:"
   },
   "Warm Tra My herbal foot bath or calming prep ritual tailored to your selected therapy.": {
     "ko": "선택하신 테라피에 맞춰 따뜻한 짜미(Tra My) 허브 족욕 또는 차분한 준비 리추얼을 진행합니다.",
-    "zh": "依您選擇的療程，安排溫熱的 Tra My 草本足浴或舒心的準備儀式。",
+    "zh": "按您选择的疗程，安排温热的 Tra My 草本足浴或舒心的准备仪式。",
     "ja": "お選びの施術に合わせて、Tra Myハーブの温かい足湯、または心を落ち着かせる準備のケアを行います。",
     "ru": "Тёплая ванночка для ног с травами Tra My или успокаивающий подготовительный ритуал — в зависимости от выбранной процедуры."
   },
   "Step 3 – Signature Treatment": {
     "ko": "3단계 – 시그니처 트리트먼트",
-    "zh": "步驟 3 – 招牌療程",
+    "zh": "步骤 3 – 招牌疗程",
     "ja": "ステップ3 – シグネチャートリートメント",
     "ru": "Шаг 3 – Основная процедура"
   },
   "Attentive hands-on care using authentic botanical oils, warming bamboo/basalt stones, or professional skincare formulations.": {
     "ko": "식물성 오일, 따뜻한 대나무·현무암 스톤 또는 전문 스킨케어 제품을 사용해 정성스러운 핸드 케어를 진행합니다.",
-    "zh": "以道地草本精油、溫熱竹筒／玄武岩熱石或專業保養配方，細心為您護理。",
+    "zh": "以地道草本精油、温热竹筒／玄武岩热石或专业保养配方，细心为您护理。",
     "ja": "本物の植物オイル、温めた竹や玄武岩のストーン、またはプロ仕様のスキンケアを用いて、丁寧な手技でケアします。",
     "ru": "Внимательная работа руками с натуральными растительными маслами, тёплым бамбуком, базальтовыми камнями или профессиональными средствами для кожи."
   },
   "Step 4 – Unhurried Finish:": {
     "ko": "4단계 – 여유로운 마무리:",
-    "zh": "步驟 4 – 從容收尾：",
+    "zh": "步骤 4 – 从容收尾：",
     "ja": "ステップ4 – ゆったりとした締めくくり：",
     "ru": "Шаг 4 – Неспешное завершение:"
   },
   "Rehydrate with warm ginger herbal tea and seasonal refreshments.": {
     "ko": "따뜻한 생강 허브차와 제철 다과로 수분을 보충하며 쉬어 갑니다.",
-    "zh": "享用溫熱的薑味草本茶與時令點心，補充水分。",
+    "zh": "享用温热的姜味草本茶与时令点心，补充水分。",
     "ja": "温かい生姜のハーブティーと季節の軽いおもてなしで、水分補給をどうぞ。",
     "ru": "Тёплый травяной чай с имбирём и сезонное угощение."
   },
   "Included Guest Privileges": {
     "ko": "기본 제공 혜택",
-    "zh": "顧客專屬禮遇",
+    "zh": "顾客专属礼遇",
     "ja": "料金に含まれる特典",
     "ru": "Что входит для гостей"
   },
   "<strong>Tips included</strong> in every posted price at 274 2 Thang 9 Street, Da Nang.": {
     "ko": "274 2 Thang 9 Street, 다낭에 게시된 모든 가격에는 <strong>팁이 포함</strong>되어 있습니다.",
-    "zh": "峴港 274 2 Thang 9 Street 的所有公告價格均<strong>已含小費</strong>。",
+    "zh": "岘港 274 2 Thang 9 Street 的所有公告价格均<strong>已含小费</strong>。",
     "ja": "ダナンの274 2 Thang 9 Streetの掲載料金は、すべて<strong>チップ込み</strong>です。",
     "ru": "<strong>Чаевые включены</strong> во все указанные цены на 274 2 Thang 9 Street, Дананг."
   },
   "Complimentary private shower rooms and luggage storage.": {
     "ko": "개별 샤워실과 짐 보관을 무료로 이용하실 수 있습니다.",
-    "zh": "免費使用私人淋浴間與行李寄放服務。",
+    "zh": "免费使用私人淋浴间与行李寄存服务。",
     "ja": "プライベートシャワールームと手荷物預かりが無料。",
     "ru": "Бесплатные отдельные душевые и хранение багажа."
   },
   "Free transfer within 5 km for 90+ minute treatments (2+ guests).": {
     "ko": "90분 이상 트리트먼트 이용 시 5 km 이내 무료 차량 서비스 (2인 이상).",
-    "zh": "療程滿 90 分鐘，可享 5 公里內免費接送（2 位以上）。",
+    "zh": "疗程满 90 分钟，可享 5 公里内免费接送（2 位以上）。",
     "ja": "90分以上の施術は5 km圏内の送迎が無料（2名様以上）。",
     "ru": "Бесплатный трансфер в пределах 5 км для процедур от 90 минут (от 2 гостей)."
   },
   "Slow down a beat — Deep restoration from within": {
     "ko": "한 박자 천천히 — 내면에서부터 깊은 회복",
-    "zh": "放慢一拍 — 由內而外，深層舒緩",
+    "zh": "放慢一拍 — 由内而外，深层舒缓",
     "ja": "ひと息ゆるめて — 内側から深く整うひとときを",
     "ru": "Замедлитесь на миг — глубокое восстановление изнутри"
   },
   "Water & Head Spa · From 190,000 VND": {
     "ko": "워터 & 헤드스파 · 190,000 VND부터",
-    "zh": "水療與養生洗頭 · 190,000 VND 起",
+    "zh": "水疗与养生洗头 · 190,000 VND 起",
     "ja": "ウォーター＆ヘッドスパ · 190,000 VNDから",
     "ru": "Водные процедуры и хед-спа · От 190,000 VND"
   },
   "Herbal Head Spa & Foot Relaxation": {
     "ko": "허브 헤드스파 & 발 마사지",
-    "zh": "草本養生洗頭與足部放鬆",
+    "zh": "草本养生洗头与足部放松",
     "ja": "ハーバルヘッドスパ＆フットリラクゼーション",
     "ru": "Травяной хед-спа и уход за стопами"
   },
   "Skilled hands • Gentle care": {
     "ko": "숙련된 손길 • 부드러운 케어",
-    "zh": "純熟手法 • 溫柔呵護",
+    "zh": "纯熟手法 • 温柔呵护",
     "ja": "確かな技術 • やさしいケア",
     "ru": "Умелые руки • Бережный уход"
   },
   "Thoughtful care in every touch": {
     "ko": "손길마다 담긴 세심한 정성",
-    "zh": "每一次觸碰，都是用心呵護",
+    "zh": "每一次触碰，都是用心呵护",
     "ja": "ひと触れごとに、心を込めて",
     "ru": "Забота в каждом прикосновении"
   },
   "Holistic body therapy & serene private rooms — transparent prices with tips included.": {
     "ko": "온몸을 돌보는 바디 테라피와 고요한 프라이빗 룸 — 팁이 포함된 투명한 가격.",
-    "zh": "全方位身體療程與寧靜私人包廂 — 價格透明，已含小費。",
+    "zh": "全方位身体疗程与宁静私人包间 — 价格透明，已含小费。",
     "ja": "全身をいたわるホリスティックな施術と静かなプライベートルーム — チップ込みのわかりやすい料金です。",
     "ru": "Комплексный массаж тела и тихие отдельные комнаты — прозрачные цены, чаевые включены."
   },
   "Herbal Head Spa from 190,000 VND": {
     "ko": "허브 헤드스파 190,000 VND부터",
-    "zh": "草本養生洗頭 190,000 VND 起",
+    "zh": "草本养生洗头 190,000 VND 起",
     "ja": "ハーバルヘッドスパ 190,000 VNDから",
     "ru": "Травяной хед-спа от 190,000 VND"
   },
   "Open daily 7:30 AM – 7:30 PM": {
     "ko": "매일 오전 7:30 – 오후 7:30 영업",
-    "zh": "每日營業 7:30 AM – 7:30 PM",
+    "zh": "每日营业 7:30 AM – 7:30 PM",
     "ja": "毎日営業 7:30 AM – 7:30 PM",
     "ru": "Ежедневно 7:30–19:30"
   },
   "Private Suites & Complimentary Luggage Storage": {
     "ko": "프라이빗 룸 & 무료 짐 보관",
-    "zh": "私人包廂與免費行李寄放",
+    "zh": "私人包间与免费行李寄存",
     "ja": "プライベートルームと無料の手荷物預かり",
     "ru": "Отдельные комнаты и бесплатное хранение багажа"
   },
   "Serene private treatment suites, clean showers, and complimentary luggage storage at 274 2 Thang 9 Street.": {
     "ko": "274 2 Thang 9 Street에서 고요한 프라이빗 트리트먼트 룸, 깨끗한 샤워실, 무료 짐 보관을 이용해 보세요.",
-    "zh": "274 2 Thang 9 Street 備有寧靜的私人包廂、潔淨的淋浴間與免費行李寄放服務。",
+    "zh": "274 2 Thang 9 Street 备有宁静的私人包间、洁净的淋浴间与免费行李寄存服务。",
     "ja": "274 2 Thang 9 Streetに、静かなプライベート施術室、清潔なシャワー、無料の手荷物預かりをご用意しています。",
     "ru": "Тихие отдельные комнаты для процедур, чистые душевые и бесплатное хранение багажа на 274 2 Thang 9 Street."
   },
   "Warm Herbal Tea & Light Refreshments": {
     "ko": "따뜻한 허브차 & 가벼운 다과",
-    "zh": "溫熱草本茶與輕食點心",
+    "zh": "温热草本茶与轻食点心",
     "ja": "温かいハーブティーと軽いおもてなし",
     "ru": "Тёплый травяной чай и лёгкое угощение"
   },
   "Unwind after every session with steaming herbal tea, fresh fruit, and light refreshments.": {
     "ko": "트리트먼트가 끝나면 따끈한 허브차와 신선한 과일, 가벼운 다과로 여유를 즐겨 보세요.",
-    "zh": "每次療程後，以熱騰騰的草本茶、新鮮水果與輕食點心，延續放鬆時光。",
+    "zh": "每次疗程后，以热腾腾的草本茶、新鲜水果与轻食点心，延续放松时光。",
     "ja": "施術のあとは、湯気の立つハーブティー、新鮮なフルーツ、軽いお菓子でゆっくりおくつろぎください。",
     "ru": "После каждого сеанса отдохните за горячим травяным чаем, свежими фруктами и лёгким угощением."
   },
   "Welcoming Desk & Transparent Menu from 190,000 VND": {
     "ko": "반갑게 맞이하는 프런트 & 190,000 VND부터 시작하는 투명한 메뉴",
-    "zh": "親切櫃檯與透明菜單，190,000 VND 起",
+    "zh": "亲切前台与透明菜单，190,000 VND 起",
     "ja": "温かくお迎えする受付と、190,000 VNDからの明瞭なメニュー",
     "ru": "Радушный ресепшн и прозрачное меню от 190,000 VND"
   },
   "4 clear service tiers published at our 274 2 Thang 9 Street front desk — tips included, zero hidden fees.": {
     "ko": "274 2 Thang 9 Street 프런트에 4개 프로그램 그룹의 가격을 명확히 게시합니다 — 팁 포함, 숨은 요금 없음.",
-    "zh": "274 2 Thang 9 Street 櫃檯清楚公告 4 大類服務 — 已含小費，沒有任何隱藏費用。",
+    "zh": "274 2 Thang 9 Street 前台清楚公告 4 大类服务 — 已含小费，没有任何隐藏费用。",
     "ja": "274 2 Thang 9 Streetの受付に、わかりやすい4つのカテゴリーを掲示しています — チップ込みで、隠れた追加料金はありません。",
     "ru": "4 понятные категории услуг в меню на ресепшн, 274 2 Thang 9 Street — чаевые включены, без скрытых доплат."
   },
   "1. Why Wellness Recovery Matters During Your Da Nang Trip": {
     "ko": "1. 다낭 여행 중 웰니스 휴식이 필요한 이유",
-    "zh": "1. 峴港旅途中，為什麼需要好好放鬆恢復",
+    "zh": "1. 岘港旅途中，为什么需要好好放松恢复",
     "ja": "1. ダナン旅行で体を休める時間が大切な理由",
     "ru": "1. Зачем нужен отдых для тела в поездке в Дананг"
   },
   "After flights, strolling along the Han Riverfront, or exploring Marble Mountains and Hoi An, tension naturally gathers in your neck, shoulders, lower back, and legs. A 60-to-120-minute guided therapy session releases deep muscle knots, restores circulation, and helps you sleep soundly.": {
     "ko": "비행을 마친 뒤, 한강변을 산책하거나 오행산과 호이안을 둘러본 뒤에는 목과 어깨, 허리, 다리에 자연스럽게 긴장이 쌓입니다. 60–120분 동안 테라피스트의 손길을 받으며 깊이 뭉친 근육을 풀고, 순환을 돕고, 편안한 잠을 준비해 보세요.",
-    "zh": "搭機過後、漫步瀚江河畔，或遊覽五行山與會安之後，頸部、肩膀、下背與雙腿自然容易累積緊繃。60 至 120 分鐘的專人療程，能舒展深層的肌肉緊繃、促進循環，並幫助您睡得安穩。",
+    "zh": "乘机过后、漫步韩江河畔，或游览五行山与会安之后，颈部、肩膀、下背与双腿自然容易累积紧绷。60 至 120 分钟的专人疗程，能舒展深层的肌肉紧绷、促进循环，并帮助您睡得安稳。",
     "ja": "フライトのあとや、ハン川沿いの散策、五行山（マーブルマウンテン）やホイアンの観光のあとは、首、肩、腰、脚に自然と緊張がたまります。60～120分の施術で深いこりをほぐし、めぐりを整え、ぐっすりとお休みいただけるようお手伝いします。",
     "ru": "После перелётов, прогулок по набережной реки Хан, поездок на Мраморные горы и в Хойан напряжение накапливается в шее, плечах, пояснице и ногах. Сеанс массажа на 60–120 минут снимает глубокие мышечные зажимы, поддерживает кровообращение и помогает крепко спать."
   },
   "2. Danama Spa's 5-Step Sanctuary Ritual": {
     "ko": "2. Danama Spa의 5단계 휴식 리추얼",
-    "zh": "2. Danama Spa 的 5 步驟靜謐儀式",
+    "zh": "2. Danama Spa 的 5 步骤静谧仪式",
     "ja": "2. Danama Spaの5ステップ・リチュアル",
     "ru": "2. Ритуал Danama Spa из 5 шагов"
   },
   "Share your preferred pressure (gentle, medium, or firm) and focus areas with your therapist.": {
     "ko": "원하는 압의 세기(약하게, 보통, 강하게)와 집중 부위를 테라피스트에게 알려 주세요.",
-    "zh": "告訴按摩師您喜歡的力道（輕柔、適中或較重）與想加強的部位。",
+    "zh": "告诉按摩师您喜欢的力道（轻柔、适中或较重）与想加强的部位。",
     "ja": "お好みの強さ（やさしめ、ふつう、強め）と重点的にケアしたい部位を、セラピストにお伝えください。",
     "ru": "Расскажите мастеру, какой нажим вам комфортен (мягкий, средний или сильный) и каким зонам уделить внимание."
   },
   "Step 2 – Warm Herbal Foot Soak:": {
     "ko": "2단계 – 따뜻한 허브 족욕:",
-    "zh": "步驟 2 – 溫熱草本足浴：",
+    "zh": "步骤 2 – 温热草本足浴：",
     "ja": "ステップ2 – 温かいハーブ足湯：",
     "ru": "Шаг 2 – Тёплая травяная ванночка для ног:"
   },
   "Unwind with a fragrant Tra My highland herbal foot bath.": {
     "ko": "향긋한 짜미(Tra My) 고산 허브 족욕으로 긴장을 풀어 줍니다.",
-    "zh": "浸泡在芬芳的 Tra My 高地草本足浴中，慢慢放鬆。",
+    "zh": "浸泡在芬芳的 Tra My 高地草本足浴中，慢慢放松。",
     "ja": "香り豊かなTra My高地のハーブ足湯で、ゆったりとおくつろぎください。",
     "ru": "Расслабьтесь в ароматной ванночке для ног с горными травами Tra My."
   },
   "Step 3 – Focused Therapy:": {
     "ko": "3단계 – 집중 테라피:",
-    "zh": "步驟 3 – 重點療程：",
+    "zh": "步骤 3 – 重点疗程：",
     "ja": "ステップ3 – 重点ケア：",
     "ru": "Шаг 3 – Основной массаж:"
   },
   "Tailored strokes using steam-distilled essential oils, volcanic hot stones, heated bamboo, or gentle facial skincare.": {
     "ko": "수증기 증류 에센셜 오일, 화산석 핫스톤, 따뜻한 대나무 또는 순한 페이셜 스킨케어를 활용해 맞춤 케어를 진행합니다.",
-    "zh": "運用蒸氣蒸餾精油、火山熱石、溫熱竹筒或溫和的臉部保養，搭配為您量身調整的手法。",
+    "zh": "运用蒸汽蒸馏精油、火山热石、温热竹筒或温和的面部保养，搭配为您量身调整的手法。",
     "ja": "水蒸気蒸留のエッセンシャルオイル、火山石のホットストーン、温めた竹、やさしいフェイシャルスキンケアなどを用い、お一人おひとりに合わせて施術します。",
     "ru": "Подобранные для вас техники с эфирными маслами паровой дистилляции, горячими вулканическими камнями, тёплым бамбуком или мягким уходом за лицом."
   },
   "Step 4 – Gentle Stretching & Crown Release:": {
     "ko": "4단계 – 부드러운 스트레칭 & 두피 이완:",
-    "zh": "步驟 4 – 輕柔伸展與頭頂放鬆：",
+    "zh": "步骤 4 – 轻柔伸展与头顶放松：",
     "ja": "ステップ4 – やさしいストレッチと頭部のほぐし：",
     "ru": "Шаг 4 – Мягкая растяжка и массаж головы:"
   },
   "Eases shoulder stiffness and clears mental fatigue.": {
     "ko": "뻐근한 어깨를 풀고 머릿속 피로를 덜어 줍니다.",
-    "zh": "舒緩肩部僵硬，釋放精神疲勞。",
+    "zh": "舒缓肩部僵硬，释放精神疲劳。",
     "ja": "肩のこわばりを和らげ、頭の疲れをすっきりさせます。",
     "ru": "Уменьшает скованность в плечах и снимает умственную усталость."
   },
   "Step 5 – Post-Session Refreshment:": {
     "ko": "5단계 – 마무리 다과:",
-    "zh": "步驟 5 – 療程後點心：",
+    "zh": "步骤 5 – 疗程后点心：",
     "ja": "ステップ5 – 施術後のおもてなし：",
     "ru": "Шаг 5 – Угощение после сеанса:"
   },
   "Enjoy warm herbal tea and light snacks in our quiet lounge.": {
     "ko": "조용한 라운지에서 따뜻한 허브차와 가벼운 간식을 즐겨 보세요.",
-    "zh": "在安靜的休憩區享用溫熱草本茶與輕食點心。",
+    "zh": "在安静的休憩区享用温热草本茶与轻食点心。",
     "ja": "静かなラウンジで、温かいハーブティーと軽いお菓子をお楽しみください。",
     "ru": "Тёплый травяной чай и лёгкие закуски в тихой зоне отдыха."
   },
   "3. Visiting Danama Spa in Da Nang": {
     "ko": "3. 다낭 Danama Spa 방문 안내",
-    "zh": "3. 造訪峴港 Danama Spa",
+    "zh": "3. 到访岘港 Danama Spa",
     "ja": "3. ダナンのDanama Spaへのご来店",
     "ru": "3. Как посетить Danama Spa в Дананге"
   },
   "Located at <strong>274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang</strong>, Danama Spa offers one transparent price menu with tips already included. We are open daily from <strong>7:30 AM to 7:30 PM</strong>, with complimentary showers, luggage storage, and free 5 km pickup for 90+ minute treatments.": {
     "ko": "<strong>274 2 Thang 9 Street, Hoa Cuong Ward, 다낭</strong>에 위치한 Danama Spa는 팁이 이미 포함된 하나의 투명한 가격표를 운영합니다. 매일 <strong>오전 7:30부터 오후 7:30까지</strong> 영업하며, 무료 샤워와 짐 보관, 90분 이상 트리트먼트 이용 시 5 km 이내 무료 픽업을 제공합니다.",
-    "zh": "Danama Spa 位於<strong>峴港 274 2 Thang 9 Street, Hoa Cuong Ward</strong>，採用單一透明價目表，價格已含小費。每日 <strong>7:30 AM 至 7:30 PM</strong> 營業，提供免費淋浴與行李寄放，療程滿 90 分鐘另享 5 公里內免費接送。",
+    "zh": "Danama Spa 位于<strong>岘港 274 2 Thang 9 Street, Hoa Cuong Ward</strong>，采用单一透明价目表，价格已含小费。每日 <strong>7:30 AM 至 7:30 PM</strong> 营业，提供免费淋浴与行李寄存，疗程满 90 分钟另享 5 公里内免费接送。",
     "ja": "Danama Spaは<strong>ダナンの274 2 Thang 9 Street, Hoa Cuong Ward</strong>にあり、チップ込みのわかりやすい統一料金表をご用意しています。営業時間は毎日<strong>7:30 AM – 7:30 PM</strong>。シャワーと手荷物預かりは無料、90分以上の施術は5 km圏内の送迎も無料です。",
     "ru": "Danama Spa находится по адресу <strong>274 2 Thang 9 Street, Hoa Cuong Ward, Дананг</strong>. У нас единое прозрачное меню, чаевые уже включены в цены. Мы открыты ежедневно <strong>с 7:30 до 19:30</strong>; душ и хранение багажа бесплатны, а для процедур от 90 минут есть бесплатный трансфер в пределах 5 км."
   },
   "Body & Thai Massage": {
     "ko": "바디 & 타이 마사지",
-    "zh": "全身與泰式按摩",
+    "zh": "全身与泰式按摩",
     "ja": "ボディ＆タイマッサージ",
     "ru": "Массаж тела и тайский массаж"
   },
@@ -3479,181 +3479,181 @@
   },
   "Danama Spa Storefront · 274 2 Thang 9 Street, Da Nang": {
     "ko": "Danama Spa 외관 · 274 2 Thang 9 Street, 다낭",
-    "zh": "Danama Spa 店面 · 峴港 274 2 Thang 9 Street",
+    "zh": "Danama Spa 店面 · 岘港 274 2 Thang 9 Street",
     "ja": "Danama Spaの外観 · 274 2 Thang 9 Street, ダナン",
     "ru": "Фасад Danama Spa · 274 2 Thang 9 Street, Дананг"
   },
   "Welcome Lounge with Danama Beauty – Dental – Massage Backdrop": {
     "ko": "Danama Beauty – Dental – Massage 간판이 있는 웰컴 라운지",
-    "zh": "迎賓休憩區與 Danama Beauty – Dental – Massage 背景牆",
+    "zh": "迎宾休憩区与 Danama Beauty – Dental – Massage 背景墙",
     "ja": "Danama Beauty – Dental – Massageのロゴを背景にしたウェルカムラウンジ",
     "ru": "Зона приёма гостей с вывеской Danama Beauty – Dental – Massage"
   },
   "Private Curtained Treatment Beds with Embroidered Danama Towels": {
     "ko": "커튼으로 분리된 프라이빗 베드와 Danama 자수 타월",
-    "zh": "附隔簾的私人療程床與 Danama 刺繡毛巾",
+    "zh": "附隔帘的私人疗程床与 Danama 刺绣毛巾",
     "ja": "カーテンで仕切られた施術ベッドとDanamaの刺繍入りタオル",
     "ru": "Массажные кушетки за шторами и полотенца с вышивкой Danama"
   },
   "Herbal Head Spa Suite with Fresh Lemongrass & Branded Bolsters": {
     "ko": "신선한 레몬그라스와 Danama 로고 베개가 놓인 허브 헤드스파 룸",
-    "zh": "草本養生洗頭區，備有新鮮香茅與品牌靠枕",
+    "zh": "草本养生洗头区，备有新鲜香茅与品牌靠枕",
     "ja": "新鮮なレモングラスとロゴ入り枕を備えたハーバルヘッドスパルーム",
     "ru": "Зона травяного хед-спа со свежим лемонграссом и фирменными валиками"
   },
   "Private VIP Window Room Overlooking 2 Thang 9 Street": {
     "ko": "2 Thang 9 Street가 내려다보이는 창가 프라이빗 VIP 룸",
-    "zh": "俯瞰 2 Thang 9 Street 的 VIP 私人窗景包廂",
+    "zh": "俯瞰 2 Thang 9 Street 的 VIP 私人窗景包间",
     "ja": "2 Thang 9 Streetを望む窓付きVIP個室",
     "ru": "Отдельная VIP-комната с окном на 2 Thang 9 Street"
   },
   "Warm Herbal Tea, Banana & Yogurt After-Care Tray": {
     "ko": "따뜻한 허브차, 바나나, 요거트로 차린 애프터 케어 트레이",
-    "zh": "療程後的溫熱草本茶、香蕉與優格托盤",
+    "zh": "疗程后的温热草本茶、香蕉与酸奶托盘",
     "ja": "施術後の温かいハーブティー、バナナ、ヨーグルトのトレイ",
     "ru": "Поднос после процедуры: тёплый травяной чай, банан и йогурт"
   },
   "What service groups are on Danama Spa's official menu?": {
     "ko": "Danama Spa 공식 메뉴에는 어떤 프로그램이 있나요?",
-    "zh": "Danama Spa 官方菜單有哪些服務類別？",
+    "zh": "Danama Spa 官方菜单有哪些服务类别？",
     "ja": "Danama Spaの公式メニューには、どのような施術カテゴリーがありますか？",
     "ru": "Какие категории услуг есть в официальном меню Danama Spa?"
   },
   "Our menu features 4 groups: I. Deep Wellness (Head, Shoulder, Back, Abdominal, Eastern Herbal — 600,000 VND / 90 min); II. Body & Thai Relaxation Massage (60–120 min from 600,000 VND); III. Water & Head Spa (Herbal Head Spa from 190,000 VND, Foot Relaxation from 250,000 VND); IV. Danama VIP Packages (800,000 – 1,500,000 VND).": {
     "ko": "메뉴는 4개 그룹으로 구성되어 있습니다. I. 딥 웰니스(머리, 어깨, 등, 복부, 동양 허브 — 600,000 VND / 90분); II. 바디 & 타이 릴랙세이션 마사지(60–120분, 600,000 VND부터); III. 워터 & 헤드스파(허브 헤드스파 190,000 VND부터, 발 마사지 250,000 VND부터); IV. Danama VIP 패키지(800,000 – 1,500,000 VND).",
-    "zh": "菜單共分為 4 大類：I. 深度養生（頭部、肩部、背部、腹部、東方草本 — 600,000 VND / 90 分鐘）；II. 全身與泰式放鬆按摩（60–120 分鐘，600,000 VND 起）；III. 水療與養生洗頭（草本養生洗頭 190,000 VND 起、足部放鬆 250,000 VND 起）；IV. Danama VIP 套組（800,000 – 1,500,000 VND）。",
+    "zh": "菜单共分为 4 大类：I. 深度养生（头部、肩部、背部、腹部、东方草本 — 600,000 VND / 90 分钟）；II. 全身与泰式放松按摩（60–120 分钟，600,000 VND 起）；III. 水疗与养生洗头（草本养生洗头 190,000 VND 起、足部放松 250,000 VND 起）；IV. Danama VIP 套餐（800,000 – 1,500,000 VND）。",
     "ja": "メニューは4つのカテゴリーです。I. ディープ養生（頭、肩、背中、お腹、東洋ハーブ — 600,000 VND / 90分）、II. ボディ＆タイ リラクゼーションマッサージ（60–120分、600,000 VNDから）、III. ウォーター＆ヘッドスパ（ハーバルヘッドスパ 190,000 VNDから、フットリラクゼーション 250,000 VNDから）、IV. Danama VIPパッケージ（800,000 – 1,500,000 VND）。",
     "ru": "В меню 4 категории: I. Оздоровительный массаж (голова, плечи, спина, живот, восточный травяной — 600,000 VND / 90 мин); II. Расслабляющий массаж тела и тайский массаж (60–120 мин, от 600,000 VND); III. Водные процедуры и хед-спа (травяной хед-спа от 190,000 VND, уход за стопами от 250,000 VND); IV. Пакеты Danama VIP (800,000 – 1,500,000 VND)."
   },
   "Are tips included in the listed prices?": {
     "ko": "표시된 가격에 팁이 포함되어 있나요?",
-    "zh": "公告價格已含小費嗎？",
+    "zh": "公告价格已含小费吗？",
     "ja": "掲載料金にチップは含まれていますか？",
     "ru": "Включены ли чаевые в указанные цены?"
   },
   "Yes. Every listed price on our website and in-spa menu at 274 2 Thang 9 Street already includes tips, with zero hidden fees.": {
     "ko": "네. 웹사이트와 274 2 Thang 9 Street 매장 메뉴에 표시된 모든 가격에는 팁이 이미 포함되어 있으며, 숨은 요금은 없습니다.",
-    "zh": "是的。網站與 274 2 Thang 9 Street 店內菜單上的所有價格均已含小費，沒有任何隱藏費用。",
+    "zh": "是的。网站与 274 2 Thang 9 Street 店内菜单上的所有价格均已含小费，没有任何隐藏费用。",
     "ja": "はい。ウェブサイトと274 2 Thang 9 Streetの店内メニューに掲載している料金は、すべてチップ込みです。隠れた追加料金はありません。",
     "ru": "Да. Все цены на сайте и в меню спа на 274 2 Thang 9 Street уже включают чаевые, скрытых доплат нет."
   },
   "Do you offer private rooms, showers, and luggage storage?": {
     "ko": "프라이빗 룸, 샤워실, 짐 보관 서비스가 있나요?",
-    "zh": "是否提供私人包廂、淋浴與行李寄放？",
+    "zh": "是否提供私人包间、淋浴与行李寄存？",
     "ja": "個室、シャワー、手荷物預かりはありますか？",
     "ru": "Есть ли у вас отдельные комнаты, душ и хранение багажа?"
   },
   "Yes. We provide cozy curtained treatment suites, VIP window rooms, clean shower facilities, complimentary luggage storage, and warm post-treatment tea & light fruit.": {
     "ko": "네. 커튼으로 분리된 아늑한 트리트먼트 공간, 창가 VIP 룸, 깨끗한 샤워 시설, 무료 짐 보관을 이용하실 수 있으며, 트리트먼트 후에는 따뜻한 차와 가벼운 과일을 드립니다.",
-    "zh": "有的。我們備有附隔簾的舒適療程空間、VIP 窗景包廂、潔淨的淋浴設施與免費行李寄放，療程後還會奉上熱茶與清爽水果。",
+    "zh": "有的。我们备有附隔帘的舒适疗程空间、VIP 窗景包间、洁净的淋浴设施与免费行李寄存，疗程后还会奉上热茶与清爽水果。",
     "ja": "はい。カーテンで仕切られた落ち着いた施術スペース、窓付きのVIPルーム、清潔なシャワー、無料の手荷物預かり、施術後の温かいお茶と軽いフルーツをご用意しています。",
     "ru": "Да. У нас есть уютные места для процедур за шторами, VIP-комнаты с окном, чистые душевые и бесплатное хранение багажа, а после процедуры — тёплый чай и лёгкие фрукты."
   },
   "What are Danama Spa's opening hours?": {
     "ko": "Danama Spa의 영업시간은 어떻게 되나요?",
-    "zh": "Danama Spa 的營業時間是？",
+    "zh": "Danama Spa 的营业时间是？",
     "ja": "Danama Spaの営業時間を教えてください。",
     "ru": "Какие часы работы у Danama Spa?"
   },
   "We are open daily from 7:30 AM to 7:30 PM at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang.": {
     "ko": "274 2 Thang 9 Street, Hoa Cuong Ward, 다낭에서 매일 오전 7:30부터 오후 7:30까지 영업합니다.",
-    "zh": "我們每日 7:30 AM 至 7:30 PM 營業，地址為峴港 274 2 Thang 9 Street, Hoa Cuong Ward。",
+    "zh": "我们每日 7:30 AM 至 7:30 PM 营业，地址为岘港 274 2 Thang 9 Street, Hoa Cuong Ward。",
     "ja": "ダナンの274 2 Thang 9 Street, Hoa Cuong Wardにて、毎日7:30 AM – 7:30 PMに営業しています。",
     "ru": "Мы открыты ежедневно с 7:30 до 19:30 по адресу 274 2 Thang 9 Street, Hoa Cuong Ward, Дананг."
   },
   "Which treatments are best for first-time guests?": {
     "ko": "처음 방문하는 고객에게는 어떤 트리트먼트가 좋나요?",
-    "zh": "第一次來，推薦哪些療程？",
+    "zh": "第一次来，推荐哪些疗程？",
     "ja": "初めての場合、どの施術がおすすめですか？",
     "ru": "Что выбрать, если вы у нас впервые?"
   },
   "For a light refresh, try our Herbal Head Spa (from 190,000 VND) or Foot Relaxation (from 250,000 VND). For deeper relief, guests love our 90-min Deep Wellness series (600,000 VND), Full Body / Thai Massage, or the 120-min Danama VIP Massage (800,000 VND).": {
     "ko": "가볍게 기분 전환을 원하시면 허브 헤드스파(190,000 VND부터)나 발 마사지(250,000 VND부터)를 추천합니다. 더 깊은 이완을 원하시면 고객들이 즐겨 찾는 90분 딥 웰니스 시리즈(600,000 VND), 전신 / 타이 마사지 또는 120분 Danama VIP 마사지(800,000 VND)를 선택해 보세요.",
-    "zh": "想輕鬆舒緩一下，可選草本養生洗頭（190,000 VND 起）或足部放鬆（250,000 VND 起）。想要更深層的舒緩，90 分鐘深度養生系列（600,000 VND）、全身／泰式按摩，或 120 分鐘 Danama VIP 按摩（800,000 VND）都深受顧客喜愛。",
+    "zh": "想轻松舒缓一下，可选草本养生洗头（190,000 VND 起）或足部放松（250,000 VND 起）。想要更深层的舒缓，90 分钟深度养生系列（600,000 VND）、全身／泰式按摩，或 120 分钟 Danama VIP 按摩（800,000 VND）都深受顾客喜爱。",
     "ja": "軽くリフレッシュしたい方には、ハーバルヘッドスパ（190,000 VNDから）やフットリラクゼーション（250,000 VNDから）を。しっかりほぐしたい方には、90分のディープ養生シリーズ（600,000 VND）、全身ボディ／タイマッサージ、120分のDanama VIPマッサージ（800,000 VND）が好評です。",
     "ru": "Чтобы слегка освежиться, попробуйте травяной хед-спа (от 190,000 VND) или уход за стопами (от 250,000 VND). Для более глубокого расслабления гости любят оздоровительный массаж на 90 мин (600,000 VND), массаж всего тела или тайский массаж, а также массаж Danama VIP на 120 мин (800,000 VND)."
   },
   "How do I book an appointment at Danama Spa?": {
     "ko": "Danama Spa 예약은 어떻게 하나요?",
-    "zh": "如何預約 Danama Spa？",
+    "zh": "如何预约 Danama Spa？",
     "ja": "Danama Spaの予約方法を教えてください。",
     "ru": "Как записаться в Danama Spa?"
   },
   "Click 'Book now' on the website to reserve your treatment, date, and time in under a minute, or call/Zalo our hotline 0935 668 313.": {
     "ko": "웹사이트에서 '지금 예약'을 누르면 일 분 안에 트리트먼트, 날짜, 시간을 예약하실 수 있습니다. 대표 번호 0935 668 313으로 전화 또는 Zalo 문의도 가능합니다.",
-    "zh": "點選網站上的「立即預約」，不到一分鐘即可選好療程、日期與時間；也可致電或以 Zalo 聯絡服務專線 0935 668 313。",
+    "zh": "点击网站上的“立即预约”，不到一分钟即可选好疗程、日期与时间；也可致电或以 Zalo 联系服务热线 0935 668 313。",
     "ja": "ウェブサイトの「今すぐ予約」から、施術と日時を一分足らずでご予約いただけます。お電話またはZalo 0935 668 313でも承ります。",
     "ru": "Нажмите «Записаться» на сайте и меньше чем за минуту выберите процедуру, дату и время. Или свяжитесь с нами по телефону либо в Zalo: 0935 668 313."
   },
   "Acupressure across the scalp, temples, and nape with warm herbal aromas to calm mental fatigue and support deeper rest.": {
     "ko": "따뜻한 허브 향과 함께 두피, 관자놀이, 뒷목을 지압해 머릿속 피로를 가라앉히고 더 깊은 휴식을 돕습니다.",
-    "zh": "按壓頭皮、太陽穴與後頸的穴位，搭配溫熱草本香氣，舒緩精神疲勞，讓您更好地休息。",
+    "zh": "按压头皮、太阳穴与后颈的穴位，搭配温热草本香气，舒缓精神疲劳，让您更好地休息。",
     "ja": "温かなハーブの香りとともに、頭皮、こめかみ、首すじを指圧。頭の疲れを静め、深い休息をサポートします。",
     "ru": "Точечный массаж кожи головы, висков и затылка с тёплыми травяными ароматами — чтобы снять умственную усталость и настроиться на более глубокий отдых."
   },
   "Focused deep-pressure release along the neck, shoulders, and upper back with warm herbal oils for desk and travel tension.": {
     "ko": "따뜻한 허브 오일로 목, 어깨, 등 위쪽을 깊은 압으로 집중 관리해 사무 업무와 여행으로 쌓인 긴장을 풀어 줍니다.",
-    "zh": "以溫熱草本精油深層按壓頸部、肩膀與上背，舒緩久坐辦公與旅途累積的緊繃。",
+    "zh": "以温热草本精油深层按压颈部、肩膀与上背，舒缓久坐办公与旅途累积的紧绷。",
     "ja": "温かいハーブオイルを使い、首、肩、背中の上部をしっかりと圧をかけてほぐします。デスクワークや移動でこわばった体に。",
     "ru": "Глубокая проработка шеи, плеч и верхней части спины с тёплыми травяными маслами — при напряжении после работы за столом и поездок."
   },
   "Warming Eastern meridian care along the spine and lower back to ease stiffness and restore deep physical comfort.": {
     "ko": "척추 라인과 허리를 따라 진행하는 따뜻한 동양식 경락 케어로, 뻐근함을 덜고 몸 깊은 곳까지 편안함을 되찾아 줍니다.",
-    "zh": "沿脊椎與下背進行溫熱的東方經絡養生護理，舒緩僵硬，找回深層的舒適感。",
+    "zh": "沿脊椎与下背进行温热的东方经络养生护理，舒缓僵硬，找回深层的舒适感。",
     "ja": "背骨から腰にかけて、東洋の経絡に沿って温めながらケア。こわばりを和らげ、体の深い心地よさを取り戻します。",
     "ru": "Согревающий восточный массаж по меридианам вдоль позвоночника и поясницы — уменьшает скованность и возвращает телу ощущение комфорта."
   },
   "Gentle Eastern abdominal wellness combined with warm infrared light and herbal oil for soothing inner comfort and balance.": {
     "ko": "부드러운 동양식 복부 웰니스 케어에 따뜻한 적외선 램프와 허브 오일을 더해 속까지 편안한 균형을 느끼게 합니다.",
-    "zh": "溫和的東方腹部養生手法，結合溫熱紅外線燈與草本精油，帶來由內而外的舒適與平衡。",
+    "zh": "温和的东方腹部养生手法，结合温热红外线灯与草本精油，带来由内而外的舒适与平衡。",
     "ja": "東洋の養生に基づくお腹へのやさしいケアに、温かな赤外線ライトとハーブオイルを組み合わせ、内側からほっとする心地よさとバランスへ導きます。",
     "ru": "Мягкий восточный массаж живота с тёплым инфракрасным светом и травяным маслом — для ощущения внутреннего комфорта и баланса."
   },
   "Restorative Eastern meridian ritual pairing fresh lemongrass, ginger, and pure botanical oils to help your body unwind from within.": {
     "ko": "신선한 레몬그라스와 생강, 순수 식물 오일을 더한 동양식 경락 리추얼로 몸속부터 편안하게 이완되도록 돕습니다.",
-    "zh": "東方經絡舒緩儀式，搭配新鮮香茅、薑與純植物精油，讓身體由內而外放鬆。",
+    "zh": "东方经络舒缓仪式，搭配新鲜香茅、姜与纯植物精油，让身体由内而外放松。",
     "ja": "新鮮なレモングラス、生姜、ピュアな植物オイルを合わせた東洋の経絡ケア。体が内側からゆるむひとときをお届けします。",
     "ru": "Восстанавливающий восточный ритуал по меридианам со свежим лемонграссом, имбирём и натуральными растительными маслами помогает телу расслабиться изнутри."
   },
   "Soothing full-body aromatic massage in Danama's warm private rooms — available in Body 1 (60 min), Body 2 (90 min), or Body 3 (120 min).": {
     "ko": "Danama의 따뜻한 프라이빗 룸에서 받는 편안한 전신 아로마 마사지 — 바디 1(60분), 바디 2(90분), 바디 3(120분) 중에서 선택하세요.",
-    "zh": "在 Danama 溫馨的私人包廂享受舒緩的全身香氛按摩 — 可選 Body 1（60 分鐘）、Body 2（90 分鐘）或 Body 3（120 分鐘）。",
+    "zh": "在 Danama 温馨的私人包间享受舒缓的全身香氛按摩 — 可选 Body 1（60 分钟）、Body 2（90 分钟）或 Body 3（120 分钟）。",
     "ja": "Danamaの温かなプライベートルームで受ける、心安らぐアロマ全身マッサージ — ボディ 1（60分）、ボディ 2（90分）、ボディ 3（120分）からお選びいただけます。",
     "ru": "Успокаивающий аромамассаж всего тела в тёплых отдельных комнатах Danama — на выбор Body 1 (60 мин), Body 2 (90 мин) или Body 3 (120 мин)."
   },
   "Authentic oil-free Thai acupressure and assisted stretching to open stiff joints and boost flexibility — Thai 1 (60 min), Thai 2 (90 min), or Thai 3 (120 min).": {
     "ko": "오일을 사용하지 않는 정통 타이 지압과 보조 스트레칭으로 뻣뻣한 관절을 풀고 유연성을 높여 줍니다 — 타이 1(60분), 타이 2(90분), 타이 3(120분).",
-    "zh": "道地無油泰式穴位按壓與輔助伸展，舒展僵硬關節、提升柔軟度 — 可選泰式 1（60 分鐘）、泰式 2（90 分鐘）或泰式 3（120 分鐘）。",
+    "zh": "地道无油泰式穴位按压与辅助伸展，舒展僵硬关节、提升柔软度 — 可选泰式 1（60 分钟）、泰式 2（90 分钟）或泰式 3（120 分钟）。",
     "ja": "オイルを使わない本格的なタイ式指圧とストレッチで、こわばった関節をゆるめ、しなやかさを高めます — タイ 1（60分）、タイ 2（90分）、タイ 3（120分）。",
     "ru": "Традиционный тайский точечный массаж без масла и растяжка с помощью мастера — для подвижности суставов и гибкости: Тайский 1 (60 мин), Тайский 2 (90 мин) или Тайский 3 (120 мин)."
   },
   "Nourishing botanical hair wash with lemongrass and warm water therapy paired with scalp, neck, and shoulder massage — 45, 70, or 120 minutes.": {
     "ko": "레몬그라스를 넣은 영양 가득한 허브 샴푸와 따뜻한 워터 테라피에 두피, 목, 어깨 마사지를 더했습니다 — 45분, 70분, 120분.",
-    "zh": "以香茅與溫水進行滋養的草本洗髮，搭配頭皮與肩頸按摩 — 可選 45、70 或 120 分鐘。",
+    "zh": "以香茅与温水进行滋养的草本洗发，搭配头皮与肩颈按摩 — 可选 45、70 或 120 分钟。",
     "ja": "レモングラスと温かいお湯で髪をいたわるハーブシャンプーに、頭皮・首・肩のマッサージを組み合わせました — 45分、70分、120分。",
     "ru": "Питательное травяное мытьё головы с лемонграссом и тёплой водой в сочетании с массажем головы, шеи и плеч — 45, 70 или 120 минут."
   },
   "Warm ginger-lemongrass herbal foot soak followed by soothing foot and calf reflexology — Foot 1 (45 min) or Foot 2 (60 min).": {
     "ko": "따뜻한 생강·레몬그라스 허브 족욕 후 발과 종아리를 편안하게 풀어 주는 반사 마사지 — 풋 1(45분) 또는 풋 2(60분).",
-    "zh": "先以溫熱的薑與香茅草本泡腳，再進行舒緩的足底與小腿按壓 — 可選足部 1（45 分鐘）或足部 2（60 分鐘）。",
+    "zh": "先以温热的姜与香茅草本泡脚，再进行舒缓的足底与小腿按压 — 可选足部 1（45 分钟）或足部 2（60 分钟）。",
     "ja": "生姜とレモングラスの温かいハーブ足湯のあと、足裏とふくらはぎを心地よくほぐすリフレクソロジー — フット 1（45分）、フット 2（60分）。",
     "ru": "Тёплая ванночка для ног с имбирём и лемонграссом, затем успокаивающий рефлекторный массаж стоп и икр — Стопы 1 (45 мин) или Стопы 2 (60 мин)."
   },
   "Signature 120-minute VIP session combining herbal foot soak, full-body deep relaxation massage, and neck-shoulder relief.": {
     "ko": "허브 족욕, 전신 딥 릴랙세이션 마사지, 목·어깨 이완 케어를 함께 즐기는 120분 시그니처 VIP 프로그램입니다.",
-    "zh": "120 分鐘招牌 VIP 療程，結合草本足浴、全身深層放鬆按摩與肩頸舒緩。",
+    "zh": "120 分钟招牌 VIP 疗程，结合草本足浴、全身深层放松按摩与肩颈舒缓。",
     "ja": "ハーブ足湯、全身のディープリラクゼーションマッサージ、首・肩のケアを組み合わせた、120分のシグネチャーVIPコースです。",
     "ru": "Фирменный VIP-сеанс на 120 минут: травяная ванночка для ног, глубоко расслабляющий массаж всего тела и снятие напряжения в шее и плечах."
   },
   "Elevated 120-minute wellness package combining specialized herbal meridian care, fresh ginger-lemongrass oils, and full-body restoration.": {
     "ko": "전문 허브 경락 케어, 신선한 생강·레몬그라스 오일, 전신 회복 케어를 결합한 한 단계 높은 120분 웰니스 패키지입니다.",
-    "zh": "120 分鐘進階養生套組，結合特色草本經絡護理、新鮮薑與香茅精油，以及全身舒緩保養。",
+    "zh": "120 分钟进阶养生套餐，结合特色草本经络护理、新鲜姜与香茅精油，以及全身舒缓保养。",
     "ja": "ハーブを用いた経絡ケア、新鮮な生姜とレモングラスのオイル、全身を休めるケアを組み合わせた、ワンランク上の120分ウェルネスパッケージです。",
     "ru": "Расширенный велнес-пакет на 120 минут: травяной массаж по меридианам, масла свежего имбиря и лемонграсса и восстанавливающий уход за всем телом."
   },
   "Our 150-minute complete wellness ritual in a private VIP suite overlooking 2 Thang 9 Street — deep body therapy, herbal head spa, and warm refreshments.": {
     "ko": "2 Thang 9 Street가 내려다보이는 프라이빗 VIP 룸에서 즐기는 150분 토털 웰니스 리추얼 — 딥 바디 테라피, 허브 헤드스파, 따뜻한 다과까지 함께합니다.",
-    "zh": "在俯瞰 2 Thang 9 Street 的 VIP 私人包廂，享受 150 分鐘完整養生儀式 — 深層身體療程、草本養生洗頭與溫熱茶點。",
+    "zh": "在俯瞰 2 Thang 9 Street 的 VIP 私人包间，享受 150 分钟完整养生仪式 — 深层身体疗程、草本养生洗头与温热茶点。",
     "ja": "2 Thang 9 Streetを望むVIP個室で過ごす、150分のトータルウェルネスリチュアル — ディープボディケア、ハーバルヘッドスパ、温かいおもてなしをお楽しみください。",
     "ru": "Полный велнес-ритуал на 150 минут в отдельной VIP-комнате с видом на 2 Thang 9 Street — глубокий массаж тела, травяной хед-спа и тёплое угощение."
   },
@@ -3674,7 +3674,7 @@
   "Facial Deep Care": {
     "vi": "Chăm sóc da mặt",
     "ko": "페이셜 딥 케어",
-    "zh": "深層臉部保養",
+    "zh": "深层面部保养",
     "ja": "フェイシャルディープケア",
     "ru": "Глубокий уход за лицом"
   },
@@ -3695,35 +3695,35 @@
   "Head Spa": {
     "vi": "Head spa",
     "ko": "헤드스파",
-    "zh": "養生洗頭",
+    "zh": "养生洗头",
     "ja": "ヘッドスパ",
     "ru": "Хед-спа"
   },
   "Herbal Hair Wash": {
     "vi": "Gội đầu thảo mộc",
     "ko": "허브 샴푸",
-    "zh": "草本洗髮",
+    "zh": "草本洗发",
     "ja": "ハーブシャンプー",
     "ru": "Травяное мытьё головы"
   },
   "Neck and shoulder massage": {
     "vi": "Massage cổ vai gáy",
     "ko": "목·어깨 마사지",
-    "zh": "肩頸按摩",
+    "zh": "肩颈按摩",
     "ja": "首・肩マッサージ",
     "ru": "Массаж шеи и плеч"
   },
   "Shiatsu Massage": {
     "vi": "Massage Shiatsu",
     "ko": "시아쓰 마사지",
-    "zh": "日式指壓按摩",
+    "zh": "日式指压按摩",
     "ja": "指圧マッサージ",
     "ru": "Массаж шиацу"
   },
   "SPA IN DA NANG": {
     "vi": "Spa tại Đà Nẵng",
     "ko": "다낭 스파",
-    "zh": "峴港水療",
+    "zh": "岘港水疗",
     "ja": "ダナンのスパ",
     "ru": "СПА В ДАНАНГЕ"
   },
@@ -3736,265 +3736,265 @@
   },
   "First-Time Spa Guide in Vietnam": {
     "ko": "베트남 스파 첫 방문 가이드",
-    "zh": "越南水療初體驗指南",
+    "zh": "越南水疗初体验指南",
     "ja": "ベトナムで初めてのスパガイド",
     "ru": "Впервые в спа во Вьетнаме"
   },
   "Everything to know before your first Da Nang spa visit — etiquette, pressure, and tips.": {
     "ko": "다낭에서 처음 스파를 찾기 전 알아둘 모든 것 — 에티켓, 압의 세기, 팁.",
-    "zh": "初次造訪峴港水療前該知道的事 — 禮儀、力道與實用提醒。",
+    "zh": "初次到访岘港水疗前该知道的事 — 礼仪、力道与实用提醒。",
     "ja": "ダナンで初めてスパを訪れる前に知っておきたい、マナー、力加減、チップのこと。",
     "ru": "Всё, что нужно знать перед первым визитом в спа в Дананге: этикет, сила нажима и чаевые."
   },
   "Choose the Right Treatment": {
     "ko": "나에게 맞는 트리트먼트 고르기",
-    "zh": "挑選合適的療程",
+    "zh": "挑选合适的疗程",
     "ja": "自分に合う施術を選ぶ",
     "ru": "Как выбрать процедуру"
   },
   "Compare Aroma, Warm Bamboo, Thai, and Shiatsu to match your recovery goals.": {
     "ko": "아로마, 온열 대나무, 타이, 시아쓰를 비교해 원하는 휴식에 맞는 마사지를 찾아보세요.",
-    "zh": "比較香氛、溫熱竹筒、泰式與日式指壓按摩，找到符合您放鬆需求的選擇。",
+    "zh": "比较香氛、温热竹筒、泰式与日式指压按摩，找到符合您放松需求的选择。",
     "ja": "アロマ、温かい竹、タイ式、指圧を比べて、目的に合う施術を見つけましょう。",
     "ru": "Сравните аромамассаж, массаж тёплым бамбуком, тайский и шиацу — и выберите то, что нужно вам для восстановления."
   },
   "After Flights & City Days": {
     "ko": "비행 후 & 시내 관광 후",
-    "zh": "飛行與城市漫遊之後",
+    "zh": "飞行与城市漫游之后",
     "ja": "フライトや街歩きのあとに",
     "ru": "После перелёта и прогулок"
   },
   "Soothe sun-stressed skin, release flight stiffness, and recharge tired legs.": {
     "ko": "햇볕에 지친 피부를 진정시키고, 비행으로 뻐근해진 몸을 풀고, 지친 다리에 활력을 더하세요.",
-    "zh": "舒緩日曬後的肌膚，放鬆飛行後的僵硬，讓疲憊雙腿恢復活力。",
+    "zh": "舒缓日晒后的肌肤，放松飞行后的僵硬，让疲惫双腿恢复活力。",
     "ja": "日差しで疲れたお肌をいたわり、フライトのこわばりをほぐして、疲れた脚をリフレッシュ。",
     "ru": "Успокойте кожу после солнца, снимите скованность после перелёта и верните лёгкость уставшим ногам."
   },
   "Booking, Pickup & Pricing": {
     "ko": "예약, 픽업 & 가격",
-    "zh": "預約、接送與價格",
+    "zh": "预约、接送与价格",
     "ja": "予約・送迎・料金",
     "ru": "Запись, трансфер и цены"
   },
   "Transparent tip-inclusive pricing, 5 km free pickup policy, and luggage storage.": {
     "ko": "팁이 포함된 투명한 가격, 5 km 이내 무료 픽업 기준, 짐 보관 안내.",
-    "zh": "價格透明、已含小費，另有 5 公里免費接送規定與行李寄放說明。",
+    "zh": "价格透明、已含小费，另有 5 公里免费接送规定与行李寄存说明。",
     "ja": "チップ込みのわかりやすい料金、5 km圏内の無料送迎の条件、手荷物預かりについて。",
     "ru": "Прозрачные цены с включёнными чаевыми, условия бесплатного трансфера в пределах 5 км и хранение багажа."
   },
   "Facial Skin Care Spa Guide in Da Nang – Relaxing & Thoughtful": {
     "ko": "다낭 페이셜 스킨케어 스파 가이드 – 편안하고 세심하게",
-    "zh": "峴港臉部保養水療指南 – 放鬆又貼心",
+    "zh": "岘港面部保养水疗指南 – 放松又贴心",
     "ja": "ダナンのフェイシャルスキンケアスパガイド – くつろぎと丁寧なケア",
     "ru": "Уход за лицом в спа Дананга: гид по приятному и бережному отдыху"
   },
   "Discover relaxing facial skin care options in Da Nang for travelers. Enjoy deep cleansing, hydration, gentle facial treatments, and calm spaces at Danama Spa.": {
     "ko": "여행자를 위한 다낭의 편안한 페이셜 스킨케어를 소개합니다. Danama Spa의 차분한 공간에서 딥 클렌징, 수분 공급, 순한 페이셜 트리트먼트를 즐겨 보세요.",
-    "zh": "為旅客介紹峴港的放鬆臉部保養選擇，在 Danama Spa 享受深層清潔、保濕、溫和臉部護理與寧靜空間。",
+    "zh": "为旅客介绍岘港的放松面部保养选择，在 Danama Spa 享受深层清洁、保湿、温和面部护理与宁静空间。",
     "ja": "ダナンを旅する方へ、くつろげるフェイシャルスキンケアをご紹介。Danama Spaの落ち着いた空間で、ディープクレンジング、保湿、やさしいフェイシャルケアをお楽しみください。",
     "ru": "Расслабляющий уход за лицом в Дананге для путешественников: глубокое очищение, увлажнение, мягкие процедуры и спокойная атмосфера в Danama Spa."
   },
   "Relaxing Massage & Spa Sanctuary at 274 2 Thang 9 Street, Da Nang": {
     "ko": "274 2 Thang 9 Street, 다낭의 편안한 마사지 & 스파 공간",
-    "zh": "峴港 274 2 Thang 9 Street 的放鬆按摩與靜謐水療空間",
+    "zh": "岘港 274 2 Thang 9 Street 的放松按摩与静谧水疗空间",
     "ja": "ダナンの274 2 Thang 9 Streetにある、くつろぎのマッサージ＆スパ",
     "ru": "Расслабляющий массаж и спа на 274 2 Thang 9 Street, Дананг"
   },
   "Discover a serene massage sanctuary at 274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang — private suites, tailored body therapies, and transparent tip-inclusive pricing at Danama Spa.": {
     "ko": "274 2 Thang 9 Street, Hoa Cuong Ward, 다낭의 고요한 마사지 공간을 만나보세요 — 프라이빗 룸, 맞춤 바디 테라피, 팁이 포함된 투명한 가격의 Danama Spa.",
-    "zh": "走進峴港 274 2 Thang 9 Street, Hoa Cuong Ward 的寧靜按摩空間 — Danama Spa 提供私人包廂、量身安排的身體療程，價格透明、已含小費。",
+    "zh": "走进岘港 274 2 Thang 9 Street, Hoa Cuong Ward 的宁静按摩空间 — Danama Spa 提供私人包间、量身安排的身体疗程，价格透明、已含小费。",
     "ja": "ダナンの274 2 Thang 9 Street, Hoa Cuong Wardにある静かなマッサージ空間をご紹介 — Danama Spaのプライベートルーム、一人ひとりに合わせたボディケア、チップ込みのわかりやすい料金。",
     "ru": "Тихое место для массажа на 274 2 Thang 9 Street, Hoa Cuong Ward, Дананг: отдельные комнаты, массаж с учётом ваших пожеланий и прозрачные цены с включёнными чаевыми в Danama Spa."
   },
   "Private Massage & Relaxation Guide for Women in Da Nang": {
     "ko": "여성을 위한 다낭 프라이빗 마사지 & 휴식 가이드",
-    "zh": "峴港女性私密按摩與放鬆指南",
+    "zh": "岘港女性私密按摩与放松指南",
     "ja": "女性のためのダナン プライベートマッサージ＆リラクゼーションガイド",
     "ru": "Массаж и отдых для женщин в Дананге: гид по уединённым местам"
   },
   "Discover private, relaxing massage care for women in Da Nang at 274 2 Thang 9 Street, Hoa Cuong Ward — tailored treatments and transparent prices at Danama Spa.": {
     "ko": "다낭 274 2 Thang 9 Street, Hoa Cuong Ward에서 여성을 위한 프라이빗하고 편안한 마사지를 만나보세요 — Danama Spa의 맞춤 트리트먼트와 투명한 가격.",
-    "zh": "在峴港 274 2 Thang 9 Street, Hoa Cuong Ward，體驗為女性打造的私密放鬆按摩 — Danama Spa 提供量身安排的療程與透明價格。",
+    "zh": "在岘港 274 2 Thang 9 Street, Hoa Cuong Ward，体验为女性打造的私密放松按摩 — Danama Spa 提供量身安排的疗程与透明价格。",
     "ja": "ダナンの274 2 Thang 9 Street, Hoa Cuong Wardで受けられる、女性のためのプライベートなリラクゼーションマッサージをご紹介 — Danama Spaの一人ひとりに合わせた施術とわかりやすい料金。",
     "ru": "Уединённый расслабляющий массаж для женщин в Дананге на 274 2 Thang 9 Street, Hoa Cuong Ward — индивидуальный подход и прозрачные цены в Danama Spa."
   },
   "Benefits of Full Body Massage: 6 Physical and Mental Benefits": {
     "ko": "전신 마사지의 이점: 몸과 마음에 좋은 6가지",
-    "zh": "全身按摩的好處：身心 6 大益處",
+    "zh": "全身按摩的好处：身心 6 大益处",
     "ja": "全身マッサージの魅力：心と体にうれしい6つのメリット",
     "ru": "Польза массажа всего тела: 6 плюсов для тела и души"
   },
   "Discover the benefits of full body massage, including 6 key advantages, areas treated, massage procedures, and services at Danama Spa.": {
     "ko": "전신 마사지의 6가지 주요 이점과 관리 부위, 진행 순서, Danama Spa의 서비스를 알아보세요.",
-    "zh": "了解全身按摩的好處，包括 6 大益處、按摩部位、進行流程，以及 Danama Spa 的相關服務。",
+    "zh": "了解全身按摩的好处，包括 6 大益处、按摩部位、进行流程，以及 Danama Spa 的相关服务。",
     "ja": "全身マッサージの6つのメリット、ケアする部位、施術の流れ、Danama Spaのメニューをご紹介します。",
     "ru": "Чем полезен массаж всего тела: 6 главных преимуществ, зоны работы, ход процедуры и услуги Danama Spa."
   },
   "What Is Relaxation Massage? How to Relax After a Long Day": {
     "ko": "릴랙세이션 마사지란? 긴 하루 끝에 휴식하는 방법",
-    "zh": "什麼是放鬆按摩？漫長一天後的放鬆方式",
+    "zh": "什么是放松按摩？漫长一天后的放松方式",
     "ja": "リラクゼーションマッサージとは？長い一日のあとのくつろぎ方",
     "ru": "Что такое расслабляющий массаж? Как отдохнуть после долгого дня"
   },
   "Discover what is relaxation massage, its benefits, popular techniques, and how to choose the right treatment at Danama Spa Da Nang.": {
     "ko": "릴랙세이션 마사지의 의미와 이점, 대표적인 기법, 다낭 Danama Spa에서 나에게 맞는 트리트먼트를 고르는 방법을 알아보세요.",
-    "zh": "了解什麼是放鬆按摩、它的好處與常見手法，以及如何在峴港 Danama Spa 選擇合適的療程。",
+    "zh": "了解什么是放松按摩、它的好处与常见手法，以及如何在岘港 Danama Spa 选择合适的疗程。",
     "ja": "リラクゼーションマッサージとは何か、そのメリット、人気の手技、ダナンのDanama Spaでの自分に合う施術の選び方をご紹介します。",
     "ru": "Что такое расслабляющий массаж, чем он полезен, какие техники популярны и как выбрать подходящую процедуру в Danama Spa в Дананге."
   },
   "What Is Therapeutic Massage? Methods, Benefits & Who It's For": {
     "ko": "테라퓨틱 마사지란? 방법, 이점, 추천 대상",
-    "zh": "什麼是調理按摩？手法、益處與適合對象",
+    "zh": "什么是调理按摩？手法、益处与适合对象",
     "ja": "セラピューティックマッサージとは？手法・メリット・向いている方",
     "ru": "Что такое терапевтический массаж? Техники, польза и кому подходит"
   },
   "Discover what is therapeutic massage, common techniques, potential benefits, who it's suitable for, and important tips before visiting Danama Spa.": {
     "ko": "테라퓨틱 마사지의 의미와 주요 기법, 기대할 수 있는 이점, 어울리는 대상, Danama Spa 방문 전 알아둘 점을 확인해 보세요.",
-    "zh": "了解什麼是調理按摩、常見手法、可能的益處與適合對象，以及造訪 Danama Spa 前的重要提醒。",
+    "zh": "了解什么是调理按摩、常见手法、可能的益处与适合对象，以及到访 Danama Spa 前的重要提醒。",
     "ja": "セラピューティックマッサージとは何か、一般的な手技、期待されるメリット、向いている方、Danama Spaへのご来店前に知っておきたい大切なポイントをご紹介します。",
     "ru": "Что такое терапевтический массаж, основные техники, возможная польза, кому он подходит и что важно знать перед визитом в Danama Spa."
   },
   "What Is Hot Stone Massage? Benefits and Procedure": {
     "ko": "핫스톤 마사지란? 이점과 진행 순서",
-    "zh": "什麼是熱石按摩？益處與流程",
+    "zh": "什么是热石按摩？益处与流程",
     "ja": "ホットストーンマッサージとは？メリットと施術の流れ",
     "ru": "Что такое массаж горячими камнями? Польза и ход процедуры"
   },
   "Discover what hot stone massage is, its relaxation benefits, how it works, the treatment process, and pricing at Danama Spa Da Nang.": {
     "ko": "핫스톤 마사지의 의미와 릴랙싱 효과, 원리, 진행 과정, 다낭 Danama Spa의 가격을 알아보세요.",
-    "zh": "了解什麼是熱石按摩、它的放鬆益處、原理與療程流程，以及峴港 Danama Spa 的價格。",
+    "zh": "了解什么是热石按摩、它的放松益处、原理与疗程流程，以及岘港 Danama Spa 的价格。",
     "ja": "ホットストーンマッサージとは何か、リラクゼーションのメリット、仕組み、施術の流れ、ダナンのDanama Spaの料金をご紹介します。",
     "ru": "Что такое массаж горячими камнями, как он помогает расслабиться, как проходит процедура и сколько она стоит в Danama Spa в Дананге."
   },
   "What Is Shiatsu Massage? Explore the Art of Japanese Massage": {
     "ko": "시아쓰 마사지란? 일본 마사지의 세계",
-    "zh": "什麼是日式指壓按摩？探索日本按摩的藝術",
+    "zh": "什么是日式指压按摩？探索日本按摩的艺术",
     "ja": "指圧マッサージとは？日本のマッサージの技を知る",
     "ru": "Что такое шиацу? Знакомство с искусством японского массажа"
   },
   "What is Shiatsu massage? Discover its origins, principles, acupressure techniques, relaxation benefits, and unique features with Danama Spa Da Nang.": {
     "ko": "시아쓰 마사지란 무엇일까요? 유래와 원리, 지압 기법, 릴랙싱 효과, 고유한 특징을 다낭 Danama Spa와 함께 알아보세요.",
-    "zh": "什麼是日式指壓按摩？與峴港 Danama Spa 一起了解它的起源、原理、穴位按壓手法、放鬆益處與獨特之處。",
+    "zh": "什么是日式指压按摩？与岘港 Danama Spa 一起了解它的起源、原理、穴位按压手法、放松益处与独特之处。",
     "ja": "指圧マッサージとは？その起源、考え方、ツボ押しの技法、リラクゼーションのメリット、特徴を、ダナンのDanama Spaがご紹介します。",
     "ru": "Что такое массаж шиацу? Происхождение, принципы, точечные техники, расслабляющий эффект и особенности — рассказывает Danama Spa в Дананге."
   },
   "What Is Foot Massage? Techniques, Benefits & Procedure": {
     "ko": "발 마사지란? 기법, 이점, 진행 순서",
-    "zh": "什麼是足部按摩？手法、益處與流程",
+    "zh": "什么是足部按摩？手法、益处与流程",
     "ja": "フットマッサージとは？手技・メリット・施術の流れ",
     "ru": "Что такое массаж стоп? Техники, польза и ход процедуры"
   },
   "What is foot massage? Discover common techniques, treatment steps, relaxation benefits, and important safety tips at Danama Spa Da Nang.": {
     "ko": "발 마사지란 무엇일까요? 대표적인 기법과 진행 단계, 릴랙싱 효과, 안전하게 받기 위한 주의 사항을 다낭 Danama Spa에서 알아보세요.",
-    "zh": "什麼是足部按摩？在峴港 Danama Spa 了解常見手法、療程步驟、放鬆益處與重要的安全提醒。",
+    "zh": "什么是足部按摩？在岘港 Danama Spa 了解常见手法、疗程步骤、放松益处与重要的安全提醒。",
     "ja": "フットマッサージとは？一般的な手技、施術の手順、リラクゼーションのメリット、安全のための大切なポイントを、ダナンのDanama Spaがご紹介します。",
     "ru": "Что такое массаж стоп? Основные техники, этапы процедуры, расслабляющий эффект и важные советы по безопасности от Danama Spa в Дананге."
   },
   "TOP 15 Bamboo Massage Da Nang Spas for Relaxation & Value": {
     "ko": "편안함과 가성비로 고른 다낭 대나무 마사지 스파 TOP 15",
-    "zh": "峴港竹筒按摩 TOP 15：放鬆又超值的水療推薦",
+    "zh": "岘港竹筒按摩 TOP 15：放松又超值的水疗推荐",
     "ja": "ダナンのバンブーマッサージ TOP 15：くつろぎとお得感で選ぶスパ",
     "ru": "ТОП-15 спа с массажем бамбуком в Дананге: отдых по хорошей цене"
   },
   "Discover 15 bamboo massage Da Nang spas to relax and unwind. Explore services and find the right place for your wellness break with Danama Spa.": {
     "ko": "몸과 마음을 풀어 줄 다낭 대나무 마사지 스파 15곳을 소개합니다. Danama Spa와 함께 서비스를 살펴보고 나에게 맞는 휴식 공간을 찾아보세요.",
-    "zh": "精選 15 間峴港竹筒按摩水療店，讓您好好放鬆。與 Danama Spa 一起了解各店服務，找到適合您的養生去處。",
+    "zh": "精选 15 间岘港竹筒按摩水疗店，让您好好放松。与 Danama Spa 一起了解各店服务，找到适合您的养生去处。",
     "ja": "ゆったりくつろげるダナンのバンブーマッサージスパ15店をご紹介。Danama Spaとともに、施術内容を比べてくつろぎの休息にぴったりのお店を見つけましょう。",
     "ru": "15 спа в Дананге, где делают массаж бамбуком. Сравните услуги и выберите подходящее место для отдыха вместе с Danama Spa."
   },
   "TOP 11+ Best Thai Massage Da Nang Places for Relaxation and Quality": {
     "ko": "편안함과 품질을 갖춘 다낭 타이 마사지 베스트 TOP 11+",
-    "zh": "峴港泰式按摩 TOP 11+：放鬆與品質兼具的好去處",
+    "zh": "岘港泰式按摩 TOP 11+：放松与品质兼具的好去处",
     "ja": "ダナンのタイマッサージ おすすめTOP 11+：くつろぎと質で選ぶ",
     "ru": "ТОП-11+ лучших мест для тайского массажа в Дананге: отдых и качество"
   },
   "Discover the TOP 11+ places for Thai massage Da Nang, featuring professional treatments, relaxing spaces, and quality services.": {
     "ko": "전문적인 트리트먼트, 편안한 공간, 좋은 서비스를 갖춘 다낭 타이 마사지 TOP 11+를 만나보세요.",
-    "zh": "探索峴港泰式按摩 TOP 11+ 店家，享受專業療程、放鬆空間與優質服務。",
+    "zh": "探索岘港泰式按摩 TOP 11+ 店家，享受专业疗程、放松空间与优质服务。",
     "ja": "ダナンのタイマッサージ TOP 11+をご紹介。プロの施術、くつろげる空間、質の高いサービスがそろうお店を集めました。",
     "ru": "ТОП-11+ мест для тайского массажа в Дананге: профессиональные процедуры, расслабляющая обстановка и качественный сервис."
   },
   "What Are the Benefits of Herbal Head Spa? Full Explanation": {
     "ko": "허브 헤드스파의 이점은? 자세히 알아보기",
-    "zh": "草本養生洗頭有哪些好處？完整解析",
+    "zh": "草本养生洗头有哪些好处？完整解析",
     "ja": "ハーバルヘッドスパのメリットとは？詳しく解説",
     "ru": "Чем полезен травяной хед-спа? Подробный разбор"
   },
   "What are the benefits of herbal head spa? Discover its effects on hair, scalp health, mental relaxation, stress relief, and sleep improvement.": {
     "ko": "허브 헤드스파에는 어떤 이점이 있을까요? 모발과 두피 건강, 마음의 이완, 스트레스 완화, 수면 개선에 미치는 영향을 알아보세요.",
-    "zh": "草本養生洗頭有哪些好處？了解它對頭髮、頭皮健康、心情放鬆、紓解壓力與改善睡眠的作用。",
+    "zh": "草本养生洗头有哪些好处？了解它对头发、头皮健康、心情放松、缓解压力与改善睡眠的作用。",
     "ja": "ハーバルヘッドスパのメリットとは？髪や頭皮のすこやかさ、心のリラックス、ストレスの緩和、眠りへの働きをご紹介します。",
     "ru": "Чем полезен травяной хед-спа? Как он влияет на волосы и кожу головы, помогает расслабиться, снять стресс и улучшить сон."
   },
   "After-Sun Skincare & Relaxation Massage in Da Nang": {
     "ko": "다낭 애프터 선 스킨케어 & 릴랙세이션 마사지",
-    "zh": "峴港曬後肌膚保養與放鬆按摩",
+    "zh": "岘港晒后肌肤保养与放松按摩",
     "ja": "ダナンで日差しを浴びたあとのスキンケアとリラクゼーションマッサージ",
     "ru": "Уход за кожей после солнца и расслабляющий массаж в Дананге"
   },
   "Gentle recovery tips to soothe sun-stressed skin and tired legs after sightseeing in Da Nang. Visit Danama Spa at 274 2 Thang 9 Street.": {
     "ko": "다낭 관광 후 햇볕에 지친 피부와 피곤한 다리를 달래는 순한 회복 팁. 274 2 Thang 9 Street의 Danama Spa를 찾아 주세요.",
-    "zh": "在峴港觀光後，舒緩日曬肌膚與疲憊雙腿的溫和保養小技巧。歡迎造訪 274 2 Thang 9 Street 的 Danama Spa。",
+    "zh": "在岘港观光后，舒缓日晒肌肤与疲惫双腿的温和保养小技巧。欢迎到访 274 2 Thang 9 Street 的 Danama Spa。",
     "ja": "ダナン観光のあと、日差しで疲れたお肌と脚をやさしくいたわるヒントをご紹介。274 2 Thang 9 StreetのDanama Spaへお越しください。",
     "ru": "Простые советы, как успокоить кожу после солнца и снять усталость в ногах после прогулок по Данангу. Ждём вас в Danama Spa на 274 2 Thang 9 Street."
   },
   "Best Massage Da Nang Spa at 2 Thang 9 Street: Trusted & Transparent": {
     "ko": "2 Thang 9 Street의 다낭 베스트 마사지 스파: 믿을 수 있고 투명하게",
-    "zh": "峴港 2 Thang 9 Street 按摩推薦：值得信賴、價格透明",
+    "zh": "岘港 2 Thang 9 Street 按摩推荐：值得信赖、价格透明",
     "ja": "2 Thang 9 Streetのおすすめダナンマッサージスパ：信頼とわかりやすい料金",
     "ru": "Лучший массаж в Дананге на 2 Thang 9 Street: надёжно и прозрачно"
   },
   "Looking for a trusted massage spa in Da Nang? Visit Danama Spa at 274 2 Thang 9 Street, Hoa Cuong Ward for relaxing treatments and transparent prices.": {
     "ko": "다낭에서 믿을 수 있는 마사지 스파를 찾으시나요? 274 2 Thang 9 Street, Hoa Cuong Ward의 Danama Spa에서 편안한 트리트먼트와 투명한 가격을 만나보세요.",
-    "zh": "正在尋找值得信賴的峴港按摩店？歡迎造訪 274 2 Thang 9 Street, Hoa Cuong Ward 的 Danama Spa，享受放鬆療程與透明價格。",
+    "zh": "正在寻找值得信赖的岘港按摩店？欢迎到访 274 2 Thang 9 Street, Hoa Cuong Ward 的 Danama Spa，享受放松疗程与透明价格。",
     "ja": "ダナンで信頼できるマッサージスパをお探しなら、274 2 Thang 9 Street, Hoa Cuong WardのDanama Spaへ。くつろぎの施術をわかりやすい料金でご用意しています。",
     "ru": "Ищете надёжный массажный салон в Дананге? Приходите в Danama Spa на 274 2 Thang 9 Street, Hoa Cuong Ward: расслабляющие процедуры и прозрачные цены."
   },
   "I. Deep Wellness Therapy": {
     "ko": "I. 딥 웰니스 테라피",
-    "zh": "I. 深度養生療程",
+    "zh": "I. 深度养生疗程",
     "ja": "I. ディープ養生ケア",
     "ru": "I. Оздоровительный массаж"
   },
   "II. Body & Thai Relaxation Massage": {
     "ko": "II. 바디 & 타이 릴랙세이션 마사지",
-    "zh": "II. 全身與泰式放鬆按摩",
+    "zh": "II. 全身与泰式放松按摩",
     "ja": "II. ボディ＆タイ リラクゼーションマッサージ",
     "ru": "II. Расслабляющий массаж тела и тайский массаж"
   },
   "III. Water & Head Spa Therapy": {
     "ko": "III. 워터 & 헤드스파 테라피",
-    "zh": "III. 水療與養生洗頭療程",
+    "zh": "III. 水疗与养生洗头疗程",
     "ja": "III. ウォーター＆ヘッドスパケア",
     "ru": "III. Водные процедуры и хед-спа"
   },
   "IV. Danama VIP Massage Packages": {
     "ko": "IV. Danama VIP 마사지 패키지",
-    "zh": "IV. Danama VIP 按摩套組",
+    "zh": "IV. Danama VIP 按摩套餐",
     "ja": "IV. Danama VIPマッサージパッケージ",
     "ru": "IV. Пакеты массажа Danama VIP"
   },
   "Eco-conscious botanical products throughout every ritual.": {
     "ko": "모든 리추얼에 환경을 생각한 식물성 제품을 사용합니다.",
-    "zh": "每個療程環節皆選用環保草本產品。",
+    "zh": "每个疗程环节皆选用环保草本产品。",
     "ja": "すべての施術に、環境に配慮した植物由来の製品を使用。",
     "ru": "Экологичные растительные средства в каждом ритуале."
   },
   "Reducing single-use plastics throughout our spa.": {
     "ko": "스파 전반에서 일회용 플라스틱 사용을 줄여 갑니다.",
-    "zh": "全店減少使用一次性塑膠。",
+    "zh": "全店减少使用一次性塑料。",
     "ja": "店内全体で使い捨てプラスチックを削減。",
     "ru": "Сокращаем одноразовый пластик во всём спа."
   },
   "Minimizing harsh synthetic chemicals.": {
     "ko": "자극적인 합성 화학 성분을 최소화합니다.",
-    "zh": "盡量減少使用刺激性合成化學物質。",
+    "zh": "尽量减少使用刺激性合成化学物质。",
     "ja": "刺激の強い合成化学物質の使用を最小限に。",
     "ru": "Сводим к минимуму агрессивную синтетическую химию."
   },
   "Supporting community wellness & a cleaner, greener Da Nang.": {
     "ko": "지역사회의 웰니스와 더 깨끗하고 푸른 다낭을 응원합니다.",
-    "zh": "支持社區健康，守護更潔淨、更綠意的峴港。",
+    "zh": "支持社区健康，守护更洁净、更绿意的岘港。",
     "ja": "地域のウェルネスと、より清潔で緑豊かなダナンづくりを応援。",
     "ru": "Поддерживаем благополучие местных жителей и более чистый, зелёный Дананг."
   }

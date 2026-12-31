@@ -18,7 +18,7 @@ export const LANG_LOCALE_TAG: Record<LangCode, string> = {
   vi: "vi-VN",
   en: "en-US",
   ko: "ko-KR",
-  zh: "zh-TW",
+  zh: "zh-CN",
   ja: "ja-JP",
   ru: "ru-RU",
 };

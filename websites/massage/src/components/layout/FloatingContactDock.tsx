@@ -10,7 +10,7 @@ const CONTACT_WORD: Record<LangCode, string> = {
   vi: "Liên hệ",
   en: "Contact",
   ko: "문의",
-  zh: "聯絡",
+  zh: "联系",
   ja: "お問い合わせ",
   ru: "Связаться",
 };

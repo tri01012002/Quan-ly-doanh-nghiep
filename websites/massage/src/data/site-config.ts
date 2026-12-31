@@ -74,7 +74,7 @@ export const BOOKING_BUTTON_LABELS: Record<
   vi: { desktop: "ĐẶT LỊCH", mobile: "ĐẶT LỊCH" },
   en: { desktop: "Booking", mobile: "BOOKING" },
   ko: { desktop: "예약하기", mobile: "예약" },
-  zh: { desktop: "立即預約", mobile: "預約" },
+  zh: { desktop: "立即预约", mobile: "预约" },
   ja: { desktop: "今すぐ予約", mobile: "予約" },
   ru: { desktop: "Забронировать", mobile: "Запись" },
 };
@@ -115,12 +115,12 @@ const NAV_LABELS: Record<
     contact: "연락처",
   },
   zh: {
-    home: "首頁",
-    about: "關於我們",
-    services: "服務",
-    price: "價目表",
+    home: "首页",
+    about: "关于我们",
+    services: "服务",
+    price: "价目表",
     news: "最新消息",
-    contact: "聯絡我們",
+    contact: "联系我们",
   },
   ja: {
     home: "ホーム",
