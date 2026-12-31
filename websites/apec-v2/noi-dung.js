@@ -37,11 +37,13 @@ const CONTENT = {
   results: [
   ],
 
-  // Cảm nhận thật của khách; photo và stars (1 đến 5) có thể bỏ. Ví dụ: { name: "Anh Tuấn", service: "Implant", text: "Lời của khách", stars: 5 },
+  // Cảm nhận thật của khách; photo và stars (1 đến 5) có thể bỏ. Trang chủ hiện 3 cảm nhận đầu, trang Cảm nhận hiện tất cả.
+  // Ví dụ: { name: "Anh Tuấn", service: "Implant", text: "Lời của khách", stars: 5, photo: "photos/khach-tuan.jpg" },
+  // Ảnh tạo bằng AI hoặc ảnh mẫu thì thêm ai: true, website tự gắn nhãn "Ảnh minh họa". Lời của khách luôn phải là lời thật.
   feedback: [
   ],
 
-  // Khách hàng tại phòng khám (ảnh dọc hoặc vuông). text có thể bỏ. Tên ảnh bắt đầu bằng khach- thì không lên GitHub.
+  // Khách hàng tại phòng khám (ảnh dọc hoặc vuông). text có thể bỏ, ảnh AI thêm ai: true. Tên ảnh bắt đầu bằng khach- thì không lên GitHub.
   moments: [
     { photo: "photos/khach-1.jpg", text: "Ghé APEC cùng nhau" },
     { photo: "photos/khach-2.jpg", text: "Thăm khám cùng bác sĩ" },

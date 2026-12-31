@@ -129,7 +129,7 @@ def chat(body: ChatIn, request: Request) -> dict:
         branch = clinic_site.branch_of(session, SITE)
         known = clinic_site.config(SITE)
         clinic = {"name": known["name_en"], "address": branch.address or known["address"], "phone": branch.phone or known["phone"],
-                  "hours": hours.describe(branch, "en") or "7:30 to 17:30, every day"}
+                  "hours": hours.describe(branch, "en") or "7:30 to 19:30, every day"}
     return app_chat.reply(customer_id, body.turns, lang=body.lang, today=timeutil.local_today("Asia/Ho_Chi_Minh"), clinic=clinic,
                           booking=body.booking.model_dump() if body.booking else None)
 

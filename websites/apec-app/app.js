@@ -5,7 +5,7 @@ const TZ = 'Asia/Ho_Chi_Minh', KEY = 'apec.token'
 const PHOTO = { 'rang-su': 'rang-su', veneer: 'veneer', 'nieng-rang': 'nieng-rang', implant: 'implant', 'tay-trang': 'tay-trang', 'tong-quat': 'tong-quat', 'noi-nha': 'phong-dieu-tri', 'rang-khon': 'phong-cho', 'thao-lap': 'su-doi', 'dinh-da': 'tu-van' }
 const GROUPS = [['Tất cả', () => 1], ['Tổng quát', s => ['tong-quat', 'noi-nha', 'rang-khon'].includes(s.id)], ['Thẩm mỹ', s => ['rang-su', 'veneer', 'tay-trang', 'dinh-da'].includes(s.id)], ['Chỉnh nha', s => s.id === 'nieng-rang'], ['Trồng răng', s => ['implant', 'thao-lap'].includes(s.id)]]
 const ZALO = 'https://zalo.me/0765468899', MAP = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('14 Nguyễn Hữu Thọ, Hòa Cường, Đà Nẵng')
-const HOURS = '7:30 đến 17:30, tất cả các ngày'
+const HOURS = '7:30 đến 19:30, tất cả các ngày'
 const SHORT = { 'tong-quat': 'Khám và lấy cao răng', 'noi-nha': 'Trám răng, chữa tủy', 'rang-khon': 'Nhổ răng khôn', 'thao-lap': 'Hàm tháo lắp', 'dinh-da': 'Gắn đá răng' }
 const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches
 const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
