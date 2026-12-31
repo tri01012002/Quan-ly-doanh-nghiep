@@ -354,7 +354,7 @@ function buildArticleContent(post: PostSeed, lang: LangCode): string {
         <li><strong>Bước 5 – Nghỉ ngơi & thưởng thức đồ uống nhẹ:</strong> Thưởng thức trà gừng ấm cùng bánh nhẹ trong không gian yên tĩnh.</li>
       </ul>
       <h2>3. Thông tin địa chỉ Danama Spa Đà Nẵng</h2>
-      <p>Tại <strong>274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng</strong>, Danama Spa áp dụng bảng giá minh bạch đã bao gồm tiền tip, mở cửa hằng ngày từ <strong>7:30 đến 19:30</strong>, hỗ trợ giữ hành lý, phòng tắm miễn phí và đưa đón trong bán kính 5km cho liệu trình từ 90 phút.</p>
+      <p>Tại <strong>274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng</strong>, Danama Spa áp dụng bảng giá minh bạch đã bao gồm tiền tip, mở cửa hằng ngày từ <strong>7:30 đến 19:30</strong>, hỗ trợ giữ hành lý, phòng tắm miễn phí và đưa đón miễn phí trong bán kính 5km cho liệu trình từ 90 phút (1 khách 1 chiều, từ 2 khách 2 chiều).</p>
     `;
   }
 
@@ -372,7 +372,7 @@ function buildArticleContent(post: PostSeed, lang: LangCode): string {
       <li><strong>${p("Step 5 – Post-Session Refreshment:")}</strong> ${p("Enjoy warm herbal tea and light snacks in our quiet lounge.")}</li>
     </ul>
     <h2>${p("3. Visiting Danama Spa in Da Nang")}</h2>
-    <p>${p("Located at <strong>274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang</strong>, Danama Spa offers one transparent price menu with tips already included. We are open daily from <strong>7:30 AM to 7:30 PM</strong>, with complimentary showers, luggage storage, and free 5 km pickup for 90+ minute treatments.")}</p>
+    <p>${p("Located at <strong>274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang</strong>, Danama Spa offers one transparent price menu with tips already included. We are open daily from <strong>7:30 AM to 7:30 PM</strong>, with complimentary showers, luggage storage, and free 5 km transfer for 90+ minute treatments (1 guest one way, 2+ guests both ways).")}</p>
   `;
 }
 

@@ -503,8 +503,8 @@ export function HomePageView({ lang }: { lang: LangCode }) {
                   ✓{" "}
                   {viEn(
                     lang,
-                    "Đưa đón miễn phí cho liệu trình từ 90 phút",
-                    "Free pickup for treatments from 90 minutes"
+                    "Đưa đón miễn phí 5km (90'+)",
+                    "Free 5 km pickup (90'+)"
                   )}
                 </li>
               </ul>

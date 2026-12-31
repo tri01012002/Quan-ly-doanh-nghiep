@@ -50,7 +50,7 @@ export function getAboutContent(lang: LangCode) {
       {
         icon: "luggage" as const,
         title: viEn(lang, "Tiện cho khách du lịch", "Traveler-Friendly Care"),
-        body: viEn(lang, "Giữ hành lý và phòng tắm miễn phí, đưa đón cho liệu trình từ 90 phút, mở cửa 7:30 – 19:30.", "Free luggage storage and showers, complimentary pickup for 90+ min treatments, open 7:30 AM – 7:30 PM."),
+        body: viEn(lang, "Giữ hành lý và phòng tắm miễn phí, đưa đón miễn phí cho liệu trình từ 90 phút (1 khách 1 chiều, từ 2 khách 2 chiều), mở cửa 7:30 – 19:30.", "Free luggage storage and showers, free transfer for 90+ min treatments (1 guest one way, 2+ guests both ways), open 7:30 AM – 7:30 PM."),
       },
     ],
     vows: [

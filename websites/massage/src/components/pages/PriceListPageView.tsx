@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BookingTriggerButton } from "@/components/booking/BookingTriggerButton";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { getServiceCategoryBucket } from "@/data/services";
+import { PICKUP_RULE_EN, PICKUP_RULE_VI } from "@/data/site-config";
 import { useServices } from "@/lib/live-prices";
 import { formatVnd } from "@/lib/format";
 import { buildPublicHref, viEn } from "@/lib/i18n";
@@ -404,8 +405,8 @@ export function PriceListPageView({ lang }: { lang: LangCode }) {
                 <p className="mt-2 text-sm text-[color:var(--dn-umber)]">
                   {viEn(
                     lang,
-                    "Hỗ trợ xe đưa đón miễn phí 2 chiều trong bán kính 5km cho liệu trình từ 90 phút trở lên (từ 2 khách).",
-                    "Complimentary pickup/drop-off within 5 km for treatments of 90+ minutes (groups of 2 or more)."
+                    PICKUP_RULE_VI,
+                    PICKUP_RULE_EN
                   )}
                 </p>
               </div>

@@ -306,8 +306,8 @@ export function AboutPageView({ lang }: { lang: LangCode }) {
                 <p>
                   {viEn(
                     lang,
-                    "Hỗ trợ giữ hành lý miễn phí, phòng tắm riêng và xe đưa đón 5km cho liệu trình từ 90 phút.",
-                    "Free luggage storage, private showers, and complimentary 5 km transfer for 90+ minute sessions."
+                    "Giữ hành lý miễn phí, phòng tắm riêng và xe đưa đón miễn phí trong 5km cho liệu trình từ 90 phút (1 khách 1 chiều, từ 2 khách 2 chiều).",
+                    "Free luggage storage, private showers, and free 5 km transfer for 90+ minute sessions (1 guest one way, 2+ guests both ways)."
                   )}
                 </p>
               </div>

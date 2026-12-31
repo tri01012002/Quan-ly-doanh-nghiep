@@ -11,6 +11,11 @@ export const SITE_BUSINESS_ID = "0402349295";
 export const SITE_SLOGAN = "DANAMA - CÙNG PHÁT TRIỂN, CÙNG KIẾN TẠO GIÁ TRỊ.";
 export const SITE_ZALO_URL = "https://zalo.me/0935668313";
 export const SITE_EMAIL = "thammyviennhakhoaquoctedanama@gmail.com";
+/** Free car: the management's rule of 31/12/2026, the only place it is written. Translations: phrasebook.json, under the English text. */
+export const PICKUP_RULE_VI =
+  "Đưa đón miễn phí trong bán kính 5km cho liệu trình từ 90 phút: 1 khách miễn phí 1 chiều, từ 2 khách miễn phí 2 chiều. Vui lòng đặt xe trước ít nhất 1 tiếng.";
+export const PICKUP_RULE_EN =
+  "Free transfer within 5 km for treatments of 90+ minutes: one way for 1 guest, both ways for 2 or more guests. Please book the car at least 1 hour ahead.";
 export const SITE_PHONE_DISPLAY = "0935 668 313";
 export const SITE_PHONE_TEL = "tel:0935668313";
 export const SITE_ADDRESS_VI = "274 Đường 2 Tháng 9, Phường Hòa Cường, TP. Đà Nẵng";

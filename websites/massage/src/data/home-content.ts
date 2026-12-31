@@ -1,4 +1,4 @@
-import { SITE_PHONE_DISPLAY } from "@/data/site-config";
+import { PICKUP_RULE_EN, PICKUP_RULE_VI, SITE_PHONE_DISPLAY } from "@/data/site-config";
 import { viEn } from "@/lib/i18n";
 import type { HeroSlide, LangCode } from "@/types/spa";
 
@@ -210,8 +210,7 @@ export const HOME_FAQS_VI = [
   },
   {
     question: "Danama Spa có dịch vụ xe đưa đón khách du lịch không?",
-    answer:
-      "Danama Spa hỗ trợ đưa đón miễn phí trong bán kính 5km khi sử dụng dịch vụ massage từ 90 phút trở lên (nhóm 2 người miễn phí 1 chiều, nhóm từ 4 người miễn phí 2 chiều). Vui lòng đặt trước qua hotline để lễ tân sắp xếp.",
+    answer: `Có. ${PICKUP_RULE_VI}`,
   },
   {
     question: "Danama Spa có phòng riêng và giữ hành lý miễn phí không?",
@@ -249,6 +248,10 @@ export const HOME_FAQS_EN = [
     question: "Are tips included in the listed prices?",
     answer:
       "Yes. Every listed price on our website and in-spa menu at 274 2 Thang 9 Street already includes tips, with zero hidden fees.",
+  },
+  {
+    question: "Do you offer free pickup for guests?",
+    answer: `Yes. ${PICKUP_RULE_EN}`,
   },
   {
     question: "Do you offer private rooms, showers, and luggage storage?",

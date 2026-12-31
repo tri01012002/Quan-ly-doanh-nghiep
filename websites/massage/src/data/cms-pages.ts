@@ -1,4 +1,5 @@
 import { findServiceBySlug, SERVICE_CATALOG } from "@/data/services";
+import { PICKUP_RULE_EN, PICKUP_RULE_VI } from "@/data/site-config";
 import { phrase, viEn } from "@/lib/i18n";
 import type { CmsPageRecord, LangCode } from "@/types/spa";
 
@@ -220,7 +221,7 @@ export function getServiceDetailHtml(slug: string, lang: LangCode): string {
       <ul>
         <li>Giá niêm yết <strong>đã bao gồm tiền tip</strong>, không phát sinh phụ thu.</li>
         <li>Miễn phí gửi hành lý và sử dụng phòng tắm riêng sạch sẽ.</li>
-        <li>Hỗ trợ xe đưa đón miễn phí bán kính 5km cho liệu trình từ 90 phút trở lên (nhóm từ 2 khách).</li>
+        <li>${PICKUP_RULE_VI}</li>
       </ul>
     `;
   }
@@ -239,7 +240,7 @@ export function getServiceDetailHtml(slug: string, lang: LangCode): string {
     <ul>
       <li>${p("<strong>Tips included</strong> in every posted price at 274 2 Thang 9 Street, Da Nang.")}</li>
       <li>${p("Complimentary private shower rooms and luggage storage.")}</li>
-      <li>${p("Free transfer within 5 km for 90+ minute treatments (2+ guests).")}</li>
+      <li>${p(PICKUP_RULE_EN)}</li>
     </ul>
   `;
 }
