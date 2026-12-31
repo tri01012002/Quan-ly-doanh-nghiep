@@ -20,7 +20,7 @@ import {
   MAX_TOTAL_GUESTS,
 } from "@/lib/format";
 import { formExtras, makeKeeper } from "@/lib/form-extras";
-import { LANG_LOCALE_TAG, t } from "@/lib/i18n";
+import { LANG_LOCALE_TAG, t, viEn } from "@/lib/i18n";
 import { useServices } from "@/lib/live-prices";
 import type { Availability, BookingServiceRow, LangCode, ServiceItem } from "@/types/spa";
 
@@ -180,10 +180,10 @@ export function BookingModal({
   const categories = useMemo(
     () => [
       { id: "all", label: t(lang, "bookingPopup.allCategories") },
-      { id: "duong-sinh", label: lang === "vi" ? "Dưỡng sinh chuyên sâu" : "Deep Wellness" },
-      { id: "body", label: lang === "vi" ? "Massage Body & Thái" : "Body & Thai" },
-      { id: "water", label: lang === "vi" ? "Thư giãn bằng nước" : "Head Spa & Foot" },
-      { id: "vip", label: lang === "vi" ? "Danama VIP" : "Danama VIP" },
+      { id: "duong-sinh", label: viEn(lang, "Dưỡng sinh chuyên sâu", "Deep Wellness") },
+      { id: "body", label: viEn(lang, "Massage Body & Thái", "Body & Thai") },
+      { id: "water", label: viEn(lang, "Thư giãn bằng nước", "Head Spa & Foot") },
+      { id: "vip", label: viEn(lang, "Danama VIP", "Danama VIP") },
     ],
     [lang]
   );

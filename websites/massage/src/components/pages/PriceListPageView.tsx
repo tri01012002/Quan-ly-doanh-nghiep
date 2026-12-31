@@ -82,7 +82,7 @@ export function PriceListPageView({ lang }: { lang: LangCode }) {
                 <li aria-current="page">{viEn(lang, "Bảng giá", "Price list")}</li>
               </ol>
             </nav>
-            <p className="kicker kicker-l">DANAMA SPA · 274 ĐƯỜNG 2/9</p>
+            <p className="kicker kicker-l">{lang === "vi" ? "DANAMA SPA · 274 ĐƯỜNG 2/9" : "DANAMA SPA · 274 2 THANG 9 ST"}</p>
             <h1 className="public-page-h1-accent">
               {viEn(lang, "Bảng Giá Dịch Vụ Danama Spa", "Danama Spa Official Price List")}
             </h1>
@@ -144,7 +144,7 @@ export function PriceListPageView({ lang }: { lang: LangCode }) {
                     onClick={() => setActiveJump(g.bucket)}
                   >
                     <Icon name={g.icon} />
-                    <span>{lang === "vi" ? g.titleVi : g.titleEn}</span>
+                    <span>{viEn(lang, g.titleVi, g.titleEn)}</span>
                   </button>
                 ))}
               </div>
@@ -164,7 +164,7 @@ export function PriceListPageView({ lang }: { lang: LangCode }) {
                     </span>
                     <div>
                       <h2 className="font-serif">
-                        {lang === "vi" ? group.titleVi : group.titleEn}
+                        {viEn(lang, group.titleVi, group.titleEn)}
                       </h2>
                       <p>
                         {group.items.length}{" "}

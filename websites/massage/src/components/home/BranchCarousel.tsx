@@ -189,7 +189,7 @@ export function BranchCarousel({
             </div>
           </div>
           <span className="branch-swipe-hint">
-            {lang === "vi" ? "VUỐT ĐỂ KHÁM PHÁ" : "SWIPE TO EXPLORE"}
+            {viEn(lang, "VUỐT ĐỂ KHÁM PHÁ", "SWIPE TO EXPLORE")}
           </span>
           <div className="branch-arrows">
             <button

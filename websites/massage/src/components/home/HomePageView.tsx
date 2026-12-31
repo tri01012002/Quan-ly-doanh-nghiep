@@ -21,7 +21,7 @@ import { getServiceCategoryBucket } from "@/data/services";
 import { useServices } from "@/lib/live-prices";
 import { getBranches } from "@/data/site-config";
 import { formatDateDisplay, formatVnd } from "@/lib/format";
-import { buildPublicHref, viEn } from "@/lib/i18n";
+import { buildPublicHref, phrase, viEn } from "@/lib/i18n";
 import type { LangCode } from "@/types/spa";
 
 export function HomePageView({ lang }: { lang: LangCode }) {
@@ -32,7 +32,9 @@ export function HomePageView({ lang }: { lang: LangCode }) {
   const ticker = getHomeTickerItems(lang);
   const privileges = getPrivileges(lang);
   const posts = getPostsByLang(lang).slice(0, 4);
-  const faqs = isVi ? HOME_FAQS_VI : HOME_FAQS_EN;
+  const faqs = isVi
+    ? HOME_FAQS_VI
+    : HOME_FAQS_EN.map((f) => ({ question: phrase(lang, f.question), answer: phrase(lang, f.answer) }));
 
   return (
     <div className="pd-home">

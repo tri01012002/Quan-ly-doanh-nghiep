@@ -1,3 +1,4 @@
+import { phrase, viEn } from "@/lib/i18n";
 import type { LangCode } from "@/types/spa";
 
 export const ABOUT_HERO_IMAGE = "/images/danama/real-space-sanh-le-tan.jpg";
@@ -18,88 +19,66 @@ export const ABOUT_GALLERY_IMAGES = [
 export function getAboutContent(lang: LangCode) {
   const isVi = lang === "vi";
   return {
-    eyebrow: isVi ? "Câu chuyện thương hiệu" : "Our Story",
-    title: isVi ? "Danama Spa & Massage Đà Nẵng" : "Danama Spa & Massage Da Nang",
-    lead: isVi
-      ? "“Chậm lại một nhịp – Để cơ thể được vỗ về từ gốc”. Tọa lạc tại 274 Đường 2 Tháng 9, Đà Nẵng, Danama Spa mang đến giải pháp dưỡng sinh và massage thư giãn chỉn chu với phương châm Vững trong chuyên môn • Mềm trong chăm sóc."
-      : "“Slow down a beat — Deep restoration from within.” Located at 274 2 Thang 9 Street in Da Nang, Danama Spa unites skilled Eastern wellness craft with gentle modern care.",
+    eyebrow: viEn(lang, "Câu chuyện thương hiệu", "Our Story"),
+    title: viEn(lang, "Danama Spa & Massage Đà Nẵng", "Danama Spa & Massage Da Nang"),
+    lead: viEn(lang, "“Chậm lại một nhịp – Để cơ thể được vỗ về từ gốc”. Tọa lạc tại 274 Đường 2 Tháng 9, Đà Nẵng, Danama Spa mang đến giải pháp dưỡng sinh và massage thư giãn chỉn chu với phương châm Vững trong chuyên môn • Mềm trong chăm sóc.", "“Slow down a beat — Deep restoration from within.” Located at 274 2 Thang 9 Street in Da Nang, Danama Spa unites skilled Eastern wellness craft with gentle modern care."),
     stats: [
-      { value: "274", label: isVi ? "Đường 2 Tháng 9, Đà Nẵng" : "2 Thang 9 Street, Da Nang" },
+      { value: "274", label: viEn(lang, "Đường 2 Tháng 9, Đà Nẵng", "2 Thang 9 Street, Da Nang") },
       {
         value: "7:30–19:30",
-        label: isVi ? "Mở cửa mỗi ngày" : "Open daily",
+        label: viEn(lang, "Mở cửa mỗi ngày", "Open daily"),
       },
-      { value: "12", label: isVi ? "gói dịch vụ" : "menu packages" },
-      { value: "4", label: isVi ? "nhóm trị liệu" : "service tiers" },
+      { value: "12", label: viEn(lang, "gói dịch vụ", "menu packages") },
+      { value: "4", label: viEn(lang, "nhóm trị liệu", "service tiers") },
     ],
     ingredients: [
       {
         icon: "star" as const,
-        title: isVi ? "Chăm sóc da chuyên dụng" : "Professional Facial Skincare",
-        body: isVi
-          ? "Sản phẩm chăm sóc da dịu nhẹ, lành tính, phù hợp nhiều loại da cho toàn bộ liệu trình chăm sóc da mặt."
-          : "Gentle, soothing professional facial skincare formulations suited for sensitive and sun-stressed skin.",
+        title: viEn(lang, "Chăm sóc da chuyên dụng", "Professional Facial Skincare"),
+        body: viEn(lang, "Sản phẩm chăm sóc da dịu nhẹ, lành tính, phù hợp nhiều loại da cho toàn bộ liệu trình chăm sóc da mặt.", "Gentle, soothing professional facial skincare formulations suited for sensitive and sun-stressed skin."),
       },
       {
         icon: "leaf" as const,
-        title: isVi ? "Thảo dược Việt" : "Vietnamese Botanicals",
-        body: isVi
-          ? "Thảo dược núi Trà My, trầm hương Quảng Nam; dầu dừa ép lạnh trong gội đầu dưỡng sinh."
-          : "Tra My highland herbs, Quang Nam agarwood, and cold-pressed organic coconut oil for head spa rituals.",
+        title: viEn(lang, "Thảo dược Việt", "Vietnamese Botanicals"),
+        body: viEn(lang, "Thảo dược núi Trà My, trầm hương Quảng Nam; dầu dừa ép lạnh trong gội đầu dưỡng sinh.", "Tra My highland herbs, Quang Nam agarwood, and cold-pressed organic coconut oil for head spa rituals."),
       },
       {
         icon: "drop" as const,
-        title: isVi ? "Tinh dầu thiên nhiên" : "Pure Essential Oils",
-        body: isVi
-          ? "Dầu nền olive nhập từ Ý, tinh dầu chưng cất hơi nước — oải hương, cam, ngọc lan tây."
-          : "Italian olive carrier oil infused with steam-distilled lavender, sweet orange, and ylang-ylang essences.",
+        title: viEn(lang, "Tinh dầu thiên nhiên", "Pure Essential Oils"),
+        body: viEn(lang, "Dầu nền olive nhập từ Ý, tinh dầu chưng cất hơi nước — oải hương, cam, ngọc lan tây.", "Italian olive carrier oil infused with steam-distilled lavender, sweet orange, and ylang-ylang essences."),
       },
       {
         icon: "luggage" as const,
-        title: isVi ? "Tiện cho khách du lịch" : "Traveler-Friendly Care",
-        body: isVi
-          ? "Giữ hành lý và phòng tắm miễn phí, đưa đón cho liệu trình từ 90 phút, mở cửa 7:30 – 19:30."
-          : "Free luggage storage and showers, complimentary pickup for 90+ min treatments, open 7:30 AM – 7:30 PM.",
+        title: viEn(lang, "Tiện cho khách du lịch", "Traveler-Friendly Care"),
+        body: viEn(lang, "Giữ hành lý và phòng tắm miễn phí, đưa đón cho liệu trình từ 90 phút, mở cửa 7:30 – 19:30.", "Free luggage storage and showers, complimentary pickup for 90+ min treatments, open 7:30 AM – 7:30 PM."),
       },
     ],
     vows: [
       {
-        title: isVi ? "Chất lượng" : "Uncompromising Quality",
-        body: isVi
-          ? "Không chạy đua về giá — chỉ kiên định với chất lượng dịch vụ không thỏa hiệp, từ tiêu chuẩn vệ sinh đến từng thao tác của kỹ thuật viên."
-          : "We never cut corners on price competition — upholding strict hygiene standards and disciplined hands-on technique in every session.",
+        title: viEn(lang, "Chất lượng", "Uncompromising Quality"),
+        body: viEn(lang, "Không chạy đua về giá — chỉ kiên định với chất lượng dịch vụ không thỏa hiệp, từ tiêu chuẩn vệ sinh đến từng thao tác của kỹ thuật viên.", "We never cut corners on price competition — upholding strict hygiene standards and disciplined hands-on technique in every session."),
       },
       {
-        title: isVi ? "Minh bạch" : "Complete Transparency",
-        body: isVi
-          ? "Giá niêm yết rõ ràng theo menu tại 274 Đường 2 Tháng 9, đã gồm tip, không phụ thu — khách biết trước mình trả bao nhiêu."
-          : "Every price is clearly posted at 274 2 Thang 9 Street, includes tips, and carries zero hidden fees.",
+        title: viEn(lang, "Minh bạch", "Complete Transparency"),
+        body: viEn(lang, "Giá niêm yết rõ ràng theo menu tại 274 Đường 2 Tháng 9, đã gồm tip, không phụ thu — khách biết trước mình trả bao nhiêu.", "Every price is clearly posted at 274 2 Thang 9 Street, includes tips, and carries zero hidden fees."),
       },
     ],
     coreValues: [
       {
-        title: isVi ? "Sự Chuyên Nghiệp và Tận Tâm" : "Professionalism & Care",
-        body: isVi
-          ? "Từ khâu tư vấn đến chăm sóc sau liệu trình, mọi quy trình đều được thực hiện bài bản và chỉn chu, mang đến trải nghiệm massage thư giãn tại Đà Nẵng."
-          : "From pre-session consultation to post-treatment herbal tea, every detail is thoughtfully tailored to your comfort.",
+        title: viEn(lang, "Sự Chuyên Nghiệp và Tận Tâm", "Professionalism & Care"),
+        body: viEn(lang, "Từ khâu tư vấn đến chăm sóc sau liệu trình, mọi quy trình đều được thực hiện bài bản và chỉn chu, mang đến trải nghiệm massage thư giãn tại Đà Nẵng.", "From pre-session consultation to post-treatment herbal tea, every detail is thoughtfully tailored to your comfort."),
       },
       {
-        title: isVi ? "Chất Lượng Là Ưu Tiên Hàng Đầu" : "Quality Above All",
-        body: isVi
-          ? "Chúng tôi luôn tuân thủ quy trình vệ sinh và tiêu chuẩn phục vụ chỉn chu, xây dựng niềm tin bền vững với khách hàng tại Đà Nẵng."
-          : "Rigorous therapist training and authentic botanical materials keep Danama Spa a trusted wellness destination in Da Nang.",
+        title: viEn(lang, "Chất Lượng Là Ưu Tiên Hàng Đầu", "Quality Above All"),
+        body: viEn(lang, "Chúng tôi luôn tuân thủ quy trình vệ sinh và tiêu chuẩn phục vụ chỉn chu, xây dựng niềm tin bền vững với khách hàng tại Đà Nẵng.", "Rigorous therapist training and authentic botanical materials keep Danama Spa a trusted wellness destination in Da Nang."),
       },
       {
-        title: isVi ? "Không Ngừng Đổi Mới" : "Continuous Refinement",
-        body: isVi
-          ? "Chúng tôi liên tục cập nhật, hoàn thiện các kỹ thuật và phác đồ trị liệu phù hợp thể trạng từng vị khách."
-          : "We continuously evolve our therapy protocols to meet the recovery needs of international travelers and local guests alike.",
+        title: viEn(lang, "Không Ngừng Đổi Mới", "Continuous Refinement"),
+        body: viEn(lang, "Chúng tôi liên tục cập nhật, hoàn thiện các kỹ thuật và phác đồ trị liệu phù hợp thể trạng từng vị khách.", "We continuously evolve our therapy protocols to meet the recovery needs of international travelers and local guests alike."),
       },
       {
-        title: isVi ? "Không Gian Thư Giãn Đầy Nghệ Thuật" : "Artful Sanctuary Design",
-        body: isVi
-          ? "Mỗi phòng trị liệu đều được chăm chút tỉ mỉ với sự hòa quyện tinh tế giữa ánh sáng, hương thơm và âm nhạc du dương."
-          : "Every treatment room harmonizes warm lighting, natural fragrance, and gentle acoustic ambience for deep calm.",
+        title: viEn(lang, "Không Gian Thư Giãn Đầy Nghệ Thuật", "Artful Sanctuary Design"),
+        body: viEn(lang, "Mỗi phòng trị liệu đều được chăm chút tỉ mỉ với sự hòa quyện tinh tế giữa ánh sáng, hương thơm và âm nhạc du dương.", "Every treatment room harmonizes warm lighting, natural fragrance, and gentle acoustic ambience for deep calm."),
       },
     ],
     communityBullets: isVi
@@ -114,6 +93,6 @@ export function getAboutContent(lang: LangCode) {
           "Reducing single-use plastics throughout our spa.",
           "Minimizing harsh synthetic chemicals.",
           "Supporting community wellness & a cleaner, greener Da Nang.",
-        ],
+        ].map((text) => phrase(lang, text)),
   };
 }

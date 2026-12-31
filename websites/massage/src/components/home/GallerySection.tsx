@@ -3,11 +3,11 @@
 import React, { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { SPACE_GALLERY } from "@/data/home-content";
+import { viEn } from "@/lib/i18n";
 import type { LangCode } from "@/types/spa";
 
 export function GallerySection({ lang }: { lang: LangCode }) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
-  const isVi = lang === "vi";
 
   useEffect(() => {
     if (lightboxIdx === null) return;
@@ -30,7 +30,7 @@ export function GallerySection({ lang }: { lang: LangCode }) {
     <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4">
         {SPACE_GALLERY.map((photo, idx) => {
-          const caption = isVi ? photo.captionVi : photo.captionEn;
+          const caption = viEn(lang, photo.captionVi, photo.captionEn);
           return (
             <button
               key={photo.src}
@@ -88,16 +88,12 @@ export function GallerySection({ lang }: { lang: LangCode }) {
             <img
               src={SPACE_GALLERY[lightboxIdx].src}
               alt={
-                isVi
-                  ? SPACE_GALLERY[lightboxIdx].captionVi
-                  : SPACE_GALLERY[lightboxIdx].captionEn
+                viEn(lang, SPACE_GALLERY[lightboxIdx].captionVi, SPACE_GALLERY[lightboxIdx].captionEn)
               }
               className="max-h-[76vh] w-auto rounded-2xl object-contain shadow-2xl"
             />
             <figcaption className="mt-3 text-sm text-white/85">
-              {isVi
-                ? SPACE_GALLERY[lightboxIdx].captionVi
-                : SPACE_GALLERY[lightboxIdx].captionEn}{" "}
+              {viEn(lang, SPACE_GALLERY[lightboxIdx].captionVi, SPACE_GALLERY[lightboxIdx].captionEn)}{" "}
               ({lightboxIdx + 1} / {SPACE_GALLERY.length})
             </figcaption>
           </figure>

@@ -141,7 +141,7 @@ export function ConsultationForm({ lang }: { lang: LangCode }) {
           onClick={() => setStatus("idle")}
           className="mt-6 inline-flex items-center justify-center rounded-full border border-[var(--dn-cocoa-950)] px-5 py-2.5 text-xs font-semibold text-[color:var(--dn-cocoa-950)] transition hover:bg-[var(--dn-linen)]"
         >
-          {lang === "vi" ? "Gửi thêm yêu cầu khác" : "Send another request"}
+          {p("Send another request", "Gửi thêm yêu cầu khác")}
         </button>
       </div>
     );

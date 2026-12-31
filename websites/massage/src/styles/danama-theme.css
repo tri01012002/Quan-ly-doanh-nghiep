@@ -694,3 +694,8 @@ body:has(.pd-home) .pd-reference-topbar {
 .pd-dock-list .dn-wechat a::after{display:none}
 .dn-wechat .dn-touch,.pd-dock-list .dn-wechat .dn-touch{display:none}
 @media not all and (hover:hover) and (pointer:fine){.dn-wechat .dn-pc{display:none}.dn-wechat p.dn-touch,.pd-dock-list .dn-wechat p.dn-touch{display:block}.dn-wechat a.dn-touch,.pd-dock-list .dn-wechat a.dn-touch{display:inline-flex}}
+
+/* On phones the branch behind the page heading sat under the text: smaller, in the empty space above it. */
+@media (max-width:767px){.pd-page .tc-hero{background-size:170px auto,auto!important;background-position:right -34px top 6px,0 0!important}}
+/* Current page in the breadcrumb of the dark About heading: readable on green. */
+.pd-page .ab-hero .crumbs li[aria-current]{color:var(--dn-clay-200)!important}

@@ -7,7 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { POST_CATEGORIES, READING_TRACKS, getPostsByLang } from "@/data/posts";
 import { useServices } from "@/lib/live-prices";
 import { formatDateDisplay } from "@/lib/format";
-import { buildPublicHref, viEn } from "@/lib/i18n";
+import { buildPublicHref, phrase, viEn } from "@/lib/i18n";
 import type { LangCode } from "@/types/spa";
 
 const PAGE_SIZE = 6;
@@ -36,7 +36,8 @@ export function NewsListPageView({
       return (
         post.translation.title.toLowerCase().includes(q) ||
         post.translation.excerpt.toLowerCase().includes(q) ||
-        (post.categorySlug || "").toLowerCase().includes(q)
+        (post.categorySlug || "").toLowerCase().includes(q) ||
+        `${post.translation.slug} ${post.translation.slug.replace(/-/g, " ")}`.includes(q)
       );
     });
   }, [allPosts, query, category]);
@@ -151,8 +152,8 @@ export function NewsListPageView({
                   <span className="nb-path-ic" aria-hidden="true">
                     <Icon name={track.icon} />
                   </span>
-                  <h3>{lang === "vi" ? track.titleVi : track.titleEn}</h3>
-                  <p>{lang === "vi" ? track.descVi : track.descEn}</p>
+                  <h3>{viEn(lang, track.titleVi, track.titleEn)}</h3>
+                  <p>{viEn(lang, track.descVi, track.descEn)}</p>
                 </button>
               ))}
             </div>
@@ -252,7 +253,7 @@ export function NewsListPageView({
                     setPage(1);
                   }}
                 >
-                  {cat.name}
+                  {phrase(lang, cat.name)}
                 </button>
               ))}
             </div>

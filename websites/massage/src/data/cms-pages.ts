@@ -1,4 +1,5 @@
 import { findServiceBySlug, SERVICE_CATALOG } from "@/data/services";
+import { phrase, viEn } from "@/lib/i18n";
 import type { CmsPageRecord, LangCode } from "@/types/spa";
 
 export const POLICY_PAGES: CmsPageRecord[] = [
@@ -194,15 +195,14 @@ export function findPolicyPage(slug: string): CmsPageRecord | undefined {
 
 export function getServiceDetailHtml(slug: string, lang: LangCode): string {
   const isVi = lang === "vi";
+  const p = (en: string) => phrase(lang, en);
 
   const service = findServiceBySlug(slug, lang);
   const seed = SERVICE_CATALOG.find((s) => s.slug === slug);
   const title = service?.name ?? slug;
   const desc =
     service?.description ||
-    (isVi
-      ? "Liệu trình trị liệu chuyên sâu được thiết kế riêng bởi đội ngũ kỹ thuật viên giàu kinh nghiệm tại Danama Spa Đà Nẵng."
-      : "A signature restorative treatment crafted by Danama Spa's experienced therapists in Da Nang.");
+    viEn(lang, "Liệu trình trị liệu chuyên sâu được thiết kế riêng bởi đội ngũ kỹ thuật viên giàu kinh nghiệm tại Danama Spa Đà Nẵng.", "A signature restorative treatment crafted by Danama Spa's experienced therapists in Da Nang.");
   const img = service?.imageUrl ?? seed?.imageUrl ?? "";
 
   if (isVi) {
@@ -227,19 +227,19 @@ export function getServiceDetailHtml(slug: string, lang: LangCode): string {
 
   return `
     <p><em>${desc}</em></p>
-    ${img ? `<figure><img src="${img}" alt="${title}" /><figcaption>${title} at Danama Spa Da Nang</figcaption></figure>` : ""}
-    <h2>What to Expect During Your Session</h2>
+    ${img ? `<figure><img src="${img}" alt="${title}" /><figcaption>${title} — ${p("Danama Spa Da Nang")}</figcaption></figure>` : ""}
+    <h2>${p("What to Expect During Your Session")}</h2>
     <ul>
-      <li><strong>Step 1 – Welcome Tea & Consultation:</strong> Choose your preferred pressure level and focus areas before entering your private suite.</li>
-      <li><strong>Step 2 – Gentle Preparation:</strong> Warm Tra My herbal foot bath or calming prep ritual tailored to your selected therapy.</li>
-      <li><strong>Step 3 – Signature Treatment (${title}):</strong> Attentive hands-on care using authentic botanical oils, warming bamboo/basalt stones, or professional skincare formulations.</li>
-      <li><strong>Step 4 – Unhurried Finish:</strong> Rehydrate with warm ginger herbal tea and seasonal refreshments.</li>
+      <li><strong>${p("Step 1 – Welcome Tea & Consultation:")}</strong> ${p("Choose your preferred pressure level and focus areas before entering your private suite.")}</li>
+      <li><strong>${p("Step 2 – Gentle Preparation:")}</strong> ${p("Warm Tra My herbal foot bath or calming prep ritual tailored to your selected therapy.")}</li>
+      <li><strong>${p("Step 3 – Signature Treatment")} (${title}):</strong> ${p("Attentive hands-on care using authentic botanical oils, warming bamboo/basalt stones, or professional skincare formulations.")}</li>
+      <li><strong>${p("Step 4 – Unhurried Finish:")}</strong> ${p("Rehydrate with warm ginger herbal tea and seasonal refreshments.")}</li>
     </ul>
-    <h2>Included Guest Privileges</h2>
+    <h2>${p("Included Guest Privileges")}</h2>
     <ul>
-      <li><strong>Tips included</strong> in every posted price at 274 2 Thang 9 Street, Da Nang.</li>
-      <li>Complimentary private shower rooms and luggage storage.</li>
-      <li>Free transfer within 5 km for 90+ minute treatments (2+ guests).</li>
+      <li>${p("<strong>Tips included</strong> in every posted price at 274 2 Thang 9 Street, Da Nang.")}</li>
+      <li>${p("Complimentary private shower rooms and luggage storage.")}</li>
+      <li>${p("Free transfer within 5 km for 90+ minute treatments (2+ guests).")}</li>
     </ul>
   `;
 }

@@ -1,3 +1,4 @@
+import { phrase } from "@/lib/i18n";
 import type { LangCode, PostCategory, PostItem } from "@/types/spa";
 
 export const POST_CATEGORIES: PostCategory[] = [
@@ -328,8 +329,16 @@ const POST_SEEDS: PostSeed[] = [
   },
 ];
 
-function buildArticleContent(post: PostSeed, isVi: boolean): string {
-  const tr = isVi ? post.vi : post.en;
+/** Title and summary in the visitor's language; every language but Vietnamese uses the English address. */
+function translationOf(post: PostSeed, lang: LangCode) {
+  if (lang === "vi") return post.vi;
+  return { title: phrase(lang, post.en.title), slug: post.en.slug, excerpt: phrase(lang, post.en.excerpt) };
+}
+
+function buildArticleContent(post: PostSeed, lang: LangCode): string {
+  const isVi = lang === "vi";
+  const tr = translationOf(post, lang);
+  const p = (en: string) => phrase(lang, en);
   if (isVi) {
     return `
       <p><em>${tr.excerpt}</em></p>
@@ -351,26 +360,26 @@ function buildArticleContent(post: PostSeed, isVi: boolean): string {
 
   return `
     <p><em>${tr.excerpt}</em></p>
-    <figure><img src="${post.thumbnailUrl}" alt="${tr.title}" /><figcaption>${tr.title} — Danama Spa Da Nang</figcaption></figure>
-    <h2>1. Why Wellness Recovery Matters During Your Da Nang Trip</h2>
-    <p>After flights, strolling along the Han Riverfront, or exploring Marble Mountains and Hoi An, tension naturally gathers in your neck, shoulders, lower back, and legs. A 60-to-120-minute guided therapy session releases deep muscle knots, restores circulation, and helps you sleep soundly.</p>
-    <h2>2. Danama Spa's 5-Step Sanctuary Ritual</h2>
+    <figure><img src="${post.thumbnailUrl}" alt="${tr.title}" /><figcaption>${tr.title} — ${p("Danama Spa Da Nang")}</figcaption></figure>
+    <h2>${p("1. Why Wellness Recovery Matters During Your Da Nang Trip")}</h2>
+    <p>${p("After flights, strolling along the Han Riverfront, or exploring Marble Mountains and Hoi An, tension naturally gathers in your neck, shoulders, lower back, and legs. A 60-to-120-minute guided therapy session releases deep muscle knots, restores circulation, and helps you sleep soundly.")}</p>
+    <h2>${p("2. Danama Spa's 5-Step Sanctuary Ritual")}</h2>
     <ul>
-      <li><strong>Step 1 – Welcome Tea & Consultation:</strong> Share your preferred pressure (gentle, medium, or firm) and focus areas with your therapist.</li>
-      <li><strong>Step 2 – Warm Herbal Foot Soak:</strong> Unwind with a fragrant Tra My highland herbal foot bath.</li>
-      <li><strong>Step 3 – Focused Therapy:</strong> Tailored strokes using steam-distilled essential oils, volcanic hot stones, heated bamboo, or gentle facial skincare.</li>
-      <li><strong>Step 4 – Gentle Stretching & Crown Release:</strong> Eases shoulder stiffness and clears mental fatigue.</li>
-      <li><strong>Step 5 – Post-Session Refreshment:</strong> Enjoy warm herbal tea and light snacks in our quiet lounge.</li>
+      <li><strong>${p("Step 1 – Welcome Tea & Consultation:")}</strong> ${p("Share your preferred pressure (gentle, medium, or firm) and focus areas with your therapist.")}</li>
+      <li><strong>${p("Step 2 – Warm Herbal Foot Soak:")}</strong> ${p("Unwind with a fragrant Tra My highland herbal foot bath.")}</li>
+      <li><strong>${p("Step 3 – Focused Therapy:")}</strong> ${p("Tailored strokes using steam-distilled essential oils, volcanic hot stones, heated bamboo, or gentle facial skincare.")}</li>
+      <li><strong>${p("Step 4 – Gentle Stretching & Crown Release:")}</strong> ${p("Eases shoulder stiffness and clears mental fatigue.")}</li>
+      <li><strong>${p("Step 5 – Post-Session Refreshment:")}</strong> ${p("Enjoy warm herbal tea and light snacks in our quiet lounge.")}</li>
     </ul>
-    <h2>3. Visiting Danama Spa in Da Nang</h2>
-    <p>Located at <strong>274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang</strong>, Danama Spa offers one transparent price menu with tips already included. We are open daily from <strong>7:30 AM to 7:30 PM</strong>, with complimentary showers, luggage storage, and free 5 km pickup for 90+ minute treatments.</p>
+    <h2>${p("3. Visiting Danama Spa in Da Nang")}</h2>
+    <p>${p("Located at <strong>274 2 Thang 9 Street, Hoa Cuong Ward, Da Nang</strong>, Danama Spa offers one transparent price menu with tips already included. We are open daily from <strong>7:30 AM to 7:30 PM</strong>, with complimentary showers, luggage storage, and free 5 km pickup for 90+ minute treatments.")}</p>
   `;
 }
 
 export function getPostsByLang(lang: LangCode): PostItem[] {
   const isVi = lang === "vi";
   return POST_SEEDS.map((seed) => {
-    const tr = isVi ? seed.vi : seed.en;
+    const tr = translationOf(seed, lang);
     return {
       id: seed.id,
       status: "PUBLISHED",
@@ -384,7 +393,7 @@ export function getPostsByLang(lang: LangCode): PostItem[] {
         title: tr.title,
         slug: tr.slug,
         excerpt: tr.excerpt,
-        content: buildArticleContent(seed, isVi),
+        content: buildArticleContent(seed, lang),
         thumbnailUrl: seed.thumbnailUrl,
         seoTitle: tr.title,
         seoDescription: tr.excerpt,
@@ -400,7 +409,7 @@ export function findPostBySlug(slug: string, lang: LangCode): PostItem | undefin
     (s) => s.vi.slug === clean || s.en.slug === clean
   );
   if (!matched) return undefined;
-  const tr = isVi ? matched.vi : matched.en;
+  const tr = translationOf(matched, lang);
   return {
     id: matched.id,
     status: "PUBLISHED",
@@ -414,7 +423,7 @@ export function findPostBySlug(slug: string, lang: LangCode): PostItem | undefin
       title: tr.title,
       slug: tr.slug,
       excerpt: tr.excerpt,
-      content: buildArticleContent(matched, isVi),
+      content: buildArticleContent(matched, lang),
       thumbnailUrl: matched.thumbnailUrl,
       seoTitle: tr.title,
       seoDescription: tr.excerpt,

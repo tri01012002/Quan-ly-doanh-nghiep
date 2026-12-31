@@ -145,37 +145,25 @@ export function getPrivileges(lang: LangCode) {
     {
       icon: "luggage" as const,
       title:
-        lang === "vi"
-          ? "Phòng trị liệu riêng tư & giữ hành lý miễn phí"
-          : "Private Suites & Complimentary Luggage Storage",
+        viEn(lang, "Phòng trị liệu riêng tư & giữ hành lý miễn phí", "Private Suites & Complimentary Luggage Storage"),
       description:
-        lang === "vi"
-          ? "Không gian giường trị liệu tách biệt ấm cúng, phòng tắm sạch sẽ và khu gửi hành lý tiện lợi tại 274 Đường 2 Tháng 9."
-          : "Serene private treatment suites, clean showers, and complimentary luggage storage at 274 2 Thang 9 Street.",
+        viEn(lang, "Không gian giường trị liệu tách biệt ấm cúng, phòng tắm sạch sẽ và khu gửi hành lý tiện lợi tại 274 Đường 2 Tháng 9.", "Serene private treatment suites, clean showers, and complimentary luggage storage at 274 2 Thang 9 Street."),
       image: "/images/danama/danama_couple_arches.jpg",
     },
     {
       icon: "leaf" as const,
       title:
-        lang === "vi"
-          ? "Trà thảo mộc ấm & tráng miệng sau liệu trình"
-          : "Warm Herbal Tea & Light Refreshments",
+        viEn(lang, "Trà thảo mộc ấm & tráng miệng sau liệu trình", "Warm Herbal Tea & Light Refreshments"),
       description:
-        lang === "vi"
-          ? "Thưởng thức trà thảo mộc ấm nóng cùng trái cây tươi và sữa chua nhẹ sau mỗi buổi trị liệu giúp cơ thể hồi sức êm ái."
-          : "Unwind after every session with steaming herbal tea, fresh fruit, and light refreshments.",
+        viEn(lang, "Thưởng thức trà thảo mộc ấm nóng cùng trái cây tươi và sữa chua nhẹ sau mỗi buổi trị liệu giúp cơ thể hồi sức êm ái.", "Unwind after every session with steaming herbal tea, fresh fruit, and light refreshments."),
       image: "/images/danama/danama_herbal_oils.jpg",
     },
     {
       icon: "price" as const,
       title:
-        lang === "vi"
-          ? "Quầy đón tiếp & bảng giá minh bạch từ 190.000đ"
-          : "Welcoming Desk & Transparent Menu from 190,000 VND",
+        viEn(lang, "Quầy đón tiếp & bảng giá minh bạch từ 190.000đ", "Welcoming Desk & Transparent Menu from 190,000 VND"),
       description:
-        lang === "vi"
-          ? "4 nhóm dịch vụ niêm yết rõ ràng ngay tại quầy lễ tân 274 Đường 2 Tháng 9 — đã bao gồm tip, không phụ thu ẩn."
-          : "4 clear service tiers published at our 274 2 Thang 9 Street front desk — tips included, zero hidden fees.",
+        viEn(lang, "4 nhóm dịch vụ niêm yết rõ ràng ngay tại quầy lễ tân 274 Đường 2 Tháng 9 — đã bao gồm tip, không phụ thu ẩn.", "4 clear service tiers published at our 274 2 Thang 9 Street front desk — tips included, zero hidden fees."),
       image: "/images/danama/danama_floral_desk.jpg",
     },
   ];
