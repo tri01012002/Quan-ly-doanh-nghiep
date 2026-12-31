@@ -60,6 +60,12 @@ const CONTENT = {
   // Video giới thiệu: file .mp4 trong thư mục video và ảnh hiện trước khi bấm xem. Để null thì nút xem video thành nút xem ảnh phòng khám.
   video: { file: "video/gioi-thieu.mp4", poster: "video/poster.jpg" },
 
+  // Đường vào thẳng khung chat KakaoTalk và WeChat, lấy trong chính ứng dụng của phòng khám. Điền rồi thì khách bấm nút là tới thẳng APEC.
+  //   kakao: link hồ sơ hoặc kênh, ví dụ "https://qr.kakao.com/talk/..." hoặc "https://pf.kakao.com/_.../chat".
+  //   wechat: link trong mã QR, ví dụ "https://u.wechat.com/...", dùng cho điện thoại. wechat_qr: ảnh mã QR, hiện cho khách dùng máy tính quét.
+  // Để trống thì hai nút đó hiện số điện thoại để khách sao chép và tìm trong ứng dụng.
+  channels: { kakao: "", wechat: "", wechat_qr: "" },
+
   // Số giấy phép hoạt động, hiện ở cuối trang.
   licence: "",
 }

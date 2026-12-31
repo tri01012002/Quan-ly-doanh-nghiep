@@ -57,15 +57,18 @@ const PC = matchMedia('(hover:hover) and (pointer:fine)').matches
 const MESSENGER = PC ? 'https://www.facebook.com/messages/t/1243765078816241' : 'https://m.me/nhakhoaapec'
 const mailUrl = () => PC ? 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(C.email) : 'mailto:' + C.email
 const mailLink = () => `<a href="${esc(mailUrl())}"${PC ? ' target="_blank" rel="noopener"' : ''}>${esc(C.email)}</a>`
-// Kênh nhắn tin: [lớp màu, tên, tài khoản, số hoặc ID, chữ được sao chép, đường dẫn, cách kết bạn]. WeChat và KakaoTalk không có
-// đường dẫn mở theo số điện thoại, nên khách sao chép số rồi kết bạn trong ứng dụng.
+const X = typeof CONTENT === 'object' ? CONTENT : {}, list = k => Array.isArray(X[k]) ? X[k].filter(Boolean) : []
+// Kênh nhắn tin: [lớp màu, tên, tài khoản, số hoặc ID, chữ được sao chép, đường dẫn, cách kết bạn, lệnh mở ứng dụng, ảnh mã QR].
+// WeChat và KakaoTalk không mở được theo số điện thoại: có link hoặc mã QR trong noi-dung.js thì khách tới thẳng APEC,
+// chưa có thì khách sao chép số rồi kết bạn trong ứng dụng (điện thoại: nút vừa sao chép vừa mở ứng dụng).
+const LINK = X.channels || {}
 const WAYS = [['messenger', 'Messenger', 'Nha Khoa Apec', '', '', MESSENGER], ['zalo', 'Zalo', '', '076 546 8899', '0765468899', ZALO],
   ['wa', 'WhatsApp', 'Apec Dental Clinic', '+84 76 546 8899', '+84765468899', 'https://wa.me/84765468899'], ['line', 'LINE', '', 'ID: apecdental', 'apecdental', 'https://line.me/R/ti/p/~apecdental'],
-  ['wechat', 'WeChat', 'Apec Dental', '+84 76 546 8899', '+84765468899', '', 'Mở WeChat, chọn Thêm liên hệ rồi dán số này để tìm.'], ['kakao', 'KakaoTalk', 'Apec Dental', '+84 76 546 8899', '765468899', '', 'Mở KakaoTalk, chọn Thêm bằng số điện thoại, mã nước +84 rồi dán số này.']]
+  ['wechat', 'WeChat', 'Apec Dental', '+84 76 546 8899', '+84765468899', PC ? '' : LINK.wechat, PC && LINK.wechat_qr ? 'Quét mã bằng WeChat để nhắn tin.' : 'Mở WeChat, chọn Thêm liên hệ rồi dán số này để tìm.', 'weixin://', PC ? LINK.wechat_qr : ''],
+  ['kakao', 'KakaoTalk', 'Apec Dental', '+84 76 546 8899', '765468899', LINK.kakao, 'Mở KakaoTalk, chọn Thêm bằng số điện thoại, mã nước +84 rồi dán số này.', 'kakaotalk://launch']]
 const sign = c => ({ zalo: '<b>Zalo</b>', line: '<b>LINE</b>', kakao: '<b>Talk</b>' })[c] || ic({ wa: 'whatsapp' }[c] || c)
-const ways = () => `<div class="ways">${WAYS.map(([c, name, who, id, copy, url, how]) => `<div class="way"><i class="${c}">${sign(c)}</i><div><h3>${name}</h3><p>${who}${who && id ? '<br>' : ''}${id ? `<b>${id}</b>` : ''}</p>${how ? `<p class="how">${how}</p>` : ''}</div>
-  <div class="act">${url ? `<a class="btn" href="${url}" target="_blank" rel="noopener">Nhắn tin</a>` : ''}${copy ? `<button type="button" class="${url ? 'cp' : 'btn'}" data-copy="${copy}">Sao chép</button>` : ''}</div></div>`).join('')}</div>`
-const X = typeof CONTENT === 'object' ? CONTENT : {}, list = k => Array.isArray(X[k]) ? X[k].filter(Boolean) : []
+const ways = () => `<div class="ways">${WAYS.map(([c, name, who, id, copy, url, how, open, qr]) => `<div class="way"><i class="${c}">${sign(c)}</i><div><h3>${name}</h3><p>${who}${who && id ? '<br>' : ''}${id ? `<b>${id}</b>` : ''}</p>${how && !url ? `<p class="how">${how}</p>` : ''}</div>
+  ${qr ? `<img class="qr" src="${esc(qr)}" alt="Mã QR WeChat của APEC" loading="lazy">` : ''}<div class="act">${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Nhắn tin</a>` : open && !PC ? `<a class="btn" href="${open}" data-copy="${copy}">${name === 'WeChat' ? 'Sao chép số và mở WeChat' : 'Sao chép số và mở KakaoTalk'}</a>` : ''}${copy && (url || !open || PC) ? `<button type="button" class="${url ? 'cp' : 'btn'}" data-copy="${copy}">Sao chép</button>` : ''}</div></div>`).join('')}</div>`
 const tel = () => C.phone.replace(/[^\d+]/g, '')
 const mapUrl = () => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${NAME} ${C.address}`)
 // Địa chỉ một trang ở mỗi ngôn ngữ: /dich-vu/implant, /en/services/dental-implants, /ko/services/dental-implants (en-links.js).
@@ -289,9 +292,10 @@ const langs = () => { if (!LIVE) return
   lg.onkeydown = e => { if (e.key === 'Escape' && lg.open) { lg.open = false; lg.firstChild.focus() } } }
 // Các nút liên lạc nổi: cột tròn bên phải trên máy tính, thanh dưới cùng trên điện thoại (nút có class far chỉ hiện trên máy tính).
 const touch = (c, h, icon, t) => `<a class="${c}" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${icon}<span>${t}</span></a>`
-// Nút thứ hai theo ngôn ngữ: khách Hàn dùng KakaoTalk, khách Nhật dùng LINE, khách Trung dùng WeChat, còn lại là Zalo.
-const own = () => { const c = { ko: 'kakao', ja: 'line', zh: 'wechat' }[LANG] || 'zalo', [, t, , , , h] = WAYS.find(x => x[0] === c)
-  return h ? touch(c, h, sign(c), t) : `<button type="button" class="${c}" data-ways="${c}">${sign(c)}<span>${t}</span></button>` }
+// Nút nổi: ứng dụng quen dùng của từng ngôn ngữ đứng trước. Các ứng dụng còn lại chỉ hiện trên máy tính, thanh dưới của điện thoại không đủ chỗ.
+const NEAR = { ko: 'kakao', ja: 'line', zh: 'wechat' }[LANG] || 'zalo'
+const app = (c, far = '') => { const [, t, , , , h] = WAYS.find(x => x[0] === c)
+  return h ? touch(c + far, h, sign(c), t) : `<button type="button" class="${c}${far}" data-ways="${c}">${sign(c)}<span>${t}</span></button>` }
 const frame = () => {
   $('addr').innerHTML = `${ic('pin')}<a href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`
   $('ct').innerHTML = `<a href="tel:${tel()}">${esc(C.phone)}</a><a class="ad" href="${mapUrl()}" target="_blank" rel="noopener">${esc(C.address)}</a>`
@@ -315,8 +319,8 @@ const frame = () => {
       <form class="news" id="news" novalidate><label class="sr" for="n-contact">Số điện thoại hoặc email</label><input id="n-contact" name="contact" maxlength="200" autocomplete="tel" placeholder="Nhập SĐT hoặc email nhận ưu đãi..." aria-describedby="n-err"><div class="hp" aria-hidden="true"><label for="n-web">Website</label><input id="n-web" name="website" tabindex="-1" autocomplete="off"></div>
       <p class="err" id="n-err" role="alert"></p><button type="submit">${ic('send')}<span>Đăng ký nhận tin</span></button><p class="agree"><span>Khi đăng ký, bạn đồng ý để APEC lưu liên hệ này và gửi tin ưu đãi. Bạn có thể ngừng nhận bất cứ lúc nào.</span> <a href="#chinh-sach">Chính sách bảo mật</a></p></form></div></div>
     <div class="end"><div class="w"><ul>${legal.map(([h, t]) => `<li><a href="#${h}">${t}</a></li>`).join('')}</ul><p>Copyright © 2026 <b>${NAME}</b> · <span>${esc(C.company)}</span>${C.tax_code ? ` · <span>Mã số thuế</span> ${esc(C.tax_code)}` : ''}${X.licence ? ` · <span>Giấy phép hoạt động</span> ${esc(X.licence)}` : ''}</p></div></div></footer>
-    <nav class="fl" aria-label="Liên hệ">${touch('messenger', MESSENGER, ic('messenger'), 'Messenger')}${own()}${touch('wa', WAYS[2][5], ic('whatsapp'), 'WhatsApp')}${C.chat ? `<button type="button" data-chat>${ic('chat')}<span>Chat</span></button>` : ''}${touch('ph', `tel:${tel()}`, ic('phone'), 'Gọi')}${touch('far', esc(mailUrl()), ic('mail'), 'Email')}${touch('far', mapUrl(), ic('pin'), 'Chỉ đường')}<button type="button" class="far" data-ways>${ic('chat')}<span>Kênh khác</span></button><button type="button" class="hot" data-dialog>${ic('cal')}<span>Đặt lịch</span></button></nav>
-    <dialog id="dlg" aria-label="Đặt lịch hẹn"><button type="button" class="x" data-close aria-label="Đóng">×</button><div id="dform"></div></dialog><dialog id="ways" aria-label="Nhắn tin cho APEC"><button type="button" class="x" data-close aria-label="Đóng">×</button><div class="form"><h2>Nhắn tin cho APEC</h2><p>Chọn ứng dụng bạn đang dùng.</p>${ways()}</div></dialog><dialog id="tour" class="tourbox" aria-label="Tham quan phòng khám"></dialog>`
+    <nav class="fl" aria-label="Liên hệ">${touch('messenger', MESSENGER, ic('messenger'), 'Messenger')}${app(NEAR)}${app('wa')}${['zalo', 'kakao', 'line', 'wechat'].filter(c => c !== NEAR).map(c => app(c, ' far')).join('')}${C.chat ? `<button type="button" data-chat>${ic('chat')}<span>Chat</span></button>` : ''}${touch('ph', `tel:${tel()}`, ic('phone'), 'Gọi')}${touch('far', esc(mailUrl()), ic('mail'), 'Email')}${touch('far', mapUrl(), ic('pin'), 'Chỉ đường')}<button type="button" class="hot" data-dialog>${ic('cal')}<span>Đặt lịch</span></button></nav>
+    <dialog id="dlg" aria-label="Đặt lịch hẹn"><button type="button" class="x" data-close aria-label="Đóng">×</button><div id="dform"></div></dialog><dialog id="ways" aria-label="Nhắn tin cho APEC"><button type="button" class="x" data-close aria-label="Đóng">×</button><div class="form"><h2>Nhắn tin cho APEC</h2>${ways()}</div></dialog><dialog id="tour" class="tourbox" aria-label="Tham quan phòng khám"></dialog>`
 }
 let timer
 const toast = t => { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(timer); timer = setTimeout(() => { $('toast').hidden = true }, 3500) }
@@ -370,8 +374,8 @@ document.addEventListener('click', e => {
   if (on('[data-video]')) { $('tour').innerHTML = `<button type="button" class="x" data-close aria-label="Đóng">×</button><video src="${esc(VIDEO.file)}" poster="${esc(VIDEO.poster || '')}" controls autoplay muted playsinline></video>`; $('tour').showModal() }
   const sh = on('[data-shot]'); if (sh) { const g = sh.closest('.spon').querySelector('.big'); g.src = sh.dataset.shot; g.style.objectPosition = sh.dataset.keep; for (const b of sh.parentNode.children) b.setAttribute('aria-pressed', b === sh) }
   const dl = on('[data-dialog]'); if (dl) { F.service = dl.dataset.dialog || (here().startsWith('dv-') ? here().slice(3) : ''); $('dform').innerHTML = form('Đặt lịch hẹn', 'Chọn dịch vụ và ngày để xem giờ còn trống.', 'd'); links($('dform')); times(); $('dlg').showModal() }
-  const wy = on('[data-ways]'); if (wy) { $('ways').showModal(); $('ways').querySelector(`.way .${wy.dataset.ways || 'messenger'}`).closest('.way').scrollIntoView({ block: wy.dataset.ways ? 'center' : 'end' }) }
-  const cp = on('[data-copy]'); if (cp) { const v = cp.dataset.copy, say = ok => { cp.textContent = ok ? 'Đã sao chép' : v; setTimeout(() => { cp.textContent = 'Sao chép' }, ok ? 2000 : 8000) }; 
+  const wy = on('[data-ways]'); if (wy) { $('ways').querySelectorAll('.way').forEach(x => { x.hidden = !x.querySelector(`.${wy.dataset.ways}`) }); $('ways').showModal() }
+  const cp = on('[data-copy]'); if (cp) { const v = cp.dataset.copy, was = cp.dataset.was ||= cp.textContent, say = ok => { cp.textContent = ok ? 'Đã sao chép' : v; setTimeout(() => { cp.textContent = was }, ok ? 2000 : 8000) }; 
     // Trình duyệt trong Facebook, Zalo... có thể chặn clipboard: thử cách cũ, không được nữa thì hiện số ngay trên nút để khách tự chép.
     const old = () => { const x = document.createElement('textarea'); x.value = v; x.readOnly = true; x.style.cssText = 'position:fixed;opacity:0'; cp.after(x); x.select(); let ok = false; try { ok = document.execCommand('copy') } catch { /* bị chặn */ } x.remove(); cp.focus(); say(ok) }
     navigator.clipboard ? navigator.clipboard.writeText(v).then(() => say(true), old) : old() }

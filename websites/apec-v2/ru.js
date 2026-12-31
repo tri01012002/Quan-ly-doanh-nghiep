@@ -589,9 +589,12 @@ const WORDS = {
   "Nhắn tin cho APEC": "Написать в APEC",
   "Chọn ứng dụng bạn đang dùng.": "Выберите удобное приложение.",
   "Nhắn tin": "Написать",
+  "Quét mã bằng WeChat để nhắn tin.": "Отсканируйте код в WeChat, чтобы написать нам.",
+  "Mã QR WeChat của APEC": "QR-код APEC в WeChat",
+  "Sao chép số và mở WeChat": "Скопировать номер и открыть WeChat",
+  "Sao chép số và mở KakaoTalk": "Скопировать номер и открыть KakaoTalk",
   "Sao chép": "Копировать",
   "Đã sao chép": "Скопировано",
-  "Kênh khác": "Другие приложения",
   "Mở WeChat, chọn Thêm liên hệ rồi dán số này để tìm.": "Откройте WeChat, выберите «Добавить контакты» и вставьте этот номер.",
   "Mở KakaoTalk, chọn Thêm bằng số điện thoại, mã nước +84 rồi dán số này.": "Откройте KakaoTalk, выберите добавление по номеру телефона, код страны +84, и вставьте этот номер.",
   "Minh họa": "Иллюстрация"
