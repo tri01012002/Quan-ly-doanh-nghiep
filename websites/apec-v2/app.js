@@ -290,7 +290,9 @@ const langs = () => { if (!LIVE) return
   lg.innerHTML = `<summary aria-label="${LANGS.find(l => l[0] === LANG)[1]}, Language">${flag(LANG)}</summary><div>${all}</div>`; lg.open = false
   // Chuột: đưa vào là mở, đưa ra là đóng. Chạm và bàn phím: bấm để mở như thường.
   lg.onpointerenter = e => { if (e.pointerType === 'mouse') lg.open = true }; lg.onpointerleave = e => { if (e.pointerType === 'mouse') lg.open = false }
-  lg.onclick = e => { if (e.pointerType === 'mouse' && e.target.closest('summary')) e.preventDefault() }
+  // Safari trên iPhone ghi cú chạm là 'mouse' ở sự kiện click, nên phải xem loại con trỏ lúc nhấn xuống. detail = 0 là bấm bằng bàn phím.
+  let by = ''; lg.onpointerdown = e => { by = e.pointerType }
+  lg.onclick = e => { if (by === 'mouse' && e.detail && e.target.closest('summary')) e.preventDefault() }
   lg.onkeydown = e => { if (e.key === 'Escape' && lg.open) { lg.open = false; lg.firstChild.focus() } } }
 // Các nút liên lạc nổi: cột tròn bên phải trên máy tính, thanh dưới cùng trên điện thoại (nút có class far chỉ hiện trên máy tính).
 const touch = (c, h, icon, t) => `<a class="${c}" href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${icon}<span>${t}</span></a>`
