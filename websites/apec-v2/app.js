@@ -58,17 +58,19 @@ const MESSENGER = PC ? 'https://www.facebook.com/messages/t/1243765078816241' : 
 const mailUrl = () => PC ? 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(C.email) : 'mailto:' + C.email
 const mailLink = () => `<a href="${esc(mailUrl())}"${PC ? ' target="_blank" rel="noopener"' : ''}>${esc(C.email)}</a>`
 const X = typeof CONTENT === 'object' ? CONTENT : {}, list = k => Array.isArray(X[k]) ? X[k].filter(Boolean) : []
-// Kênh nhắn tin: [lớp màu, tên, tài khoản, số hoặc ID, chữ được sao chép, đường dẫn, cách kết bạn, lệnh mở ứng dụng, ảnh mã QR].
-// WeChat và KakaoTalk không mở được theo số điện thoại: có link hoặc mã QR trong noi-dung.js thì khách tới thẳng APEC,
-// chưa có thì khách sao chép số rồi kết bạn trong ứng dụng (điện thoại: nút vừa sao chép vừa mở ứng dụng).
-const LINK = X.channels || {}
+// Kênh nhắn tin: [lớp màu, tên, tài khoản, số hoặc ID, chữ được sao chép, đường dẫn, cách kết bạn].
+// Bấm là mở thẳng kênh. Link và mã QR lấy ở channels trong noi-dung.js. Hai chỗ ứng dụng không cho mở bằng link: KakaoTalk trên máy tính
+// (hiện mã để quét) và WeChat (máy tính: quét mã; điện thoại: lưu ảnh mã, nút mở phần quét của WeChat). Thiếu cả link và mã mới phải sao chép số.
+const LINK = X.channels || {}, QR = LINK.qr || {}, qrOf = c => (PC || c === 'wechat') && QR[c]
 const WAYS = [['messenger', 'Messenger', 'Nha Khoa Apec', '', '', MESSENGER], ['zalo', 'Zalo', '', '076 546 8899', '0765468899', ZALO],
-  ['wa', 'WhatsApp', 'Apec Dental Clinic', '+84 76 546 8899', '+84765468899', 'https://wa.me/84765468899'], ['line', 'LINE', '', 'ID: apecdental', 'apecdental', 'https://line.me/R/ti/p/~apecdental'],
-  ['wechat', 'WeChat', 'Apec Dental', '+84 76 546 8899', '+84765468899', PC ? '' : LINK.wechat, PC && LINK.wechat_qr ? 'Quét mã bằng WeChat để nhắn tin.' : 'Mở WeChat, chọn Thêm liên hệ rồi dán số này để tìm.', 'weixin://', PC ? LINK.wechat_qr : ''],
-  ['kakao', 'KakaoTalk', 'Apec Dental', '+84 76 546 8899', '765468899', LINK.kakao, 'Mở KakaoTalk, chọn Thêm bằng số điện thoại, mã nước +84 rồi dán số này.', 'kakaotalk://launch']]
+  ['wa', 'WhatsApp', 'Apec Dental Clinic', '+84 76 546 8899', '+84765468899', 'https://wa.me/84765468899'], ['line', 'LINE', '', 'ID: apecdental', 'apecdental', LINK.line || 'https://line.me/R/ti/p/~apecdental'],
+  ['wechat', 'WeChat', 'Apec Dental', '+84 76 546 8899', '+84765468899', '', QR.wechat ? 'Nhấn giữ mã QR để lưu ảnh. Mở WeChat, chọn Quét, rồi chọn ảnh vừa lưu.' : 'Mở WeChat, chọn Thêm liên hệ rồi dán số này để tìm.'],
+  ['kakao', 'KakaoTalk', 'Apec Dental', '+84 76 546 8899', '765468899', PC ? '' : LINK.kakao, 'Mở KakaoTalk, chọn Thêm bằng số điện thoại, mã nước +84 rồi dán số này.']]
 const sign = c => ({ zalo: '<b>Zalo</b>', line: '<b>LINE</b>', kakao: '<b>Talk</b>' })[c] || ic({ wa: 'whatsapp' }[c] || c)
-const ways = () => `<div class="ways">${WAYS.map(([c, name, who, id, copy, url, how, open, qr]) => `<div class="way"><i class="${c}">${sign(c)}</i><div><h3>${name}</h3><p>${who}${who && id ? '<br>' : ''}${id ? `<b>${id}</b>` : ''}</p>${how && !url ? `<p class="how">${how}</p>` : ''}</div>
-  ${qr ? `<img class="qr" src="${esc(qr)}" alt="Mã QR WeChat của APEC" loading="lazy">` : ''}<div class="act">${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Nhắn tin</a>` : open && !PC ? `<a class="btn" href="${open}" data-copy="${copy}">${name === 'WeChat' ? 'Sao chép số và mở WeChat' : 'Sao chép số và mở KakaoTalk'}</a>` : ''}${copy && (url || !open || PC) ? `<button type="button" class="${url ? 'cp' : 'btn'}" data-copy="${copy}">Sao chép</button>` : ''}</div></div>`).join('')}</div>`
+const act = (c, copy, url) => url ? `<div class="act"><a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Nhắn tin</a></div>`
+  : !qrOf(c) ? `<div class="act"><button type="button" class="btn" data-copy="${copy}">Sao chép</button></div>` : PC ? '' : '<div class="act"><a class="btn" href="weixin://dl/scan">Mở WeChat</a></div>'
+const ways = () => `<div class="ways">${WAYS.map(([c, name, who, id, copy, url, how]) => `<div class="way"><i class="${c}">${sign(c)}</i><div><h3>${name}</h3><p>${who}${who && id ? '<br>' : ''}${id ? `<b>${id}</b>` : ''}</p>${PC && qrOf(c) ? '<p class="how">Quét mã QR bằng điện thoại để nhắn tin.</p>' : how && !url ? `<p class="how">${how}</p>` : ''}</div>
+  ${qrOf(c) ? `<img class="qr" src="${esc(qrOf(c))}" alt="Mã QR" width="480" height="480" loading="lazy">` : ''}${act(c, copy, url)}</div>`).join('')}</div>`
 const tel = () => C.phone.replace(/[^\d+]/g, '')
 const mapUrl = () => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${NAME} ${C.address}`)
 // Địa chỉ một trang ở mỗi ngôn ngữ: /dich-vu/implant, /en/services/dental-implants, /ko/services/dental-implants (en-links.js).

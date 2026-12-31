@@ -60,11 +60,16 @@ const CONTENT = {
   // Video giới thiệu: file .mp4 trong thư mục video và ảnh hiện trước khi bấm xem. Để null thì nút xem video thành nút xem ảnh phòng khám.
   video: { file: "video/gioi-thieu.mp4", poster: "video/poster.jpg" },
 
-  // Đường vào thẳng khung chat KakaoTalk và WeChat, lấy trong chính ứng dụng của phòng khám. Điền rồi thì khách bấm nút là tới thẳng APEC.
-  //   kakao: link hồ sơ hoặc kênh, ví dụ "https://qr.kakao.com/talk/..." hoặc "https://pf.kakao.com/_.../chat".
-  //   wechat: link trong mã QR, ví dụ "https://u.wechat.com/...", dùng cho điện thoại. wechat_qr: ảnh mã QR, hiện cho khách dùng máy tính quét.
-  // Để trống thì hai nút đó hiện số điện thoại để khách sao chép và tìm trong ứng dụng.
-  channels: { kakao: "", wechat: "", wechat_qr: "" },
+  // Link và mã QR của các ứng dụng nhắn tin, lấy trong chính ứng dụng của phòng khám. Đổi tài khoản thì thay cả link và ảnh.
+  //   line, kakao: link nằm trong mã QR. Trên điện thoại, link mở thẳng tài khoản APEC trong ứng dụng.
+  //   Mã WeChat chỉ quét được bằng WeChat, bấm link không mở được, nên không có link.
+  //   qr: ảnh mã QR vuông, chỉ có mã, nền trắng. Khách dùng máy tính lấy điện thoại quét.
+  // Để trống thì website hiện số điện thoại để khách sao chép và tìm trong ứng dụng.
+  channels: {
+    line: "https://line.me/ti/p/HzYrf_nuWH",
+    kakao: "https://qr.kakao.com/talk/fyaGmtOUHtehF_6ILOQqhDbwzXE-",
+    qr: { messenger: "photos/qr-messenger.png", zalo: "photos/qr-zalo.png", wa: "photos/qr-whatsapp.png", line: "photos/qr-line.png", wechat: "photos/qr-wechat.png", kakao: "photos/qr-kakaotalk.png" },
+  },
 
   // Số giấy phép hoạt động, hiện ở cuối trang.
   licence: "",
